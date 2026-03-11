@@ -11,11 +11,12 @@ const iosBundleIdentifier =
   readEnv("EXPO_IOS_BUNDLE_IDENTIFIER") ?? "com.confusionlab.parenting";
 const androidPackage =
   readEnv("EXPO_ANDROID_PACKAGE") ?? "com.confusionlab.parenting";
-const easProjectId = readEnv("EAS_PROJECT_ID");
+const easProjectId =
+  readEnv("EAS_PROJECT_ID") ?? "746e2ef2-773f-40c0-90e9-dfd55039431d";
 
 const config: ExpoConfig = {
   name: "Confusion Lab Parenting",
-  slug: "parenting",
+  slug: "grow",
   version: "1.0.0",
   scheme,
   orientation: "portrait",
@@ -50,7 +51,7 @@ const config: ExpoConfig = {
     router: {},
     eas: easProjectId ? { projectId: easProjectId } : undefined,
   },
-  owner,
+  owner: owner ?? "confusionlab",
 };
 
 export default config;
