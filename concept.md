@@ -16,6 +16,20 @@ This separation keeps the system clear and prevents children from feeling like t
 
 ---
 
+## 1.1 Family and Account Model
+
+- The main account identity is the parent's existing Confusion Lab account.
+- Parents sign in with their own accounts.
+- A family is the core sandbox/tenancy boundary for the product.
+- A family starts with one initial parent owner.
+- Additional parents can join the same family by invite link or invite email.
+- A family can have multiple children / siblings.
+- Children do not create standalone accounts in v1.
+- Child access happens from a parent-authenticated session by selecting a child profile and entering kid mode.
+- Exiting kid mode or switching children should require a parent PIN.
+
+---
+
 ## 2. Core Loops
 
 ### Real-Life Reward Loop
@@ -212,6 +226,8 @@ When parents open the app, the first thing they should see is a very clear, very
 - In multi-child families, the dashboard must make it explicit who the action is for: one child, multiple selected children, or all children.
 - While logging actions, parents should also be able to add free-form notes for the child-facing character, such as shout-outs, encouragement, or special context about what the child did.
 - A separate **Configure** entry opens the deeper setup panels.
+- Parents should be able to use this dashboard both on web and on native mobile.
+- Web is primarily the parent dashboard/admin surface in v1.
 
 ### Configuration structure
 
@@ -374,6 +390,8 @@ The deeper panels are:
 
 - When the child opens the app, it should go directly into the main game world.
 - The world is the main surface, not a menu-first experience.
+- The child should enter through a parent-authenticated session with a selected child profile.
+- Kid mode should feel like a dedicated surface after handoff, not like the child is browsing the parent UI.
 - The primary character should greet the child immediately and frame the current moment.
 - The character should congratulate the child on recent actions, point gains, quest progress, and achievements in a fun and personal way.
 
@@ -388,6 +406,26 @@ The deeper panels are:
     - anniversaries and milestones
     - early onboarding moments
 - The LLM should personalize the authored script using context rather than inventing the entire experience from scratch.
+- The runtime should use a hybrid model:
+    - some lines are fully authored and selected from literal variants
+    - some lines are authored templates with variable substitution
+    - some lines are live scripted facts assembled without an LLM
+    - some small bounded blocks can be assembled through the LLM
+- The generated character output should usually be prepared ahead of time rather than generated only at open-time.
+- Default generation model:
+    - prepare a daily greeting/message pack ahead of time
+    - refresh that pack when important new events happen
+    - store the prepared result for the child app to fetch quickly
+- Important refresh events can include:
+    - parent notes
+    - quest completions
+    - achievements / unlocks
+    - ticket approvals
+    - meaningful streaks or milestones
+- Normal action logging does not need to trigger LLM regeneration by default.
+- Recent action counts and similar facts can be shown through live scripted blocks without using the LLM.
+- If several high-signal events happen close together, the system should briefly debounce only the message-preparation work and then regenerate one updated message pack.
+- If no prepared message is available, the system should fall back to a more generic authored script variant.
 
 ### Character context inputs
 
@@ -406,6 +444,8 @@ The character should be able to incorporate:
 
 - The ideal usage pattern is roughly once per day, but the experience should not hard-lock to once daily.
 - If the child reloads or reopens the app, the character can speak again, but should be contextually aware that this may be a repeat visit rather than the first greeting of the day.
+- Parents do not edit generated character lines in v1.
+- Parent notes can be passed verbatim as contextual input in v1.
 
 ### Child UI structure
 
@@ -457,6 +497,9 @@ The character should be able to incorporate:
     - a personal world per child as the main place for that child’s progress
     - a shared family world where siblings can meet, collaborate, and unlock things together
 - The world should feel like a simple 2D / 2.5D space that the child can pan around and interact with.
+- A `map` contains multiple `game worlds`.
+- A `game world` is the main free-movement area the child can explore without a reload.
+- Moving from one `game world` to another can go through the map and reload.
 - World expansion can use themed areas (example set): backyard, playground, carnival, space, moon, Mars, magical city, floating cloud city. Order can be flexible or chosen by the child.
 - Navigation: use a map with selectable world areas.
 - The world does not need to be one perfectly continuous space; map-based navigation between isolated regions is acceptable and likely preferable as the world grows.
@@ -465,6 +508,57 @@ The character should be able to incorporate:
 - Some interactive world objects can launch isolated mini-games in a dedicated full-screen game view.
 - Keep updates additive: new worlds/areas can be introduced via content updates.
 - World content should be modular and data-driven so new areas, objects, mini-games, and world updates can be added over time.
+
+### World object model
+
+- World objects should be reusable and composable rather than deeply inheritance-based.
+- A reusable object should behave more like a prefab/component bundle than a one-off hardcoded screen element.
+- Simple objects can just be static art or lightweight animation.
+- More expressive objects can use Rive where it meaningfully improves motion or interactivity.
+- Rive should be optional per object, not a requirement for all interactable objects.
+- Basic object logic should support examples like:
+    - opening and closing a door
+    - turning lights on and off
+    - moving an object from one place to another
+    - using one object to unlock another
+
+### Internal world authoring editor
+
+- V1 should include an internal localhost authoring editor for building the world.
+- This editor can live as a separate project/app inside the monorepo.
+- The editor should let us:
+    - create and organize maps and game worlds
+    - place static world geometry and decorations
+    - place reusable interactive objects
+    - assign object configuration and simple logic
+    - preview parent-configurable slots
+    - author the character script/message packs
+    - save the authored result back into the repo in a clear and deterministic structure
+- Product-authored world structure and logic should be stored in the repo.
+- Personalized family-specific world data should remain in Convex.
+- Heavy media assets should live in local project assets during authoring and be published to Cloudflare R2 for runtime delivery.
+
+### Character script authoring
+
+- The internal editor should also support authoring the character’s message/script content.
+- Script content should support:
+    - literal written lines with variant selection
+    - weighted random choices
+    - authored templates with variable substitution
+    - live scripted data blocks
+    - tightly bounded LLM-assisted blocks
+- A message/script pack should be assembled from ordered blocks rather than requiring one giant monolithic generated script.
+- V1 uses one primary character, but the content model should support multiple characters in the future.
+
+### Parent-configurable world slots
+
+- The authoring system should allow specific parts of a world/object to be marked as configurable.
+- These configurable slots can later be surfaced to parents where appropriate.
+- Examples:
+    - theme choice for a room or object set
+    - preferred decoration set
+    - nameplate text
+    - selected image/media attachment for a configurable frame or board
 
 ---
 

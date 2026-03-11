@@ -80,11 +80,11 @@ Child flow assumptions:
 - Let the product own the game-content library while parents define quest conditions.
 - Support multiple clients with consistent shared state across parent and kid experiences.
 - Keep the data model forward-compatible with future multi-child families, including child-specific progression and shared family progression.
-- Allow AI-assisted setup without making AI the source of truth.
+- Let the runtime character system serve AI-prepared child-facing presentation as an authoritative output layer without letting AI mutate progression state directly.
 
 ### Non-goals
 
-- Fully open-ended world authoring by parents.
+- Fully open-ended world authoring by parents in v1.
 - Direct child freeform control over rewards, balances, or unlock grants.
 - Tight coupling between mini-games and the core progression engine.
 - Microservice decomposition in the first version.
@@ -95,13 +95,14 @@ Child flow assumptions:
 
 Start with a **modular monolith backend** and **two client surfaces**:
 
-- `Parent app`: quick-add action logging, configuration panels, reward management, and quest queue management
-- `Kid app`: world-first experience, character greetings, simple overlay panels, quest progress, and recent reward activity
-- `Backend API`: authentication, config management, event ingestion, derived read models
+- `Parent app`: quick-add action logging, configuration panels, reward management, and quest queue management on web and native
+- `Kid app`: native-first world experience, character greetings, simple overlay panels, quest progress, and recent reward activity
+- `Backend API`: authentication, family membership, config management, event ingestion, derived read models
 - `Progression engine`: evaluates logs into balances, quest progress, achievements, and world state
-- `Character runtime`: composes authored script templates with structured context and produces child-facing greetings
-- `Content library`: product-authored unlock definitions, world nodes, character assets, copy metadata
-- `AI assistant`: generates draft config only; parents review before publish
+- `Character runtime`: prepares and serves child-facing greeting/message payloads from authored scripts plus structured context
+- `Content library`: product-authored unlock definitions, world nodes, prefabs, asset manifests, and copy metadata
+- `World editor`: internal localhost authoring app for game worlds, prefabs, placements, simple world logic, and character script packs
+- `AI assistant`: generates draft config for parent setup flows
 
 This gives clean boundaries without the operational overhead of multiple services.
 
@@ -153,6 +154,12 @@ The parent app is where most writes happen.
 
 This reduces accidental mutation paths and keeps child-facing complexity low.
 
+### 4.6 Renderer abstraction over game-world data
+
+The kid world should be authored as `game_world` data, not as bespoke screen JSX.
+
+The runtime should consume a shared `game_world` model that can be rendered first through React Native views and later, if needed, through a Skia-based renderer without changing the domain model, content files, or progression rules.
+
 ---
 
 ## 5. High-Level Component Model
@@ -167,7 +174,9 @@ flowchart LR
     ENG --> READ["Read Models"]
     CFG --> ENG
     LIB["Content Library"] --> ENG
-    AI["AI Config Assistant"] --> CFG
+    EDIT["World Editor"] --> LIB
+    AI["AI Systems"] --> CFG
+    AI --> READ
     READ --> API
     MG["Mini-games"] --> API
 ```
@@ -195,10 +204,19 @@ flowchart LR
 
 ### Backend responsibilities
 
-- enforce family/child authorization
+- enforce Confusion Lab account authentication and family/child authorization
 - persist config and events
 - evaluate progression rules
 - expose stable read APIs for both apps
+
+### World editor responsibilities
+
+- author map/game-world layouts, reusable prefabs, placements, interactive objects, and simple logic
+- preview configurable slots and prefab overrides
+- author hybrid character script/message packs
+- save validated world content back into the repo
+- reference local media assets that are later published to Cloudflare R2
+- persist files through a local Node file API rather than relying on browser-only filesystem writes
 
 ---
 
@@ -207,11 +225,21 @@ flowchart LR
 ### 6.1 Core tenancy entities
 
 - `family`
+- `family_membership`
 - `parent_user`
 - `child_profile`
 - `family_world`
 
 All config, logs, balances, and world state are family-scoped, with most progression child-scoped plus an additional shared family-world scope.
+
+Auth and access assumptions:
+
+- parents authenticate with existing Confusion Lab accounts backed by Clerk
+- the first parent account creates and owns the family initially
+- additional parents join by invite email or invite link
+- children do not have standalone auth identities in v1
+- kid mode is entered from a parent-authenticated session by selecting a child profile
+- returning to parent controls requires a parent PIN
 
 ### 6.2 Parent-authored config entities
 
@@ -231,6 +259,8 @@ All config, logs, balances, and world state are family-scoped, with most progres
   - id, family_id, tone_prefs, communication_prefs, child_context, special_days, safety_status, updated_at
 - `world_personalization_profile`
   - id, family_id, themed_preferences, text_inputs, image_asset_refs, updated_at
+- `configurable_world_value`
+  - id, family_id, child_scope, slot_key, value, updated_at
 
 Config rows are mutable, but changes should be versioned for auditability.
 
@@ -245,9 +275,17 @@ Config rows are mutable, but changes should be versioned for auditability.
 - `world_region_definition`
   - id, world_scope_type, region_key, map_position, theme, asset_refs, navigation_rules
 - `world_object_definition`
-  - id, region_key, object_type, interaction_type, asset_refs, unlock_binding
+  - id, region_key, object_type, interaction_type, asset_refs, unlock_binding, prefab_key, component_refs, configurable_slots
 - `world_layout_definition`
   - graph/tree metadata for map structure and navigation
+- `game_world_definition`
+  - id, map_key, game_world_key, bounds, camera_defaults, layer_defs, placement_defs, logic_graphs, navigation_links
+- `world_prefab_definition`
+  - id, prefab_key, component_defs, default_asset_refs, configurable_slots, default_logic_graphs
+- `world_asset_manifest`
+  - asset_key, source_path, r2_object_key, content_hash, media_type, variant_info
+- `character_script_pack_definition`
+  - id, character_id, pack_type, trigger_tags, world_tags, block_defs, weight_rules
 
 These entities are owned by the product, not the parent.
 
@@ -273,6 +311,10 @@ These entities are owned by the product, not the parent.
   - quest definition snapshot, owner_scope, completed_at
 - `unlock_granted`
   - unlock definition id, owner_scope, granted_at
+- `prepared_character_message_generated`
+  - message_id, family_id, child_id, preparation_reason, context_version, generated_at, expires_at
+- `character_message_served`
+  - message_id, family_id, child_id, served_at, session_id
 
 ### 6.5 Read model entities
 
@@ -291,6 +333,8 @@ These entities are owned by the product, not the parent.
 - `pending_ticket_requests_view`
 - `daily_character_context_view`
 - `character_context_view`
+- `prepared_character_message_view`
+- `world_editor_preview_view`
 
 Read models can be rebuilt from config and events.
 
@@ -341,6 +385,8 @@ Important constraint:
 
 - parent notes may influence character dialogue
 - parent notes must not directly change points, quest progress, or unlocks
+- parent notes may trigger regeneration of prepared character output when they are marked relevant for the child-facing character
+- in v1, parent notes may be passed verbatim as contextual input, subject only to length limits
 
 ### Action corrections
 
@@ -425,6 +471,22 @@ The kid app should consume only published config and derived state.
 
 This avoids child-facing state jumping during partial edits.
 
+### Product world content publication
+
+Product-authored world content should be saved in the repo and versioned in git.
+
+Recommended split:
+
+- game-world and prefab definitions live in the monorepo content package
+- heavy media assets live in the repo during authoring, then publish to Cloudflare R2 for runtime delivery
+- runtime manifests reference stable asset keys / CDN URLs rather than local authoring paths
+
+Content mutability policy:
+
+- product-authored game-world content is a living mutable content set, not immutable event history
+- shipped content IDs should remain stable once referenced by progression or saved world state
+- breaking structural content changes should be handled through explicit migrations
+
 ---
 
 ## 8. Progression Engine
@@ -472,8 +534,29 @@ Recommended output:
 
 - a bounded greeting payload for the child home screen
 - optional badge/overlay presentation hints for achievements and celebrations
+- a prepared message pack stored before the child opens whenever possible
 
 The runtime model should adapt authored scaffolding rather than generate the entire experience from scratch.
+
+Recommended preparation policy:
+
+1. Generate a daily prepared message pack per child in the family timezone.
+2. Regenerate when important high-signal events occur after the current prepared pack was created.
+3. Serve the latest valid prepared pack on app open.
+4. Fall back to a generic authored script variant if no prepared pack is available.
+
+Initial high-signal event triggers:
+
+- parent note logged
+- quest completed
+- unlock granted
+- ticket purchased
+- meaningful streak or milestone detection
+
+Normal action logging should not trigger LLM preparation by default.
+Straightforward recent-activity facts can be rendered through live scripted blocks without using the model.
+
+If several high-signal events happen close together, debounce only the preparation job briefly and regenerate one updated prepared pack from the latest state.
 
 ### Idempotency
 
@@ -484,7 +567,7 @@ This is required for:
 - retry-safe parent quick logging
 - flaky network conditions
 - duplicate submit protection
-- offline sync reconciliation
+- safe repeated submits from multiple clients
 
 ---
 
@@ -602,12 +685,15 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - `save world personalization profile`
 - `publish config version`
 - `log action`
+- `submit child action for approval`
 - `log parent note`
 - `void action`
 - `request ticket purchase`
 - `approve/reject ticket purchase request`
 - `record kid session open`
 - `reorder or activate quest queue`
+- `generate prepared character message`
+- `publish world content manifest`
 - `approve/reject pending action` if approvals are supported
 
 ### Read-side queries
@@ -627,6 +713,9 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - pending parent ticket requests
 - daily character greeting payload
 - character context payload
+- prepared character message payload
+- world editor content graph
+- configurable world slot values
 
 ### Internal modules
 
@@ -637,6 +726,7 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - `world-content`
 - `read-models`
 - `ai-assistant`
+- `world-editor`
 - `notifications`
 
 Keep these as code modules inside one backend before considering service extraction.
@@ -647,16 +737,16 @@ Keep these as code modules inside one backend before considering service extract
 
 ### Parent app
 
-Parent action logging should work in low-connectivity conditions.
+V1 assumes an online connection for both parent and kid flows.
 
 Recommended client behavior:
 
-- append pending action logs locally
+- submit directly to the backend
 - assign client-generated idempotency keys
-- sync in order when online
-- show sync status per entry
+- retry safely on transient failures
+- show explicit error/retry state instead of pretending writes are local-first
 
-For multi-child logging, the queued payload should preserve the selected recipient list and expand deterministically on sync.
+For multi-child logging, the submitted payload should preserve the selected recipient list and expand deterministically on write.
 
 ### Kid app
 
@@ -716,6 +806,14 @@ Integration contract:
 ### 13.2 Runtime character system
 
 The runtime character system should personalize pre-authored content, not invent the whole experience from scratch.
+Its prepared output is authoritative for what the child sees, but it is not authoritative for balances, quests, or unlocks.
+
+The system should use a hybrid content model:
+
+- literal authored variants selected from weighted pools
+- authored templates with variable substitution
+- live scripted fact blocks assembled without the model
+- small bounded LLM-assisted blocks
 
 Allowed responsibilities:
 
@@ -723,6 +821,7 @@ Allowed responsibilities:
 - reference recent actions, point gains, quests, unlocks, and approved parent notes
 - adjust greeting wording for repeat opens versus first open of the day
 - present celebration copy for achievements and world changes
+- prepare and cache message packs ahead of expected opens or after important events
 
 Disallowed responsibilities:
 
@@ -733,7 +832,19 @@ Disallowed responsibilities:
 Integration contract:
 
 - prompt inputs come from structured context plus an authored script scaffold
-- outputs should be bounded child-facing copy payloads, not open-ended world-state mutations
+- outputs should be bounded child-facing copy payloads stored in Convex and served through normal read models
+- initial provider choice is OpenRouter
+
+### 13.3 Runtime preparation model
+
+Recommended implementation:
+
+- use Convex scheduled jobs / cron for recurring daily preparation
+- use event-triggered jobs for important refreshes between daily runs
+- store one replaceable current prepared pack per child and reason/occasion
+- separately log which prepared message the child actually saw
+
+This preserves fast app-open performance while keeping a durable history of served character output.
 
 ---
 
@@ -767,49 +878,202 @@ Mini-games must never write balances, quest completion, or unlock grants directl
 - AI personalization should use allowlisted profile inputs, not unrestricted child chat history
 - character responses should be generated from structured context where possible
 - image generation outputs should be stored as content assets, not treated as executable config
+- generated child-facing copy should remain tightly steered by authored scaffolds and product-controlled tone/persona rules
 
 ---
 
-## 16. Suggested Persistence Strategy
+## 16. World Authoring System
+
+### 16.1 Authoring goals
+
+The product needs an internal editor-oriented content system that is:
+
+- consolidated by map / game world
+- repo-owned and versioned in git
+- built from reusable prefabs rather than inheritance-heavy classes
+- composed from small behavior components
+- capable of expressing simple interactive logic in v1
+- able to expose selected configurable slots for parent-facing personalization
+
+### 16.2 Recommended repo structure
+
+Recommended content layout inside the monorepo:
+
+- `apps/world-editor`
+- `packages/world-content`
+- `packages/world-runtime`
+- `packages/world-renderer-react`
+- `packages/world-schema`
+
+Recommended authored filesystem shape:
+
+- `packages/world-content/maps/<map_key>.map.jsonc`
+- `packages/world-content/game-worlds/<game_world_key>.world.jsonc`
+- `packages/world-content/prefabs/<prefab_key>.prefab.jsonc`
+- `packages/world-content/logic/<logic_key>.logic.jsonc`
+- `packages/world-content/character/<script_pack_key>.script.jsonc`
+- `packages/world-content/assets/<asset_group>/...`
+- `packages/world-content/manifests/assets.manifest.json`
+
+JSONC is preferred over raw TypeScript for authored content so the editor can save deterministic files while still allowing comments and clean diffs.
+
+### 16.3 Game-world / prefab model
+
+Recommended concepts:
+
+- `map`: a collection of navigable game worlds
+- `game_world`: one freely explorable loaded area with camera bounds, layers, placements, and world-level logic
+- `prefab`: reusable object definition with components, defaults, slots, and optional logic
+- `instance`: a game-world placement that references a prefab and overrides selected fields
+- `slot`: a configurable field that may be filled by product defaults or parent-facing configuration
+
+Prefer component composition over inheritance.
+
+Example component types:
+
+- `sprite`
+- `rive_actor`
+- `interaction_hotspot`
+- `state_toggle`
+- `game_world_item_gate`
+- `movement_path`
+- `audio_cue`
+- `visibility_rule`
+- `unlock_binding`
+
+### 16.4 Logic model
+
+V1 world logic should stay declarative.
+
+Recommended shape:
+
+- `triggers`: tap hotspot, enter game world, unlock granted, item used, state changed
+- `conditions`: has game-world item, flag enabled, object state equals value, child scope matches
+- `actions`: set state, toggle state, reveal object, move object, play animation, open game-world link, consume game-world item, show line
+
+This is sufficient for:
+
+- opening a door
+- turning lights on and off
+- moving an object between positions
+- using a key to open or reveal something
+
+Avoid embedded imperative scripting in v1.
+
+Behavior logic should be implemented as a fixed library of TypeScript modules, while authored JSONC files reference and compose those modules declaratively.
+
+### 16.5 Parent-configurable slots
+
+The editor should allow product-authored content to expose selected slots as configurable.
+
+Examples:
+
+- room theme choice
+- decoration set choice
+- object label text
+- selected framed image
+- alternate art set
+
+Configurable slots should declare:
+
+- slot key
+- allowed value type
+- default value
+- scope: family, child, or shared world
+- whether the slot is exposed to parents or remains product-internal
+
+### 16.6 Save and publish pipeline
+
+Recommended authoring flow:
+
+1. Edit world content in the localhost world editor.
+2. Save validated JSONC files back into the repo content directories.
+3. Run a content compile step that validates schemas and produces compiled JSON runtime manifests.
+4. Publish heavy assets from local content folders to Cloudflare R2.
+5. Commit repo-owned content changes through normal git workflow.
+6. Deploy apps that consume the updated manifests and CDN asset references.
+
+The runtime should never depend on editor-only local file paths.
+
+Compile recommendations:
+
+- compile authored prefabs into flattened game-world placements for runtime
+- preview compiled output in the editor so preview matches the shipped runtime
+- keep logic in declarative runtime graphs rather than generated executable modules
+- keep stable asset keys in source content and resolve CDN URLs in compiled manifests
+
+### 16.7 Character script pack model
+
+Character content should be authored as script packs for specific moment types such as:
+
+- `daily_open`
+- `unlock_reaction`
+- `ticket_reaction`
+- `parent_note_reaction`
+- `milestone_reaction`
+
+Each script pack should:
+
+- target a `character_id`
+- support future multi-character expansion even though v1 ships one primary character
+- be assembled from ordered blocks rather than one monolithic generated script
+- support conditional blocks that appear only when the required context exists
+
+Recommended block types:
+
+- `literal_pool`
+- `template_line`
+- `live_stat_block`
+- `llm_block`
+
+---
+
+## 17. Suggested Persistence Strategy
 
 Recommended initial stack:
 
-- `PostgreSQL` for config, events, and read models
-- `Object storage` for generated assets and content bundles
-- `Background job queue` for progression recompute and notifications
+- `Convex` for auth integration, config, events, functions, and read models
+- `Convex scheduled jobs / cron` for progression side effects and character message preparation
+- `Convex file storage` only where family-specific uploads or generated artifacts need backend ownership
+- `Cloudflare R2` for product-owned world assets, media bundles, and CDN delivery
 
-### Why Postgres first
+### Why Convex first
 
-- strong transactional guarantees for command + event writes
-- easy JSON support for quest params and snapshots
-- simple path to materialized read models
-- enough scale for an MVP and beyond
+- fits the reactive read-model shape of parent and kid clients
+- keeps write-side functions, queries, and background work in one backend system
+- works well with Clerk-backed auth integration
+- reduces MVP operational surface area compared with separate database + queue assembly
 
-Avoid introducing separate event-store infrastructure unless replay volume or operational needs clearly justify it.
+Avoid introducing extra backend services in v1 unless a later rendering/content pipeline clearly requires them.
 
 ---
 
-## 17. Implementation Phases
+## 18. Implementation Phases
 
 ### Phase 1: core MVP
 
-- family, parent, and child accounts
+- family tenancy with Clerk-backed Confusion Lab parent accounts
 - point types, actions, rewards, quests CRUD
 - append-only action log with correction events
+- child-submitted action requests with parent approval/rejection
 - derived balances by point type
 - quest template engine with 2-3 templates
 - unlock grants and basic world map rendering
 - child home flow with world-first entry and simple three-panel overlay
 - parent-approved ticket request flow
 - runtime character greetings based on authored script scaffolds plus structured context
+- prepared character message generation with generic fallback
+- internal world editor with game-world placement, prefab reuse, simple declarative object logic, and script-pack authoring
+- repo-owned world content pipeline and Cloudflare R2 asset publish flow
+- parent-configurable game-world slots
 - parent publish flow
 
 ### Phase 2: richer progression
 
 - active quest queue automation
 - character context and reactions
-- offline-first parent logging
 - basic mini-game bridge
+- broader prefab/component catalog
 
 ### Phase 3: intelligence and content scale
 
@@ -820,25 +1084,25 @@ Avoid introducing separate event-store infrastructure unless replay volume or op
 
 ---
 
-## 18. Open Decisions
+## 19. Open Decisions
 
 These items should be resolved before implementation locks in:
 
 - whether quests start tracking only after activation or can count historical actions
-- whether parents log actions directly or children can submit actions for approval
 - exact streak semantics across time zones, late-night usage, and missed-day grace periods
 - whether a shared/co-op action requires one combined parent log, separate per-child confirmations, or either
+- the threshold rules for what qualifies as a meaningful AI refresh event beyond the initial set
 
 ---
 
-## 19. Summary
+## 20. Summary
 
 The recommended architecture is a modular monolith with:
 
 - parent-managed config
 - append-only action/event history with correction events
 - deterministic progression evaluation
-- product-authored unlock content
+- product-authored unlock and world content in repo-owned files
 - derived read models for fast kid and parent experiences
 
 The key architectural decision is to treat real-life rewards and world progression as separate ledgers reacting to the same action stream. That preserves the product's core design principle while keeping the system extensible.
