@@ -3,5 +3,12 @@
   "compilerOptions": {
     "strict": true
   },
-  "include": ["app", "components", "lib", "index.js", "**/*.ts", "**/*.tsx", ".expo/types/**/*.ts"]
+  "include": [
+    "app",
+    "components",
+    "lib",
+    "index.js",
+    "**/*.ts",
+    "**/*.tsx"
+  ]
 }
