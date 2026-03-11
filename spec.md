@@ -55,6 +55,49 @@ The last two panels provide optional depth and personalization.
 
 ---
 
+## Core Child Flow
+
+The child experience should be world-first, character-first, and UI-light.
+
+### World-first interaction
+
+When the child opens the app, the default surface should be the main world, not a dashboard or menu.
+
+The default child flow is:
+
+1. open app
+2. land directly in the current world
+3. receive a character greeting contextualized to the day and recent progress
+4. optionally open a simple UI overlay for points, quests, and tickets
+5. return to exploring the world
+
+### Child UI model
+
+The child-facing overlay should stay intentionally small and consist of three core panels:
+
+1. `Points`
+2. `Quests`
+3. `Tickets`
+
+The world remains the primary canvas.
+
+### Character-runtime implications
+
+- The runtime character system should be based on pre-authored script templates, not fully freeform generation.
+- The system should support a rotating day-based script calendar with holiday and milestone overrides.
+- Runtime prompts should combine authored script scaffolding with structured child/family context.
+- Parent free-form notes should be available as optional contextual inputs for shout-outs and affirmations.
+- Repeat app openings should be context-aware so the greeting can adapt when it is not the first visit of the day.
+
+### Child-world implications
+
+- The world should be a simple 2D / 2.5D pannable environment.
+- Large world growth should be navigated through a map between modular regions rather than one infinite continuous space.
+- Interactive objects may launch isolated full-screen mini-games.
+- World content should be fetched through data-driven content definitions so regions and objects can scale over time.
+
+---
+
 ## 2. Architecture Goals
 
 ### Goals
@@ -81,9 +124,10 @@ The last two panels provide optional depth and personalization.
 Start with a **modular monolith backend** and **two client surfaces**:
 
 - `Parent app`: quick-add action logging, configuration panels, reward management, and quest queue management
-- `Kid app`: world map, character, quest progress, earned unlocks, and recent reward activity if desired
+- `Kid app`: world-first experience, character greetings, simple overlay panels, quest progress, and recent reward activity
 - `Backend API`: authentication, config management, event ingestion, derived read models
 - `Progression engine`: evaluates logs into balances, quest progress, achievements, and world state
+- `Character runtime`: composes authored script templates with structured context and produces child-facing greetings
 - `Content library`: product-authored unlock definitions, world nodes, character assets, copy metadata
 - `AI assistant`: generates draft config only; parents review before publish
 
@@ -98,7 +142,7 @@ This gives clean boundaries without the operational overhead of multiple service
 The system should maintain three layers:
 
 - `Config`: current parent-authored definitions such as actions, point types, ticket rewards, quests, AI personalization, and world personalization
-- `Events`: immutable history such as action completions, ticket purchases, quest completions
+- `Events`: immutable history such as action completions, parent notes, ticket requests/purchases, kid session opens, and quest completions
 - `Read models`: computed views such as current balances, active quest progress, world map state
 
 This separation keeps editing safe and allows the system to recompute state when rules evolve.
@@ -163,13 +207,17 @@ flowchart LR
 - render the quick-add dashboard
 - manage action definitions, point types, ticket catalog, quest queue, and personalization panels
 - log or approve child actions with explicit recipient selection
+- capture optional free-form notes/shout-outs that can feed the child-facing character context
 - publish config changes
 - review AI-generated setup drafts
 
 ### Kid app responsibilities
 
 - render the child's personal world and, where applicable, the shared family world
+- request and display character greetings on entry
+- open a simple three-panel overlay for points, quests, and tickets
 - show active quests and progress
+- submit ticket requests for parent approval
 - present character reactions and lightweight narrative
 - launch optional mini-games
 
@@ -208,7 +256,7 @@ All config, logs, balances, and world state are family-scoped, with most progres
 - `quest_queue_entry`
   - id, family_id, owner_scope_type, owner_scope_id, quest_definition_id, position, activation_rule, manual_priority_override
 - `ai_personalization_profile`
-  - id, family_id, tone_prefs, communication_prefs, child_context, safety_status, updated_at
+  - id, family_id, tone_prefs, communication_prefs, child_context, special_days, safety_status, updated_at
 - `world_personalization_profile`
   - id, family_id, themed_preferences, text_inputs, image_asset_refs, updated_at
 
@@ -220,6 +268,12 @@ Config rows are mutable, but changes should be versioned for auditability.
   - id, theme, size_class, world_node_type, asset_refs, narrative_copy
 - `unlock_pool`
   - grouping of unlocks eligible for a quest scale or theme
+- `character_script_template`
+  - id, day_key, season_key, holiday_key, lifecycle_phase, script_scaffold, tone_rules
+- `world_region_definition`
+  - id, world_scope_type, region_key, map_position, theme, asset_refs, navigation_rules
+- `world_object_definition`
+  - id, region_key, object_type, interaction_type, asset_refs, unlock_binding
 - `world_layout_definition`
   - graph/tree metadata for map structure and navigation
 
@@ -231,10 +285,18 @@ These entities are owned by the product, not the parent.
   - event_id, family_id, recipient_scope, occurred_at, action_snapshot, source, actor_id, idempotency_key
 - `action_voided`
   - original_event_id, family_id, recipient_scope, voided_at, reason, actor_id
+- `parent_note_logged`
+  - event_id, family_id, recipient_scope, note_type, note_text, created_at, actor_id
+- `kid_session_opened`
+  - event_id, family_id, child_id, opened_at, local_date, session_sequence
 - `points_adjusted`
   - for admin corrections only; rare and explicitly audited
+- `ticket_purchase_requested`
+  - request_id, family_id, child_id, ticket_definition_snapshot, point_type_snapshot, requested_at
+- `ticket_request_rejected`
+  - request_id, family_id, child_id, rejected_at, actor_id, reason
 - `ticket_purchased`
-  - ticket definition snapshot, recipient_scope, point_type snapshot, cost snapshot, purchased_at
+  - request_id, ticket_definition_snapshot, recipient_scope, point_type_snapshot, cost_snapshot, purchased_at, actor_id
 - `quest_completed`
   - quest definition snapshot, owner_scope, completed_at
 - `unlock_granted`
@@ -243,14 +305,19 @@ These entities are owned by the product, not the parent.
 ### 6.5 Read model entities
 
 - `quick_add_actions_view`
+- `child_home_view`
 - `point_balance_view`
 - `ticket_catalog_view`
+- `ticket_request_status_view`
 - `ticket_purchase_history_view`
 - `active_quest_progress_view`
 - `child_world_view`
+- `world_map_view`
 - `family_world_view`
 - `recent_activity_view`
 - `parent_config_summary_view`
+- `pending_ticket_requests_view`
+- `daily_character_context_view`
 - `character_context_view`
 
 Read models can be rebuilt from config and events.
@@ -292,6 +359,17 @@ Recommended model:
 
 The quick-add dashboard should be driven from `quick_add_actions_view`, which can prioritize frequently used actions, category grouping, and recipient selection state without changing the underlying action definition model.
 
+### Parent notes
+
+Parents should be able to record free-form notes and shout-outs alongside action logging.
+
+These notes should be stored as append-only contextual events, for example `parent_note_logged`.
+
+Important constraint:
+
+- parent notes may influence character dialogue
+- parent notes must not directly change points, quest progress, or unlocks
+
 ### Action corrections
 
 Parents will sometimes log actions that did not actually happen.
@@ -328,11 +406,19 @@ Examples:
 Rate-limit validation should happen on the write path by checking recent relevant event history.
 The UI should also expose current availability through read models so parents can see when an action or ticket is currently limited.
 
-### Ticket purchases
+### Ticket requests and purchases
 
-When points are spent on a real-life reward, the system writes a `ticket_purchased` event.
+On the child side, selecting a ticket should create a `ticket_purchase_requested` event or equivalent pending request record.
 
-That event is the durable record that the reward was chosen and should happen in real life. It is not separate from the reward concept; the ticket is the reward artifact.
+That request is not yet the purchase.
+
+The standard child flow should be:
+
+1. child requests ticket
+2. parent approves or rejects
+3. on approval, points are spent and `ticket_purchased` is written
+
+The purchase event is the durable record that the reward was chosen and should happen in real life. It is not separate from the reward concept; the ticket purchase is the reward artifact.
 
 The purchase event must snapshot:
 
@@ -340,9 +426,12 @@ The purchase event must snapshot:
 - point type id and display name
 - point cost
 - child and family scope
+- request linkage if applicable
 - purchase timestamps
 
-Changing or deleting a current ticket definition must not alter past ticket purchase records.
+Changing or deleting a current ticket definition must not alter past ticket request or purchase records.
+
+Point deduction and purchase recording should occur atomically on approval.
 
 ### Quest progress
 
@@ -377,8 +466,8 @@ The progression engine is a deterministic domain module that reacts to new event
 - apply void/correction events to previously derived state
 - detect quest completion exactly once
 - select and grant an unlock from the appropriate content pool
-- update read models for balances, ticket purchase history, quest progress, personal world state, and shared family world state
-- emit character reaction context for the kid app
+- update read models for balances, ticket request state, ticket purchase history, quest progress, personal world state, and shared family world state
+- emit structured character context for the kid app
 
 ### Evaluation model
 
@@ -392,6 +481,27 @@ Recommended approach:
 This keeps the ingest path simple while avoiding full-world recalculation on every action.
 
 For multi-recipient action submissions, the engine should process all child-attributed events from the same submission batch together so co-op quest evaluation sees a consistent picture.
+
+### Character runtime
+
+The runtime character layer should consume structured context, not raw database state.
+
+Recommended inputs:
+
+- authored script template for the relevant calendar day
+- holiday/seasonal overrides
+- lifecycle/milestone markers
+- recent actions and point gains
+- quest and unlock events
+- parent notes/shout-outs
+- AI personalization profile
+
+Recommended output:
+
+- a bounded greeting payload for the child home screen
+- optional badge/overlay presentation hints for achievements and celebrations
+
+The runtime model should adapt authored scaffolding rather than generate the entire experience from scratch.
 
 ### Idempotency
 
@@ -484,8 +594,9 @@ For shared/co-op quests, the unlock should declare its destination scope:
 The reward loop is:
 
 - actions earn points in a point type
-- points are spent to purchase a ticket
-- that ticket purchase is the durable system record of the real-life reward event
+- child requests a ticket
+- parent approves the request
+- points are spent and the ticket purchase is recorded
 
 This means a ticket is both:
 
@@ -497,10 +608,11 @@ It is not an owned inventory object with a later spend step.
 ### Recommended model
 
 - `ticket_definition` is mutable parent-authored catalog/config
+- `ticket_purchase_requested` captures pending child intent
 - `ticket_purchased` is immutable purchase history
-- point balances are derived from `action_logged`, `points_adjusted`, and `ticket_purchased`
+- point balances are derived from `action_logged`, `points_adjusted`, and approved `ticket_purchased` events
 
-There is no separate redemption or ticket-ownership concept in the core model. If the product later needs fulfillment tracking, that should be modeled as metadata on the purchase record, not as a second reward artifact or stored ticket inventory.
+There is no ticket-inventory concept in the core model. Once approved and purchased, the ticket is represented only as purchase history. If the product later needs fulfillment tracking, that should be modeled as metadata on the request/purchase flow, not as a stored ticket inventory.
 
 ---
 
@@ -517,8 +629,11 @@ There is no separate redemption or ticket-ownership concept in the core model. I
 - `save world personalization profile`
 - `publish config version`
 - `log action`
+- `log parent note`
 - `void action`
-- `purchase ticket`
+- `request ticket purchase`
+- `approve/reject ticket purchase request`
+- `record kid session open`
 - `reorder or activate quest queue`
 - `approve/reject pending action` if approvals are supported
 
@@ -527,13 +642,17 @@ There is no separate redemption or ticket-ownership concept in the core model. I
 - quick-add dashboard actions
 - parent dashboard summary
 - parent configuration panels
+- child home view
 - child balances by point type
 - ticket catalog with affordability state
+- ticket request status
 - ticket purchase history
 - active quest list with progress
 - personal world map state and unlocked nodes
 - shared family world state and unlocked nodes
 - recent activity feed
+- pending parent ticket requests
+- daily character greeting payload
 - character context payload
 
 ### Internal modules
@@ -541,6 +660,7 @@ There is no separate redemption or ticket-ownership concept in the core model. I
 - `config`
 - `events`
 - `progression`
+- `character-runtime`
 - `world-content`
 - `read-models`
 - `ai-assistant`
@@ -571,13 +691,19 @@ The kid app can be read-optimized:
 
 - local cache of published config and read models
 - polling or push-based refresh
-- no direct mutation of core state except narrow allowed flows like mini-game completion
+- no direct mutation of core state except narrow allowed flows like ticket requests or mini-game completion
 
 For multi-child families, the kid app should be able to render:
 
 - the current child's personal world
 - the shared family world
 - personal quests and co-op quests with distinct labeling
+
+On app open, the kid app should:
+
+- record the open/session if needed for greeting context
+- request a child home payload containing world state, overlay panel data, and the current greeting payload
+- tolerate regeneration of greeting copy without changing progression state
 
 ### Consistency model
 
@@ -586,27 +712,55 @@ Target a visible refresh within a few seconds after an action is logged.
 
 ---
 
-## 13. AI Assistant Boundaries
+## 13. AI Systems Boundaries
 
-The AI assistant is a config generator, not a runtime decision maker.
+The product uses two different AI roles:
 
-### Allowed responsibilities
+- a `config assistant` for parent setup
+- a `runtime character system` for child-facing greetings and reactions
+
+### 13.1 Config assistant
+
+The config assistant is a draft generator, not a runtime decision maker.
+
+Allowed responsibilities:
 
 - convert parent goals into draft actions, point types, rewards, and quests
 - suggest quest scales and queue composition
-- generate kid-facing copy variations using approved personalization inputs
+- generate initial personalization suggestions
 
-### Disallowed responsibilities
+Disallowed responsibilities:
 
 - directly granting rewards or unlocks
 - mutating balances outside normal command paths
 - inventing unsupported quest logic
 
-### Integration contract
+Integration contract:
 
-The AI assistant should output structured config proposals matching the same schemas used by manual configuration.
+- output structured config proposals matching manual configuration schemas
+- require parent review and explicit publish
 
-Parent review and explicit publish are required.
+### 13.2 Runtime character system
+
+The runtime character system should personalize pre-authored content, not invent the whole experience from scratch.
+
+Allowed responsibilities:
+
+- adapt the authored daily script to the child’s context
+- reference recent actions, point gains, quests, unlocks, and approved parent notes
+- adjust greeting wording for repeat opens versus first open of the day
+- present celebration copy for achievements and world changes
+
+Disallowed responsibilities:
+
+- changing points, quests, or unlock state
+- inventing facts not present in structured context
+- bypassing parent approval flows
+
+Integration contract:
+
+- prompt inputs come from structured context plus an authored script scaffold
+- outputs should be bounded child-facing copy payloads, not open-ended world-state mutations
 
 ---
 
@@ -672,6 +826,9 @@ Avoid introducing separate event-store infrastructure unless replay volume or op
 - derived balances by point type
 - quest template engine with 2-3 templates
 - unlock grants and basic world map rendering
+- child home flow with world-first entry and simple three-panel overlay
+- parent-approved ticket request flow
+- runtime character greetings based on authored script scaffolds plus structured context
 - parent publish flow
 
 ### Phase 2: richer progression

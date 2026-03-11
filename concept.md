@@ -22,10 +22,12 @@ This separation keeps the system clear and prevents children from feeling like t
 
 Real-life actions generate points.
 
-- Points accumulate and are spent to purchase tickets.
-- Purchasing a ticket is the system record that the real-life privilege or reward was chosen.
+- Points accumulate.
+- The child can request a ticket.
+- The parent approves the request.
+- Once approved, points are spent and the ticket purchase becomes the system record that the real-life privilege or reward was chosen.
 
-Flow: Actions → Points → Ticket Purchase / Real Reward Logged
+Flow: Actions → Points → Ticket Request → Parent Approval → Ticket Purchase / Real Reward Logged
 
 Example rewards:
 
@@ -81,13 +83,13 @@ Points represent effort and consistency.
 
 - Earned from normal actions.
 - Accumulate over time.
-- Accumulate until they can be spent on a **ticket**.
+- Accumulate until they can be spent on an approved **ticket purchase**.
 
 Example purchase:
 
 - 100 points → Dessert ticket purchased
 
-Points are spent to purchase tickets. The ticket is the reward artifact and the system's record of that purchase.
+Points are spent when a ticket request is approved. The ticket purchase is the reward artifact and the system's record of that purchase.
 
 ---
 
@@ -106,6 +108,7 @@ Examples:
 Parents define the list of available tickets.
 
 A ticket is not stored as owned currency after purchase. Once purchased, it is the logged record of that real-world reward event.
+On the child side, tickets should generally be requested first and parent-approved before the purchase is finalized.
 
 ---
 
@@ -187,7 +190,7 @@ The expanding world should visually represent the child’s growth and accomplis
 
 ## 10. System Summary
 
-Real-Life Loop: Actions → Points → Ticket Purchase / Real Reward Logged
+Real-Life Loop: Actions → Points → Ticket Request → Parent Approval → Ticket Purchase / Real Reward Logged
 
 Game Loop: Challenges → Achievements → World Expansion
 
@@ -207,6 +210,7 @@ When parents open the app, the first thing they should see is a very clear, very
 - The dashboard should primarily optimize for logging real-life actions quickly.
 - Common actions should be tappable/clickable directly from the dashboard.
 - In multi-child families, the dashboard must make it explicit who the action is for: one child, multiple selected children, or all children.
+- While logging actions, parents should also be able to add free-form notes for the child-facing character, such as shout-outs, encouragement, or special context about what the child did.
 - A separate **Configure** entry opens the deeper setup panels.
 
 ### Configuration structure
@@ -367,17 +371,85 @@ The deeper panels are:
 
 ---
 
-## 13. Kid-Facing AI Character (Design)
+## 13. Child App + AI Character (Design)
+
+### Child opening flow
+
+- When the child opens the app, it should go directly into the main game world.
+- The world is the main surface, not a menu-first experience.
+- The primary character should greet the child immediately and frame the current moment.
+- The character should congratulate the child on recent actions, point gains, quest progress, and achievements in a fun and personal way.
+
+### Character generation model
+
+- The character dialogue should not be generated fully from scratch each time.
+- We should maintain a carefully authored base script structure that rotates across the year.
+- Conceptually, this should work like a 365-day script cycle so each day feels intentionally designed.
+- This allows us to support:
+    - holidays and seasonal events
+    - birthdays
+    - anniversaries and milestones
+    - early onboarding moments
+- The LLM should personalize the authored script using context rather than inventing the entire experience from scratch.
+
+### Character context inputs
+
+The character should be able to incorporate:
+
+- recently completed actions
+- points earned
+- quest completions
+- achievements/unlocks
+- parent free-form notes and shout-outs
+- AI personalization context
+- parent-defined special days
+- birthdays and milestone/anniversary context
+
+### Repeat use / re-open behavior
+
+- The ideal usage pattern is roughly once per day, but the experience should not hard-lock to once daily.
+- If the child reloads or reopens the app, the character can speak again, but should be contextually aware that this may be a repeat visit rather than the first greeting of the day.
+
+### Child UI structure
+
+- The world remains the main view.
+- There should be a single simple button or entry point that opens the main UI overlay.
+- The child-facing UI should stay minimal and consist of **three core panels**.
+
+### 1) Points panel
+
+- Shows recent actions completed.
+- Shows points earned.
+- Shows current point balances, ideally with friendly point badges or icons.
+
+### 2) Quests panel
+
+- Shows active special quests/challenges.
+- About five visible at a time is the target feel.
+- Maximum should stay bounded; around ten is the upper limit.
+- A healthy composition is something like:
+    - one big quest
+    - two medium quests
+    - a few small quests
+
+### 3) Tickets panel
+
+- Shows the available tickets the child can request.
+- When the child taps a ticket, it should create a request for the parent rather than instantly completing the purchase.
+- The parent must approve the request.
+- Once approved:
+    - the points are spent
+    - the ticket purchase is logged
+    - the child gets celebratory ticket animation/feedback
+- Tickets are not stored as inventory afterward.
+- Both parent and child should be able to see the historical log of ticket uses/purchases.
 
 ### Character role
 
 - The child interacts with a single primary character that narrates progress and reacts to real-life actions.
 - Tone goal: funny, personal, engaging (more like a companion than a scoreboard).
+- Achievements and unlock moments should be presented through the character plus visual overlays/badges, not just plain utilitarian UI.
 - In multi-child families, the system can also support shared dialogue or celebration moments around co-quests and teamwork.
-
-### Contextual greetings & reactions
-
-- The character can reference recently logged actions (e.g., “You ate broccoli today… wow.”) to make the system feel alive.
 
 ---
 
@@ -387,10 +459,15 @@ The deeper panels are:
 - The default model should support:
     - a personal world per child as the main place for that child’s progress
     - a shared family world where siblings can meet, collaborate, and unlock things together
+- The world should feel like a simple 2D / 2.5D space that the child can pan around and interact with.
 - World expansion can use themed areas (example set): backyard, playground, carnival, space, moon, Mars, magical city, floating cloud city. Order can be flexible or chosen by the child.
-- Navigation: a pannable map with selectable world areas.
+- Navigation: use a map with selectable world areas.
+- The world does not need to be one perfectly continuous space; map-based navigation between isolated regions is acceptable and likely preferable as the world grows.
 - In multi-child families, navigation should make the distinction clear between personal spaces and shared spaces.
+- Unlocks should appear as new decorations, structures, characters, interactable objects, or world elements.
+- Some interactive world objects can launch isolated mini-games in a dedicated full-screen game view.
 - Keep updates additive: new worlds/areas can be introduced via content updates.
+- World content should be modular and data-driven so new areas, objects, mini-games, and world updates can be added over time.
 
 ---
 
@@ -405,6 +482,7 @@ The deeper panels are:
 
 - Parent action logs + config should sync through a backend so parent and child apps stay consistent.
 - In multi-child families, the backend must preserve clear per-child attribution while also supporting shared family progression.
+- Child world data, character context, and modular content should be fetched dynamically from the backend so the game can stay configurable and expandable.
 
 ### Mini-games
 
@@ -415,7 +493,7 @@ The deeper panels are:
 - Modular/composable system with clear separation of concerns:
     - Core engine (rules + progression)
     - Content/config layer (parent-driven)
-    - Kid UI layer (world + character)
+    - Kid UI layer (world + character + simple overlay panels)
     - Optional mini-game layer
 
 ---
