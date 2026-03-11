@@ -1,0 +1,71 @@
+{
+  "id": "shared_garden",
+  "mapId": "storybook_map",
+  "name": "Shared Garden",
+  "scopeType": "family_shared",
+  "width": 1080,
+  "height": 680,
+  "background": {
+    "skyColor": "#E6F7FF",
+    "groundColor": "#D6EFC7",
+    "accentColor": "#FFC857"
+  },
+  "placements": [
+    {
+      "id": "main_fountain",
+      "prefabId": "fountain",
+      "x": 420,
+      "y": 280,
+      "slotValues": {
+        "fountain_theme": "mint"
+      },
+      "overrides": {
+        "label": "Wish fountain",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["fountain_line"]
+    },
+    {
+      "id": "home_path",
+      "prefabId": "world_door",
+      "x": 120,
+      "y": 280,
+      "slotValues": {},
+      "overrides": {
+        "label": "Back home",
+        "targetWorldId": "home_base",
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["garden_back_home"]
+    }
+  ],
+  "navigation": [
+    {
+      "id": "to_home",
+      "label": "Map to home",
+      "targetWorldId": "home_base",
+      "x": 180,
+      "y": 170
+    }
+  ],
+  "logicRules": [
+    {
+      "id": "fountain_line",
+      "trigger": { "type": "tap", "targetId": "main_fountain" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "The fountain splashes a team-up hello." }
+      ]
+    },
+    {
+      "id": "garden_back_home",
+      "trigger": { "type": "tap", "targetId": "home_path" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "open_world", "targetWorldId": "home_base" }
+      ]
+    }
+  ],
+  "entryMessageTag": "daily_open"
+}

@@ -1,0 +1,32 @@
+{
+  "name": "@repo/world-editor",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/design-tokens": "workspace:*",
+    "@repo/game-world-content": "workspace:*",
+    "@repo/game-world-renderer-react": "workspace:*",
+    "@repo/game-world-runtime": "workspace:*",
+    "@repo/game-world-schema": "workspace:*",
+    "@repo/ui-web": "workspace:*",
+    "jsonc-parser": "^3.3.1",
+    "next": "16.1.5",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "typescript": "^5.9.2"
+  }
+}

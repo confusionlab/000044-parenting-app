@@ -1,0 +1,1207 @@
+"use client";
+
+import {
+  ClerkLoaded,
+  ClerkLoading,
+  SignedIn,
+  SignedOut,
+  useClerk,
+  useSSO,
+} from "@clerk/clerk-expo";
+import { useMutation, useQuery } from "convex/react";
+import * as Linking from "expo-linking";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+import { colors, radii, spacing, typography } from "@repo/design-tokens";
+import { api } from "@repo/convex";
+import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
+import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
+
+type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
+type KidPanel = "points" | "quests" | "tickets";
+
+const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
+
+function formatTimestamp(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function sumPoints(balanceMap: Record<string, number> | undefined) {
+  return Object.values(balanceMap ?? {}).reduce((sum, value) => sum + value, 0);
+}
+
+function textMap(entries: Array<{ slotKey: string; value: string | number | boolean | string[] }> | undefined) {
+  return Object.fromEntries(
+    (entries ?? []).filter((entry): entry is { slotKey: string; value: string | boolean } =>
+      typeof entry.value === "string" || typeof entry.value === "boolean",
+    ).map((entry) => [entry.slotKey, entry.value]),
+  );
+}
+
+function HeaderBar({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle: string;
+  action?: ReactNode;
+}) {
+  return (
+    <View style={styles.headerBar}>
+      <View style={{ gap: 4, flex: 1 }}>
+        <Text style={styles.headerTitle}>{title}</Text>
+        <Text style={styles.headerSubtitle}>{subtitle}</Text>
+      </View>
+      {action}
+    </View>
+  );
+}
+
+function TabRow<T extends string>({
+  value,
+  values,
+  onChange,
+}: {
+  value: T;
+  values: readonly T[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <View style={styles.tabRow}>
+        {values.map((item) => {
+          const active = item === value;
+          return (
+            <Pressable
+              key={item}
+              onPress={() => onChange(item)}
+              style={[styles.tabButton, active ? styles.tabButtonActive : null]}
+            >
+              <Text style={[styles.tabLabel, active ? styles.tabLabelActive : null]}>{item}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </ScrollView>
+  );
+}
+
+function SignInScreen({ signInStrategy }: { signInStrategy: string | null }) {
+  const { startSSOFlow } = useSSO();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Surface tone="paper">
+          <SectionHeading
+            title="Parent sign-in"
+            caption="Use the Clerk-backed Confusion Lab account once the native auth strategy is configured."
+          />
+          <View style={styles.badgeRow}>
+            <Pill text={signInStrategy ? `Strategy: ${signInStrategy}` : "Missing sign-in strategy"} />
+          </View>
+          <Text style={styles.mutedCopy}>
+            The app opens a real Clerk SSO flow. Set `EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY` to the strategy your Clerk
+            instance uses, such as `oauth_google`.
+          </Text>
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          <AppButton
+            label={pending ? "Opening..." : "Sign in"}
+            onPress={async () => {
+              if (!signInStrategy) {
+                setError("Missing EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY.");
+                return;
+              }
+              setPending(true);
+              setError(null);
+              try {
+                const { createdSessionId, setActive } = await startSSOFlow({
+                  strategy: signInStrategy as never,
+                  redirectUrl: Linking.createURL("/"),
+                });
+                if (createdSessionId) {
+                  await setActive?.({ session: createdSessionId });
+                }
+              } catch (signInError) {
+                setError(signInError instanceof Error ? signInError.message : "Sign-in failed.");
+              } finally {
+                setPending(false);
+              }
+            }}
+          />
+        </Surface>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function BootstrapFamilyScreen() {
+  const bootstrapFamily = useMutation(api.families.bootstrapFamily);
+  const [familyName, setFamilyName] = useState("Moon House");
+  const [timezone, setTimezone] = useState("America/Los_Angeles");
+  const [pin, setPin] = useState("1234");
+  const [ownerName, setOwnerName] = useState("Parent");
+  const [children, setChildren] = useState("Luna");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <Surface tone="paper">
+      <SectionHeading title="Start a family" caption="This seeds the live backend and first draft config." />
+      <LabeledInput value={familyName} onChangeText={setFamilyName} placeholder="Family name" />
+      <LabeledInput value={ownerName} onChangeText={setOwnerName} placeholder="Your name" />
+      <LabeledInput value={timezone} onChangeText={setTimezone} placeholder="Timezone" />
+      <LabeledInput value={pin} onChangeText={setPin} placeholder="Parent PIN" secureTextEntry />
+      <LabeledInput value={children} onChangeText={setChildren} placeholder="Children, comma separated" />
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      <AppButton
+        label={pending ? "Saving..." : "Create family"}
+        onPress={async () => {
+          setPending(true);
+          setError(null);
+          try {
+            await bootstrapFamily({
+              familyName,
+              timezone,
+              pin,
+              ownerDisplayName: ownerName,
+              initialChildren: children
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean),
+            });
+          } catch (submitError) {
+            setError(submitError instanceof Error ? submitError.message : "Setup failed.");
+          } finally {
+            setPending(false);
+          }
+        }}
+      />
+    </Surface>
+  );
+}
+
+function DashboardSection({
+  familyId,
+  onEnterKidMode,
+}: {
+  familyId: string;
+  onEnterKidMode: (childId: string) => Promise<void>;
+}) {
+  const dashboard = useQuery(api.dashboard.parentDashboard, { familyId });
+  const quickAdd = useMutation(api.events.logAction);
+  const logNote = useMutation(api.events.logParentNote);
+  const [selectedChildIds, setSelectedChildIds] = useState<string[]>([]);
+  const [shoutOut, setShoutOut] = useState("");
+  const [noteText, setNoteText] = useState("");
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+
+  if (!dashboard) {
+    return <LoadingSurface label="Loading parent dashboard..." />;
+  }
+
+  const childIds = selectedChildIds.length > 0 ? selectedChildIds : dashboard.children.map((child) => child.id);
+
+  return (
+    <View style={styles.sectionStack}>
+      <Surface tone="paper">
+        <SectionHeading title="Children" caption="Pick one, many, or everyone." />
+        <View style={styles.badgeRow}>
+          <Chip
+            label="All"
+            active={selectedChildIds.length === 0 || selectedChildIds.length === dashboard.children.length}
+            onPress={() => setSelectedChildIds([])}
+          />
+          {dashboard.children.map((child) => {
+            const active = childIds.includes(child.id);
+            return (
+              <Chip
+                key={child.id}
+                label={`${child.avatarEmoji} ${child.name}`}
+                active={active}
+                onPress={() =>
+                  setSelectedChildIds((current) =>
+                    active ? current.filter((item) => item !== child.id) : [...current, child.id],
+                  )
+                }
+              />
+            );
+          })}
+        </View>
+      </Surface>
+
+      <Surface tone="sky">
+        <SectionHeading title="Shout-out" caption="Feeds the character greeting." />
+        <LabeledInput value={shoutOut} onChangeText={setShoutOut} placeholder="Short note" multiline />
+        <AppButton
+          label="Save note"
+          tone="secondary"
+          onPress={async () => {
+            await logNote({ familyId, childIds, noteText: shoutOut });
+            setShoutOut("");
+          }}
+        />
+      </Surface>
+
+      <Surface tone="paper">
+        <SectionHeading title="Quick add" caption="Optional note goes with each action." />
+        <LabeledInput value={noteText} onChangeText={setNoteText} placeholder="Optional note" multiline />
+        <View style={styles.cardGrid}>
+          {dashboard.actions
+            .filter((action) => action.status === "active")
+            .map((action) => {
+              const limitedChild = childIds.find(
+                (childId) => !dashboard.actionAvailabilityByChild[childId]?.[action.id]?.allowed,
+              );
+              return (
+                <Surface key={action.id} tone={limitedChild ? "sand" : "paper"}>
+                  <SectionHeading
+                    title={action.name}
+                    caption={`+${action.pointsAwarded} pts`}
+                  />
+                  <AppButton
+                    label={limitedChild ? "Rate limited" : busyActionId === action.id ? "Saving..." : "Log action"}
+                    onPress={async () => {
+                      setBusyActionId(action.id);
+                      try {
+                        await quickAdd({
+                          familyId,
+                          childIds,
+                          actionDefinitionId: action.id,
+                          noteText: noteText.trim() || undefined,
+                          idempotencyKey: `${Date.now()}-${action.id}`,
+                        });
+                        setNoteText("");
+                      } finally {
+                        setBusyActionId(null);
+                      }
+                    }}
+                    tone={limitedChild ? "ghost" : "primary"}
+                  />
+                </Surface>
+              );
+            })}
+        </View>
+      </Surface>
+
+      <Surface tone="grass">
+        <SectionHeading title="Balances" caption="Current point totals and kid-mode handoff." />
+        <View style={styles.cardGrid}>
+          {dashboard.children.map((child) => (
+            <Surface key={child.id} tone="paper">
+              <SectionHeading
+                title={`${child.avatarEmoji} ${child.name}`}
+                caption={`${sumPoints(dashboard.balancesByChild[child.id])} total points`}
+              />
+              <AppButton label="Enter kid mode" tone="secondary" onPress={() => void onEnterKidMode(child.id)} />
+            </Surface>
+          ))}
+        </View>
+      </Surface>
+
+      <Surface tone="paper">
+        <SectionHeading title="Active quests" caption="Published personal and family-shared quests." />
+        <View style={styles.list}>
+          {dashboard.activeQuests.map((quest) => (
+            <View key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`} style={styles.listRow}>
+              <View style={{ gap: 2, flex: 1 }}>
+                <Text style={styles.listTitle}>{quest.questName}</Text>
+                <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
+              </View>
+              <Pill text={quest.scale} />
+            </View>
+          ))}
+        </View>
+      </Surface>
+    </View>
+  );
+}
+
+function ApprovalsSection({ familyId }: { familyId: string }) {
+  const approvals = useQuery(api.dashboard.pendingApprovals, { familyId });
+  const approveAction = useMutation(api.events.approveActionRequest);
+  const rejectAction = useMutation(api.events.rejectActionRequest);
+  const approveTicket = useMutation(api.events.approveTicketRequest);
+  const rejectTicket = useMutation(api.events.rejectTicketRequest);
+
+  if (!approvals) {
+    return <LoadingSurface label="Loading approvals..." />;
+  }
+
+  return (
+    <View style={styles.sectionStack}>
+      <Surface tone="sky">
+        <SectionHeading title="Action requests" caption="Child asks for credit, parent decides." />
+        {approvals.pendingActionRequests.length === 0 ? <Pill text="No pending actions" /> : null}
+        <View style={styles.list}>
+          {approvals.pendingActionRequests.map((request) => (
+            <View key={request.requestId} style={styles.requestCard}>
+              <Text style={styles.listTitle}>{request.actionName}</Text>
+              <Text style={styles.listSubtitle}>{request.noteText || "No note"}</Text>
+              <View style={styles.actionRow}>
+                <AppButton label="Approve" onPress={() => approveAction({ familyId, requestEventId: request.requestId })} />
+                <AppButton
+                  label="Reject"
+                  tone="ghost"
+                  onPress={() => rejectAction({ familyId, requestEventId: request.requestId, reason: "Not this time" })}
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+      </Surface>
+
+      <Surface tone="sand">
+        <SectionHeading title="Ticket requests" caption="Points are only spent on approval." />
+        {approvals.pendingTicketRequests.length === 0 ? <Pill text="No pending tickets" /> : null}
+        <View style={styles.list}>
+          {approvals.pendingTicketRequests.map((request) => (
+            <View key={request.requestId} style={styles.requestCard}>
+              <Text style={styles.listTitle}>{request.ticketName}</Text>
+              <Text style={styles.listSubtitle}>{request.costPoints} points</Text>
+              <View style={styles.actionRow}>
+                <AppButton label="Approve" onPress={() => approveTicket({ familyId, requestEventId: request.requestId })} />
+                <AppButton
+                  label="Reject"
+                  tone="ghost"
+                  onPress={() => rejectTicket({ familyId, requestEventId: request.requestId, reason: "Try later" })}
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+      </Surface>
+    </View>
+  );
+}
+
+function HistorySection({ familyId }: { familyId: string }) {
+  const history = useQuery(api.dashboard.history, { familyId });
+  const voidAction = useMutation(api.events.voidAction);
+
+  if (!history) {
+    return <LoadingSurface label="Loading history..." />;
+  }
+
+  return (
+    <Surface tone="paper">
+      <SectionHeading title="Recent history" caption="Append-only with correction flow." />
+      <View style={styles.list}>
+        {history.map((entry) => (
+          <View key={entry.id} style={styles.listRow}>
+            <View style={{ gap: 2, flex: 1 }}>
+              <Text style={styles.listTitle}>{entry.title}</Text>
+              <Text style={styles.listSubtitle}>{entry.subtitle}</Text>
+            </View>
+            {entry.kind === "action" ? (
+              <AppButton
+                label="Void"
+                tone="ghost"
+                onPress={() => voidAction({ familyId, eventId: entry.id, reason: "Parent correction" })}
+              />
+            ) : (
+              <Pill text={entry.kind} />
+            )}
+          </View>
+        ))}
+      </View>
+    </Surface>
+  );
+}
+
+function FamilySection({ familyId }: { familyId: string }) {
+  const family = useQuery(api.families.members, { familyId });
+  const addChild = useMutation(api.families.addChild);
+  const createInvite = useMutation(api.families.createInvite);
+  const [childName, setChildName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [latestInvite, setLatestInvite] = useState<string | null>(null);
+
+  if (!family) {
+    return <LoadingSurface label="Loading family..." />;
+  }
+
+  return (
+    <View style={styles.sectionStack}>
+      <Surface tone="paper">
+        <SectionHeading title="Parents" caption="Family-scoped membership." />
+        <View style={styles.list}>
+          {family.memberships.map((member) => (
+            <View key={member.id} style={styles.listRow}>
+              <View style={{ gap: 2 }}>
+                <Text style={styles.listTitle}>{member.displayName}</Text>
+                <Text style={styles.listSubtitle}>{member.email}</Text>
+              </View>
+              <Pill text={member.role} />
+            </View>
+          ))}
+        </View>
+      </Surface>
+
+      <Surface tone="sky">
+        <SectionHeading title="Children" caption="Add profiles for kid mode and quest tracking." />
+        <LabeledInput value={childName} onChangeText={setChildName} placeholder="Child name" />
+        <AppButton
+          label="Add child"
+          onPress={async () => {
+            await addChild({ familyId, name: childName });
+            setChildName("");
+          }}
+        />
+        <View style={styles.badgeRow}>
+          {family.children.map((child) => (
+            <Pill key={child.id} text={`${child.avatarEmoji} ${child.name}`} />
+          ))}
+        </View>
+      </Surface>
+
+      <Surface tone="sand">
+        <SectionHeading title="Invite parent" caption="Create an email invite or share the code." />
+        <LabeledInput value={inviteEmail} onChangeText={setInviteEmail} placeholder="Email (optional)" />
+        <AppButton
+          label="Create invite"
+          tone="secondary"
+          onPress={async () => {
+            const result = await createInvite({ familyId, email: inviteEmail || undefined });
+            setLatestInvite(result.inviteCode);
+            setInviteEmail("");
+          }}
+        />
+        {latestInvite ? <Pill text={`Code: ${latestInvite}`} /> : null}
+      </Surface>
+    </View>
+  );
+}
+
+function ConfigSection({ familyId }: { familyId: string }) {
+  const data = useQuery(api.config.editorState, { familyId });
+  const publishDraft = useMutation(api.config.publishDraft);
+  const upsertPointType = useMutation(api.config.upsertPointType);
+  const upsertCategory = useMutation(api.config.upsertCategory);
+  const upsertAction = useMutation(api.config.upsertActionDefinition);
+  const upsertTicket = useMutation(api.config.upsertTicketDefinition);
+  const upsertQuest = useMutation(api.config.upsertQuestDefinition);
+  const saveAiProfile = useMutation(api.config.saveAiProfile);
+  const saveWorldProfile = useMutation(api.config.saveWorldProfile);
+  const archiveEntity = useMutation(api.config.archiveConfigEntity);
+  const [pointName, setPointName] = useState("");
+  const [categoryName, setCategoryName] = useState("");
+  const [actionName, setActionName] = useState("");
+  const [ticketName, setTicketName] = useState("");
+  const [questName, setQuestName] = useState("");
+  const [actionPoints, setActionPoints] = useState("10");
+  const [ticketCost, setTicketCost] = useState("50");
+  const [questTarget, setQuestTarget] = useState("5");
+  const [aiTone, setAiTone] = useState("funny, calm");
+  const [worldPrefs, setWorldPrefs] = useState("mint garden, tiny carnival prizes");
+
+  if (!data) {
+    return <LoadingSurface label="Loading config..." />;
+  }
+
+  const editable = data.editable;
+  const firstPointType = editable.pointTypes.find((item) => item.status === "active");
+  const firstActionCategory = editable.categories.find((item) => item.panelType === "actions" && item.status === "active");
+  const firstTicketCategory = editable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
+
+  return (
+    <View style={styles.sectionStack}>
+      <Surface tone="paper">
+        <HeaderBar
+          title="Configure"
+          subtitle="Draft first. Publish when ready."
+          action={<AppButton label="Publish draft" onPress={() => publishDraft({ familyId })} />}
+        />
+        <View style={styles.sectionStack}>
+          <ConfigGroup
+            title="Points"
+            value={pointName}
+            onChangeText={setPointName}
+            placeholder="Point type"
+            onSubmit={async () => {
+              await upsertPointType({ familyId, name: pointName, icon: "star" });
+              setPointName("");
+            }}
+            items={editable.pointTypes.map((item) => ({
+              id: item.id,
+              title: item.name,
+              action: () => archiveEntity({ familyId, entityType: "pointTypes", id: item.id }),
+            }))}
+          />
+          <ConfigGroup
+            title="Categories"
+            value={categoryName}
+            onChangeText={setCategoryName}
+            placeholder="Action category"
+            onSubmit={async () => {
+              await upsertCategory({
+                familyId,
+                panelType: "actions",
+                name: categoryName,
+                sortOrder: editable.categories.length,
+              });
+              setCategoryName("");
+            }}
+            items={editable.categories.map((item) => ({
+              id: item.id,
+              title: item.name,
+              subtitle: item.panelType,
+            }))}
+          />
+          <ConfigGroup
+            title="Actions"
+            value={actionName}
+            onChangeText={setActionName}
+            placeholder="Action name"
+            extraValue={actionPoints}
+            onExtraValueChange={setActionPoints}
+            extraPlaceholder="Points"
+            onSubmit={async () => {
+              if (!firstPointType) {
+                return;
+              }
+              await upsertAction({
+                familyId,
+                name: actionName,
+                pointTypeId: firstPointType.id,
+                pointsAwarded: Number(actionPoints),
+                categoryId: firstActionCategory?.id,
+                tags: [],
+                rateLimitPolicyJson: JSON.stringify({ type: "none" }),
+                dashboardVisibility: "default",
+                sortOrder: editable.actionDefinitions.length,
+              });
+              setActionName("");
+            }}
+            items={editable.actionDefinitions.map((item) => ({
+              id: item.id,
+              title: item.name,
+              action: () => archiveEntity({ familyId, entityType: "actionDefinitions", id: item.id }),
+            }))}
+          />
+          <ConfigGroup
+            title="Tickets"
+            value={ticketName}
+            onChangeText={setTicketName}
+            placeholder="Ticket name"
+            extraValue={ticketCost}
+            onExtraValueChange={setTicketCost}
+            extraPlaceholder="Cost"
+            onSubmit={async () => {
+              if (!firstPointType) {
+                return;
+              }
+              await upsertTicket({
+                familyId,
+                name: ticketName,
+                pointTypeId: firstPointType.id,
+                costPoints: Number(ticketCost),
+                categoryId: firstTicketCategory?.id,
+                rateLimitPolicyJson: JSON.stringify({ type: "once_per_day" }),
+                sortOrder: editable.ticketDefinitions.length,
+              });
+              setTicketName("");
+            }}
+            items={editable.ticketDefinitions.map((item) => ({
+              id: item.id,
+              title: item.name,
+              action: () => archiveEntity({ familyId, entityType: "ticketDefinitions", id: item.id }),
+            }))}
+          />
+          <ConfigGroup
+            title="Quests"
+            value={questName}
+            onChangeText={setQuestName}
+            placeholder="Quest name"
+            extraValue={questTarget}
+            onExtraValueChange={setQuestTarget}
+            extraPlaceholder="Target"
+            onSubmit={async () => {
+              const firstAction = editable.actionDefinitions.find((item) => item.status === "active");
+              if (!firstAction) {
+                return;
+              }
+              await upsertQuest({
+                familyId,
+                name: questName,
+                scopeType: "child",
+                templateType: "action_count",
+                templateParamsJson: JSON.stringify({
+                  actionDefinitionId: firstAction.id,
+                  pointTypeId: null,
+                  targetCount: Number(questTarget),
+                  startAt: null,
+                  endAt: null,
+                  retroactive: false,
+                }),
+                scale: "small",
+                sourceType: "parent_created",
+                preferredTheme: "home",
+              });
+              setQuestName("");
+            }}
+            items={editable.questDefinitions.map((item) => ({
+              id: item.id,
+              title: item.name,
+              action: () => archiveEntity({ familyId, entityType: "questDefinitions", id: item.id }),
+            }))}
+          />
+          <Surface tone="sky">
+            <SectionHeading title="AI profile" caption="Short tone hints for the character runtime." />
+            <LabeledInput value={aiTone} onChangeText={setAiTone} placeholder="Tone hints" multiline />
+            <AppButton
+              label="Save AI profile"
+              onPress={() =>
+                saveAiProfile({
+                  familyId,
+                  tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
+                  communicationPrefs: ["short"],
+                  childContext: [],
+                  specialDaysJson: "[]",
+                  safetyStatus: "approved",
+                })
+              }
+            />
+          </Surface>
+          <Surface tone="sand">
+            <SectionHeading title="World profile" caption="Theme cues used by the shared world." />
+            <LabeledInput value={worldPrefs} onChangeText={setWorldPrefs} placeholder="World preferences" multiline />
+            <AppButton
+              label="Save world profile"
+              tone="secondary"
+              onPress={() =>
+                saveWorldProfile({
+                  familyId,
+                  themedPreferencesJson: JSON.stringify([{ theme: "garden", value: worldPrefs }]),
+                  textInputsJson: JSON.stringify([{ key: "board_title", value: "Today's Stars" }]),
+                  imageAssetRefsJson: "[]",
+                })
+              }
+            />
+          </Surface>
+        </View>
+      </Surface>
+    </View>
+  );
+}
+
+function KidModeShell({
+  familyId,
+  childId,
+  onExit,
+}: {
+  familyId: string;
+  childId: string;
+  onExit: () => void;
+}) {
+  const home = useQuery(api.kid.kidHome, { familyId, childId });
+  const requestTicketPurchase = useMutation(api.events.requestTicketPurchase);
+  const submitActionRequest = useMutation(api.events.submitChildActionRequest);
+  const verifyParentPin = useMutation(api.families.verifyParentPin);
+  const [panel, setPanel] = useState<KidPanel>("points");
+  const [activeWorldId, setActiveWorldId] = useState<string | null>(null);
+  const [exitPin, setExitPin] = useState("");
+  const [showPinPrompt, setShowPinPrompt] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (home?.personalWorld?.id) {
+      setActiveWorldId((current) => current ?? home.personalWorld?.id ?? null);
+    }
+  }, [home?.personalWorld?.id]);
+
+  if (!home) {
+    return <LoadingScreen label="Loading kid mode..." />;
+  }
+
+  const activeWorld =
+    [home.personalWorld, home.sharedWorld].find((world) => world?.id === activeWorldId) ?? home.personalWorld ?? home.sharedWorld;
+  const activeWorldUnlockedIds =
+    activeWorld?.id === home.sharedWorld?.id ? home.sharedUnlockedIds : home.unlockedIds;
+  const slotValues = textMap(
+    home.worldSlotValues.filter(
+      (slotValue) =>
+        (slotValue.ownerScopeType === "child" && slotValue.ownerScopeId === childId) ||
+        (slotValue.ownerScopeType === "family_shared" && slotValue.ownerScopeId === familyId),
+    ),
+  );
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <HeaderBar
+          title={`${home.child.avatarEmoji} ${home.child.name}`}
+          subtitle="World first. Panels stay tucked into the overlay."
+          action={<AppButton label="Parent exit" tone="ghost" onPress={() => setShowPinPrompt((value) => !value)} />}
+        />
+
+        {home.preparedMessage ? (
+          <Surface tone="sky">
+            <SectionHeading title="Spark says hi" caption={formatTimestamp(home.preparedMessage.generatedAt)} />
+            <View style={styles.list}>
+              {home.preparedMessage.lines.map((line) => (
+                <Text key={line.id} style={styles.messageLine}>
+                  {line.text}
+                </Text>
+              ))}
+            </View>
+          </Surface>
+        ) : null}
+
+        {showPinPrompt ? (
+          <Surface tone="sand">
+            <SectionHeading title="Parent PIN" caption="Leave kid mode or switch children." />
+            <LabeledInput value={exitPin} onChangeText={setExitPin} placeholder="PIN" secureTextEntry />
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+            <View style={styles.actionRow}>
+              <AppButton
+                label="Unlock"
+                onPress={async () => {
+                  const ok = await verifyParentPin({ familyId, pin: exitPin });
+                  if (!ok) {
+                    setError("PIN did not match.");
+                    return;
+                  }
+                  setExitPin("");
+                  setShowPinPrompt(false);
+                  setError(null);
+                  onExit();
+                }}
+              />
+              <AppButton label="Cancel" tone="ghost" onPress={() => setShowPinPrompt(false)} />
+            </View>
+          </Surface>
+        ) : null}
+
+        {activeWorld ? (
+          <Surface tone="paper">
+            <SectionHeading title={activeWorld.name} caption={activeWorld.scopeType === "child" ? "Personal world" : "Shared family world"} />
+            <GameWorldRenderer
+              manifest={activeWorld}
+              unlockedIds={activeWorldUnlockedIds}
+              slotValues={slotValues}
+              onNavigate={(worldId) => setActiveWorldId(worldId)}
+            />
+            {home.worldMap ? (
+              <View style={{ marginTop: spacing.md }}>
+                <WorldMap map={home.worldMap} activeWorldId={activeWorld.id} onSelectWorld={setActiveWorldId} />
+              </View>
+            ) : null}
+          </Surface>
+        ) : null}
+
+        <Surface tone="paper">
+          <SectionHeading title="Overlay" caption="Points, quests, and ticket requests." />
+          <TabRow value={panel} values={["points", "quests", "tickets"] as const} onChange={setPanel} />
+          {panel === "points" ? (
+            <View style={styles.sectionStack}>
+              <View style={styles.badgeRow}>
+                {Object.entries(home.balances).map(([pointTypeId, value]) => (
+                  <Pill key={pointTypeId} text={`${pointTypeId}: ${value}`} />
+                ))}
+              </View>
+              <Text style={styles.listSubtitle}>Recent activity</Text>
+              <View style={styles.badgeRow}>
+                {home.recentActivity.map((entry) => (
+                  <Pill key={entry.id} text={entry.title} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+          {panel === "quests" ? (
+            <View style={styles.list}>
+              {home.activeQuests.map((quest) => (
+                <View key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`} style={styles.listRow}>
+                  <View style={{ gap: 2, flex: 1 }}>
+                    <Text style={styles.listTitle}>{quest.questName}</Text>
+                    <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
+                  </View>
+                  <Pill text={quest.scale} />
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {panel === "tickets" ? (
+            <View style={styles.cardGrid}>
+              {home.ticketCatalog.map((ticket) => (
+                <Surface key={ticket.id} tone={ticket.affordable ? "sand" : "paper"}>
+                  <SectionHeading title={ticket.name} caption={`${ticket.costPoints} pts`} />
+                  <Text style={styles.listSubtitle}>
+                    {ticket.affordable ? "Can ask now" : "Not enough points yet"}
+                  </Text>
+                  <AppButton
+                    label={ticket.affordable ? "Ask parent" : "Locked"}
+                    tone={ticket.affordable ? "secondary" : "ghost"}
+                    onPress={() => requestTicketPurchase({ familyId, childId, ticketDefinitionId: ticket.id })}
+                  />
+                </Surface>
+              ))}
+            </View>
+          ) : null}
+        </Surface>
+
+        <Surface tone="grass">
+          <SectionHeading title="Action requests" caption="Kid-side request lane for real-life wins." />
+          <View style={styles.cardGrid}>
+            {home.availableActions.map((action) => (
+              <Surface key={action.id} tone={action.availability.allowed ? "paper" : "sand"}>
+                <SectionHeading title={action.name} caption={`+${action.pointsAwarded} pts`} />
+                <Text style={styles.listSubtitle}>
+                  {action.availability.allowed ? "Ask for credit" : "Wait until the limit resets"}
+                </Text>
+                <AppButton
+                  label={action.availability.allowed ? "Ask parent" : "Wait"}
+                  tone={action.availability.allowed ? "secondary" : "ghost"}
+                  onPress={() =>
+                    submitActionRequest({
+                      familyId,
+                      childId,
+                      actionDefinitionId: action.id,
+                    })
+                  }
+                />
+              </Surface>
+            ))}
+          </View>
+        </Surface>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function ParentShell({ familyId }: { familyId: string }) {
+  const { signOut } = useClerk();
+  const recordKidSessionOpen = useMutation(api.events.recordKidSessionOpen);
+  const viewer = useQuery(api.families.viewerState, {});
+  const [section, setSection] = useState<ParentSection>("dashboard");
+  const [kidChildId, setKidChildId] = useState<string | null>(null);
+
+  if (!viewer?.membership) {
+    return <BootstrapFamilyScreen />;
+  }
+
+  if (kidChildId) {
+    return <KidModeShell familyId={familyId} childId={kidChildId} onExit={() => setKidChildId(null)} />;
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="dark" />
+      <ScrollView contentContainerStyle={styles.content}>
+        <HeaderBar
+          title="Parent dashboard"
+          subtitle="Quick add first. Deeper setup stays behind a tab."
+          action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
+        />
+        <TabRow value={section} values={parentSections} onChange={setSection} />
+        {section === "dashboard" ? (
+          <DashboardSection
+            familyId={familyId}
+            onEnterKidMode={async (childId) => {
+              await recordKidSessionOpen({ familyId, childId });
+              setKidChildId(childId);
+            }}
+          />
+        ) : null}
+        {section === "approvals" ? <ApprovalsSection familyId={familyId} /> : null}
+        {section === "history" ? <HistorySection familyId={familyId} /> : null}
+        {section === "config" ? <ConfigSection familyId={familyId} /> : null}
+        {section === "family" ? <FamilySection familyId={familyId} /> : null}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function LoadingSurface({ label }: { label: string }) {
+  return (
+    <Surface tone="paper">
+      <Text style={styles.listSubtitle}>{label}</Text>
+    </Surface>
+  );
+}
+
+function LoadingScreen({ label }: { label: string }) {
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <LoadingSurface label={label} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function ConfigGroup({
+  title,
+  value,
+  onChangeText,
+  placeholder,
+  onSubmit,
+  items,
+  extraValue,
+  onExtraValueChange,
+  extraPlaceholder,
+}: {
+  title: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  onSubmit: () => Promise<void>;
+  items: Array<{ id: string; title: string; subtitle?: string; action?: () => Promise<unknown> }>;
+  extraValue?: string;
+  onExtraValueChange?: (value: string) => void;
+  extraPlaceholder?: string;
+}) {
+  return (
+    <Surface tone="paper">
+      <SectionHeading title={title} caption="Draft edit" />
+      <LabeledInput value={value} onChangeText={onChangeText} placeholder={placeholder} />
+      {extraValue !== undefined && onExtraValueChange ? (
+        <LabeledInput
+          value={extraValue}
+          onChangeText={onExtraValueChange}
+          placeholder={extraPlaceholder ?? ""}
+          keyboardType="number-pad"
+        />
+      ) : null}
+      <AppButton label={`Add ${title.toLowerCase()}`} onPress={() => void onSubmit()} />
+      <View style={styles.list}>
+        {items.map((item) => (
+          <View key={item.id} style={styles.listRow}>
+            <View style={{ gap: 2, flex: 1 }}>
+              <Text style={styles.listTitle}>{item.title}</Text>
+              {item.subtitle ? <Text style={styles.listSubtitle}>{item.subtitle}</Text> : null}
+            </View>
+            {item.action ? <AppButton label="Archive" tone="ghost" onPress={() => void item.action?.()} /> : null}
+          </View>
+        ))}
+      </View>
+    </Surface>
+  );
+}
+
+function LabeledInput({
+  value,
+  onChangeText,
+  placeholder,
+  multiline = false,
+  secureTextEntry = false,
+  keyboardType,
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  multiline?: boolean;
+  secureTextEntry?: boolean;
+  keyboardType?: "default" | "number-pad";
+}) {
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      multiline={multiline}
+      secureTextEntry={secureTextEntry}
+      keyboardType={keyboardType}
+      style={[styles.input, multiline ? styles.textArea : null]}
+      placeholderTextColor={colors.inkSoft}
+    />
+  );
+}
+
+function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.chip, active ? styles.chipActive : null]}>
+      <Text style={[styles.chipLabel, active ? styles.chipLabelActive : null]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function NativeShell({ signInStrategy }: { signInStrategy: string | null }) {
+  const viewer = useQuery(api.families.viewerState, {});
+
+  return (
+    <>
+      <StatusBar style="dark" />
+      <ClerkLoading>
+        <LoadingScreen label="Loading account session..." />
+      </ClerkLoading>
+      <ClerkLoaded>
+        <SignedOut>
+          <SignInScreen signInStrategy={signInStrategy} />
+        </SignedOut>
+        <SignedIn>
+          {!viewer ? (
+            <LoadingScreen label="Checking family access..." />
+          ) : viewer.membership ? (
+            <ParentShell familyId={viewer.membership.familyId} />
+          ) : (
+            <SafeAreaView style={styles.safeArea}>
+              <ScrollView contentContainerStyle={styles.content}>
+                <BootstrapFamilyScreen />
+              </ScrollView>
+            </SafeAreaView>
+          )}
+        </SignedIn>
+      </ClerkLoaded>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#f4efe4",
+  },
+  content: {
+    flexGrow: 1,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  sectionStack: {
+    gap: spacing.md,
+  },
+  headerBar: {
+    flexDirection: "row",
+    gap: spacing.md,
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+  },
+  headerTitle: {
+    color: colors.ink,
+    fontSize: 28,
+    fontWeight: "800",
+  },
+  headerSubtitle: {
+    color: colors.inkSoft,
+    fontSize: typography.body.fontSize,
+  },
+  tabRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  tabButton: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+  },
+  tabButtonActive: {
+    backgroundColor: colors.sun,
+  },
+  tabLabel: {
+    color: colors.inkSoft,
+    fontWeight: "700",
+  },
+  tabLabelActive: {
+    color: colors.ink,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    flexWrap: "wrap",
+  },
+  mutedCopy: {
+    color: colors.inkSoft,
+    lineHeight: 22,
+    fontSize: typography.body.fontSize,
+  },
+  errorText: {
+    color: colors.danger,
+    fontWeight: "700",
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.paperStrong,
+    color: colors.ink,
+    minHeight: 48,
+  },
+  textArea: {
+    minHeight: 96,
+    textAlignVertical: "top",
+  },
+  cardGrid: {
+    gap: spacing.md,
+  },
+  list: {
+    gap: spacing.sm,
+  },
+  listRow: {
+    flexDirection: "row",
+    gap: spacing.md,
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  listTitle: {
+    color: colors.ink,
+    fontWeight: "700",
+    fontSize: typography.body.fontSize,
+  },
+  listSubtitle: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+  },
+  requestCard: {
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    backgroundColor: colors.paperStrong,
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    flexWrap: "wrap",
+  },
+  chip: {
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  chipActive: {
+    backgroundColor: colors.sky,
+  },
+  chipLabel: {
+    color: colors.inkSoft,
+    fontWeight: "700",
+  },
+  chipLabelActive: {
+    color: colors.ink,
+  },
+  messageLine: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    lineHeight: 22,
+    fontWeight: "600",
+  },
+});

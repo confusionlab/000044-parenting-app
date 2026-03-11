@@ -1,0 +1,37 @@
+{
+  "id": "lantern",
+  "name": "Lantern",
+  "defaultWidth": 88,
+  "defaultHeight": 132,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": { "assetKey": "lantern", "kind": "shape", "color": "#FFC857" },
+      "width": 88,
+      "height": 132
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Toggle light"
+    },
+    {
+      "type": "state_toggle",
+      "stateKey": "lantern",
+      "onValue": "lit",
+      "offValue": "dim"
+    }
+  ],
+  "slotDefinitions": [
+    {
+      "key": "lantern_label",
+      "label": "Lantern label",
+      "valueType": "text",
+      "defaultValue": "Starlight",
+      "ownerScopeType": "child"
+    }
+  ],
+  "defaultStates": {
+    "lantern": "dim"
+  },
+  "logicRuleIds": ["lantern_toggle"]
+}

@@ -1,0 +1,41 @@
+import { NextResponse } from "next/server";
+
+import { listEditorFiles, readCompiledBundle, readEditorFile, writeEditorFile } from "../../../lib/content-files";
+
+export const runtime = "nodejs";
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const relativePath = url.searchParams.get("path");
+
+  try {
+    if (relativePath) {
+      return NextResponse.json(await readEditorFile(relativePath));
+    }
+
+    return NextResponse.json({
+      files: await listEditorFiles(),
+      compiled: await readCompiledBundle(),
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Could not load content." },
+      { status: 400 },
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as { path?: string; source?: string };
+    if (!body.path || typeof body.source !== "string") {
+      return NextResponse.json({ error: "path and source are required." }, { status: 400 });
+    }
+    return NextResponse.json(await writeEditorFile(body.path, body.source));
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Could not save content." },
+      { status: 400 },
+    );
+  }
+}

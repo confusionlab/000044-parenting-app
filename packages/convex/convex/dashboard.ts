@@ -1,0 +1,98 @@
+import { query } from "./_generated/server";
+import { v } from "convex/values";
+
+import { requireFamilyMembership } from "./lib/auth";
+import { buildDashboardView } from "./lib/projections";
+
+export const parentDashboard = query({
+  args: {
+    familyId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const dashboard = await buildDashboardView(ctx, args.familyId);
+    return {
+      family: dashboard.family,
+      children: dashboard.children,
+      balancesByChild: dashboard.projection.balancesByChild,
+      actionAvailabilityByChild: dashboard.projection.actionAvailabilityByChild,
+      actions: dashboard.actionDefinitions,
+      tickets: dashboard.ticketDefinitions,
+      activeQuests: dashboard.projection.activeQuestProgress,
+      recentActivity: dashboard.projection.recentActivity,
+      draftConfigVersionId:
+        dashboard.configVersion.status === "draft" ? dashboard.configVersion.id : null,
+    };
+  },
+});
+
+export const pendingApprovals = query({
+  args: {
+    familyId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const dashboard = await buildDashboardView(ctx, args.familyId);
+    const events = dashboard.events;
+    const resolvedActionRequestIds = new Set(
+      events
+        .filter((event) => event.kind === "action_request_resolved")
+        .map((event) => event.requestEventId),
+    );
+    const pendingActionRequests = events.flatMap((event) =>
+      event.kind === "action_request_submitted" && !resolvedActionRequestIds.has(event.eventId)
+        ? [
+            {
+              requestId: event.eventId,
+              childId: event.childId,
+              actionName: event.actionName,
+              noteText: event.noteText,
+              occurredAt: event.occurredAt,
+            },
+          ]
+        : [],
+    );
+
+    const resolvedTicketRequestIds = new Set(
+      events
+        .filter((event) => event.kind === "ticket_request_rejected")
+        .map((event) => event.requestEventId),
+    );
+    const purchasedRequestIds = new Set(
+      events
+        .filter((event) => event.kind === "ticket_purchased")
+        .map((event) => event.requestEventId)
+        .filter(Boolean),
+    );
+    const pendingTicketRequests = events.flatMap((event) =>
+      event.kind === "ticket_purchase_requested" &&
+      !resolvedTicketRequestIds.has(event.eventId) &&
+      !purchasedRequestIds.has(event.eventId)
+        ? [
+            {
+              requestId: event.eventId,
+              childId: event.childId,
+              ticketName: event.snapshot.ticketName,
+              costPoints: event.snapshot.costPoints,
+              occurredAt: event.occurredAt,
+            },
+          ]
+        : [],
+    );
+    return {
+      pendingActionRequests,
+      pendingTicketRequests,
+    };
+  },
+});
+
+export const history = query({
+  args: {
+    familyId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const dashboard = await buildDashboardView(ctx, args.familyId);
+    return dashboard.projection.recentActivity;
+  },
+});

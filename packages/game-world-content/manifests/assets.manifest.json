@@ -1,0 +1,6 @@
+[
+  { "assetKey": "quest_board_card", "kind": "shape", "color": "#FFE3A1" },
+  { "assetKey": "door_arch", "kind": "shape", "color": "#A2D2FF" },
+  { "assetKey": "lantern", "kind": "shape", "color": "#FFC857" },
+  { "assetKey": "fountain", "kind": "shape", "color": "#9EE3D5" }
+]

@@ -1,0 +1,29 @@
+{
+  "id": "world_door",
+  "name": "World Door",
+  "defaultWidth": 140,
+  "defaultHeight": 180,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": { "assetKey": "door_arch", "kind": "shape", "color": "#A2D2FF" },
+      "width": 140,
+      "height": 180
+    },
+    {
+      "type": "navigation_link",
+      "targetWorldId": "shared_garden",
+      "label": "Go"
+    },
+    {
+      "type": "label",
+      "text": "Garden path",
+      "tone": "soft"
+    }
+  ],
+  "slotDefinitions": [],
+  "defaultStates": {
+    "door": "closed"
+  },
+  "logicRuleIds": ["door_toggle"]
+}

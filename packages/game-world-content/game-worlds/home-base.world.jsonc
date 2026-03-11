@@ -1,0 +1,114 @@
+{
+  "id": "home_base",
+  "mapId": "storybook_map",
+  "name": "Home Base",
+  "scopeType": "child",
+  "width": 980,
+  "height": 620,
+  "background": {
+    "skyColor": "#D8F0FF",
+    "groundColor": "#F7E9C6",
+    "accentColor": "#9EE3D5"
+  },
+  "placements": [
+    {
+      "id": "quest_board",
+      "prefabId": "quest_board",
+      "x": 140,
+      "y": 280,
+      "slotValues": {
+        "board_title": "Today's Stars"
+      },
+      "overrides": {
+        "label": "Quest board",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["quest_board_line"]
+    },
+    {
+      "id": "garden_door",
+      "prefabId": "world_door",
+      "x": 640,
+      "y": 250,
+      "slotValues": {},
+      "overrides": {
+        "label": "Family garden",
+        "targetWorldId": "shared_garden",
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["door_toggle", "go_to_garden"]
+    },
+    {
+      "id": "lantern_unlock",
+      "prefabId": "lantern",
+      "x": 470,
+      "y": 270,
+      "slotValues": {
+        "lantern_label": "Starlight"
+      },
+      "overrides": {
+        "label": "Garden lantern",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": "unlock_garden_lantern"
+      },
+      "logicRuleIds": ["lantern_toggle"]
+    }
+  ],
+  "navigation": [
+    {
+      "id": "to_shared_garden",
+      "label": "Map to garden",
+      "targetWorldId": "shared_garden",
+      "x": 760,
+      "y": 160
+    }
+  ],
+  "logicRules": [
+    {
+      "id": "quest_board_line",
+      "trigger": { "type": "tap", "targetId": "quest_board" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "Five shiny quests are ready to glow." }
+      ]
+    },
+    {
+      "id": "door_toggle",
+      "trigger": { "type": "tap", "targetId": "garden_door" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        {
+          "type": "toggle_state",
+          "stateKey": "door",
+          "onValue": "open",
+          "offValue": "closed"
+        },
+        { "type": "play_animation", "animationKey": "door-sway" }
+      ]
+    },
+    {
+      "id": "go_to_garden",
+      "trigger": { "type": "tap", "targetId": "garden_door" },
+      "conditions": [{ "type": "state_equals", "stateKey": "door", "value": "open" }],
+      "actions": [
+        { "type": "open_world", "targetWorldId": "shared_garden" }
+      ]
+    },
+    {
+      "id": "lantern_toggle",
+      "trigger": { "type": "tap", "targetId": "lantern_unlock" },
+      "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_garden_lantern" }],
+      "actions": [
+        {
+          "type": "toggle_state",
+          "stateKey": "lantern",
+          "onValue": "lit",
+          "offValue": "dim"
+        },
+        { "type": "show_line", "text": "The lantern wakes up with a sleepy glow." }
+      ]
+    }
+  ],
+  "entryMessageTag": "daily_open"
+}

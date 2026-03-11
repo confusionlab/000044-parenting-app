@@ -1,0 +1,714 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { SignIn, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { useMutation, useQuery } from "convex/react";
+
+import { api } from "@repo/convex";
+import {
+  Badge,
+  Button,
+  Card,
+  Grid,
+  Input,
+  Shell,
+  Stack,
+  TextArea,
+  TopBar,
+} from "@repo/ui-web";
+
+type Section = "dashboard" | "config" | "approvals" | "history" | "family";
+
+const navItems: Array<{ href: string; label: string; section: Section }> = [
+  { href: "/", label: "Dashboard", section: "dashboard" },
+  { href: "/config", label: "Configure", section: "config" },
+  { href: "/approvals", label: "Approvals", section: "approvals" },
+  { href: "/history", label: "History", section: "history" },
+  { href: "/family", label: "Family", section: "family" },
+];
+
+function formatJson(value: unknown) {
+  return JSON.stringify(value, null, 2);
+}
+
+function SectionNav({ section }: { section: Section }) {
+  return (
+    <nav
+      style={{
+        display: "flex",
+        gap: 10,
+        flexWrap: "wrap",
+        marginBottom: 24,
+      }}
+    >
+      {navItems.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          style={{
+            padding: "10px 14px",
+            borderRadius: 999,
+            textDecoration: "none",
+            color: "var(--color-ink)",
+            background: item.section === section ? "var(--color-sun)" : "var(--color-paper-strong)",
+            border: "1px solid var(--color-line)",
+            fontWeight: 700,
+          }}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function BootstrapFamilyCard() {
+  const bootstrapFamily = useMutation(api.families.bootstrapFamily);
+  const [familyName, setFamilyName] = useState("Moon House");
+  const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const [pin, setPin] = useState("1234");
+  const [ownerName, setOwnerName] = useState("Parent");
+  const [children, setChildren] = useState("Luna");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <Card title="Start a family" subtitle="One quick setup gets the real backend ready.">
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault();
+          setPending(true);
+          setError(null);
+          try {
+            await bootstrapFamily({
+              familyName,
+              timezone,
+              pin,
+              ownerDisplayName: ownerName,
+              initialChildren: children
+                .split(",")
+                .map((item) => item.trim())
+                .filter(Boolean),
+            });
+          } catch (submissionError) {
+            setError(submissionError instanceof Error ? submissionError.message : "Setup failed.");
+          } finally {
+            setPending(false);
+          }
+        }}
+        style={{ display: "grid", gap: 12 }}
+      >
+        <Input value={familyName} onChange={(event) => setFamilyName(event.target.value)} placeholder="Family name" />
+        <Input value={ownerName} onChange={(event) => setOwnerName(event.target.value)} placeholder="Your name" />
+        <Input value={timezone} onChange={(event) => setTimezone(event.target.value)} placeholder="Timezone" />
+        <Input value={pin} onChange={(event) => setPin(event.target.value)} placeholder="Parent PIN" />
+        <Input
+          value={children}
+          onChange={(event) => setChildren(event.target.value)}
+          placeholder="Children, comma separated"
+        />
+        {error ? <Badge tone="danger">{error}</Badge> : null}
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving..." : "Create family"}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function DashboardSection({ familyId }: { familyId: string }) {
+  const dashboard = useQuery(api.dashboard.parentDashboard, { familyId });
+  const quickAdd = useMutation(api.events.logAction);
+  const logNote = useMutation(api.events.logParentNote);
+  const [selectedChildIds, setSelectedChildIds] = useState<string[]>([]);
+  const [noteText, setNoteText] = useState("");
+  const [shoutOut, setShoutOut] = useState("");
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
+
+  if (!dashboard) {
+    return <Card title="Loading" subtitle="Pulling the family dashboard..." />;
+  }
+
+  const childIds = selectedChildIds.length > 0 ? selectedChildIds : dashboard.children.map((child) => child.id);
+
+  return (
+    <Stack>
+      <Grid>
+        <Card title="Children" subtitle="Pick one, many, or everyone.">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <Button tone="ghost" onClick={() => setSelectedChildIds(dashboard.children.map((child) => child.id))}>
+              All
+            </Button>
+            {dashboard.children.map((child) => {
+              const active = selectedChildIds.includes(child.id);
+              return (
+                <button
+                  key={child.id}
+                  onClick={() =>
+                    setSelectedChildIds((current) =>
+                      active ? current.filter((item) => item !== child.id) : [...current, child.id],
+                    )
+                  }
+                  style={{
+                    borderRadius: 999,
+                    padding: "10px 14px",
+                    border: "1px solid var(--color-line)",
+                    background: active ? "var(--color-sky)" : "var(--color-paper-strong)",
+                    color: "var(--color-ink)",
+                    cursor: "pointer",
+                    fontWeight: 700,
+                  }}
+                >
+                  {child.avatarEmoji} {child.name}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+        <Card title="Shout-out" subtitle="Feeds the character.">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              await logNote({ familyId, childIds, noteText: shoutOut });
+              setShoutOut("");
+            }}
+            style={{ display: "grid", gap: 12 }}
+          >
+            <TextArea value={shoutOut} onChange={(event) => setShoutOut(event.target.value)} placeholder="Short note" />
+            <Button type="submit" tone="secondary">
+              Save note
+            </Button>
+          </form>
+        </Card>
+      </Grid>
+
+      <Card title="Quick add" subtitle="Tap an action. Optional note goes with it.">
+        <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+          <TextArea value={noteText} onChange={(event) => setNoteText(event.target.value)} placeholder="Optional note" />
+        </div>
+        <Grid minWidth={220}>
+          {dashboard.actions
+            .filter((action) => action.status === "active")
+            .map((action) => {
+              const limitedChild = childIds.find(
+                (childId) => !dashboard.actionAvailabilityByChild[childId]?.[action.id]?.allowed,
+              );
+              return (
+                <Card key={action.id} tone={limitedChild ? "sand" : "paper"}>
+                  <Stack>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <strong>{action.name}</strong>
+                      <Badge tone="sky">+{action.pointsAwarded}</Badge>
+                    </div>
+                    <Button
+                      disabled={Boolean(limitedChild) || busyActionId === action.id}
+                      onClick={async () => {
+                        setBusyActionId(action.id);
+                        await quickAdd({
+                          familyId,
+                          childIds,
+                          actionDefinitionId: action.id,
+                          noteText: noteText.trim() || undefined,
+                          idempotencyKey: `${Date.now()}-${action.id}`,
+                        });
+                        setBusyActionId(null);
+                        setNoteText("");
+                      }}
+                    >
+                      {limitedChild ? "Rate limited" : busyActionId === action.id ? "Saving..." : "Log action"}
+                    </Button>
+                  </Stack>
+                </Card>
+              );
+            })}
+        </Grid>
+      </Card>
+
+      <Grid>
+        <Card title="Balances">
+          <Stack>
+            {dashboard.children.map((child) => (
+              <div key={child.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                <strong>{child.name}</strong>
+                <span>
+                  {Object.values(dashboard.balancesByChild[child.id] ?? {}).reduce((sum, value) => sum + value, 0)} pts
+                </span>
+              </div>
+            ))}
+          </Stack>
+        </Card>
+        <Card title="Active quests">
+          <Stack>
+            {dashboard.activeQuests.slice(0, 8).map((quest) => (
+              <div key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`}>
+                <strong>{quest.questName}</strong>
+                <div style={{ color: "var(--color-ink-soft)" }}>{quest.progressLabel}</div>
+              </div>
+            ))}
+          </Stack>
+        </Card>
+      </Grid>
+    </Stack>
+  );
+}
+
+function ApprovalsSection({ familyId }: { familyId: string }) {
+  const approvals = useQuery(api.dashboard.pendingApprovals, { familyId });
+  const approveAction = useMutation(api.events.approveActionRequest);
+  const rejectAction = useMutation(api.events.rejectActionRequest);
+  const approveTicket = useMutation(api.events.approveTicketRequest);
+  const rejectTicket = useMutation(api.events.rejectTicketRequest);
+
+  if (!approvals) {
+    return <Card title="Loading" subtitle="Pulling pending approvals..." />;
+  }
+
+  return (
+    <Grid>
+      <Card title="Action requests">
+        <Stack>
+          {approvals.pendingActionRequests.length === 0 ? <Badge tone="grass">No pending actions</Badge> : null}
+          {approvals.pendingActionRequests.map((request) => (
+            <Card key={request.requestId} tone="sky">
+              <Stack>
+                <strong>{request.actionName}</strong>
+                <span style={{ color: "var(--color-ink-soft)" }}>{request.noteText || "No note"}</span>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <Button onClick={() => approveAction({ familyId, requestEventId: request.requestId })}>Approve</Button>
+                  <Button
+                    tone="ghost"
+                    onClick={() => rejectAction({ familyId, requestEventId: request.requestId, reason: "Not this time" })}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </Stack>
+            </Card>
+          ))}
+        </Stack>
+      </Card>
+      <Card title="Ticket requests">
+        <Stack>
+          {approvals.pendingTicketRequests.length === 0 ? <Badge tone="grass">No pending tickets</Badge> : null}
+          {approvals.pendingTicketRequests.map((request) => (
+            <Card key={request.requestId} tone="sand">
+              <Stack>
+                <strong>{request.ticketName}</strong>
+                <span style={{ color: "var(--color-ink-soft)" }}>{request.costPoints} points</span>
+                <div style={{ display: "flex", gap: 10 }}>
+                  <Button onClick={() => approveTicket({ familyId, requestEventId: request.requestId })}>Approve</Button>
+                  <Button
+                    tone="ghost"
+                    onClick={() => rejectTicket({ familyId, requestEventId: request.requestId, reason: "Try later" })}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </Stack>
+            </Card>
+          ))}
+        </Stack>
+      </Card>
+    </Grid>
+  );
+}
+
+function HistorySection({ familyId }: { familyId: string }) {
+  const history = useQuery(api.dashboard.history, { familyId });
+  const voidAction = useMutation(api.events.voidAction);
+
+  if (!history) {
+    return <Card title="Loading" subtitle="Collecting history..." />;
+  }
+
+  return (
+    <Card title="Recent history" subtitle="Append-only events with correction flow.">
+      <Stack>
+        {history.map((entry) => (
+          <div
+            key={entry.id}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 16,
+              alignItems: "center",
+              paddingBottom: 12,
+              borderBottom: "1px solid var(--color-line)",
+            }}
+          >
+            <div>
+              <strong>{entry.title}</strong>
+              <div style={{ color: "var(--color-ink-soft)" }}>{entry.subtitle}</div>
+            </div>
+            {entry.kind === "action" ? (
+              <Button tone="ghost" onClick={() => voidAction({ familyId, eventId: entry.id, reason: "Parent correction" })}>
+                Void
+              </Button>
+            ) : (
+              <Badge tone="sky">{entry.kind}</Badge>
+            )}
+          </div>
+        ))}
+      </Stack>
+    </Card>
+  );
+}
+
+function FamilySection({ familyId }: { familyId: string }) {
+  const family = useQuery(api.families.members, { familyId });
+  const addChild = useMutation(api.families.addChild);
+  const createInvite = useMutation(api.families.createInvite);
+  const [childName, setChildName] = useState("");
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [latestInvite, setLatestInvite] = useState<string | null>(null);
+
+  if (!family) {
+    return <Card title="Loading" subtitle="Pulling family details..." />;
+  }
+
+  return (
+    <Grid>
+      <Card title="Parents">
+        <Stack>
+          {family.memberships.map((member) => (
+            <div key={member.id} style={{ display: "flex", justifyContent: "space-between" }}>
+              <strong>{member.displayName}</strong>
+              <Badge tone="sky">{member.role}</Badge>
+            </div>
+          ))}
+        </Stack>
+      </Card>
+      <Card title="Children">
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            await addChild({ familyId, name: childName });
+            setChildName("");
+          }}
+          style={{ display: "grid", gap: 12, marginBottom: 16 }}
+        >
+          <Input value={childName} onChange={(event) => setChildName(event.target.value)} placeholder="Child name" />
+          <Button type="submit">Add child</Button>
+        </form>
+        <Stack>
+          {family.children.map((child) => (
+            <div key={child.id}>
+              {child.avatarEmoji} {child.name}
+            </div>
+          ))}
+        </Stack>
+      </Card>
+      <Card title="Invite parent">
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const result = await createInvite({ familyId, email: inviteEmail || undefined });
+            setLatestInvite(result.inviteCode);
+            setInviteEmail("");
+          }}
+          style={{ display: "grid", gap: 12 }}
+        >
+          <Input value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="Email (optional)" />
+          <Button type="submit" tone="secondary">
+            Create invite
+          </Button>
+          {latestInvite ? <Badge tone="grass">Code: {latestInvite}</Badge> : null}
+        </form>
+      </Card>
+    </Grid>
+  );
+}
+
+function ConfigSection({ familyId }: { familyId: string }) {
+  const data = useQuery(api.config.editorState, { familyId });
+  const publishDraft = useMutation(api.config.publishDraft);
+  const upsertPointType = useMutation(api.config.upsertPointType);
+  const upsertCategory = useMutation(api.config.upsertCategory);
+  const upsertAction = useMutation(api.config.upsertActionDefinition);
+  const upsertTicket = useMutation(api.config.upsertTicketDefinition);
+  const upsertQuest = useMutation(api.config.upsertQuestDefinition);
+  const saveAiProfile = useMutation(api.config.saveAiProfile);
+  const saveWorldProfile = useMutation(api.config.saveWorldProfile);
+  const archiveEntity = useMutation(api.config.archiveConfigEntity);
+  const [pointName, setPointName] = useState("");
+  const [categoryName, setCategoryName] = useState("");
+  const [actionName, setActionName] = useState("");
+  const [ticketName, setTicketName] = useState("");
+  const [questName, setQuestName] = useState("");
+  const [actionPoints, setActionPoints] = useState("10");
+  const [ticketCost, setTicketCost] = useState("50");
+  const [questTarget, setQuestTarget] = useState("5");
+  const [aiTone, setAiTone] = useState("funny, calm");
+  const [worldPrefs, setWorldPrefs] = useState("mint garden, tiny carnival prizes");
+
+  if (!data) {
+    return <Card title="Loading" subtitle="Pulling config panels..." />;
+  }
+
+  const editable = data.editable;
+  const firstPointType = editable.pointTypes.find((item) => item.status === "active");
+  const firstActionCategory = editable.categories.find((item) => item.panelType === "actions" && item.status === "active");
+  const firstTicketCategory = editable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
+
+  return (
+    <Stack>
+      <TopBar
+        title="Configure"
+        subtitle="Draft first. Publish when ready."
+        actions={<Button onClick={() => publishDraft({ familyId })}>Publish draft</Button>}
+      />
+      <Grid>
+        <Card title="Points">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              await upsertPointType({ familyId, name: pointName, icon: "star" });
+              setPointName("");
+            }}
+            style={{ display: "grid", gap: 10 }}
+          >
+            <Input value={pointName} onChange={(event) => setPointName(event.target.value)} placeholder="Point type" />
+            <Button type="submit">Add point type</Button>
+          </form>
+          <Stack>
+            {editable.pointTypes.map((pointType) => (
+              <div key={pointType.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>{pointType.name}</span>
+                <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "pointTypes", id: pointType.id })}>
+                  Archive
+                </Button>
+              </div>
+            ))}
+          </Stack>
+        </Card>
+        <Card title="Categories">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              await upsertCategory({ familyId, panelType: "actions", name: categoryName, sortOrder: editable.categories.length });
+              setCategoryName("");
+            }}
+            style={{ display: "grid", gap: 10 }}
+          >
+            <Input value={categoryName} onChange={(event) => setCategoryName(event.target.value)} placeholder="Action category" />
+            <Button type="submit">Add category</Button>
+          </form>
+          <Stack>
+            {editable.categories.map((category) => (
+              <div key={category.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>{category.name}</span>
+                <Badge tone={category.panelType === "actions" ? "sky" : "sand"}>{category.panelType}</Badge>
+              </div>
+            ))}
+          </Stack>
+        </Card>
+      </Grid>
+      <Grid>
+        <Card title="Actions">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!firstPointType) {
+                return;
+              }
+              await upsertAction({
+                familyId,
+                name: actionName,
+                pointTypeId: firstPointType.id,
+                pointsAwarded: Number(actionPoints),
+                categoryId: firstActionCategory?.id,
+                tags: [],
+                rateLimitPolicyJson: formatJson({ type: "none" }),
+                dashboardVisibility: "default",
+                sortOrder: editable.actionDefinitions.length,
+              });
+              setActionName("");
+            }}
+            style={{ display: "grid", gap: 10 }}
+          >
+            <Input value={actionName} onChange={(event) => setActionName(event.target.value)} placeholder="Action name" />
+            <Input value={actionPoints} onChange={(event) => setActionPoints(event.target.value)} placeholder="Points" />
+            <Button type="submit">Add action</Button>
+          </form>
+          <Stack>
+            {editable.actionDefinitions.map((action) => (
+              <div key={action.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>{action.name}</span>
+                <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "actionDefinitions", id: action.id })}>
+                  Archive
+                </Button>
+              </div>
+            ))}
+          </Stack>
+        </Card>
+        <Card title="Tickets">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (!firstPointType) {
+                return;
+              }
+              await upsertTicket({
+                familyId,
+                name: ticketName,
+                pointTypeId: firstPointType.id,
+                costPoints: Number(ticketCost),
+                categoryId: firstTicketCategory?.id,
+                rateLimitPolicyJson: formatJson({ type: "once_per_day" }),
+                sortOrder: editable.ticketDefinitions.length,
+              });
+              setTicketName("");
+            }}
+            style={{ display: "grid", gap: 10 }}
+          >
+            <Input value={ticketName} onChange={(event) => setTicketName(event.target.value)} placeholder="Ticket name" />
+            <Input value={ticketCost} onChange={(event) => setTicketCost(event.target.value)} placeholder="Cost" />
+            <Button type="submit">Add ticket</Button>
+          </form>
+          <Stack>
+            {editable.ticketDefinitions.map((ticket) => (
+              <div key={ticket.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>{ticket.name}</span>
+                <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "ticketDefinitions", id: ticket.id })}>
+                  Archive
+                </Button>
+              </div>
+            ))}
+          </Stack>
+        </Card>
+      </Grid>
+      <Grid>
+        <Card title="Quests">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const action = editable.actionDefinitions.find((item) => item.status === "active");
+              if (!action) {
+                return;
+              }
+              await upsertQuest({
+                familyId,
+                name: questName,
+                scopeType: "child",
+                templateType: "action_count",
+                templateParamsJson: formatJson({
+                  actionDefinitionId: action.id,
+                  pointTypeId: null,
+                  targetCount: Number(questTarget),
+                  startAt: null,
+                  endAt: null,
+                  retroactive: false,
+                }),
+                scale: "small",
+                sourceType: "parent_created",
+                preferredTheme: "home",
+              });
+              setQuestName("");
+            }}
+            style={{ display: "grid", gap: 10 }}
+          >
+            <Input value={questName} onChange={(event) => setQuestName(event.target.value)} placeholder="Quest name" />
+            <Input value={questTarget} onChange={(event) => setQuestTarget(event.target.value)} placeholder="Target count" />
+            <Button type="submit">Add quest</Button>
+          </form>
+          <Stack>
+            {editable.questDefinitions.map((quest) => (
+              <div key={quest.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>{quest.name}</span>
+                <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "questDefinitions", id: quest.id })}>
+                  Archive
+                </Button>
+              </div>
+            ))}
+          </Stack>
+        </Card>
+        <Card title="AI">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              await saveAiProfile({
+                familyId,
+                tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
+                communicationPrefs: ["short"],
+                childContext: [],
+                specialDaysJson: "[]",
+                safetyStatus: "approved",
+              });
+            }}
+            style={{ display: "grid", gap: 10 }}
+          >
+            <TextArea value={aiTone} onChange={(event) => setAiTone(event.target.value)} placeholder="Tone hints" />
+            <Button type="submit">Save AI profile</Button>
+          </form>
+        </Card>
+        <Card title="World">
+          <form
+            onSubmit={async (event) => {
+              event.preventDefault();
+              await saveWorldProfile({
+                familyId,
+                themedPreferencesJson: formatJson([{ theme: "garden", value: worldPrefs }]),
+                textInputsJson: formatJson([{ key: "board_title", value: "Today's Stars" }]),
+                imageAssetRefsJson: "[]",
+              });
+            }}
+            style={{ display: "grid", gap: 10 }}
+          >
+            <TextArea value={worldPrefs} onChange={(event) => setWorldPrefs(event.target.value)} placeholder="World preferences" />
+            <Button type="submit">Save world profile</Button>
+          </form>
+        </Card>
+      </Grid>
+    </Stack>
+  );
+}
+
+export function AppShell({ section }: { section: Section }) {
+  const viewer = useQuery(api.families.viewerState, {});
+
+  return (
+    <Shell>
+      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "32px 20px 80px" }}>
+        <TopBar
+          title="Parent dashboard"
+          subtitle="Quick add first. Deeper setup stays tucked behind configure."
+          actions={
+            <SignedIn>
+              <UserButton />
+            </SignedIn>
+          }
+        />
+        <SectionNav section={section} />
+        <SignedOut>
+          <Card title="Sign in" subtitle="Use the real parent account once Clerk is configured.">
+            <SignIn />
+          </Card>
+        </SignedOut>
+        <SignedIn>
+          {!viewer ? (
+            <Card title="Loading" subtitle="Checking family access..." />
+          ) : !viewer.membership ? (
+            <BootstrapFamilyCard />
+          ) : (
+            (() => {
+              const familyId = viewer.membership.familyId;
+              switch (section) {
+                case "dashboard":
+                  return <DashboardSection familyId={familyId} />;
+                case "config":
+                  return <ConfigSection familyId={familyId} />;
+                case "approvals":
+                  return <ApprovalsSection familyId={familyId} />;
+                case "history":
+                  return <HistorySection familyId={familyId} />;
+                case "family":
+                  return <FamilySection familyId={familyId} />;
+              }
+            })()
+          )}
+        </SignedIn>
+      </div>
+    </Shell>
+  );
+}

@@ -1,0 +1,26 @@
+{
+  "id": "storybook_map",
+  "name": "Storybook Map",
+  "initialWorldByScope": {
+    "child": "home_base",
+    "family_shared": "shared_garden"
+  },
+  "nodes": [
+    {
+      "id": "node_home",
+      "worldId": "home_base",
+      "label": "My House",
+      "x": 96,
+      "y": 180,
+      "scopeType": "child"
+    },
+    {
+      "id": "node_garden",
+      "worldId": "shared_garden",
+      "label": "Family Garden",
+      "x": 264,
+      "y": 132,
+      "scopeType": "family_shared"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+import { colors } from "@repo/design-tokens";
+import type { CompiledWorldManifest } from "@repo/game-world-schema";
+
+type ManifestObject = CompiledWorldManifest["objects"][number];
+
+export function getObjectColor(manifestObject: ManifestObject): string {
+  const sprite = manifestObject.components.find(
+    (component): component is Extract<ManifestObject["components"][number], { type: "sprite" }> =>
+      component.type === "sprite",
+  );
+  return sprite?.asset.color ?? colors.paper;
+}
+
+export function getObjectLabel(manifestObject: ManifestObject): string {
+  const explicitLabel = manifestObject.components.find((component) => component.type === "label");
+  if (explicitLabel?.type === "label") {
+    return explicitLabel.text;
+  }
+
+  const firstTextSlot = Object.values(manifestObject.slotValues).find((value) => typeof value === "string");
+  return typeof firstTextSlot === "string" ? firstTextSlot : manifestObject.id;
+}

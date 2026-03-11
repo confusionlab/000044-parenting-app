@@ -1,0 +1,25 @@
+:root {
+  --color-ink: #203042;
+  --color-ink-soft: #5d7186;
+  --color-paper: #fffdf8;
+  --color-paper-strong: #ffffff;
+  --color-line: #d9e1e8;
+  --color-sand: #f7e9c6;
+  --color-grass: #d6efc7;
+  --color-sky: #d8f0ff;
+  --color-sun: #ffc857;
+  --color-peach: #ffb38a;
+  --color-mint: #9ee3d5;
+  --color-coral: #f07b72;
+  --color-success: #2e8b57;
+  --color-danger: #c85555;
+  --shadow-card: 0 12px 30px rgba(32, 48, 66, 0.12);
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --space-xs: 6px;
+  --space-sm: 10px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+}

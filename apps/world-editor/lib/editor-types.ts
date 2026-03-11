@@ -1,0 +1,33 @@
+import type {
+  CompiledWorldManifest,
+  MapDefinition,
+  PrefabDefinition,
+  ScriptPackDefinition,
+} from "@repo/game-world-schema";
+
+export type EditorFileKind = "map" | "prefab" | "world" | "scriptPack";
+
+export type EditorFileEntry = {
+  kind: EditorFileKind;
+  label: string;
+  relativePath: string;
+};
+
+export type EditorFilePayload = {
+  file: EditorFileEntry;
+  source: string;
+  updatedAt: string;
+};
+
+export type CompiledContentBundle = {
+  compiledAt: string | null;
+  maps: MapDefinition[];
+  prefabs: PrefabDefinition[];
+  worlds: CompiledWorldManifest[];
+  scriptPacks: ScriptPackDefinition[];
+};
+
+export type ContentIndexResponse = {
+  files: EditorFileEntry[];
+  compiled: CompiledContentBundle;
+};
