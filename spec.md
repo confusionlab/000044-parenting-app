@@ -15,34 +15,17 @@ These systems must remain conceptually and technically separate, while sharing a
 
 ## Core Parent Flow
 
-This architecture should optimize first for the parent's everyday workflow, not for deep configuration.
+This document does not restate the full parent UX narrative from `concept.md`.
+It only captures the architectural summary that implementation depends on.
 
-### Dashboard-first interaction
+### Summary
 
-When the parent opens the app, the primary surface should be a **quick add dashboard** for logging actions.
+Parent flow assumptions:
 
-The default parent flow is:
-
-1. open app
-2. tap a visible action from the dashboard
-3. choose the recipient child or children if needed
-4. commit the action quickly
-
-Deeper setup should live behind a separate **Configure** entry.
-
-### Configuration model
-
-The configuration area should be organized into **four core panels** and **two deeper personalization panels**:
-
-1. `Action List`
-2. `Points`
-3. `Tickets`
-4. `Quests`
-5. `AI Personalization`
-6. `World Personalization`
-
-The first four panels are the operational core.
-The last two panels provide optional depth and personalization.
+- the primary parent surface is a quick-add dashboard for action logging
+- deeper setup lives behind a separate configure area
+- the core configuration model is `Action List`, `Points`, `Tickets`, and `Quests`
+- deeper optional setup includes `AI Personalization` and `World Personalization`
 
 ### Architecture implications
 
@@ -57,29 +40,18 @@ The last two panels provide optional depth and personalization.
 
 ## Core Child Flow
 
-The child experience should be world-first, character-first, and UI-light.
+This document does not restate the full child UX narrative from `concept.md`.
+It only captures the architectural summary that implementation depends on.
 
-### World-first interaction
+### Summary
 
-When the child opens the app, the default surface should be the main world, not a dashboard or menu.
+Child flow assumptions:
 
-The default child flow is:
-
-1. open app
-2. land directly in the current world
-3. receive a character greeting contextualized to the day and recent progress
-4. optionally open a simple UI overlay for points, quests, and tickets
-5. return to exploring the world
-
-### Child UI model
-
-The child-facing overlay should stay intentionally small and consist of three core panels:
-
-1. `Points`
-2. `Quests`
-3. `Tickets`
-
-The world remains the primary canvas.
+- the child lands directly in the world
+- a character greeting frames the session on entry
+- the main UI is a lightweight overlay, not the primary surface
+- the overlay contains `Points`, `Quests`, and `Tickets`
+- ticket interaction is request-based and parent-approved
 
 ### Character-runtime implications
 
@@ -553,7 +525,8 @@ Each child should have a small active quest set, with queued quests waiting in b
 
 Recommended rules:
 
-- max 5 active quests
+- target around 5 active quests for clarity
+- hard maximum 10 active quests
 - activation can be manual or automatic from queue order
 - completion immediately frees a slot
 - newly activated quests start from their activation timestamp unless explicitly marked retroactive

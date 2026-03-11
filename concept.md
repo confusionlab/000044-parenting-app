@@ -288,15 +288,12 @@ The deeper panels are:
 - Parents can manually move quests up, bring a relevant quest forward, or reorder the queue when needed.
 - If parents have not configured enough special quests, the system should encourage this and may provide default/auto-generated quests as fallback content.
 
-### Action history (Technical)
+### History and corrections
 
-- When an action is completed and committed, it writes to an **append-only action log**.
-- The log stores a *snapshot* of the action at the time it was performed (name, point type, points, etc.), not a live reference.
-- This prevents edits/deletions in the current action list from breaking historical records.
-- If a parent logged an action by mistake, the original log entry should not be edited in place; the system should record a correction/void event instead.
-- Parent UX can still feel simple: “undo” or “mark as mistake” should be supported, but under the hood this should preserve history rather than rewriting it.
+- The product should preserve meaningful history even if parents later edit or remove actions from the current action list.
+- Parents should be able to undo or correct mistakes without breaking the child’s historical progress view.
 
-### Quest system (Design + Technical)
+### Quest system
 
 #### We design the game rewards, parents design the conditions
 
@@ -426,7 +423,7 @@ The character should be able to incorporate:
 
 - Shows active special quests/challenges.
 - About five visible at a time is the target feel.
-- Maximum should stay bounded; around ten is the upper limit.
+- Hard maximum should be 10.
 - A healthy composition is something like:
     - one big quest
     - two medium quests
@@ -471,38 +468,7 @@ The character should be able to incorporate:
 
 ---
 
-## 15. Technical Architecture (Technical)
+## 15. Implementation Note
 
-### Data model (conceptual)
-
-- Everything parents configure can be stored as structured config data (e.g., JSON) including:
-    - actions, action/ticket categories, point types, ticket catalog, prices, optional rate limits, quests, achievement definitions, quest queue rules, AI personalization inputs, world personalization inputs/assets, child scopes, and shared-world/co-op quest settings.
-
-### Sync & persistence
-
-- Parent action logs + config should sync through a backend so parent and child apps stay consistent.
-- In multi-child families, the backend must preserve clear per-child attribution while also supporting shared family progression.
-- Child world data, character context, and modular content should be fetched dynamically from the backend so the game can stay configurable and expandable.
-
-### Mini-games
-
-- Some mini-games may run in a separate web view (e.g., Phaser) and integrate back into the main app state.
-
-### Architecture principles
-
-- Modular/composable system with clear separation of concerns:
-    - Core engine (rules + progression)
-    - Content/config layer (parent-driven)
-    - Kid UI layer (world + character + simple overlay panels)
-    - Optional mini-game layer
-
----
-
-## 16. AI Configuration Assistant (Technical)
-
-- Parents can describe goals in natural language (e.g., “encourage vegetables and brushing teeth”).
-- An AI assistant proposes a full configuration:
-    - action list + point values + point types
-    - ticket list + prices
-    - quests/achievements + queue settings
-- Parent remains in control: everything can be manually edited after the AI proposal.
+- `concept.md` is the product and user-flow document.
+- `spec.md` contains the implementation architecture, data model, event model, AI-system boundaries, and other engineering details.
