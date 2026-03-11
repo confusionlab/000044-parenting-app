@@ -22,10 +22,10 @@ This separation keeps the system clear and prevents children from feeling like t
 
 Real-life actions generate points.
 
-- Points accumulate and convert into tickets.
-- Tickets are redeemed for real-life privileges or rewards.
+- Points accumulate and are spent to purchase tickets.
+- Purchasing a ticket is the system record that the real-life privilege or reward was chosen.
 
-Flow: Actions → Points → Tickets → Real Rewards
+Flow: Actions → Points → Ticket Purchase / Real Reward Logged
 
 Example rewards:
 
@@ -35,7 +35,7 @@ Example rewards:
 - Choose family movie ticket
 - Playground trip ticket
 
-Tickets represent **real privileges or experiences**, not virtual items.
+Tickets represent **real privileges or experiences**, not virtual items or inventory that is held and later spent.
 
 ### Game World Progression Loop
 
@@ -81,19 +81,19 @@ Points represent effort and consistency.
 
 - Earned from normal actions.
 - Accumulate over time.
-- Automatically convert into **tickets** when thresholds are reached.
+- Accumulate until they can be spent on a **ticket**.
 
-Example conversion:
+Example purchase:
 
-- 100 points → 1 ticket
+- 100 points → Dessert ticket purchased
 
-Points are never spent directly on rewards; they only act as a **progress measure toward tickets**.
+Points are spent to purchase tickets. The ticket is the reward artifact and the system's record of that purchase.
 
 ---
 
 ## 5. Tickets
 
-Tickets represent redeemable real-world rewards.
+Tickets represent purchased real-world rewards.
 
 Examples:
 
@@ -105,7 +105,7 @@ Examples:
 
 Parents define the list of available tickets.
 
-Tickets are **spent when redeemed**.
+A ticket is not stored as owned currency after purchase. Once purchased, it is the logged record of that real-world reward event.
 
 ---
 
@@ -187,7 +187,7 @@ The expanding world should visually represent the child’s growth and accomplis
 
 ## 10. System Summary
 
-Real-Life Loop: Actions → Points → Tickets → Real Rewards
+Real-Life Loop: Actions → Points → Ticket Purchase / Real Reward Logged
 
 Game Loop: Challenges → Achievements → World Expansion
 
@@ -202,43 +202,95 @@ The child experiences two motivations simultaneously:
 
 ### Parent dashboard
 
-- Define and manage **Actions**, **Point types**, **Ticket rewards**, and **Quests**.
-- Log/approve a child’s completed actions (manual, quick-add UI).
-- Keep kid-facing experience simple; complexity stays in parent controls.
+When parents open the app, the first thing they should see is a very clear, very fast **quick add** surface for logging actions.
 
-### How parents define the 4 primitives
+- The dashboard should primarily optimize for logging real-life actions quickly.
+- Common actions should be tappable/clickable directly from the dashboard.
+- In multi-child families, the dashboard must make it explicit who the action is for: one child, multiple selected children, or all children.
+- A separate **Configure** entry opens the deeper setup panels.
 
-#### 1) Actions
+### Configuration structure
 
-- An action is a parent-defined, concrete behavior + point payout (e.g., “Eat broccoli”, “Eat avocado”, “Brush teeth”).
-- Actions must be *trivial* to add, remove, and edit (fast UX), because specificity is what makes behavior-shaping practical.
+The parent-facing configuration should be organized around **four core panels**, plus **two deeper personalization panels**.
+
+The core four panels are:
+
+1. Action List
+2. Points
+3. Tickets
+4. Quests
+
+The deeper panels are:
+
+5. AI Personalization
+6. World Personalization
+
+### 1) Action List
+
+- This is the full list of real-life actions that can earn points.
+- Actions should be easy to add, edit, remove, search, and reorder.
+- Actions should be easy to organize into categories and optional subcategories.
+- Each action defines:
+    - name
+    - point amount
+    - point type
+    - optional category/subcategory
+    - optional frequency/rate-limit rules
+- Rate limits are optional but important for certain actions.
+- Example: “Brush teeth” may only be loggable once per day to prevent farming.
 - Support both:
     - very specific actions (the main steering mechanism)
-    - optional broader/umbrella actions (e.g., “Eat healthy food”) for convenience
+    - broader umbrella actions for convenience
 
-#### 2) Point types (categories)
+### 2) Points
 
-- Point types are parent-defined categories (e.g., Dessert points, Game points, Reading points).
-- They must be easy to create/rename/delete.
-- Actions award a specific point type; this keeps categories isolated and prevents “one easy action” from becoming a universal farming strategy.
+- This panel defines what point types exist.
+- It should be extremely simple.
+- Parents can create, rename, delete, and understand the available point types quickly.
+- Actions map into a specific point type.
+- Point types keep reward economies separate so one easy behavior cannot dominate everything.
 
-#### 3) Ticket rewards
+### 3) Tickets
 
-- Ticket rewards are parent-defined real-world privileges/experiences.
-- Parents set a cost (in a chosen point type), and tickets are redeemable/spendable.
-- Ticket catalog should be as easy to manage as actions (add/remove/edit quickly).
+- This panel defines the real-world privileges/rewards that can be purchased with points.
+- Tickets should be easy to add, edit, remove, search, and reorder.
+- Tickets should also support categories and optional subcategories.
+- Each ticket defines:
+    - name
+    - point type used to purchase it
+    - point price
+    - optional category/subcategory
+    - optional frequency/rate-limit rules
+- Rate limits are optional here too.
+- Example: some tickets may only be purchasable once per day, once per week, or within another parent-defined limit.
 
-#### 4) Quests (challenges + achievements)
+### 4) Quests
 
 - Use *Quest* as the primary term.
-- A quest is a one-time, novel, steerable “special challenge” that unlocks a game-world reward.
-- Conceptually: quest = challenge definition + achievement/unlock result (not separate systems).
+- Quests are special parent-configured challenges that should feel more prominent and meaningful than normal actions.
+- A quest is still conceptually: challenge definition + achievement/unlock result.
+- The quest system should remain highly configurable and modular over time.
+- Parents define the condition/rule for the quest using templates such as:
+    - do Action X, N times
+    - earn N points of Point Type Y
+    - do Action X for N days in a row
+    - complete something within a specific time window (e.g. during March)
+- Parents must also define the **size/significance** of the quest.
+- That size determines what scale of game-world unlock will be assigned.
+- Quests should support both:
+    - individual quests for one child
+    - co-quests/shared quests for multiple children that encourage teamwork
+- By default, newly created quests should be auto-added into the queue.
+- Parents can manually move quests up, bring a relevant quest forward, or reorder the queue when needed.
+- If parents have not configured enough special quests, the system should encourage this and may provide default/auto-generated quests as fallback content.
 
 ### Action history (Technical)
 
-- When an action is completed and committed, it writes to an **immutable action log**.
+- When an action is completed and committed, it writes to an **append-only action log**.
 - The log stores a *snapshot* of the action at the time it was performed (name, point type, points, etc.), not a live reference.
 - This prevents edits/deletions in the current action list from breaking historical records.
+- If a parent logged an action by mistake, the original log entry should not be edited in place; the system should record a correction/void event instead.
+- Parent UX can still feel simple: “undo” or “mark as mistake” should be supported, but under the hood this should preserve history rather than rewriting it.
 
 ### Quest system (Design + Technical)
 
@@ -264,16 +316,38 @@ The child experiences two motivations simultaneously:
 
 - Show ~5 active quests at a time (kid can track what’s currently relevant).
 - Parents manage a queue/backlog of quests that can rotate in/out.
+- In multi-child families, quest queues should support both per-child quest slots and shared family/co-op quest slots.
 
 ### Reward catalog
 
 - Parents create “tickets” (real-world privileges) and set a **point → ticket price** per ticket.
 - Tickets can be scoped to a point type (e.g., dessert tickets cost dessert points).
 
-### Personalization inputs (for AI)
+### 5) AI Personalization
 
-- Parents can provide lightweight context/preferences (e.g., favorite animals, inside jokes) to shape tone and references in kid-facing dialogue.
-- The game will also surface customizable elements to the parents (like carnival items etc.). We can also use image generation for these to help parents.
+- This is a deeper panel for configuring how the AI should present itself.
+- Parents can provide lightweight context and prompts about:
+    - tone
+    - birthdays
+    - favorite things
+    - close friends
+    - inside jokes
+    - communication style
+- The goal is to make kid-facing dialogue and presentation feel more personal.
+- This panel is not the core dashboard flow, but it should be available as a deeper layer of setup.
+
+### 6) World Personalization
+
+- This is another deeper panel for configuring parts of the game world itself.
+- Parents can provide preferences for specific themed areas or objects, such as:
+    - carnival prizes
+    - playground items
+    - kitchen objects
+    - space themes
+    - imaginary/fantasy world elements
+- This input can include both text and images.
+- The game will use this data to personalize how the world is rendered and themed.
+- This is also where richer visual customization inputs can live over time.
 
 ---
 
@@ -289,7 +363,7 @@ The child experiences two motivations simultaneously:
 ### Category constraints
 
 - Actions award a specific point type.
-- Tickets are redeemed using their matching point type (or a clearly-defined mapping).
+- Tickets are purchased using their matching point type (or a clearly-defined mapping).
 
 ---
 
@@ -299,6 +373,7 @@ The child experiences two motivations simultaneously:
 
 - The child interacts with a single primary character that narrates progress and reacts to real-life actions.
 - Tone goal: funny, personal, engaging (more like a companion than a scoreboard).
+- In multi-child families, the system can also support shared dialogue or celebration moments around co-quests and teamwork.
 
 ### Contextual greetings & reactions
 
@@ -309,8 +384,12 @@ The child experiences two motivations simultaneously:
 ## 14. Game World Structure & Navigation (Design)
 
 - Start small (one room/house) and expand outward as achievements are earned.
+- The default model should support:
+    - a personal world per child as the main place for that child’s progress
+    - a shared family world where siblings can meet, collaborate, and unlock things together
 - World expansion can use themed areas (example set): backyard, playground, carnival, space, moon, Mars, magical city, floating cloud city. Order can be flexible or chosen by the child.
 - Navigation: a pannable map with selectable world areas.
+- In multi-child families, navigation should make the distinction clear between personal spaces and shared spaces.
 - Keep updates additive: new worlds/areas can be introduced via content updates.
 
 ---
@@ -320,11 +399,12 @@ The child experiences two motivations simultaneously:
 ### Data model (conceptual)
 
 - Everything parents configure can be stored as structured config data (e.g., JSON) including:
-    - actions, point types, ticket catalog, prices, quests, achievement definitions, quest queue rules.
+    - actions, action/ticket categories, point types, ticket catalog, prices, optional rate limits, quests, achievement definitions, quest queue rules, AI personalization inputs, world personalization inputs/assets, child scopes, and shared-world/co-op quest settings.
 
 ### Sync & persistence
 
 - Parent action logs + config should sync through a backend so parent and child apps stay consistent.
+- In multi-child families, the backend must preserve clear per-child attribution while also supporting shared family progression.
 
 ### Mini-games
 
