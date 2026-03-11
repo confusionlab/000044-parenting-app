@@ -1,0 +1,55 @@
+# Repository Guidance
+
+## Execution Defaults
+
+- Treat [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md), [concept.md](./concept.md), and [spec.md](./spec.md) as the source of truth for implementation.
+- Implement the full decided v1 scope end-to-end.
+- Exclude only explicitly deferred v2 items.
+- Do not use mock data, fake backend modes, or placeholder feature flows for core product behavior.
+- Prefer real wiring, real schemas, real runtime paths, and explicit failures when external credentials are missing.
+
+## Framework And Dependency Policy
+
+- Always use the latest stable framework/library version that is appropriate at implementation time.
+- Always check official documentation first before choosing commands, templates, upgrade paths, or framework-specific patterns.
+- Prefer official docs over blog posts, examples, or memory.
+- When using search for technical decisions, prioritize primary sources only:
+  - official framework docs
+  - official library docs
+  - official release notes or changelogs
+- If an official starter or scaffold exists and materially reduces setup risk, prefer it over manual repo assembly.
+
+## Monorepo Bootstrap Policy
+
+- Prefer starting from official Turborepo scaffolding instead of hand-creating the initial monorepo shape.
+- First choice: use the official `create-turbo@latest` flow.
+- For this repository, prefer starting from the official Turborepo React Native example if it still matches the current latest stable Expo/Next setup well enough.
+- If the React Native example is outdated or structurally mismatched, fall back to the official base `create-turbo@latest` scaffold and add apps/packages intentionally.
+- After scaffolding, reshape the repo to match the implementation plan rather than forcing the implementation plan to match the scaffold.
+
+## Software Practice
+
+- Keep strong separation of concerns.
+- Keep business logic out of UI components.
+- Prefer composable and reusable modules over tightly coupled feature code.
+- Centralize validation and shared contracts.
+- Preserve deterministic data flow and append-only history where the spec requires it.
+- Build with long-term maintainability in mind, especially for `game_world`, progression, and character systems.
+
+## UI Guidance
+
+- Keep UI minimal, clean, and friendly.
+- Keep copy short.
+- Avoid long descriptions in screens, buttons, forms, labels, and helper text.
+- Do not add decorative prose to make the UI feel “complete”.
+- Aim for a simple usable baseline, not a final visual skin.
+- Keep the tone cute, calm, and child-friendly where appropriate.
+- Do not spend implementation cycles on high-polish visual design; the user will do major UI redesign later.
+
+## Testing Guidance
+
+- Prefer real environment separation over mock backend modes.
+- Use deterministic seeds, fixtures, and reset scripts instead of fake product data paths.
+- Test domain logic separately from backend integration.
+- Run backend integration against real local or preview Convex environments.
+- Keep authored `game_world` content and script packs testable through schema validation and compile checks.

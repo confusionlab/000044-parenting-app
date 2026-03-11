@@ -4,6 +4,8 @@
 
 This plan is the execution entry point for implementing the product defined in [concept.md](./concept.md) and [spec.md](./spec.md).
 
+Use [AGENTS.md](./AGENTS.md) as the repository-level execution guidance for framework selection, official-doc-first behavior, software practices, UI tone, and testing defaults.
+
 The target is straightforward:
 
 - implement v1 end-to-end
@@ -61,10 +63,6 @@ The implementation agent should treat these as hard requirements:
 - no fake local JSON pretending to be backend state once real Convex integration exists
 - no placeholder pages that imply a feature exists when it does not
 - no leaving major flows half-connected behind TODO comments
-- no over-writing UI copy
-- no verbose labels, helper text, or button text unless truly necessary
-- keep UI simple, minimal, friendly, and child-safe
-- prioritize separation of concerns, composability, reuse, and testability
 
 If external credentials are missing:
 
@@ -181,7 +179,11 @@ Implementation should proceed in this order so every layer stays real and integr
 
 Deliverables:
 
-- initialize Turborepo workspace
+- initialize the monorepo from official Turborepo scaffolding rather than hand-assembling the initial workspace
+- check the latest official Turborepo documentation first
+- prefer the official `create-turbo@latest` path
+- prefer the official React Native example if it still matches the current latest stable Expo/Next stack well enough for this repo
+- otherwise use the base official `create-turbo@latest` scaffold and add the required apps/packages intentionally
 - set package manager and workspace config
 - set TypeScript project references
 - set lint/format/test toolchain
