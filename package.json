@@ -12,8 +12,16 @@
     "lint": "turbo run lint",
     "test": "turbo run test",
     "test:e2e": "playwright test",
+    "convex:dev": "convex dev",
+    "convex:local": "convex dev --local",
+    "convex:codegen": "convex codegen",
+    "convex:deploy": "convex deploy",
+    "convex:push": "convex deploy",
     "format": "prettier --write .",
     "clean": "turbo run clean"
+  },
+  "dependencies": {
+    "convex": "^1.26.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.54.2",

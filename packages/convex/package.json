@@ -16,8 +16,8 @@
   },
   "scripts": {
     "build": "tsup src/index.ts src/client.ts --format esm,cjs --dts",
-    "codegen": "convex codegen",
-    "convex:dev": "convex dev --local",
+    "codegen": "pnpm --dir ../.. convex:codegen",
+    "convex:dev": "pnpm --dir ../.. convex:local",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src convex --ext .ts,.tsx",
     "test": "vitest run",

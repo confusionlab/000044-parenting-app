@@ -1,32 +1,57 @@
-# Turborepo react-native starter
+# Parenting App
 
-This is a community-maintained example. If you experience a problem, please submit a pull request with a fix. GitHub Issues will be closed.
+Monorepo for the parenting rewards app, kid world renderer, and local world editor.
 
-## Using this example
+## Apps
 
-Run the following command:
+- `apps/web`: Next.js parent dashboard
+- `apps/native`: Expo parent and kid experience
+- `apps/world-editor`: local JSONC content editor and compiler preview
+- `packages/convex`: Convex backend, generated API client, and auth wiring
+
+## Setup
+
+1. Install dependencies:
 
 ```sh
-npx create-turbo@latest -e with-react-native-web
+pnpm install
 ```
 
-## What's inside?
+2. Copy the environment template and fill in real values:
 
-This Turborepo includes the following packages/apps:
+```sh
+cp .env.example .env.local
+```
 
-### Apps and Packages
+Required values:
 
-- `native`: a [react-native](https://reactnative.dev/) app built with [expo](https://docs.expo.dev/)
-- `web`: a [Next.js](https://nextjs.org/) app built with [react-native-web](https://necolas.github.io/react-native-web/)
-- `@repo/ui`: a stub [react-native](https://reactnative.dev/) component library shared by both `web` and `native` applications
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+- `CLERK_JWT_ISSUER_DOMAIN`
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+- `CLERK_SECRET_KEY`
+- `NEXT_PUBLIC_CONVEX_URL`
+- `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`
+- `EXPO_PUBLIC_CONVEX_URL`
+- `EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY`
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
+Optional values:
 
-### Utilities
+- `OPENROUTER_API_KEY`
+- `OPENROUTER_MODEL`
 
-This Turborepo has some additional tools already setup for you:
+`CLERK_JWT_ISSUER_DOMAIN` must exist both in your local environment and in the Convex deployment environment before `convex deploy` can succeed.
 
-- [Expo](https://docs.expo.dev/) for native development
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [Prettier](https://prettier.io) for code formatting
+3. Run Convex from the repo root:
+
+```sh
+pnpm convex:codegen
+pnpm convex:dev
+pnpm convex:deploy
+```
+
+`pnpm convex:push` is an alias for `pnpm convex:deploy`.
+
+## Notes
+
+- The repo root is the canonical Convex CLI entrypoint via [convex.json](/Users/kihaahn/code/0044-parenting-app/convex.json).
+- Convex functions live in `packages/convex/convex`.
+- The backend will fail fast if `CLERK_JWT_ISSUER_DOMAIN` is missing instead of using a fake auth domain.
