@@ -371,7 +371,8 @@ Recommended model:
 
 - UI allows multi-select recipient entry
 - backend writes one `action_logged` event per recipient child
-- shared/co-op quest evaluation can observe the same batch through a shared submission id if needed
+- there is no shared/co-op action entity
+- shared/co-op quests evaluate across the relevant child-attributed events
 
 The quick-add dashboard should be driven from `quick_add_actions_view`, which can prioritize frequently used actions, category grouping, and recipient selection state without changing the underlying action definition model.
 
@@ -385,7 +386,8 @@ Important constraint:
 
 - parent notes may influence character dialogue
 - parent notes must not directly change points, quest progress, or unlocks
-- parent notes may trigger regeneration of prepared character output when they are marked relevant for the child-facing character
+- parent notes always count as child-facing character context in v1
+- parent notes may trigger regeneration of prepared character output
 - in v1, parent notes may be passed verbatim as contextual input, subject only to length limits
 
 ### Action corrections
@@ -455,6 +457,9 @@ Point deduction and purchase recording should occur atomically on approval.
 
 Quest progress is derived from immutable action events against the quest template and parameters active for that owner scope.
 
+Quests begin counting only from their activation/start moment.
+When a quest becomes active, the product should surface that as a clear new quest start/announcement moment.
+
 Quest completion writes a durable `quest_completed` event and an `unlock_granted` event. The granted unlock is permanent.
 
 Owner scopes should support:
@@ -515,6 +520,7 @@ Recommended approach:
 This keeps the ingest path simple while avoiding full-world recalculation on every action.
 
 For multi-recipient action submissions, the engine should process all child-attributed events from the same submission batch together so co-op quest evaluation sees a consistent picture.
+There is no separate co-op action model; co-op behavior exists only at the quest evaluation layer.
 
 ### Character runtime
 
@@ -694,7 +700,7 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - `reorder or activate quest queue`
 - `generate prepared character message`
 - `publish world content manifest`
-- `approve/reject pending action` if approvals are supported
+- `approve/reject pending action`
 
 ### Read-side queries
 
@@ -1084,14 +1090,15 @@ Avoid introducing extra backend services in v1 unless a later rendering/content 
 
 ---
 
-## 19. Open Decisions
+## 19. Locked Progression Rules
 
-These items should be resolved before implementation locks in:
+The following implementation rules are now fixed:
 
-- whether quests start tracking only after activation or can count historical actions
-- exact streak semantics across time zones, late-night usage, and missed-day grace periods
-- whether a shared/co-op action requires one combined parent log, separate per-child confirmations, or either
-- the threshold rules for what qualifies as a meaningful AI refresh event beyond the initial set
+- quests begin counting only after activation
+- streaks use the family local time zone and reset at 12:00 a.m. local date with no extra grace-period rules in v1
+- co-op behavior exists at the quest layer, not the action layer
+- parent notes are always relevant child-facing context in v1
+- the initial high-signal AI refresh set is parent note, quest completion, unlock grant, ticket purchase, and meaningful streak/milestone events
 
 ---
 

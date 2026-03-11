@@ -302,6 +302,8 @@ The deeper panels are:
     - co-quests/shared quests for multiple children that encourage teamwork
 - By default, newly created quests should be auto-added into the queue.
 - Parents can manually move quests up, bring a relevant quest forward, or reorder the queue when needed.
+- A quest should begin counting only once it becomes active/announced.
+- When a quest starts, the child experience should clearly present that as a new quest announcement/start moment.
 - If parents have not configured enough special quests, the system should encourage this and may provide default/auto-generated quests as fallback content.
 
 ### History and corrections
@@ -439,6 +441,8 @@ The character should be able to incorporate:
 - AI personalization context
 - parent-defined special days
 - birthdays and milestone/anniversary context
+
+Parent notes should always be treated as character-facing context in v1.
 
 ### Repeat use / re-open behavior
 

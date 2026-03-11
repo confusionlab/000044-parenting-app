@@ -154,6 +154,7 @@ These should be treated as settled, not revisited during implementation:
 - child action requests require parent approval
 - ticket requests require parent approval
 - parent notes are passed verbatim in v1, subject only to length limits
+- parent notes are always relevant character context in v1
 - character output is hybrid:
   - literal pools
   - weighted random authored variants
@@ -166,6 +167,9 @@ These should be treated as settled, not revisited during implementation:
 - preparation jobs are debounced briefly, but action/note submission is never debounced
 - there is one current prepared message pack per child and occasion/reason, plus immutable served-message history
 - v1 ships one primary character, but architecture must support future multiple characters
+- quests begin counting only after activation/announcement
+- streaks use family local date boundaries and reset at 12:00 a.m. local time in v1
+- co-op behavior exists only at the quest layer, not the action layer
 
 ---
 
