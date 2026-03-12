@@ -8,6 +8,7 @@
     "dev:client": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios",
+    "ios:all": "pnpm ios && pnpm ios -d 'iPad (A16)'",
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
