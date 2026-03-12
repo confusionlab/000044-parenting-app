@@ -2013,19 +2013,16 @@ function ReorderableConfigGroup<T>({
         style={styles.reorderList}
         nestedScrollEnabled
         contentContainerStyle={[styles.list, { paddingBottom: bottomInset }]}
+        onDragBegin={() => onDragStateChange?.(true)}
         onDragEnd={() => onDragStateChange?.(false)}
         onReordered={onReordered}
         ListEmptyComponent={<Text style={styles.listSubtitle}>No items yet.</Text>}
         renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<T>) => (
           <Pressable
             onPress={() => onSelect(item)}
-            onLongPress={() => {
-              onDragStateChange?.(true);
-              onDragStart();
-            }}
+            onLongPress={onDragStart}
             onPressOut={() => {
               onDragEnd();
-              onDragStateChange?.(false);
             }}
             delayLongPress={180}
             style={[
@@ -2034,7 +2031,6 @@ function ReorderableConfigGroup<T>({
             ]}
           >
             <Text style={styles.listTitle}>{getTitle(item)}</Text>
-            <Text style={styles.reorderHint}>Reorder</Text>
           </Pressable>
         )}
       />
@@ -2075,6 +2071,7 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
         style={styles.reorderList}
         nestedScrollEnabled
         contentContainerStyle={[styles.list, { paddingBottom: bottomInset }]}
+        onDragBegin={() => onDragStateChange?.(true)}
         onDragEnd={() => onDragStateChange?.(false)}
         onReordered={onReordered}
         renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<CatalogListRow<TItem>>) => {
@@ -2097,13 +2094,9 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
           return (
             <Pressable
               onPress={() => onItemPress(item.item)}
-              onLongPress={() => {
-                onDragStateChange?.(true);
-                onDragStart();
-              }}
+              onLongPress={onDragStart}
               onPressOut={() => {
                 onDragEnd();
-                onDragStateChange?.(false);
               }}
               delayLongPress={180}
               style={[
@@ -2115,7 +2108,6 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
               <Text style={styles.listTitle}>{item.item.name}</Text>
               <View style={styles.configRowMeta}>
                 <Text style={styles.configListTrailingText}>{item.trailingText}</Text>
-                <Text style={styles.reorderHint}>Reorder</Text>
               </View>
             </Pressable>
           );
@@ -2403,11 +2395,6 @@ const styles = StyleSheet.create({
   reorderableRowActive: {
     backgroundColor: colors.sky,
     ...shadows.card,
-  },
-  reorderHint: {
-    color: colors.inkSoft,
-    fontSize: typography.small.fontSize,
-    fontWeight: "700",
   },
   configRowMeta: {
     flexDirection: "row",
