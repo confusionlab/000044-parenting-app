@@ -32,6 +32,7 @@ export function SegmentedPager<T extends string>({
   tabs,
   activeKey,
   onChange,
+  scrollEnabled = true,
   betweenContent,
   pageInnerStyle,
   pagerStyle,
@@ -45,6 +46,7 @@ export function SegmentedPager<T extends string>({
   tabs: Array<SegmentedPagerTab<T>>;
   activeKey: T;
   onChange: (key: T) => void;
+  scrollEnabled?: boolean;
   betweenContent?: ReactNode;
   pageInnerStyle?: StyleProp<ViewStyle>;
   pagerStyle?: StyleProp<ViewStyle>;
@@ -64,6 +66,13 @@ export function SegmentedPager<T extends string>({
   if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
   }
+
+  useEffect(() => {
+    if (!scrollEnabled) {
+      interactionModeRef.current = "idle";
+      return;
+    }
+  }, [scrollEnabled]);
 
   useEffect(() => {
     const index = tabs.findIndex((tab) => tab.key === activeKey);
@@ -136,6 +145,7 @@ export function SegmentedPager<T extends string>({
             return (
               <Pressable
                 key={tab.key}
+                disabled={!scrollEnabled}
                 onPress={() => {
                   interactionModeRef.current = "tap";
                   animateDisplayedKey(tab.key);
@@ -190,9 +200,16 @@ export function SegmentedPager<T extends string>({
         style={styles.pagesScroll}
         contentContainerStyle={styles.pagesScrollContent}
         horizontal
+        scrollEnabled={scrollEnabled}
+        disableScrollViewPanResponder={!scrollEnabled}
+        canCancelContentTouches={scrollEnabled}
+        directionalLockEnabled
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onScrollBeginDrag={() => {
+          if (!scrollEnabled) {
+            return;
+          }
           interactionModeRef.current = "pan";
           animateDisplayedKey(activeKey);
         }}

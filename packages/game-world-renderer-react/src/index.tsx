@@ -26,6 +26,7 @@ type GameWorldRendererProps = {
   slotValues?: Record<string, string | boolean>;
   onNavigate?: (worldId: string) => void;
   immersive?: boolean;
+  ambientLine?: string | null;
 };
 
 type WorldMapProps = {
@@ -92,6 +93,7 @@ export function GameWorldRenderer({
   slotValues = {},
   onNavigate,
   immersive = false,
+  ambientLine = null,
 }: GameWorldRendererProps) {
   const runtimeManifest = useMemo(
     () => applyConfigurableSlots(manifest, slotValues),
@@ -121,6 +123,7 @@ export function GameWorldRenderer({
 
   const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
   const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
+  const activeLine = state.lastLine ?? ambientLine;
 
   const panResponder = useMemo(
     () =>
@@ -206,11 +209,28 @@ export function GameWorldRenderer({
           </Pressable>
         ))}
       </View>
-      {state.lastLine ? (
-        <View style={styles.messageBubble}>
-          <Text style={styles.messageText}>{state.lastLine}</Text>
+      <View pointerEvents="none" style={styles.characterLayer}>
+        {activeLine ? (
+          <View style={styles.characterBubble}>
+            <Text style={styles.messageText}>{activeLine}</Text>
+          </View>
+        ) : null}
+        <View style={styles.characterAnchor}>
+          <View
+            style={[
+              styles.characterBody,
+              { borderColor: runtimeManifest.background.accentColor },
+            ]}
+          >
+            <View
+              style={[
+                styles.characterCore,
+                { backgroundColor: runtimeManifest.background.accentColor },
+              ]}
+            />
+          </View>
         </View>
-      ) : null}
+      </View>
     </View>
   );
 }
@@ -264,18 +284,50 @@ const styles = StyleSheet.create({
   world: {
     position: "relative",
   },
+  characterLayer: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  characterAnchor: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  characterBody: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 4,
+    backgroundColor: "rgba(255, 255, 255, 0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#18314a",
+    shadowOpacity: 0.2,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
+  characterCore: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+  },
   objectLabel: {
     color: colors.ink,
     fontSize: 13,
     fontWeight: "700",
   },
-  messageBubble: {
-    margin: spacing.md,
+  characterBubble: {
+    position: "absolute",
+    top: "50%",
+    marginTop: -136,
+    marginHorizontal: spacing.lg,
     borderRadius: radii.md,
     backgroundColor: colors.paper,
     padding: spacing.md,
     borderWidth: 1,
     borderColor: colors.line,
+    maxWidth: 280,
   },
   messageText: {
     color: colors.ink,

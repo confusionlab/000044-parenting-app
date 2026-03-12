@@ -29,16 +29,15 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
-import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
-import type { ActionDefinition, CatalogCategory, PointType, PreparedMessage, QuestDefinition, TicketDefinition } from "@repo/domain";
+import type { ActionDefinition, CatalogCategory, PointType, QuestDefinition, TicketDefinition } from "@repo/domain";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
+import { KidModeShell } from "./kid-mode/kid-mode-shell";
 import { ParentAddScreen } from "./parent-add-screen";
 import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
-type KidPanel = "actions" | "points" | "quests" | "tickets";
 type ShellModeState = { kind: "parent" } | { kind: "kid"; childId: string };
 
 const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
@@ -171,97 +170,8 @@ async function persistShellMode(state: ShellModeState) {
   await SecureStore.setItemAsync(shellModeStorageKey, JSON.stringify(state));
 }
 
-function formatTimestamp(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
 function sumPoints(balanceMap: Record<string, number> | undefined) {
   return Object.values(balanceMap ?? {}).reduce((sum, value) => sum + value, 0);
-}
-
-type MessageRenderHome = {
-  child: { name: string };
-  activeQuests: { questDefinitionId: string }[];
-  pointTypes: { id: string; name: string }[];
-  todayPointsSummary: {
-    total: number;
-    byPointType: {
-      pointTypeId: string;
-      pointTypeName: string;
-      amount: number;
-    }[];
-    featured: {
-      pointTypeName: string;
-      amount: number;
-    } | null;
-  };
-};
-
-function formatList(items: string[]) {
-  if (items.length <= 1) {
-    return items[0] ?? "0 points";
-  }
-  if (items.length === 2) {
-    return `${items[0]} and ${items[1]}`;
-  }
-  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
-}
-
-function formatPointsBreakdownToday(home: MessageRenderHome) {
-  const entries = home.todayPointsSummary.byPointType.map(
-    (entry) => `${entry.amount} ${entry.pointTypeName}`,
-  );
-  return formatList(entries);
-}
-
-function resolveMessageLine(
-  line: PreparedMessage["lines"][number],
-  home: MessageRenderHome,
-) {
-  const parts = line.parts ?? [];
-  if (!parts.length) {
-    return line.text;
-  }
-  return parts
-    .map((part) => {
-      if (part.type === "text") {
-        return part.text;
-      }
-      switch (part.key) {
-        case "child_name":
-          return home.child.name;
-        case "active_quest_count":
-          return String(home.activeQuests.length);
-        case "total_points_today":
-          return String(home.todayPointsSummary.total);
-        case "points_breakdown_today":
-          return formatPointsBreakdownToday(home);
-        case "featured_point_amount_today":
-          return String(home.todayPointsSummary.featured?.amount ?? 0);
-        case "featured_point_type_name_today":
-          return home.todayPointsSummary.featured?.pointTypeName ?? "points";
-        default:
-          return "";
-      }
-    })
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function getPointTypeLabel(home: MessageRenderHome, pointTypeId: string) {
-  return home.pointTypes.find((pointType) => pointType.id === pointTypeId)?.name ?? pointTypeId;
-}
-
-function textMap(entries: Array<{ slotKey: string; value: string | number | boolean | string[] }> | undefined) {
-  return Object.fromEntries(
-    (entries ?? []).filter((entry): entry is { slotKey: string; value: string | boolean } =>
-      typeof entry.value === "string" || typeof entry.value === "boolean",
-    ).map((entry) => [entry.slotKey, entry.value]),
-  );
 }
 
 function HeaderBar({
@@ -922,6 +832,7 @@ function ConfigSection({
   const [editPreferredTheme, setEditPreferredTheme] = useState("");
   const [editPending, setEditPending] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [isDraggingConfigItem, setIsDraggingConfigItem] = useState(false);
   const [actionRowsOverride, setActionRowsOverride] = useState<Array<CatalogListRow<ActionDefinition>> | null>(null);
   const [ticketRowsOverride, setTicketRowsOverride] = useState<Array<CatalogListRow<TicketDefinition>> | null>(null);
   const [pointItemsOverride, setPointItemsOverride] = useState<PointType[] | null>(null);
@@ -1323,6 +1234,7 @@ function ConfigSection({
           emptyLabel="No actions yet"
           minHeight={configViewportHeight}
           bottomInset={configFabBottomOffset + 88}
+          onDragStateChange={setIsDraggingConfigItem}
           onCategoryPress={(category) =>
             openEditModal({
               kind: "category",
@@ -1361,6 +1273,7 @@ function ConfigSection({
           items={pointItems}
           minHeight={configViewportHeight}
           bottomInset={configFabBottomOffset + 88}
+          onDragStateChange={setIsDraggingConfigItem}
           getKey={(item) => item.id}
           getTitle={(item) => item.name}
           onSelect={(item) =>
@@ -1386,6 +1299,7 @@ function ConfigSection({
           emptyLabel="No tickets yet"
           minHeight={configViewportHeight}
           bottomInset={configFabBottomOffset + 88}
+          onDragStateChange={setIsDraggingConfigItem}
           onCategoryPress={(category) =>
             openEditModal({
               kind: "category",
@@ -1422,6 +1336,7 @@ function ConfigSection({
           items={questItems}
           minHeight={configViewportHeight}
           bottomInset={configFabBottomOffset + 88}
+          onDragStateChange={setIsDraggingConfigItem}
           getKey={(item) => item.id}
           getTitle={(item) => item.name}
           onSelect={(item) =>
@@ -1509,6 +1424,7 @@ function ConfigSection({
         tabs={configTabs}
         activeKey={activeTab}
         onChange={setActiveTab}
+        scrollEnabled={!isDraggingConfigItem}
         pagerStyle={styles.configPager}
         tabBarContainerStyle={styles.configTabsContainer}
         tabBarContentStyle={styles.configTabsRow}
@@ -1795,347 +1711,6 @@ function ConfigSection({
   );
 }
 
-function KidModeShell({
-  familyId,
-  childId,
-  onExit,
-}: {
-  familyId: string;
-  childId: string;
-  onExit: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const home = useQuery(api.kid.kidHome, { familyId, childId });
-  const requestTicketPurchase = useMutation(api.events.requestTicketPurchase);
-  const submitActionRequest = useMutation(api.events.submitChildActionRequest);
-  const verifyParentPin = useMutation(api.families.verifyParentPin);
-  const [panel, setPanel] = useState<KidPanel>("points");
-  const [activeWorldId, setActiveWorldId] = useState<string | null>(null);
-  const [exitPin, setExitPin] = useState("");
-  const [showUiPanel, setShowUiPanel] = useState(false);
-  const [showMapPanel, setShowMapPanel] = useState(false);
-  const [showExitPrompt, setShowExitPrompt] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (home?.personalWorld?.id) {
-      setActiveWorldId((current) => current ?? home.personalWorld?.id ?? null);
-    }
-  }, [home?.personalWorld?.id]);
-
-  if (!home) {
-    return <LoadingScreen label="Loading kid mode..." />;
-  }
-
-  const activeWorld =
-    [home.personalWorld, home.sharedWorld].find((world) => world?.id === activeWorldId) ?? home.personalWorld ?? home.sharedWorld;
-  const activeWorldUnlockedIds =
-    activeWorld?.id === home.sharedWorld?.id ? home.sharedUnlockedIds : home.unlockedIds;
-  const slotValues = textMap(
-    home.worldSlotValues.filter(
-      (slotValue) =>
-        (slotValue.ownerScopeType === "child" && slotValue.ownerScopeId === childId) ||
-        (slotValue.ownerScopeType === "family_shared" && slotValue.ownerScopeId === familyId),
-    ),
-  );
-
-  const closeKidPanels = () => {
-    setShowUiPanel(false);
-    setShowMapPanel(false);
-    setShowExitPrompt(false);
-    setExitPin("");
-    setError(null);
-  };
-
-  return (
-    <SafeAreaView style={styles.kidSafeArea} edges={["top", "bottom", "left", "right"]}>
-      <StatusBar style="light" />
-      <View style={styles.kidModeScreen}>
-        <View style={styles.kidWorldLayer}>
-          {activeWorld ? (
-            <GameWorldRenderer
-              manifest={activeWorld}
-              unlockedIds={activeWorldUnlockedIds}
-              slotValues={slotValues}
-              onNavigate={(worldId) => setActiveWorldId(worldId)}
-              immersive
-            />
-          ) : (
-            <LoadingScreen label="Loading world..." />
-          )}
-        </View>
-
-        <View pointerEvents="box-none" style={styles.kidUiLayer}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setShowMapPanel(true);
-              setShowUiPanel(false);
-              setShowExitPrompt(false);
-              setExitPin("");
-              setError(null);
-            }}
-            style={[
-              styles.kidMenuButton,
-              styles.kidMapButton,
-              {
-                left: spacing.lg,
-                bottom: insets.bottom + spacing.lg,
-              },
-            ]}
-          >
-            <Text style={styles.kidMenuButtonIcon}>#</Text>
-            <Text style={styles.kidMenuButtonLabel}>Map</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setShowUiPanel(true);
-              setShowMapPanel(false);
-            }}
-            style={[
-              styles.kidMenuButton,
-              {
-                right: spacing.lg,
-                bottom: insets.bottom + spacing.lg,
-              },
-            ]}
-          >
-            <Text style={styles.kidMenuButtonIcon}>+</Text>
-            <Text style={styles.kidMenuButtonLabel}>UI</Text>
-          </Pressable>
-        </View>
-
-        <Modal visible={showUiPanel} transparent animationType="fade" onRequestClose={closeKidPanels}>
-          <View style={styles.kidModalRoot}>
-            <Pressable style={styles.kidModalBackdrop} onPress={closeKidPanels} />
-            <View
-              pointerEvents="box-none"
-              style={[
-                styles.kidModalOverlay,
-                {
-                  paddingTop: insets.top,
-                  paddingRight: 0,
-                  paddingBottom: insets.bottom,
-                  paddingLeft: 0,
-                },
-              ]}
-            >
-              <View style={styles.kidFullscreenPanel}>
-                <View style={styles.kidFullscreenHeader}>
-                  <Pressable
-                    onPress={closeKidPanels}
-                    style={styles.kidSheetBackButton}
-                  >
-                    <Text style={styles.kidSheetBackLabel}>Close</Text>
-                  </Pressable>
-                  <View style={styles.kidFullscreenHeaderText}>
-                    <Text style={styles.kidMenuEyebrow}>{home.child.avatarEmoji} {home.child.name}</Text>
-                    <Text style={styles.kidFullscreenTitle}>Kid UI</Text>
-                  </View>
-                  <Pressable
-                    onPress={() => {
-                      setShowExitPrompt((current) => !current);
-                      setExitPin("");
-                      setError(null);
-                    }}
-                    style={styles.kidExitButton}
-                  >
-                    <Text style={styles.kidExitButtonLabel}>Parent exit</Text>
-                  </Pressable>
-                </View>
-
-                <View style={styles.kidPanelTabsWrap}>
-                  <TabRow
-                    value={panel}
-                    values={["actions", "points", "quests", "tickets"] as const}
-                    onChange={setPanel}
-                  />
-                </View>
-
-                <ScrollView contentContainerStyle={styles.kidFullscreenContent}>
-                  {showExitPrompt ? (
-                    <Surface tone="sand">
-                      <SectionHeading title="Parent exit" caption="Leave kid mode or switch children." />
-                      <LabeledInput value={exitPin} onChangeText={setExitPin} placeholder="PIN" secureTextEntry />
-                      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-                      <View style={styles.actionRow}>
-                        <AppButton
-                          label="Unlock"
-                          onPress={() => {
-                            void (async () => {
-                              const ok = await verifyParentPin({ familyId, pin: exitPin });
-                              if (!ok) {
-                                setError("PIN did not match.");
-                                return;
-                              }
-                              closeKidPanels();
-                              onExit();
-                            })();
-                          }}
-                        />
-                        <AppButton
-                          label="Cancel"
-                          tone="ghost"
-                          onPress={() => {
-                            setShowExitPrompt(false);
-                            setExitPin("");
-                            setError(null);
-                          }}
-                        />
-                      </View>
-                    </Surface>
-                  ) : null}
-
-                  {panel === "actions" ? (
-                    <Surface tone="grass">
-                      <SectionHeading title="Actions" caption="Ask for credit on real-life wins." />
-                      <View style={styles.cardGrid}>
-                        {home.availableActions.map((action) => (
-                          <Surface key={action.id} tone={action.availability.allowed ? "paper" : "sand"}>
-                            <SectionHeading title={action.name} caption={`+${action.pointsAwarded} pts`} />
-                            <Text style={styles.listSubtitle}>
-                              {action.availability.allowed ? "Ask for credit" : "Wait until the limit resets"}
-                            </Text>
-                            <AppButton
-                              label={action.availability.allowed ? "Ask parent" : "Wait"}
-                              tone={action.availability.allowed ? "secondary" : "ghost"}
-                              onPress={() =>
-                                submitActionRequest({
-                                  familyId,
-                                  childId,
-                                  actionDefinitionId: action.id,
-                                })
-                              }
-                            />
-                          </Surface>
-                        ))}
-                      </View>
-                    </Surface>
-                  ) : null}
-
-                  {panel === "points" ? (
-                    <Surface tone="paper">
-                      <SectionHeading title="Points" caption="Balances and recent wins." />
-                      <View style={styles.sectionStack}>
-                        <View style={styles.badgeRow}>
-                          {Object.entries(home.balances).map(([pointTypeId, value]) => (
-                            <Pill key={pointTypeId} text={`${getPointTypeLabel(home, pointTypeId)}: ${value}`} />
-                          ))}
-                        </View>
-                        <Text style={styles.listSubtitle}>Recent activity</Text>
-                        <View style={styles.badgeRow}>
-                          {home.recentActivity.map((entry) => (
-                            <Pill key={entry.id} text={entry.title} />
-                          ))}
-                        </View>
-                      </View>
-                    </Surface>
-                  ) : null}
-
-                  {panel === "quests" ? (
-                    <Surface tone="paper">
-                      <SectionHeading title="Quests" caption="Current adventures in progress." />
-                      <View style={styles.list}>
-                        {home.activeQuests.map((quest) => (
-                          <View
-                            key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`}
-                            style={styles.listRow}
-                          >
-                            <View style={{ gap: 2, flex: 1 }}>
-                              <Text style={styles.listTitle}>{quest.questName}</Text>
-                              <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
-                            </View>
-                            <Pill text={quest.scale} />
-                          </View>
-                        ))}
-                      </View>
-                    </Surface>
-                  ) : null}
-
-                  {panel === "tickets" ? (
-                    <Surface tone="paper">
-                      <SectionHeading title="Tickets" caption="Things you can ask for with points." />
-                      <View style={styles.cardGrid}>
-                        {home.ticketCatalog.map((ticket) => (
-                          <Surface key={ticket.id} tone={ticket.affordable ? "sand" : "paper"}>
-                            <SectionHeading title={ticket.name} caption={`${ticket.costPoints} pts`} />
-                            <Text style={styles.listSubtitle}>
-                              {ticket.affordable ? "Can ask now" : "Not enough points yet"}
-                            </Text>
-                            <AppButton
-                              label={ticket.affordable ? "Ask parent" : "Locked"}
-                              tone={ticket.affordable ? "secondary" : "ghost"}
-                              onPress={() => requestTicketPurchase({ familyId, childId, ticketDefinitionId: ticket.id })}
-                            />
-                          </Surface>
-                        ))}
-                      </View>
-                    </Surface>
-                  ) : null}
-                </ScrollView>
-              </View>
-            </View>
-          </View>
-        </Modal>
-
-        <Modal visible={showMapPanel} transparent animationType="fade" onRequestClose={closeKidPanels}>
-          <View style={styles.kidModalRoot}>
-            <Pressable style={styles.kidModalBackdrop} onPress={closeKidPanels} />
-            <View
-              pointerEvents="box-none"
-              style={[
-                styles.kidModalOverlay,
-                {
-                  paddingTop: insets.top,
-                  paddingRight: 0,
-                  paddingBottom: insets.bottom,
-                  paddingLeft: 0,
-                },
-              ]}
-            >
-              <View style={styles.kidFullscreenPanel}>
-                <View style={styles.kidFullscreenHeader}>
-                  <Pressable onPress={closeKidPanels} style={styles.kidSheetBackButton}>
-                    <Text style={styles.kidSheetBackLabel}>Close</Text>
-                  </Pressable>
-                  <View style={styles.kidFullscreenHeaderText}>
-                    <Text style={styles.kidMenuEyebrow}>{home.child.avatarEmoji} {home.child.name}</Text>
-                    <Text style={styles.kidFullscreenTitle}>Map</Text>
-                  </View>
-                  <View style={styles.kidHeaderSpacer} />
-                </View>
-
-                <ScrollView contentContainerStyle={styles.kidFullscreenContent}>
-                  <Surface tone="sky">
-                    <SectionHeading
-                      title="World map"
-                      caption={activeWorld ? `${activeWorld.name} is active now.` : "Choose a world."}
-                    />
-                    {home.worldMap && activeWorld ? (
-                      <WorldMap
-                        map={home.worldMap}
-                        activeWorldId={activeWorld.id}
-                        onSelectWorld={(worldId) => {
-                          setActiveWorldId(worldId);
-                          closeKidPanels();
-                        }}
-                      />
-                    ) : (
-                      <Text style={styles.listSubtitle}>No map is ready yet.</Text>
-                    )}
-                  </Surface>
-                </ScrollView>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      </View>
-    </SafeAreaView>
-  );
-}
-
 function ParentShell({ familyId }: { familyId: string }) {
   const { signOut } = useClerk();
   const insets = useSafeAreaInsets();
@@ -2412,6 +1987,7 @@ function ReorderableConfigGroup<T>({
   getTitle,
   onSelect,
   onReordered,
+  onDragStateChange,
   bottomInset = 0,
   minHeight = 360,
 }: {
@@ -2421,6 +1997,7 @@ function ReorderableConfigGroup<T>({
   getTitle: (item: T) => string;
   onSelect: (item: T) => void;
   onReordered: (fromIndex: number, toIndex: number) => Promise<void>;
+  onDragStateChange?: (isDragging: boolean) => void;
   bottomInset?: number;
   minHeight?: number;
 }) {
@@ -2436,13 +2013,20 @@ function ReorderableConfigGroup<T>({
         style={styles.reorderList}
         nestedScrollEnabled
         contentContainerStyle={[styles.list, { paddingBottom: bottomInset }]}
+        onDragEnd={() => onDragStateChange?.(false)}
         onReordered={onReordered}
         ListEmptyComponent={<Text style={styles.listSubtitle}>No items yet.</Text>}
         renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<T>) => (
           <Pressable
             onPress={() => onSelect(item)}
-            onLongPress={onDragStart}
-            onPressOut={onDragEnd}
+            onLongPress={() => {
+              onDragStateChange?.(true);
+              onDragStart();
+            }}
+            onPressOut={() => {
+              onDragEnd();
+              onDragStateChange?.(false);
+            }}
             delayLongPress={180}
             style={[
               styles.reorderableRow,
@@ -2465,6 +2049,7 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
   onCategoryPress,
   onItemPress,
   onReordered,
+  onDragStateChange,
   bottomInset = 0,
   minHeight = 360,
 }: {
@@ -2474,6 +2059,7 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
   onCategoryPress: (category: CatalogCategory) => void;
   onItemPress: (item: TItem) => void;
   onReordered: (fromIndex: number, toIndex: number) => Promise<void>;
+  onDragStateChange?: (isDragging: boolean) => void;
   bottomInset?: number;
   minHeight?: number;
 }) {
@@ -2489,6 +2075,7 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
         style={styles.reorderList}
         nestedScrollEnabled
         contentContainerStyle={[styles.list, { paddingBottom: bottomInset }]}
+        onDragEnd={() => onDragStateChange?.(false)}
         onReordered={onReordered}
         renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<CatalogListRow<TItem>>) => {
           if (item.kind === "bucket") {
@@ -2510,8 +2097,14 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
           return (
             <Pressable
               onPress={() => onItemPress(item.item)}
-              onLongPress={onDragStart}
-              onPressOut={onDragEnd}
+              onLongPress={() => {
+                onDragStateChange?.(true);
+                onDragStart();
+              }}
+              onPressOut={() => {
+                onDragEnd();
+                onDragStateChange?.(false);
+              }}
               delayLongPress={180}
               style={[
                 styles.reorderableRow,
@@ -2627,161 +2220,6 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: "#f4efe4",
-  },
-  kidSafeArea: {
-    flex: 1,
-    backgroundColor: "#18314a",
-  },
-  kidModeScreen: {
-    flex: 1,
-    backgroundColor: "#18314a",
-  },
-  kidWorldLayer: {
-    flex: 1,
-    backgroundColor: "#18314a",
-  },
-  kidUiLayer: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 5,
-  },
-  kidMenuButton: {
-    position: "absolute",
-    width: 88,
-    height: 88,
-    borderRadius: 28,
-    backgroundColor: "#ffe27a",
-    borderWidth: 2,
-    borderColor: "#18314a",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-    ...shadows.card,
-  },
-  kidMapButton: {
-    backgroundColor: "#b7ebff",
-  },
-  kidMenuButtonIcon: {
-    color: "#18314a",
-    fontSize: 28,
-    lineHeight: 28,
-    fontWeight: "800",
-  },
-  kidMenuButtonLabel: {
-    color: "#18314a",
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-    letterSpacing: 0.2,
-  },
-  kidModalRoot: {
-    flex: 1,
-  },
-  kidModalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(15, 27, 41, 0.36)",
-  },
-  kidModalOverlay: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "stretch",
-  },
-  kidMenuEyebrow: {
-    color: "#7a6948",
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  kidMenuTitle: {
-    color: "#18314a",
-    fontSize: 28,
-    fontWeight: "800",
-  },
-  kidFullscreenPanel: {
-    flex: 1,
-    backgroundColor: "#fff7e8",
-  },
-  kidFullscreenHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eadfc9",
-  },
-  kidFullscreenHeaderText: {
-    flex: 1,
-    gap: 2,
-  },
-  kidFullscreenTitle: {
-    color: "#18314a",
-    fontSize: 28,
-    fontWeight: "800",
-  },
-  kidPanelTabsWrap: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-  },
-  kidSheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eadfc9",
-  },
-  kidSheetBackButton: {
-    borderRadius: radii.pill,
-    backgroundColor: "#f2e6cf",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  kidSheetBackLabel: {
-    color: "#18314a",
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-  },
-  kidSheetCloseButton: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  kidSheetCloseLabel: {
-    color: colors.inkSoft,
-    fontSize: typography.small.fontSize,
-    fontWeight: "700",
-  },
-  kidSheetContent: {
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  kidFullscreenContent: {
-    padding: spacing.lg,
-    gap: spacing.md,
-    paddingBottom: spacing.xl,
-  },
-  kidStatsRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    flexWrap: "wrap",
-  },
-  kidExitButton: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.ink,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  kidExitButtonLabel: {
-    color: colors.paperStrong,
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-  },
-  kidHeaderSpacer: {
-    width: 92,
   },
   content: {
     flexGrow: 1,
