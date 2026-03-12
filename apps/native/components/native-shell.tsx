@@ -889,26 +889,24 @@ function ConfigSection({
 
   return (
     <View style={styles.sectionStack}>
-      <Surface tone="paper">
-        <SegmentedPager
-          tabs={configTabs}
-          activeKey={activeTab}
-          onChange={setActiveTab}
-          pagerStyle={styles.configPager}
-          tabBarContainerStyle={styles.configTabsContainer}
-          tabBarContentStyle={styles.configTabsRow}
-          tabStyle={styles.configTab}
-          activeTabStyle={styles.configTabActive}
-          tabLabelStyle={styles.configTabLabel}
-          activeTabLabelStyle={styles.configTabLabelActive}
-          betweenContent={
-            <Text style={styles.configHint}>
-              {hasPendingChanges ? "Draft changes are ready to apply." : "Changes stay in draft until you apply them."}
-            </Text>
-          }
-          pageInnerStyle={styles.configPageInner}
-        />
-      </Surface>
+      <SegmentedPager
+        tabs={configTabs}
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        pagerStyle={styles.configPager}
+        tabBarContainerStyle={styles.configTabsContainer}
+        tabBarContentStyle={styles.configTabsRow}
+        tabStyle={styles.configTab}
+        activeTabStyle={styles.configTabActive}
+        tabLabelStyle={styles.configTabLabel}
+        activeTabLabelStyle={styles.configTabLabelActive}
+        betweenContent={
+          <Text style={styles.configHint}>
+            {hasPendingChanges ? "Draft changes are ready to apply." : "Changes stay in draft until you apply them."}
+          </Text>
+        }
+        pageInnerStyle={styles.configPageInner}
+      />
     </View>
   );
 }
@@ -1170,13 +1168,18 @@ function ParentShell({ familyId }: { familyId: string }) {
 
         {parentView === "configure" ? (
           <ScrollView
-            contentContainerStyle={[styles.content, hasConfigPendingChanges ? styles.contentWithStickyAction : null]}
+            contentContainerStyle={[
+              styles.configureContent,
+              hasConfigPendingChanges ? styles.contentWithStickyAction : null,
+            ]}
           >
-            <HeaderBar
-              title="Configure"
-              subtitle="Adjust actions, tickets, quests, and profiles."
-              action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
-            />
+            <View style={styles.configureHeaderWrap}>
+              <HeaderBar
+                title="Configure"
+                subtitle="Adjust actions, tickets, quests, and profiles."
+                action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
+              />
+            </View>
             <ConfigSection familyId={familyId} setHasPendingChanges={setHasConfigPendingChanges} />
           </ScrollView>
         ) : null}
@@ -1394,6 +1397,15 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  configureContent: {
+    flexGrow: 1,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
+    gap: spacing.md,
+  },
+  configureHeaderWrap: {
+    paddingHorizontal: spacing.lg,
+  },
   contentWithStickyAction: {
     paddingBottom: spacing.xl * 5,
   },
@@ -1591,19 +1603,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
     backgroundColor: "#d0d0d0",
     borderTopWidth: 1,
     borderTopColor: "#c3c3c3",
   },
   bottomNavItem: {
-    minWidth: 96,
+    minWidth: 78,
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    gap: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     borderRadius: radii.lg,
   },
   bottomNavItemActive: {
@@ -1611,13 +1623,13 @@ const styles = StyleSheet.create({
   },
   bottomNavIcon: {
     color: "#111111",
-    fontSize: 34,
+    fontSize: 28,
     fontWeight: "700",
-    lineHeight: 34,
+    lineHeight: 28,
   },
   bottomNavLabel: {
     color: "#111111",
-    fontSize: typography.small.fontSize,
+    fontSize: 12,
     fontWeight: "500",
   },
   bottomNavLabelActive: {
