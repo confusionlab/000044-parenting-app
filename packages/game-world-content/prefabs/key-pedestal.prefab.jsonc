@@ -1,0 +1,26 @@
+{
+  "id": "key_pedestal",
+  "name": "Key Pedestal",
+  "defaultWidth": 112,
+  "defaultHeight": 132,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": { "assetKey": "key_pedestal", "kind": "shape", "color": "#F7C59F" },
+      "width": 112,
+      "height": 132
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Pick up key"
+    },
+    {
+      "type": "label",
+      "text": "Key pedestal",
+      "tone": "soft"
+    }
+  ],
+  "slotDefinitions": [],
+  "defaultStates": {},
+  "logicRuleIds": ["feature_key_pickup"]
+}

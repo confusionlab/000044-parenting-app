@@ -7,9 +7,12 @@ describe("compileAuthoringGraph", () => {
     const compiled = await compileAuthoringGraph();
     const home = compiled.worlds.find((world) => world.id === "home_base");
     const door = home?.objects.find((object) => object.id === "garden_door");
+    const demo = compiled.worlds.find((world) => world.id === "feature_playground");
 
     expect(home?.objects.length).toBeGreaterThan(0);
     expect(door?.components.some((component) => component.type === "navigation_link")).toBe(true);
+    expect(compiled.logicPacks.some((logicPack) => logicPack.id === "core_world")).toBe(true);
+    expect(demo?.logicRules.some((rule) => rule.trigger.type === "item_used")).toBe(true);
     expect(compiled.scriptPacks[0]?.characterId).toBe("spark");
   });
 });

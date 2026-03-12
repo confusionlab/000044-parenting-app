@@ -2,15 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import type { CompiledWorldManifest } from "@repo/game-world-schema";
 
-import { createInitialWorldState, getVisibleObjects, runTapInteraction } from "./index";
+import {
+  closeMiniGame,
+  createInitialWorldState,
+  getVisibleObjects,
+  runEnterWorldInteraction,
+  runItemUseInteraction,
+  runTapInteraction,
+  runUnlockGrantedInteraction,
+} from "./index";
 
 const manifest: CompiledWorldManifest = {
-  id: "home",
+  id: "feature_playground",
   mapId: "storybook",
-  name: "Home",
+  name: "Feature Playground",
   scopeType: "child",
-  width: 300,
-  height: 200,
+  width: 1200,
+  height: 900,
   background: {
     skyColor: "#fff",
     groundColor: "#eee",
@@ -18,63 +26,255 @@ const manifest: CompiledWorldManifest = {
   },
   objects: [
     {
-      id: "door",
-      prefabId: "door",
+      id: "welcome_sign",
+      prefabId: "sign",
       x: 10,
       y: 20,
-      width: 50,
-      height: 50,
-      components: [],
-      states: { door: "closed" },
-      slotValues: {},
-      hiddenUntilUnlockId: null,
-      logicRuleIds: ["door_open"],
-    },
-    {
-      id: "secret",
-      prefabId: "secret",
-      x: 60,
-      y: 20,
-      width: 50,
-      height: 50,
+      width: 120,
+      height: 60,
       components: [],
       states: {},
       slotValues: {},
-      hiddenUntilUnlockId: "unlock_secret",
+      hiddenUntilUnlockId: null,
+      logicRuleIds: ["welcome_line"],
+    },
+    {
+      id: "key_pedestal",
+      prefabId: "pedestal",
+      x: 160,
+      y: 20,
+      width: 80,
+      height: 80,
+      components: [],
+      states: {},
+      slotValues: {},
+      hiddenUntilUnlockId: null,
+      logicRuleIds: ["grant_key"],
+    },
+    {
+      id: "locked_gate",
+      prefabId: "gate",
+      x: 280,
+      y: 20,
+      width: 90,
+      height: 120,
+      components: [
+        {
+          type: "game_world_item_gate",
+          requiredItemId: "brass_key",
+          lockedLine: "The key does not fit here.",
+          successLine: "Click. The brass key turns.",
+        },
+      ],
+      states: { gate: "closed" },
+      slotValues: {},
+      hiddenUntilUnlockId: null,
+      logicRuleIds: ["unlock_gate"],
+    },
+    {
+      id: "cloud_cart",
+      prefabId: "cloud",
+      x: 430,
+      y: 100,
+      width: 120,
+      height: 70,
+      components: [
+        {
+          type: "movement_path",
+          points: [
+            { key: "dock", x: 430, y: 100, label: null },
+            { key: "sky", x: 620, y: 260, label: null },
+          ],
+        },
+      ],
+      states: {},
+      slotValues: {},
+      hiddenUntilUnlockId: null,
       logicRuleIds: [],
+    },
+    {
+      id: "sparkles",
+      prefabId: "sparkles",
+      x: 700,
+      y: 80,
+      width: 110,
+      height: 90,
+      components: [
+        {
+          type: "visibility_rule",
+          mode: "show_when",
+          conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
+        },
+      ],
+      states: {},
+      slotValues: {},
+      hiddenUntilUnlockId: null,
+      logicRuleIds: [],
+    },
+    {
+      id: "unlock_statue",
+      prefabId: "statue",
+      x: 840,
+      y: 80,
+      width: 110,
+      height: 120,
+      components: [
+        {
+          type: "unlock_binding",
+          unlockDefinitionId: "unlock_garden_banner",
+          hiddenUntilUnlocked: true,
+        },
+      ],
+      states: {},
+      slotValues: {},
+      hiddenUntilUnlockId: null,
+      logicRuleIds: ["unlock_banner_line"],
+    },
+    {
+      id: "music_box",
+      prefabId: "music",
+      x: 980,
+      y: 60,
+      width: 90,
+      height: 90,
+      components: [],
+      states: {},
+      slotValues: {},
+      hiddenUntilUnlockId: null,
+      logicRuleIds: ["play_music", "launch_game"],
     },
   ],
   navigation: [],
   logicRules: [
     {
-      id: "door_open",
-      trigger: { type: "tap", targetId: "door" },
-      conditions: [{ type: "always" }],
+      id: "world_intro",
+      trigger: { type: "enter_world" },
+      conditions: [{ type: "child_scope_matches", scopeType: "child" }],
       actions: [
-        { type: "toggle_state", stateKey: "door", onValue: "open", offValue: "closed" },
-        { type: "show_line", text: "The door swings!" },
+        { type: "set_flag", flagKey: "entered", value: true },
+        { type: "show_line", text: "Welcome to the playground." },
       ],
+    },
+    {
+      id: "welcome_line",
+      trigger: { type: "tap", targetId: "welcome_sign" },
+      conditions: [{ type: "always" }],
+      actions: [{ type: "show_line", text: "Tap everything to test it." }],
+    },
+    {
+      id: "grant_key",
+      trigger: { type: "tap", targetId: "key_pedestal" },
+      conditions: [{ type: "always" }],
+      actions: [{ type: "grant_item", itemId: "brass_key", label: "Brass key" }],
+    },
+    {
+      id: "unlock_gate",
+      trigger: { type: "item_used", targetId: "locked_gate", itemId: "brass_key" },
+      conditions: [{ type: "has_item", itemId: "brass_key" }],
+      actions: [
+        { type: "consume_item", itemId: "brass_key" },
+        { type: "set_flag", flagKey: "gate_open", value: true },
+        { type: "set_state", stateKey: "gate", value: "open" },
+        { type: "move_object", targetId: "cloud_cart", pointKey: "sky", x: null, y: null },
+        { type: "play_animation", animationKey: "gate-open" },
+      ],
+    },
+    {
+      id: "gate_opened_line",
+      trigger: { type: "state_changed", stateKey: "gate", equals: "open" },
+      conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
+      actions: [{ type: "show_line", text: "The cloud cart floats up." }],
+    },
+    {
+      id: "unlock_banner_line",
+      trigger: { type: "unlock_granted", unlockDefinitionId: "unlock_garden_banner" },
+      conditions: [{ type: "always" }],
+      actions: [{ type: "show_line", text: "A new unlock appears." }],
+    },
+    {
+      id: "play_music",
+      trigger: { type: "tap", targetId: "music_box" },
+      conditions: [{ type: "always" }],
+      actions: [{ type: "play_audio", cueKey: "tiny-bells" }],
+    },
+    {
+      id: "launch_game",
+      trigger: { type: "tap", targetId: "music_box" },
+      conditions: [{ type: "always" }],
+      actions: [{ type: "launch_mini_game", miniGameId: "tap_stars", label: "Tap Stars" }],
     },
   ],
   entryMessageTag: "daily_open",
 };
 
 describe("game world runtime", () => {
-  it("runs declarative interactions", () => {
-    const state = createInitialWorldState(manifest);
-    const result = runTapInteraction(manifest, state, "door", []);
+  it("runs enter-world rules and child-scope conditions", () => {
+    const initialState = createInitialWorldState(manifest);
+    const result = runEnterWorldInteraction(manifest, initialState, []);
 
-    expect(result.state.states.door).toBe("open");
-    expect(result.state.lastLine).toBe("The door swings!");
+    expect(result.state.flags.entered).toBe(true);
+    expect(result.state.lastLine).toBe("Welcome to the playground.");
   });
 
-  it("hides unlock-gated objects until unlocked", () => {
-    const state = createInitialWorldState(manifest);
+  it("supports item use, state cascades, movement paths, and transient outputs", () => {
+    const initialState = createInitialWorldState(manifest);
+    const withItem = runTapInteraction(manifest, initialState, "key_pedestal", []);
+    const unlockedGate = runItemUseInteraction(
+      manifest,
+      withItem.state,
+      "locked_gate",
+      "brass_key",
+      [],
+    );
 
-    expect(getVisibleObjects(manifest, state, []).map((object) => object.id)).toEqual(["door"]);
-    expect(getVisibleObjects(manifest, state, ["unlock_secret"]).map((object) => object.id)).toEqual([
-      "door",
-      "secret",
-    ]);
+    expect(unlockedGate.state.inventory).toEqual([]);
+    expect(unlockedGate.state.flags.gate_open).toBe(true);
+    expect(unlockedGate.state.states.gate).toBe("open");
+    expect(unlockedGate.state.positions.cloud_cart).toEqual({ x: 620, y: 260 });
+    expect(unlockedGate.state.lastAnimation).toBe("gate-open");
+    expect(unlockedGate.state.lastLine).toBe("The cloud cart floats up.");
+  });
+
+  it("falls back to item-gate feedback for the wrong item", () => {
+    const initialState = createInitialWorldState(manifest);
+    const withItem = runTapInteraction(manifest, initialState, "key_pedestal", []);
+    const wrongItem = runItemUseInteraction(manifest, withItem.state, "locked_gate", "paper_key", []);
+
+    expect(wrongItem.state.lastLine).toBe("The key does not fit here.");
+  });
+
+  it("shows visibility-rule and unlock-bound objects only when their conditions pass", () => {
+    const initialState = createInitialWorldState(manifest);
+    expect(getVisibleObjects(manifest, initialState, []).map((object) => object.id)).not.toContain("sparkles");
+    expect(getVisibleObjects(manifest, initialState, []).map((object) => object.id)).not.toContain("unlock_statue");
+
+    const opened = runItemUseInteraction(
+      manifest,
+      runTapInteraction(manifest, initialState, "key_pedestal", []).state,
+      "locked_gate",
+      "brass_key",
+      [],
+    );
+    expect(getVisibleObjects(manifest, opened.state, []).map((object) => object.id)).toContain("sparkles");
+    expect(
+      getVisibleObjects(manifest, opened.state, ["unlock_garden_banner"]).map((object) => object.id),
+    ).toContain("unlock_statue");
+  });
+
+  it("runs unlock-granted rules once per session", () => {
+    const initialState = createInitialWorldState(manifest);
+    const unlocked = runUnlockGrantedInteraction(manifest, initialState, ["unlock_garden_banner"]);
+    expect(unlocked.state.lastLine).toBe("A new unlock appears.");
+
+    const repeated = runUnlockGrantedInteraction(manifest, unlocked.state, ["unlock_garden_banner"]);
+    expect(repeated.appliedActions).toEqual([]);
+  });
+
+  it("launches and closes mini-games", () => {
+    const tapped = runTapInteraction(manifest, createInitialWorldState(manifest), "music_box", []);
+
+    expect(tapped.state.lastAudioCue).toBe("tiny-bells");
+    expect(tapped.state.activeMiniGame?.miniGameId).toBe("tap_stars");
+    expect(closeMiniGame(tapped.state).activeMiniGame).toBeNull();
   });
 });

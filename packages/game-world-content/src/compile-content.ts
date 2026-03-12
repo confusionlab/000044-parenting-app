@@ -4,11 +4,14 @@ import { fileURLToPath } from "node:url";
 
 import {
   compiledWorldManifestSchema,
+  logicPackDefinitionSchema,
   mapDefinitionSchema,
   parseJsoncDocument,
   prefabDefinitionSchema,
   scriptPackDefinitionSchema,
   type CompiledWorldManifest,
+  type LogicPackDefinition,
+  type LogicRule,
   type MapDefinition,
   type PrefabDefinition,
   type ScriptPackDefinition,
@@ -22,10 +25,19 @@ const packageRoot = path.resolve(currentDir, "..");
 const sourceDirs = {
   maps: path.join(packageRoot, "maps"),
   prefabs: path.join(packageRoot, "prefabs"),
+  logic: path.join(packageRoot, "logic"),
   worlds: path.join(packageRoot, "game-worlds"),
   character: path.join(packageRoot, "character"),
   compiled: path.join(packageRoot, "compiled"),
   generated: path.join(packageRoot, "src", "generated.ts"),
+};
+
+type CompiledContentBundle = {
+  maps: MapDefinition[];
+  prefabs: PrefabDefinition[];
+  logicPacks: LogicPackDefinition[];
+  worlds: CompiledWorldManifest[];
+  scriptPacks: ScriptPackDefinition[];
 };
 
 async function readJsoncFiles<T>(directory: string, schema: { parse: (input: unknown) => T }): Promise<T[]> {
@@ -40,7 +52,86 @@ async function readJsoncFiles<T>(directory: string, schema: { parse: (input: unk
   return contents as T[];
 }
 
-function compileWorld(world: WorldDefinition, prefabs: Map<string, PrefabDefinition>): CompiledWorldManifest {
+function createRuleLookup(logicPacks: LogicPackDefinition[]) {
+  const lookup = new Map<string, LogicRule>();
+
+  for (const logicPack of logicPacks) {
+    for (const rule of logicPack.rules) {
+      if (lookup.has(rule.id)) {
+        throw new Error(`Duplicate logic rule id "${rule.id}" found in logic packs.`);
+      }
+      lookup.set(rule.id, rule);
+    }
+  }
+
+  return lookup;
+}
+
+function resolveWorldRules(
+  world: WorldDefinition,
+  referencedRuleIds: string[],
+  externalRules: Map<string, LogicRule>,
+): LogicRule[] {
+  const inlineRuleLookup = new Map(world.logicRules.map((rule) => [rule.id, rule]));
+
+  for (const ruleId of inlineRuleLookup.keys()) {
+    if (externalRules.has(ruleId)) {
+      throw new Error(`World "${world.id}" redefines logic rule "${ruleId}" from a logic pack.`);
+    }
+  }
+
+  const resolvedRules = referencedRuleIds.map((ruleId) => {
+    const inlineRule = inlineRuleLookup.get(ruleId);
+    if (inlineRule) {
+      return inlineRule;
+    }
+    const externalRule = externalRules.get(ruleId);
+    if (!externalRule) {
+      throw new Error(`World "${world.id}" references missing logic rule "${ruleId}".`);
+    }
+    return externalRule;
+  });
+
+  for (const inlineRule of world.logicRules) {
+    if (!resolvedRules.some((rule) => rule.id === inlineRule.id)) {
+      resolvedRules.push(inlineRule);
+    }
+  }
+
+  return resolvedRules;
+}
+
+function validateMovementTargets(world: CompiledWorldManifest) {
+  const objectLookup = new Map(world.objects.map((object) => [object.id, object]));
+
+  for (const rule of world.logicRules) {
+    for (const action of rule.actions) {
+      if (action.type !== "move_object" || action.pointKey === null) {
+        continue;
+      }
+
+      const targetObject = objectLookup.get(action.targetId);
+      if (!targetObject) {
+        throw new Error(
+          `World "${world.id}" move_object action references missing object "${action.targetId}".`,
+        );
+      }
+
+      const movementPath = targetObject.components.find((component) => component.type === "movement_path");
+      if (!movementPath || !movementPath.points.some((point) => point.key === action.pointKey)) {
+        throw new Error(
+          `World "${world.id}" move_object action references missing point "${action.pointKey}" on "${action.targetId}".`,
+        );
+      }
+    }
+  }
+}
+
+function compileWorld(
+  world: WorldDefinition,
+  prefabs: Map<string, PrefabDefinition>,
+  externalRules: Map<string, LogicRule>,
+): CompiledWorldManifest {
   const objects = world.placements.map((placement) => {
     const prefab = prefabs.get(placement.prefabId);
     if (!prefab) {
@@ -76,7 +167,15 @@ function compileWorld(world: WorldDefinition, prefabs: Map<string, PrefabDefinit
     };
   });
 
-  return compiledWorldManifestSchema.parse({
+  const referencedRuleIds = [
+    ...new Set([
+      ...world.logicRuleIds,
+      ...objects.flatMap((object) => object.logicRuleIds),
+      ...world.logicRules.map((rule) => rule.id),
+    ]),
+  ];
+
+  const compiledWorld = compiledWorldManifestSchema.parse({
     id: world.id,
     mapId: world.mapId,
     name: world.name,
@@ -86,58 +185,96 @@ function compileWorld(world: WorldDefinition, prefabs: Map<string, PrefabDefinit
     background: world.background,
     objects,
     navigation: world.navigation,
-    logicRules: world.logicRules,
+    logicRules: resolveWorldRules(world, referencedRuleIds, externalRules),
     entryMessageTag: world.entryMessageTag,
   });
+
+  validateMovementTargets(compiledWorld);
+  return compiledWorld;
+}
+
+function validateNavigationTargets(bundle: CompiledContentBundle) {
+  const worldIds = new Set(bundle.worlds.map((world) => world.id));
+
+  for (const map of bundle.maps) {
+    for (const node of map.nodes) {
+      if (!worldIds.has(node.worldId)) {
+        throw new Error(`Map "${map.id}" references missing world "${node.worldId}".`);
+      }
+    }
+    for (const initialWorldId of Object.values(map.initialWorldByScope)) {
+      if (!worldIds.has(initialWorldId)) {
+        throw new Error(`Map "${map.id}" initial world "${initialWorldId}" does not exist.`);
+      }
+    }
+  }
+
+  for (const world of bundle.worlds) {
+    for (const link of world.navigation) {
+      if (!worldIds.has(link.targetWorldId)) {
+        throw new Error(`World "${world.id}" navigation link references missing world "${link.targetWorldId}".`);
+      }
+    }
+    for (const object of world.objects) {
+      const navigationLink = object.components.find((component) => component.type === "navigation_link");
+      if (navigationLink && !worldIds.has(navigationLink.targetWorldId)) {
+        throw new Error(
+          `World "${world.id}" object "${object.id}" links to missing world "${navigationLink.targetWorldId}".`,
+        );
+      }
+    }
+    for (const rule of world.logicRules) {
+      for (const action of rule.actions) {
+        if (action.type === "open_world" && !worldIds.has(action.targetWorldId)) {
+          throw new Error(
+            `World "${world.id}" logic rule "${rule.id}" opens missing world "${action.targetWorldId}".`,
+          );
+        }
+      }
+    }
+  }
+}
+
+async function writeCompiledBundle(bundle: CompiledContentBundle) {
+  await fs.mkdir(sourceDirs.compiled, { recursive: true });
+  await fs.writeFile(
+    path.join(sourceDirs.compiled, "index.json"),
+    JSON.stringify(bundle, null, 2),
+    "utf8",
+  );
+
+  const generated = `/* This file is generated by compile-content.ts. */
+export const compiledContent = ${JSON.stringify(bundle, null, 2)} as const;
+`;
+
+  await fs.writeFile(sourceDirs.generated, generated, "utf8");
 }
 
 export async function compileAuthoringGraph() {
-  const [maps, prefabs, worlds, scriptPacks] = await Promise.all([
+  const [maps, prefabs, logicPacks, worlds, scriptPacks] = await Promise.all([
     readJsoncFiles<MapDefinition>(sourceDirs.maps, mapDefinitionSchema),
     readJsoncFiles<PrefabDefinition>(sourceDirs.prefabs, prefabDefinitionSchema),
+    readJsoncFiles<LogicPackDefinition>(sourceDirs.logic, logicPackDefinitionSchema),
     readJsoncFiles<WorldDefinition>(sourceDirs.worlds, worldDefinitionSchema),
     readJsoncFiles<ScriptPackDefinition>(sourceDirs.character, scriptPackDefinitionSchema),
   ]);
 
   const prefabMap = new Map(prefabs.map((prefab) => [prefab.id, prefab]));
-  const compiledWorlds = worlds.map((world) => compileWorld(world, prefabMap));
+  const ruleLookup = createRuleLookup(logicPacks);
+  const compiledWorlds = worlds.map((world) => compileWorld(world, prefabMap, ruleLookup));
 
-  await fs.mkdir(sourceDirs.compiled, { recursive: true });
-  await fs.writeFile(
-    path.join(sourceDirs.compiled, "index.json"),
-    JSON.stringify(
-      {
-        maps,
-        prefabs,
-        worlds: compiledWorlds,
-        scriptPacks,
-      },
-      null,
-      2,
-    ),
-    "utf8",
-  );
-
-  const generated = `/* This file is generated by compile-content.ts. */
-export const compiledContent = ${JSON.stringify(
-    {
-      maps,
-      prefabs,
-      worlds: compiledWorlds,
-      scriptPacks,
-    },
-    null,
-    2,
-  )} as const;
-`;
-  await fs.writeFile(sourceDirs.generated, generated, "utf8");
-
-  return {
+  const bundle: CompiledContentBundle = {
     maps,
     prefabs,
+    logicPacks,
     worlds: compiledWorlds,
     scriptPacks,
   };
+
+  validateNavigationTargets(bundle);
+  await writeCompiledBundle(bundle);
+
+  return bundle;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

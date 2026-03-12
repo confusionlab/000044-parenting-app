@@ -1,0 +1,40 @@
+{
+  "id": "demo_gate",
+  "name": "Demo Gate",
+  "defaultWidth": 150,
+  "defaultHeight": 220,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": { "assetKey": "demo_gate", "kind": "shape", "color": "#A0C4FF" },
+      "width": 150,
+      "height": 220
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Use key"
+    },
+    {
+      "type": "label",
+      "text": "Locked gate",
+      "tone": "warning"
+    },
+    {
+      "type": "state_toggle",
+      "stateKey": "feature_gate",
+      "onValue": "open",
+      "offValue": "closed"
+    },
+    {
+      "type": "game_world_item_gate",
+      "requiredItemId": "brass_key",
+      "lockedLine": "That item does not open the demo gate.",
+      "successLine": "The brass key fits the demo gate."
+    }
+  ],
+  "slotDefinitions": [],
+  "defaultStates": {
+    "feature_gate": "closed"
+  },
+  "logicRuleIds": ["feature_gate_unlock"]
+}

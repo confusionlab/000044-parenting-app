@@ -1,0 +1,162 @@
+{
+  "id": "feature_playground",
+  "mapId": "storybook_map",
+  "name": "Feature Playground",
+  "scopeType": "child",
+  "width": 2200,
+  "height": 1400,
+  "background": {
+    "skyColor": "#DFF6FF",
+    "groundColor": "#F3EAD9",
+    "accentColor": "#FFB703"
+  },
+  "placements": [
+    {
+      "id": "feature_sign",
+      "prefabId": "welcome_sign",
+      "x": 140,
+      "y": 500,
+      "slotValues": {
+        "sign_text": "Try every object"
+      },
+      "overrides": {
+        "label": "Feature sign",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_sign_line"]
+    },
+    {
+      "id": "key_pedestal",
+      "prefabId": "key_pedestal",
+      "x": 420,
+      "y": 560,
+      "slotValues": {},
+      "overrides": {
+        "label": "Key pedestal",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_key_pickup"]
+    },
+    {
+      "id": "locked_gate",
+      "prefabId": "demo_gate",
+      "x": 680,
+      "y": 450,
+      "slotValues": {},
+      "overrides": {
+        "label": "Locked gate",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_gate_unlock"]
+    },
+    {
+      "id": "cloud_cart",
+      "prefabId": "cloud_cart",
+      "x": 1050,
+      "y": 560,
+      "slotValues": {},
+      "overrides": {
+        "label": "Cloud cart",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_cloud_locked_line", "feature_cloud_ready_line"]
+    },
+    {
+      "id": "secret_banner",
+      "prefabId": "secret_banner",
+      "x": 1460,
+      "y": 360,
+      "slotValues": {
+        "banner_text": "Feature flags up"
+      },
+      "overrides": {
+        "label": "Secret banner",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_banner_hide"]
+    },
+    {
+      "id": "music_box",
+      "prefabId": "music_box",
+      "x": 1560,
+      "y": 560,
+      "slotValues": {},
+      "overrides": {
+        "label": "Music box",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_music_box"]
+    },
+    {
+      "id": "river_friend",
+      "prefabId": "river_friend",
+      "x": 1730,
+      "y": 510,
+      "slotValues": {},
+      "overrides": {
+        "label": "River friend",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_rive_line"]
+    },
+    {
+      "id": "story_lantern",
+      "prefabId": "lantern",
+      "x": 1930,
+      "y": 500,
+      "slotValues": {
+        "lantern_label": "Demo glow"
+      },
+      "overrides": {
+        "label": "Feature lantern",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_lantern_toggle"]
+    },
+    {
+      "id": "unlock_statue",
+      "prefabId": "unlock_statue",
+      "x": 1260,
+      "y": 500,
+      "slotValues": {},
+      "overrides": {
+        "label": "Unlock statue",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": []
+    },
+    {
+      "id": "back_home_path",
+      "prefabId": "world_door",
+      "x": 90,
+      "y": 590,
+      "slotValues": {},
+      "overrides": {
+        "label": "Back home",
+        "targetWorldId": "home_base",
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": ["feature_back_home"]
+    }
+  ],
+  "navigation": [
+    {
+      "id": "to_home",
+      "label": "Map to home",
+      "targetWorldId": "home_base",
+      "x": 220,
+      "y": 240
+    }
+  ],
+  "logicRuleIds": ["feature_intro", "feature_unlock_statue"],
+  "entryMessageTag": "daily_open"
+}

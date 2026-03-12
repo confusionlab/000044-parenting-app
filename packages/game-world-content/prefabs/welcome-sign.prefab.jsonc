@@ -1,0 +1,34 @@
+{
+  "id": "welcome_sign",
+  "name": "Welcome Sign",
+  "defaultWidth": 184,
+  "defaultHeight": 120,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": { "assetKey": "welcome_sign", "kind": "shape", "color": "#FDE6A9" },
+      "width": 184,
+      "height": 120
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Read sign"
+    },
+    {
+      "type": "label",
+      "text": "Feature sign",
+      "tone": "highlight"
+    }
+  ],
+  "slotDefinitions": [
+    {
+      "key": "sign_text",
+      "label": "Sign text",
+      "valueType": "text",
+      "defaultValue": "Try every object",
+      "ownerScopeType": "child"
+    }
+  ],
+  "defaultStates": {},
+  "logicRuleIds": ["feature_sign_line"]
+}

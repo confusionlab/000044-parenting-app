@@ -3,20 +3,31 @@
 import { parse } from "jsonc-parser";
 import { useDeferredValue, useEffect, useMemo, useState, useTransition } from "react";
 
-import { Badge, Button, Card, Stack, TopBar } from "@repo/ui-web";
 import type { CompiledWorldManifest } from "@repo/game-world-schema";
+import {
+  closeMiniGame,
+  createInitialWorldState,
+  getVisibleObjects,
+  runEnterWorldInteraction,
+  runItemUseInteraction,
+  runTapInteraction,
+  runUnlockGrantedInteraction,
+  type WorldRuntimeState,
+} from "@repo/game-world-runtime";
+import { Badge, Button, Card, Stack, TopBar } from "@repo/ui-web";
 
 import type {
   CompiledContentBundle,
   ContentIndexResponse,
   EditorFileEntry,
-  EditorFilePayload,
   EditorFileKind,
+  EditorFilePayload,
 } from "../lib/editor-types";
 
 type DraftLookup =
   | { kind: "map"; id: string | null }
   | { kind: "prefab"; id: string | null }
+  | { kind: "logicPack"; id: string | null }
   | { kind: "world"; id: string | null }
   | { kind: "scriptPack"; id: string | null }
   | { kind: "unknown"; id: null };
@@ -58,6 +69,13 @@ function formatTime(value: string | null | undefined) {
   }).format(new Date(value));
 }
 
+function parseCommaList(value: string) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 function objectColor(worldObject: CompiledWorldManifest["objects"][number]) {
   const sprite = worldObject.components.find(
     (
@@ -65,7 +83,16 @@ function objectColor(worldObject: CompiledWorldManifest["objects"][number]) {
     ): component is Extract<CompiledWorldManifest["objects"][number]["components"][number], { type: "sprite" }> =>
       component.type === "sprite",
   );
-  return sprite?.asset.color ?? "#ffffff";
+  if (sprite?.asset.color) {
+    return sprite.asset.color;
+  }
+
+  const riveActor = worldObject.components.find((component) => component.type === "rive_actor");
+  if (riveActor?.type === "rive_actor" && riveActor.fallbackColor) {
+    return riveActor.fallbackColor;
+  }
+
+  return "#ffffff";
 }
 
 function objectLabel(worldObject: CompiledWorldManifest["objects"][number]) {
@@ -78,49 +105,220 @@ function objectLabel(worldObject: CompiledWorldManifest["objects"][number]) {
   if (label) {
     return label.text;
   }
+
+  const riveActor = worldObject.components.find((component) => component.type === "rive_actor");
+  if (riveActor?.type === "rive_actor" && riveActor.label) {
+    return riveActor.label;
+  }
+
   const slotText = Object.values(worldObject.slotValues).find((value) => typeof value === "string");
   return typeof slotText === "string" ? slotText : worldObject.id;
+}
+
+function objectHint(worldObject: CompiledWorldManifest["objects"][number]) {
+  const hotspot = worldObject.components.find((component) => component.type === "interaction_hotspot");
+  if (hotspot?.type === "interaction_hotspot") {
+    return hotspot.label;
+  }
+
+  const gate = worldObject.components.find((component) => component.type === "game_world_item_gate");
+  if (gate?.type === "game_world_item_gate") {
+    return `Needs ${gate.requiredItemId}`;
+  }
+
+  const audioCue = worldObject.components.find((component) => component.type === "audio_cue");
+  if (audioCue?.type === "audio_cue") {
+    return audioCue.label;
+  }
+
+  return null;
 }
 
 function EmptyPreview({ message }: { message: string }) {
   return <div className="editor-empty">{message}</div>;
 }
 
-function WorldPreview({ world }: { world: CompiledWorldManifest | null }) {
-  if (!world) {
+function buildPreviewState(world: CompiledWorldManifest, unlockedIds: string[]) {
+  const initialState = createInitialWorldState(world);
+  const afterEnter = runEnterWorldInteraction(world, initialState, unlockedIds);
+  return runUnlockGrantedInteraction(world, afterEnter.state, unlockedIds).state;
+}
+
+function WorldPreview({
+  world,
+  previewUnlockedIds,
+  previewKeyValue,
+}: {
+  world: CompiledWorldManifest | null;
+  previewUnlockedIds: string[];
+  previewKeyValue: string;
+}) {
+  const [state, setState] = useState<WorldRuntimeState | null>(
+    world ? buildPreviewState(world, previewUnlockedIds) : null,
+  );
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const [collectedStars, setCollectedStars] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!world) {
+      setState(null);
+      setSelectedItemId(null);
+      setCollectedStars([]);
+      return;
+    }
+    setState(buildPreviewState(world, previewUnlockedIds));
+    setSelectedItemId(null);
+    setCollectedStars([]);
+  }, [previewKeyValue, previewUnlockedIds, world]);
+
+  if (!world || !state) {
     return <EmptyPreview message="Save and compile a world file to preview it here." />;
   }
 
+  const visibleObjects = getVisibleObjects(world, state, previewUnlockedIds);
+  const miniGameDone = collectedStars.length === 3;
+
   return (
-    <div
-      className="editor-preview-stage editor-preview-world"
-      style={{ background: world.background.groundColor }}
-    >
+    <div className="editor-preview-stack">
       <div
-        className="editor-preview-sky"
-        style={{ background: world.background.skyColor }}
-      />
-      {world.objects.map((worldObject) => (
+        className="editor-preview-stage editor-preview-world"
+        style={{ background: world.background.groundColor }}
+      >
         <div
-          key={worldObject.id}
-          className="editor-world-object"
-          style={{
-            left: `${(worldObject.x / world.width) * 100}%`,
-            top: `${(worldObject.y / world.height) * 100}%`,
-            width: `${(worldObject.width / world.width) * 100}%`,
-            height: `${(worldObject.height / world.height) * 100}%`,
-            background: objectColor(worldObject),
-          }}
-        >
-          {objectLabel(worldObject)}
+          className="editor-preview-sky"
+          style={{ background: world.background.skyColor }}
+        />
+
+        <div className="editor-preview-hud">
+          <div className="editor-preview-chip-row">
+            <span className="editor-nav-chip">{world.scopeType === "child" ? "Child world" : "Shared world"}</span>
+            {state.lastAnimation ? <span className="editor-nav-chip">Anim: {state.lastAnimation}</span> : null}
+            {state.lastAudioCue ? <span className="editor-nav-chip">Audio: {state.lastAudioCue}</span> : null}
+            {selectedItemId ? <span className="editor-nav-chip">Using: {selectedItemId}</span> : null}
+          </div>
         </div>
-      ))}
+
+        {visibleObjects.map((worldObject) => {
+          const position = state.positions[worldObject.id] ?? { x: worldObject.x, y: worldObject.y };
+          const hint = objectHint(worldObject);
+          return (
+            <button
+              key={worldObject.id}
+              className="editor-world-object"
+              onClick={() => {
+                const result = selectedItemId
+                  ? runItemUseInteraction(world, state, worldObject.id, selectedItemId, previewUnlockedIds)
+                  : runTapInteraction(world, state, worldObject.id, previewUnlockedIds);
+                setState(result.state);
+                setSelectedItemId((current) =>
+                  current && result.state.inventory.some((item) => item.id === current) ? current : null,
+                );
+              }}
+              style={{
+                left: `${(position.x / world.width) * 100}%`,
+                top: `${(position.y / world.height) * 100}%`,
+                width: `${(worldObject.width / world.width) * 100}%`,
+                height: `${(worldObject.height / world.height) * 100}%`,
+                background: objectColor(worldObject),
+                outline: selectedItemId ? "2px solid rgba(255, 183, 3, 0.86)" : "none",
+              }}
+              type="button"
+            >
+              <strong>{objectLabel(worldObject)}</strong>
+              {hint ? <small>{hint}</small> : null}
+            </button>
+          );
+        })}
+
+        <div className="editor-preview-bottom">
+          <div className="editor-preview-panel">
+            <div className="editor-preview-panel-title">Bag</div>
+            <div className="editor-preview-chip-row">
+              {state.inventory.length === 0 ? (
+                <span className="editor-preview-muted">No items yet</span>
+              ) : (
+                state.inventory.map((item) => (
+                  <button
+                    key={item.id}
+                    className="editor-preview-item"
+                    data-selected={selectedItemId === item.id}
+                    onClick={() => setSelectedItemId((current) => (current === item.id ? null : item.id))}
+                    type="button"
+                  >
+                    {item.label}
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+          <div className="editor-preview-panel">
+            <div className="editor-preview-panel-title">Runtime line</div>
+            <div className="editor-preview-message">
+              {state.lastLine ?? "Tap an object to see its current output."}
+            </div>
+          </div>
+        </div>
+
+        {state.activeMiniGame ? (
+          <div className="editor-mini-game">
+            <div className="editor-mini-game-card">
+              <div className="editor-preview-panel-title">{state.activeMiniGame.label}</div>
+              <div className="editor-preview-muted">Tap all three stars to finish the mini-game smoke test.</div>
+              <div className="editor-preview-chip-row">
+                {["star-1", "star-2", "star-3"].map((starId) => (
+                  <button
+                    key={starId}
+                    className="editor-preview-item"
+                    data-selected={collectedStars.includes(starId)}
+                    onClick={() =>
+                      setCollectedStars((current) =>
+                        current.includes(starId) ? current : [...current, starId],
+                      )
+                    }
+                    type="button"
+                  >
+                    {collectedStars.includes(starId) ? "Done" : "Star"}
+                  </button>
+                ))}
+              </div>
+              <div className="editor-preview-message">
+                {miniGameDone ? "Mini-game complete." : `${collectedStars.length} / 3 stars`}
+              </div>
+              <div className="editor-preview-chip-row">
+                <button
+                  className="editor-preview-item"
+                  onClick={() => {
+                    setState((current) =>
+                      current
+                        ? {
+                            ...closeMiniGame(current),
+                            lastLine: miniGameDone
+                              ? `${current.activeMiniGame?.label ?? "Mini-game"} complete.`
+                              : current.lastLine,
+                          }
+                        : current,
+                    );
+                    setCollectedStars([]);
+                  }}
+                  type="button"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
       <div className="editor-nav-row">
         {world.navigation.map((link) => (
           <span key={link.id} className="editor-nav-chip">
             {link.label}
           </span>
         ))}
+        {previewUnlockedIds.length > 0 ? (
+          <span className="editor-nav-chip">Unlocks: {previewUnlockedIds.join(", ")}</span>
+        ) : null}
       </div>
     </div>
   );
@@ -237,6 +435,27 @@ function StructureCard({
     );
   }
 
+  if (draft.kind === "logicPack") {
+    const logicPack = compiled.logicPacks.find((item) => item.id === draft.id) ?? null;
+    return (
+      <Card title="Logic rules" subtitle={logicPack ? `${logicPack.rules.length} reusable rules` : "Compile to refresh this panel."}>
+        {logicPack ? (
+          <div className="editor-list">
+            {logicPack.rules.map((rule) => (
+              <div key={rule.id} className="editor-list-row">
+                <div>
+                  <strong>{rule.id}</strong>
+                  <div style={{ color: "var(--color-ink-soft)" }}>{rule.trigger.type}</div>
+                </div>
+                <Badge tone="sky">{rule.actions.length} actions</Badge>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Card>
+    );
+  }
+
   if (draft.kind === "scriptPack") {
     const scriptPack = compiled.scriptPacks.find((item) => item.id === draft.id) ?? null;
     return (
@@ -269,6 +488,7 @@ export function EditorShell() {
     compiledAt: null,
     maps: [],
     prefabs: [],
+    logicPacks: [],
     worlds: [],
     scriptPacks: [],
   });
@@ -277,6 +497,8 @@ export function EditorShell() {
   const [draftSource, setDraftSource] = useState("");
   const [status, setStatus] = useState<string>("Loading content...");
   const [error, setError] = useState<string | null>(null);
+  const [previewUnlockDraft, setPreviewUnlockDraft] = useState("");
+  const [previewResetSeed, setPreviewResetSeed] = useState(0);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -316,6 +538,7 @@ export function EditorShell() {
     () => safeParseDraft(deferredSource, currentFile?.file.kind),
     [currentFile?.file.kind, deferredSource],
   );
+  const previewUnlockedIds = useMemo(() => parseCommaList(previewUnlockDraft), [previewUnlockDraft]);
 
   const compiledWorld = parsedDraft.kind === "world"
     ? compiled.worlds.find((item) => item.id === parsedDraft.id) ?? null
@@ -326,9 +549,13 @@ export function EditorShell() {
   const compiledPrefab = parsedDraft.kind === "prefab"
     ? compiled.prefabs.find((item) => item.id === parsedDraft.id) ?? null
     : null;
+  const compiledLogicPack = parsedDraft.kind === "logicPack"
+    ? compiled.logicPacks.find((item) => item.id === parsedDraft.id) ?? null
+    : null;
   const compiledScriptPack = parsedDraft.kind === "scriptPack"
     ? compiled.scriptPacks.find((item) => item.id === parsedDraft.id) ?? null
     : null;
+  const previewKeyValue = `${compiledWorld?.id ?? "none"}:${previewUnlockDraft}:${previewResetSeed}`;
 
   async function saveFile() {
     if (!currentFile) {
@@ -363,6 +590,7 @@ export function EditorShell() {
     startTransition(() => {
       setCompiled(payload.compiled);
       setStatus("Compiled authoring graph.");
+      setPreviewResetSeed((current) => current + 1);
     });
   }
 
@@ -370,7 +598,7 @@ export function EditorShell() {
     <div className="editor-app">
       <TopBar
         title="World editor"
-        subtitle="Edit JSONC, save to the repo, and preview compiled output without leaving localhost."
+        subtitle="Edit JSONC, save to the repo, compile reusable logic, and click through the runtime preview."
         actions={
           <div className="editor-toolbar">
             <Badge tone="sky">{files.length} files</Badge>
@@ -381,16 +609,16 @@ export function EditorShell() {
       />
       <div className="editor-layout">
         <aside className="editor-rail">
-          <Card title="Files" subtitle="Maps, worlds, prefabs, and scripts.">
+          <Card title="Files" subtitle="Maps, worlds, prefabs, logic packs, and scripts.">
             <nav>
-              {(["map", "world", "prefab", "scriptPack"] as EditorFileKind[]).map((kind) => {
+              {(["map", "world", "prefab", "logicPack", "scriptPack"] as EditorFileKind[]).map((kind) => {
                 const group = files.filter((file) => file.kind === kind);
                 if (group.length === 0) {
                   return null;
                 }
                 return (
                   <div key={kind} className="editor-file-group">
-                    <Badge tone={kind === "world" ? "sand" : kind === "prefab" ? "sky" : kind === "scriptPack" ? "grass" : "sky"}>
+                    <Badge tone={kind === "world" ? "sand" : kind === "logicPack" ? "grass" : "sky"}>
                       {kind}
                     </Badge>
                     {group.map((file) => (
@@ -458,7 +686,7 @@ export function EditorShell() {
               <div>{status}</div>
               {error ? <Badge tone="danger">{error}</Badge> : null}
               <div style={{ color: "var(--color-ink-soft)" }}>
-                Preview is driven from the compiled bundle, so save and compile whenever the authored file changes.
+                Save and compile after each JSONC change. The preview runs against the shared runtime package, so the object logic is clickable here.
               </div>
             </Stack>
           </Card>
@@ -475,12 +703,35 @@ export function EditorShell() {
                     ? `${compiledMap.name} • ${compiledMap.nodes.length} nodes`
                     : compiledPrefab
                       ? `${compiledPrefab.name} • prefab`
-                      : compiledScriptPack
-                        ? `${compiledScriptPack.characterId} • script pack`
-                        : "Compile the current file to inspect it."
+                      : compiledLogicPack
+                        ? `${compiledLogicPack.name} • logic pack`
+                        : compiledScriptPack
+                          ? `${compiledScriptPack.characterId} • script pack`
+                          : "Compile the current file to inspect it."
               }
             >
-              {compiledWorld ? <WorldPreview world={compiledWorld} /> : null}
+              {compiledWorld ? (
+                <div className="editor-preview-controls">
+                  <label className="editor-control-field">
+                    <span>Unlocked IDs</span>
+                    <input
+                      value={previewUnlockDraft}
+                      onChange={(event) => setPreviewUnlockDraft(event.currentTarget.value)}
+                      placeholder="unlock_demo_statue, unlock_garden_lantern"
+                    />
+                  </label>
+                  <Button tone="ghost" onClick={() => setPreviewResetSeed((current) => current + 1)}>
+                    Reset Preview
+                  </Button>
+                </div>
+              ) : null}
+              {compiledWorld ? (
+                <WorldPreview
+                  world={compiledWorld}
+                  previewUnlockedIds={previewUnlockedIds}
+                  previewKeyValue={previewKeyValue}
+                />
+              ) : null}
               {!compiledWorld && compiledMap ? (
                 <MapPreview map={compiledMap} activeWorldId={compiled.worlds[0]?.id ?? null} />
               ) : null}
@@ -489,6 +740,10 @@ export function EditorShell() {
                   {compiledPrefab ? (
                     <div className="editor-empty">
                       {compiledPrefab.components.length} components and {compiledPrefab.slotDefinitions.length} configurable slots.
+                    </div>
+                  ) : compiledLogicPack ? (
+                    <div className="editor-empty">
+                      {compiledLogicPack.rules.length} reusable world rules are ready for any prefab or placement.
                     </div>
                   ) : compiledScriptPack ? (
                     <div className="editor-empty">
@@ -516,6 +771,10 @@ export function EditorShell() {
                 <div className="editor-list-row">
                   <strong>Prefabs</strong>
                   <Badge tone="grass">{compiled.prefabs.length}</Badge>
+                </div>
+                <div className="editor-list-row">
+                  <strong>Logic packs</strong>
+                  <Badge tone="grass">{compiled.logicPacks.length}</Badge>
                 </div>
                 <div className="editor-list-row">
                   <strong>Script packs</strong>

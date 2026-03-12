@@ -16,6 +16,7 @@ const fileGroups: Array<{
 }> = [
   { dir: "maps", kind: "map", suffix: ".map.jsonc" },
   { dir: "prefabs", kind: "prefab", suffix: ".prefab.jsonc" },
+  { dir: "logic", kind: "logicPack", suffix: ".logic.jsonc" },
   { dir: "game-worlds", kind: "world", suffix: ".world.jsonc" },
   { dir: "character", kind: "scriptPack", suffix: ".script.jsonc" },
 ];
@@ -110,6 +111,7 @@ export async function readCompiledBundle(): Promise<CompiledContentBundle> {
       compiledAt: null,
       maps: [],
       prefabs: [],
+      logicPacks: [],
       worlds: [],
       scriptPacks: [],
     };

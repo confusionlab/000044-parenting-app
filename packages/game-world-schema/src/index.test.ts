@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseJsoncDocument, prefabDefinitionSchema } from "./index";
+import { logicPackDefinitionSchema, parseJsoncDocument, prefabDefinitionSchema } from "./index";
 
 describe("game world schema", () => {
   it("parses JSONC authoring files", () => {
@@ -18,5 +18,25 @@ describe("game world schema", () => {
 
     expect(prefab.id).toBe("door");
     expect(prefab.components[0]?.type).toBe("interaction_hotspot");
+  });
+
+  it("parses reusable logic packs", () => {
+    const logicPack = parseJsoncDocument(
+      `{
+        "id": "core",
+        "name": "Core rules",
+        "rules": [
+          {
+            "id": "enter",
+            "trigger": { "type": "enter_world" },
+            "actions": [{ "type": "set_flag", "flagKey": "entered", "value": true }]
+          }
+        ]
+      }`,
+      logicPackDefinitionSchema,
+    );
+
+    expect(logicPack.rules[0]?.trigger.type).toBe("enter_world");
+    expect(logicPack.rules[0]?.actions[0]?.type).toBe("set_flag");
   });
 });

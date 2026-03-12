@@ -1,0 +1,24 @@
+{
+  "id": "river_friend",
+  "name": "River Friend",
+  "defaultWidth": 132,
+  "defaultHeight": 148,
+  "components": [
+    {
+      "type": "rive_actor",
+      "assetKey": "river_friend_actor",
+      "artboard": "Main",
+      "stateMachine": "Wave",
+      "animation": "idle",
+      "fallbackColor": "#BDE0FE",
+      "label": "River friend"
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Wave hello"
+    }
+  ],
+  "slotDefinitions": [],
+  "defaultStates": {},
+  "logicRuleIds": ["feature_rive_line"]
+}

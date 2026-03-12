@@ -1,21 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  type GestureResponderEvent,
   Pressable,
   StyleSheet,
   Text,
   View,
+  type GestureResponderEvent,
   type LayoutChangeEvent,
   type ViewStyle,
 } from "react-native";
 
 import { colors, radii, spacing } from "@repo/design-tokens";
-import type { CompiledWorldManifest, MapDefinition } from "../../game-world-schema/src/index";
+import type { CompiledWorldManifest, MapDefinition } from "@repo/game-world-schema";
 import {
   applyConfigurableSlots,
+  closeMiniGame,
   createInitialWorldState,
+  getApplicableRules,
   getVisibleObjects,
+  runEnterWorldInteraction,
+  runItemUseInteraction,
   runTapInteraction,
+  runUnlockGrantedInteraction,
+  type ActiveMiniGame,
   type WorldRuntimeState,
 } from "@repo/game-world-runtime";
 import { getObjectColor, getObjectLabel } from "./presentation";
@@ -60,27 +66,6 @@ const characterRadiusPx = characterSizePx / 2;
 const characterFollowDelayMs = 100;
 const characterFollowMaxSpeedPxPerSec = 320;
 
-function getObjectStyle(
-  object: CompiledWorldManifest["objects"][number],
-  state: WorldRuntimeState,
-): ViewStyle {
-  const position = state.positions[object.id] ?? { x: object.x, y: object.y };
-  const isLit = Object.values(object.states).includes("lit") || state.states.lantern === "lit";
-  return {
-    position: "absolute",
-    left: position.x,
-    top: position.y,
-    width: object.width,
-    height: object.height,
-    borderRadius: radii.md,
-    backgroundColor: getObjectColor(object),
-    borderWidth: 2,
-    borderColor: isLit ? colors.sun : colors.paperStrong,
-    padding: spacing.sm,
-    justifyContent: "flex-end",
-  };
-}
-
 function clampAxis(offset: number, viewport: number, world: number) {
   if (viewport >= world) {
     return (viewport - world) / 2;
@@ -120,6 +105,170 @@ function clampCharacterPosition(position: CharacterPosition, world: { width: num
   };
 }
 
+function buildInitialWorldState(
+  manifest: CompiledWorldManifest,
+  unlockedIds: string[],
+): WorldRuntimeState {
+  const initialState = createInitialWorldState(manifest);
+  const afterEnter = runEnterWorldInteraction(manifest, initialState, unlockedIds);
+  return runUnlockGrantedInteraction(manifest, afterEnter.state, unlockedIds).state;
+}
+
+function getObjectStyle(
+  object: CompiledWorldManifest["objects"][number],
+  state: WorldRuntimeState,
+  selectedInventoryItemId: string | null,
+): ViewStyle {
+  const position = state.positions[object.id] ?? { x: object.x, y: object.y };
+  const isLit = Object.values(state.states).includes("lit");
+  const isRiveActor = object.components.some((component) => component.type === "rive_actor");
+  const isMovementObject = object.components.some((component) => component.type === "movement_path");
+  const isItemGate = object.components.some((component) => component.type === "game_world_item_gate");
+
+  return {
+    position: "absolute",
+    left: position.x,
+    top: position.y,
+    width: object.width,
+    height: object.height,
+    borderRadius: radii.md,
+    backgroundColor: getObjectColor(object),
+    borderWidth: selectedInventoryItemId ? 3 : 2,
+    borderColor: selectedInventoryItemId
+      ? colors.sun
+      : isLit
+        ? colors.sun
+        : colors.paperStrong,
+    padding: spacing.sm,
+    justifyContent: "space-between",
+    shadowColor: "#18314a",
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 5,
+    opacity: isRiveActor ? 0.92 : 1,
+    borderStyle: isMovementObject || isItemGate ? "dashed" : "solid",
+  };
+}
+
+function getObjectHint(object: CompiledWorldManifest["objects"][number]) {
+  const hotspot = object.components.find((component) => component.type === "interaction_hotspot");
+  if (hotspot?.type === "interaction_hotspot") {
+    return hotspot.label;
+  }
+
+  const gate = object.components.find((component) => component.type === "game_world_item_gate");
+  if (gate?.type === "game_world_item_gate") {
+    return `Needs ${gate.requiredItemId}`;
+  }
+
+  const navigation = object.components.find((component) => component.type === "navigation_link");
+  if (navigation?.type === "navigation_link") {
+    return navigation.label;
+  }
+
+  const audioCue = object.components.find((component) => component.type === "audio_cue");
+  if (audioCue?.type === "audio_cue") {
+    return audioCue.label;
+  }
+
+  return null;
+}
+
+function getObjectBadges(object: CompiledWorldManifest["objects"][number]) {
+  return object.components.flatMap((component) => {
+    switch (component.type) {
+      case "rive_actor":
+        return ["Rive"];
+      case "movement_path":
+        return ["Path"];
+      case "game_world_item_gate":
+        return ["Gate"];
+      case "audio_cue":
+        return ["Audio"];
+      case "unlock_binding":
+        return ["Unlock"];
+      case "visibility_rule":
+        return ["Visible"];
+      default:
+        return [];
+    }
+  });
+}
+
+function MiniGameOverlay({
+  activeMiniGame,
+  accentColor,
+  onClose,
+  onComplete,
+}: {
+  activeMiniGame: ActiveMiniGame;
+  accentColor: string;
+  onClose: () => void;
+  onComplete: () => void;
+}) {
+  const [collectedIds, setCollectedIds] = useState<string[]>([]);
+  const starIds = useMemo(() => ["star-1", "star-2", "star-3"], []);
+  const complete = collectedIds.length === starIds.length;
+
+  useEffect(() => {
+    setCollectedIds([]);
+  }, [activeMiniGame.miniGameId]);
+
+  return (
+    <View style={styles.miniGameOverlay}>
+      <View style={[styles.miniGameCard, { borderColor: accentColor }]}>
+        <Text style={styles.miniGameEyebrow}>Mini-game</Text>
+        <Text style={styles.miniGameTitle}>{activeMiniGame.label}</Text>
+        <Text style={styles.miniGameCopy}>
+          Tap all three stars to finish the quick test run.
+        </Text>
+
+        <View style={styles.miniGameGrid}>
+          {starIds.map((starId) => {
+            const collected = collectedIds.includes(starId);
+            return (
+              <Pressable
+                key={starId}
+                disabled={collected}
+                onPress={() =>
+                  setCollectedIds((current) => (current.includes(starId) ? current : [...current, starId]))
+                }
+                style={[
+                  styles.miniGameStar,
+                  collected ? styles.miniGameStarDone : null,
+                  { borderColor: accentColor },
+                ]}
+              >
+                <Text style={styles.miniGameStarText}>{collected ? "Done" : "Star"}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text style={styles.miniGameProgress}>
+          {complete ? "All stars collected." : `${collectedIds.length} / ${starIds.length} stars`}
+        </Text>
+
+        <View style={styles.miniGameActions}>
+          <Pressable
+            onPress={() => {
+              if (complete) {
+                onComplete();
+                return;
+              }
+              onClose();
+            }}
+            style={[styles.miniGameButton, { backgroundColor: accentColor }]}
+          >
+            <Text style={styles.miniGameButtonText}>{complete ? "Back to world" : "Close"}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 export function GameWorldRenderer({
   manifest,
   unlockedIds,
@@ -132,7 +281,7 @@ export function GameWorldRenderer({
     () => applyConfigurableSlots(manifest, slotValues),
     [manifest, slotValues],
   );
-  const [state, setState] = useState(() => createInitialWorldState(runtimeManifest));
+  const [state, setState] = useState(() => buildInitialWorldState(runtimeManifest, unlockedIds));
   const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
   const [characterPosition, setCharacterPosition] = useState<CharacterPosition>({
     x: runtimeManifest.width / 2,
@@ -141,12 +290,14 @@ export function GameWorldRenderer({
   const [ambientBeatIndex, setAmbientBeatIndex] = useState(0);
   const [ambientSequenceDone, setAmbientSequenceDone] = useState(ambientLines.length === 0);
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
+  const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<string | null>(null);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const dragDistanceRef = useRef(0);
   const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
   const cameraInitializedRef = useRef(false);
   const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
+  const previousUnlockedIdsRef = useRef<string[]>(unlockedIds);
   const characterPositionRef = useRef<CharacterPosition>({
     x: runtimeManifest.width / 2,
     y: runtimeManifest.height / 2,
@@ -158,9 +309,37 @@ export function GameWorldRenderer({
   const characterFollowTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const characterFollowFrameRef = useRef<number | null>(null);
 
+  const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
+
   useEffect(() => {
-    setState(createInitialWorldState(runtimeManifest));
+    setState(buildInitialWorldState(runtimeManifest, unlockedIds));
+    previousUnlockedIdsRef.current = unlockedIds;
+    setSelectedInventoryItemId(null);
   }, [runtimeManifest]);
+
+  useEffect(() => {
+    const previous = previousUnlockedIdsRef.current;
+    const newUnlocks = unlockedIds.filter((unlockId) => !previous.includes(unlockId));
+    if (newUnlocks.length === 0) {
+      previousUnlockedIdsRef.current = unlockedIds;
+      return;
+    }
+
+    setState((current) => runUnlockGrantedInteraction(runtimeManifest, current, unlockedIds, newUnlocks).state);
+    previousUnlockedIdsRef.current = unlockedIds;
+  }, [runtimeManifest, unlockedIds]);
+
+  useEffect(() => {
+    if (selectedInventoryItemId && !state.inventory.some((item) => item.id === selectedInventoryItemId)) {
+      setSelectedInventoryItemId(null);
+    }
+  }, [selectedInventoryItemId, state.inventory]);
+
+  useEffect(() => {
+    setAmbientBeatIndex(0);
+    setAmbientSequenceDone(ambientLines.length === 0);
+    setBanterIndex(null);
+  }, [ambientLines, manifest.id]);
 
   const getCharacterTargetForOffset = (nextOffset: WorldOffset) =>
     clampCharacterPosition(
@@ -235,12 +414,6 @@ export function GameWorldRenderer({
   };
 
   useEffect(() => {
-    setAmbientBeatIndex(0);
-    setAmbientSequenceDone(ambientLines.length === 0);
-    setBanterIndex(null);
-  }, [ambientLines, manifest.id]);
-
-  useEffect(() => {
     const nextCharacterPosition = clampCharacterPosition(
       {
         x: runtimeManifest.width / 2,
@@ -277,10 +450,14 @@ export function GameWorldRenderer({
   }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
 
   const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
-  const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
   const activeAmbientLine = !ambientSequenceDone ? ambientLines[ambientBeatIndex] ?? null : null;
   const activeBanterLine = banterIndex === null ? null : characterBanterLines[banterIndex] ?? null;
   const activeLine = state.lastLine ?? activeAmbientLine ?? activeBanterLine;
+  const statusChips = [
+    state.lastAnimation ? `Anim: ${state.lastAnimation}` : null,
+    state.lastAudioCue ? `Audio: ${state.lastAudioCue}` : null,
+    selectedInventoryItemId ? `Using: ${selectedInventoryItemId}` : null,
+  ].filter((value): value is string => value !== null);
 
   const advanceAmbientDialogue = () => {
     if (state.lastLine || ambientSequenceDone) {
@@ -305,12 +482,25 @@ export function GameWorldRenderer({
     setBanterIndex((current) => (current === null ? 0 : (current + 1) % characterBanterLines.length));
   };
 
-  const handleObjectTap = (objectId: string) => {
-    const result = runTapInteraction(runtimeManifest, state, objectId, unlockedIds);
-    setState(result.state);
-    if (result.state.navigationTargetWorldId) {
-      onNavigate?.(result.state.navigationTargetWorldId);
+  const commitInteractionResult = (nextState: WorldRuntimeState) => {
+    setState(nextState);
+    if (nextState.navigationTargetWorldId) {
+      onNavigate?.(nextState.navigationTargetWorldId);
     }
+  };
+
+  const handleObjectTap = (objectId: string) => {
+    const result = selectedInventoryItemId
+      ? runItemUseInteraction(runtimeManifest, state, objectId, selectedInventoryItemId, unlockedIds)
+      : runTapInteraction(runtimeManifest, state, objectId, unlockedIds);
+
+    if (selectedInventoryItemId) {
+      setSelectedInventoryItemId((current) =>
+        current && result.state.inventory.some((item) => item.id === current) ? current : null,
+      );
+    }
+
+    commitInteractionResult(result.state);
   };
 
   const handleWorldTap = (x: number, y: number) => {
@@ -336,6 +526,11 @@ export function GameWorldRenderer({
 
     if (tappedObject) {
       handleObjectTap(tappedObject.id);
+      return;
+    }
+
+    if (selectedInventoryItemId) {
+      setSelectedInventoryItemId(null);
       return;
     }
 
@@ -397,17 +592,17 @@ export function GameWorldRenderer({
   };
 
   return (
-      <View
-        style={[styles.shell, immersive ? styles.shellImmersive : null]}
-        onLayout={handleViewportLayout}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderGrant={handleResponderGrant}
-        onResponderMove={handleResponderMove}
-        onResponderRelease={handleResponderRelease}
-        onResponderTerminate={handleResponderRelease}
-        onResponderTerminationRequest={() => false}
-      >
+    <View
+      style={[styles.shell, immersive ? styles.shellImmersive : null]}
+      onLayout={handleViewportLayout}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderGrant={handleResponderGrant}
+      onResponderMove={handleResponderMove}
+      onResponderRelease={handleResponderRelease}
+      onResponderTerminate={handleResponderRelease}
+      onResponderTerminationRequest={() => false}
+    >
       <View
         pointerEvents="box-none"
         style={[
@@ -428,14 +623,32 @@ export function GameWorldRenderer({
             },
           ]}
         />
-        {visibleObjects.map((object) => (
-          <View
-            key={object.id}
-            style={getObjectStyle(object, state)}
-          >
-            <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
-          </View>
-        ))}
+        {visibleObjects.map((object) => {
+          const badges = getObjectBadges(object);
+          const hint = getObjectHint(object);
+          const appliesItemMode =
+            selectedInventoryItemId !== null &&
+            getApplicableRules(runtimeManifest, object.id).some((rule) => rule.trigger.type === "item_used");
+
+          return (
+            <View
+              key={object.id}
+              style={getObjectStyle(object, state, appliesItemMode ? selectedInventoryItemId : null)}
+            >
+              <View style={styles.objectBadgeRow}>
+                {badges.map((badge) => (
+                  <View key={`${object.id}-${badge}`} style={styles.objectBadge}>
+                    <Text style={styles.objectBadgeText}>{badge}</Text>
+                  </View>
+                ))}
+              </View>
+              <View>
+                <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
+                {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
+              </View>
+            </View>
+          );
+        })}
         {activeLine ? (
           <View
             pointerEvents="none"
@@ -474,7 +687,65 @@ export function GameWorldRenderer({
           </View>
         </View>
       </View>
+
+      <View pointerEvents="box-none" style={styles.hudLayer}>
+        <View style={styles.topHud}>
+          <View style={styles.chipRow}>
+            <View style={styles.chip}>
+              <Text style={styles.chipText}>{manifest.scopeType === "child" ? "Child world" : "Shared world"}</Text>
+            </View>
+            {statusChips.map((chip) => (
+              <View key={chip} style={styles.chip}>
+                <Text style={styles.chipText}>{chip}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.bottomHud}>
+          <View style={styles.inventoryPanel}>
+            <Text style={styles.inventoryTitle}>Bag</Text>
+            <View style={styles.inventoryRow}>
+              {state.inventory.length === 0 ? (
+                <Text style={styles.inventoryEmpty}>No items yet</Text>
+              ) : (
+                state.inventory.map((item) => {
+                  const selected = item.id === selectedInventoryItemId;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => setSelectedInventoryItemId((current) => (current === item.id ? null : item.id))}
+                      style={[styles.inventoryItem, selected ? styles.inventoryItemSelected : null]}
+                    >
+                      <Text style={styles.inventoryItemLabel}>{item.label}</Text>
+                    </Pressable>
+                  );
+                })
+              )}
+            </View>
+            {selectedInventoryItemId ? (
+              <Text style={styles.inventoryHelper}>Tap an object to use {selectedInventoryItemId}.</Text>
+            ) : (
+              <Text style={styles.inventoryHelper}>Tap an item first to use it.</Text>
+            )}
+          </View>
+        </View>
       </View>
+
+      {state.activeMiniGame ? (
+        <MiniGameOverlay
+          activeMiniGame={state.activeMiniGame}
+          accentColor={runtimeManifest.background.accentColor}
+          onClose={() => setState((current) => closeMiniGame(current))}
+          onComplete={() =>
+            setState((current) => ({
+              ...closeMiniGame(current),
+              lastLine: `${state.activeMiniGame?.label ?? "Mini-game"} complete.`,
+            }))
+          }
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -527,15 +798,88 @@ const styles = StyleSheet.create({
   world: {
     position: "relative",
   },
+  hudLayer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "space-between",
+    padding: spacing.md,
+  },
+  topHud: {
+    alignItems: "flex-start",
+  },
+  bottomHud: {
+    alignItems: "stretch",
+  },
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  chip: {
+    borderRadius: radii.pill,
+    backgroundColor: "rgba(255,255,255,0.86)",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  chipText: {
+    color: colors.ink,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  inventoryPanel: {
+    borderRadius: radii.lg,
+    backgroundColor: "rgba(255,255,255,0.92)",
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  inventoryTitle: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  inventoryRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  inventoryItem: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  inventoryItemSelected: {
+    backgroundColor: colors.sun,
+  },
+  inventoryItemLabel: {
+    color: colors.ink,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  inventoryEmpty: {
+    color: colors.inkSoft,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  inventoryHelper: {
+    color: colors.inkSoft,
+    fontSize: 12,
+    fontWeight: "600",
+  },
   characterAnchor: {
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
   },
   characterBody: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
+    width: characterSizePx,
+    height: characterSizePx,
+    borderRadius: characterRadiusPx,
     borderWidth: 4,
     backgroundColor: "rgba(255, 255, 255, 0.72)",
     alignItems: "center",
@@ -551,10 +895,31 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 21,
   },
+  objectBadgeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+  },
+  objectBadge: {
+    borderRadius: radii.pill,
+    backgroundColor: "rgba(255,255,255,0.8)",
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+  },
+  objectBadgeText: {
+    color: colors.inkSoft,
+    fontSize: 10,
+    fontWeight: "700",
+  },
   objectLabel: {
     color: colors.ink,
     fontSize: 13,
-    fontWeight: "700",
+    fontWeight: "800",
+  },
+  objectHint: {
+    color: colors.inkSoft,
+    fontSize: 11,
+    fontWeight: "600",
   },
   characterBubble: {
     position: "absolute",
@@ -571,6 +936,79 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     fontWeight: "600",
+  },
+  miniGameOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(15, 27, 41, 0.58)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  miniGameCard: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: radii.lg,
+    backgroundColor: colors.paper,
+    borderWidth: 3,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  miniGameEyebrow: {
+    color: colors.inkSoft,
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase",
+  },
+  miniGameTitle: {
+    color: colors.ink,
+    fontSize: 24,
+    fontWeight: "800",
+  },
+  miniGameCopy: {
+    color: colors.inkSoft,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: "600",
+  },
+  miniGameGrid: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  miniGameStar: {
+    flex: 1,
+    minHeight: 92,
+    borderRadius: radii.md,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#fff8d6",
+  },
+  miniGameStarDone: {
+    backgroundColor: "#d6f8d6",
+  },
+  miniGameStarText: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  miniGameProgress: {
+    color: colors.inkSoft,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  miniGameActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+  },
+  miniGameButton: {
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  miniGameButtonText: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: "800",
   },
   mapShell: {
     position: "relative",

@@ -49,23 +49,5 @@
       "y": 320
     }
   ],
-  "logicRules": [
-    {
-      "id": "fountain_line",
-      "trigger": { "type": "tap", "targetId": "main_fountain" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "show_line", "text": "The fountain splashes a team-up hello." }
-      ]
-    },
-    {
-      "id": "garden_back_home",
-      "trigger": { "type": "tap", "targetId": "home_path" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "open_world", "targetWorldId": "home_base" }
-      ]
-    }
-  ],
   "entryMessageTag": "daily_open"
 }

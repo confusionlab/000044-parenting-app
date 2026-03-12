@@ -1,0 +1,188 @@
+{
+  "id": "core_world",
+  "name": "Core world logic",
+  "rules": [
+    {
+      "id": "quest_board_line",
+      "trigger": { "type": "tap", "targetId": "quest_board" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "Five shiny quests are ready to glow." }
+      ]
+    },
+    {
+      "id": "door_toggle",
+      "trigger": { "type": "tap", "targetId": "garden_door" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        {
+          "type": "toggle_state",
+          "stateKey": "door",
+          "onValue": "open",
+          "offValue": "closed"
+        },
+        { "type": "play_animation", "animationKey": "door-sway" }
+      ]
+    },
+    {
+      "id": "go_to_garden",
+      "trigger": { "type": "tap", "targetId": "garden_door" },
+      "conditions": [{ "type": "state_equals", "stateKey": "door", "value": "open" }],
+      "actions": [
+        { "type": "open_world", "targetWorldId": "shared_garden" }
+      ]
+    },
+    {
+      "id": "lantern_toggle",
+      "trigger": { "type": "tap", "targetId": "lantern_unlock" },
+      "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_garden_lantern" }],
+      "actions": [
+        {
+          "type": "toggle_state",
+          "stateKey": "lantern",
+          "onValue": "lit",
+          "offValue": "dim"
+        },
+        { "type": "show_line", "text": "The lantern wakes up with a sleepy glow." }
+      ]
+    },
+    {
+      "id": "fountain_line",
+      "trigger": { "type": "tap", "targetId": "main_fountain" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "The fountain splashes a team-up hello." }
+      ]
+    },
+    {
+      "id": "garden_back_home",
+      "trigger": { "type": "tap", "targetId": "home_path" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "open_world", "targetWorldId": "home_base" }
+      ]
+    },
+    {
+      "id": "feature_intro",
+      "trigger": { "type": "enter_world" },
+      "conditions": [{ "type": "child_scope_matches", "scopeType": "child" }],
+      "actions": [
+        { "type": "set_flag", "flagKey": "feature_entered", "value": true },
+        { "type": "show_line", "text": "Feature Lab is live. Tap, use, unlock, and wander." }
+      ]
+    },
+    {
+      "id": "feature_sign_line",
+      "trigger": { "type": "tap", "targetId": "feature_sign" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "This world is wired to test every object trick in one place." }
+      ]
+    },
+    {
+      "id": "feature_key_pickup",
+      "trigger": { "type": "tap", "targetId": "key_pedestal" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "grant_item", "itemId": "brass_key", "label": "Brass key" },
+        { "type": "show_line", "text": "You pocket the brass key for the gate." }
+      ]
+    },
+    {
+      "id": "feature_gate_unlock",
+      "trigger": { "type": "item_used", "targetId": "locked_gate", "itemId": "brass_key" },
+      "conditions": [{ "type": "has_item", "itemId": "brass_key" }],
+      "actions": [
+        { "type": "consume_item", "itemId": "brass_key" },
+        { "type": "set_flag", "flagKey": "gate_open", "value": true },
+        { "type": "set_state", "stateKey": "feature_gate", "value": "open" },
+        { "type": "play_animation", "animationKey": "gate-lift" },
+        { "type": "show_line", "text": "The gate clicks and the lab starts waking up." }
+      ]
+    },
+    {
+      "id": "feature_gate_reveal",
+      "trigger": { "type": "state_changed", "stateKey": "feature_gate", "equals": "open" },
+      "conditions": [{ "type": "flag_enabled", "flagKey": "gate_open" }],
+      "actions": [
+        { "type": "reveal_object", "targetId": "secret_banner" },
+        { "type": "move_object", "targetId": "cloud_cart", "pointKey": "sky", "x": null, "y": null },
+        { "type": "play_audio", "cueKey": "unlock-bells" },
+        { "type": "show_line", "text": "The banner flips out and the cloud cart drifts into the air." }
+      ]
+    },
+    {
+      "id": "feature_banner_hide",
+      "trigger": { "type": "tap", "targetId": "secret_banner" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "hide_object", "targetId": "secret_banner" },
+        { "type": "show_line", "text": "The secret banner folds back into its hiding spot." }
+      ]
+    },
+    {
+      "id": "feature_cloud_locked_line",
+      "trigger": { "type": "tap", "targetId": "cloud_cart" },
+      "conditions": [{ "type": "state_equals", "stateKey": "feature_gate", "value": "closed" }],
+      "actions": [
+        { "type": "show_line", "text": "The cloud cart is still docked. Try the gate first." }
+      ]
+    },
+    {
+      "id": "feature_cloud_ready_line",
+      "trigger": { "type": "tap", "targetId": "cloud_cart" },
+      "conditions": [{ "type": "state_equals", "stateKey": "feature_gate", "value": "open" }],
+      "actions": [
+        { "type": "show_line", "text": "The cloud cart is gliding along its movement path." }
+      ]
+    },
+    {
+      "id": "feature_music_box",
+      "trigger": { "type": "tap", "targetId": "music_box" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "play_audio", "cueKey": "tiny-bells" },
+        { "type": "launch_mini_game", "miniGameId": "tap_stars", "label": "Tap Stars" },
+        { "type": "show_line", "text": "The music box opens a tiny star-catching game." }
+      ]
+    },
+    {
+      "id": "feature_rive_line",
+      "trigger": { "type": "tap", "targetId": "river_friend" },
+      "conditions": [{ "type": "child_scope_matches", "scopeType": "child" }],
+      "actions": [
+        { "type": "show_line", "text": "The river friend wiggles like a Rive actor even in fallback mode." }
+      ]
+    },
+    {
+      "id": "feature_lantern_toggle",
+      "trigger": { "type": "tap", "targetId": "story_lantern" },
+      "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_demo_statue" }],
+      "actions": [
+        {
+          "type": "toggle_state",
+          "stateKey": "feature_lantern",
+          "onValue": "lit",
+          "offValue": "dim"
+        },
+        { "type": "show_line", "text": "The feature lantern only wakes up after the demo unlock." }
+      ]
+    },
+    {
+      "id": "feature_back_home",
+      "trigger": { "type": "tap", "targetId": "back_home_path" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "open_world", "targetWorldId": "home_base" }
+      ]
+    },
+    {
+      "id": "feature_unlock_statue",
+      "trigger": { "type": "unlock_granted", "unlockDefinitionId": "unlock_demo_statue" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "The demo statue appears because its unlock was granted." }
+      ]
+    }
+  ]
+}

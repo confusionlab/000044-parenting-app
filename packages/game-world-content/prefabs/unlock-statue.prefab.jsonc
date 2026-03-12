@@ -1,0 +1,27 @@
+{
+  "id": "unlock_statue",
+  "name": "Unlock Statue",
+  "defaultWidth": 132,
+  "defaultHeight": 180,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": { "assetKey": "unlock_statue", "kind": "shape", "color": "#CDB4DB" },
+      "width": 132,
+      "height": 180
+    },
+    {
+      "type": "label",
+      "text": "Unlock statue",
+      "tone": "soft"
+    },
+    {
+      "type": "unlock_binding",
+      "unlockDefinitionId": "unlock_demo_statue",
+      "hiddenUntilUnlocked": true
+    }
+  ],
+  "slotDefinitions": [],
+  "defaultStates": {},
+  "logicRuleIds": []
+}

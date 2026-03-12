@@ -8,13 +8,28 @@ export function getObjectColor(manifestObject: ManifestObject): string {
     (component): component is Extract<ManifestObject["components"][number], { type: "sprite" }> =>
       component.type === "sprite",
   );
-  return sprite?.asset.color ?? colors.paper;
+  if (sprite?.asset.color) {
+    return sprite.asset.color;
+  }
+
+  const riveActor = manifestObject.components.find(
+    (
+      component,
+    ): component is Extract<ManifestObject["components"][number], { type: "rive_actor" }> =>
+      component.type === "rive_actor",
+  );
+  return riveActor?.fallbackColor ?? colors.paper;
 }
 
 export function getObjectLabel(manifestObject: ManifestObject): string {
   const explicitLabel = manifestObject.components.find((component) => component.type === "label");
   if (explicitLabel?.type === "label") {
     return explicitLabel.text;
+  }
+
+  const riveActor = manifestObject.components.find((component) => component.type === "rive_actor");
+  if (riveActor?.type === "rive_actor" && riveActor.label) {
+    return riveActor.label;
   }
 
   const firstTextSlot = Object.values(manifestObject.slotValues).find((value) => typeof value === "string");

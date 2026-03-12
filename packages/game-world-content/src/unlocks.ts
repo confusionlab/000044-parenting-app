@@ -37,4 +37,13 @@ export const unlockDefinitions: UnlockDefinition[] = [
     objectId: null,
     narrativeCopy: "A bright new slide curls into the family world.",
   },
+  {
+    id: "unlock_demo_statue",
+    name: "Demo statue",
+    sizeClass: "small",
+    theme: "lab",
+    worldId: "feature_playground",
+    objectId: "unlock_statue",
+    narrativeCopy: "The feature lab statue appears so you can test unlock-bound objects.",
+  },
 ];

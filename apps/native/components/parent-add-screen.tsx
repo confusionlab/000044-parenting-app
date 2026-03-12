@@ -787,6 +787,15 @@ export function ParentAddScreen({
       >
         <ParentScreenHeader title="Add" />
 
+        {dashboard.draftConfigVersionId ? (
+          <ParentScreenInset>
+            <View style={styles.draftNotice}>
+              <Text style={styles.draftNoticeTitle}>Unapplied configure changes</Text>
+              <Text style={styles.draftNoticeText}>New actions and tickets show here after you tap Apply changes.</Text>
+            </View>
+          </ParentScreenInset>
+        ) : null}
+
         {dashboard.children.length > 1 ? (
           <ParentScreenInset>
             <View style={styles.childRow}>
@@ -978,6 +987,26 @@ const styles = StyleSheet.create({
   loadingText: {
     color: colors.ink,
     fontSize: typography.body.fontSize,
+  },
+  draftNotice: {
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: 4,
+    ...shadows.card,
+  },
+  draftNoticeTitle: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  draftNoticeText: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "600",
   },
   errorText: {
     color: colors.danger,

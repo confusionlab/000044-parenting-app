@@ -1,0 +1,31 @@
+{
+  "id": "music_box",
+  "name": "Music Box",
+  "defaultWidth": 128,
+  "defaultHeight": 120,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": { "assetKey": "music_box", "kind": "shape", "color": "#FFD6A5" },
+      "width": 128,
+      "height": 120
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Play tune"
+    },
+    {
+      "type": "label",
+      "text": "Music box",
+      "tone": "highlight"
+    },
+    {
+      "type": "audio_cue",
+      "cueKey": "tiny-bells",
+      "label": "Bell tone"
+    }
+  ],
+  "slotDefinitions": [],
+  "defaultStates": {},
+  "logicRuleIds": ["feature_music_box"]
+}

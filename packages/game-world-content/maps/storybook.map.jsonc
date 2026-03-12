@@ -21,6 +21,14 @@
       "x": 264,
       "y": 132,
       "scopeType": "family_shared"
+    },
+    {
+      "id": "node_feature_lab",
+      "worldId": "feature_playground",
+      "label": "Feature Lab",
+      "x": 190,
+      "y": 56,
+      "scopeType": "child"
     }
   ]
 }

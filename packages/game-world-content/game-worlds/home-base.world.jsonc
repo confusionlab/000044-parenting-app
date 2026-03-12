@@ -62,52 +62,13 @@
       "targetWorldId": "shared_garden",
       "x": 1480,
       "y": 280
-    }
-  ],
-  "logicRules": [
-    {
-      "id": "quest_board_line",
-      "trigger": { "type": "tap", "targetId": "quest_board" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "show_line", "text": "Five shiny quests are ready to glow." }
-      ]
     },
     {
-      "id": "door_toggle",
-      "trigger": { "type": "tap", "targetId": "garden_door" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        {
-          "type": "toggle_state",
-          "stateKey": "door",
-          "onValue": "open",
-          "offValue": "closed"
-        },
-        { "type": "play_animation", "animationKey": "door-sway" }
-      ]
-    },
-    {
-      "id": "go_to_garden",
-      "trigger": { "type": "tap", "targetId": "garden_door" },
-      "conditions": [{ "type": "state_equals", "stateKey": "door", "value": "open" }],
-      "actions": [
-        { "type": "open_world", "targetWorldId": "shared_garden" }
-      ]
-    },
-    {
-      "id": "lantern_toggle",
-      "trigger": { "type": "tap", "targetId": "lantern_unlock" },
-      "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_garden_lantern" }],
-      "actions": [
-        {
-          "type": "toggle_state",
-          "stateKey": "lantern",
-          "onValue": "lit",
-          "offValue": "dim"
-        },
-        { "type": "show_line", "text": "The lantern wakes up with a sleepy glow." }
-      ]
+      "id": "to_feature_lab",
+      "label": "Map to feature lab",
+      "targetWorldId": "feature_playground",
+      "x": 1160,
+      "y": 220
     }
   ],
   "entryMessageTag": "daily_open"
