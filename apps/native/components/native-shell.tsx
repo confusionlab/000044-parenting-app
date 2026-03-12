@@ -11,7 +11,7 @@ import {
 import { useMutation, useQuery } from "convex/react";
 import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   Pressable,
   SafeAreaView,
@@ -22,7 +22,7 @@ import {
   View,
 } from "react-native";
 
-import { colors, radii, spacing, typography } from "@repo/design-tokens";
+import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
 import type { PreparedMessage } from "@repo/domain";
@@ -568,9 +568,14 @@ function FamilySection({ familyId }: { familyId: string }) {
   );
 }
 
-function ConfigSection({ familyId }: { familyId: string }) {
+function ConfigSection({
+  familyId,
+  setHasPendingChanges,
+}: {
+  familyId: string;
+  setHasPendingChanges: Dispatch<SetStateAction<boolean>>;
+}) {
   const data = useQuery(api.config.editorState, { familyId });
-  const publishDraft = useMutation(api.config.publishDraft);
   const upsertPointType = useMutation(api.config.upsertPointType);
   const upsertCategory = useMutation(api.config.upsertCategory);
   const upsertAction = useMutation(api.config.upsertActionDefinition);
@@ -589,6 +594,12 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
   const [worldPrefs, setWorldPrefs] = useState("mint garden, tiny carnival prizes");
+  const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
+
+  useEffect(() => {
+    setHasPendingChanges(hasPendingChanges);
+    return () => setHasPendingChanges(false);
+  }, [hasPendingChanges, setHasPendingChanges]);
 
   if (!data) {
     return <LoadingSurface label="Loading config..." />;
@@ -604,8 +615,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
       <Surface tone="paper">
         <HeaderBar
           title="Configure"
-          subtitle="Draft first. Publish when ready."
-          action={<AppButton label="Apply" onPress={() => publishDraft({ familyId })} />}
+          subtitle={hasPendingChanges ? "You have changes ready to apply." : "Changes will appear here as you edit."}
         />
         <View style={styles.sectionStack}>
           <ConfigGroup
@@ -968,9 +978,12 @@ function KidModeShell({
 function ParentShell({ familyId }: { familyId: string }) {
   const { signOut } = useClerk();
   const recordKidSessionOpen = useMutation(api.events.recordKidSessionOpen);
+  const publishDraft = useMutation(api.config.publishDraft);
   const viewer = useQuery(api.families.viewerState, {});
   const [section, setSection] = useState<ParentSection>("dashboard");
   const [kidChildId, setKidChildId] = useState<string | null>(null);
+  const [hasConfigPendingChanges, setHasConfigPendingChanges] = useState(false);
+  const [applyingConfigChanges, setApplyingConfigChanges] = useState(false);
 
   if (!viewer?.membership) {
     return <BootstrapFamilyScreen />;
@@ -983,7 +996,13 @@ function ParentShell({ familyId }: { familyId: string }) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.screenBody}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          section === "config" && hasConfigPendingChanges ? styles.contentWithStickyAction : null,
+        ]}
+      >
         <HeaderBar
           title="Parent dashboard"
           subtitle="Quick add first. Deeper setup stays behind a tab."
@@ -1001,9 +1020,30 @@ function ParentShell({ familyId }: { familyId: string }) {
         ) : null}
         {section === "approvals" ? <ApprovalsSection familyId={familyId} /> : null}
         {section === "history" ? <HistorySection familyId={familyId} /> : null}
-        {section === "config" ? <ConfigSection familyId={familyId} /> : null}
+        {section === "config" ? (
+          <ConfigSection familyId={familyId} setHasPendingChanges={setHasConfigPendingChanges} />
+        ) : null}
         {section === "family" ? <FamilySection familyId={familyId} /> : null}
       </ScrollView>
+      {section === "config" && hasConfigPendingChanges ? (
+        <View style={styles.stickyApplyWrap}>
+          <View style={styles.stickyApplyCard}>
+            <Text style={styles.stickyApplyCaption}>Unapplied changes</Text>
+            <AppButton
+              label={applyingConfigChanges ? "Applying..." : "Apply changes"}
+              onPress={async () => {
+                setApplyingConfigChanges(true);
+                try {
+                  await publishDraft({ familyId });
+                } finally {
+                  setApplyingConfigChanges(false);
+                }
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+      </View>
     </SafeAreaView>
   );
 }
@@ -1153,6 +1193,12 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
+  contentWithStickyAction: {
+    paddingBottom: spacing.xl * 5,
+  },
+  screenBody: {
+    flex: 1,
+  },
   sectionStack: {
     gap: spacing.md,
   },
@@ -1288,5 +1334,26 @@ const styles = StyleSheet.create({
     fontSize: typography.body.fontSize,
     lineHeight: 22,
     fontWeight: "600",
+  },
+  stickyApplyWrap: {
+    position: "absolute",
+    left: spacing.lg,
+    right: spacing.lg,
+    bottom: spacing.lg,
+  },
+  stickyApplyCard: {
+    backgroundColor: colors.paperStrong,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.md,
+    gap: spacing.sm,
+    alignItems: "center",
+    ...shadows.card,
+  },
+  stickyApplyCaption: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
   },
 });
