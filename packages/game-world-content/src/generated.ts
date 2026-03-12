@@ -13,24 +13,24 @@ export const compiledContent = {
           "id": "node_home",
           "worldId": "home_base",
           "label": "My House",
-          "x": 96,
-          "y": 180,
+          "x": 97,
+          "y": 178,
           "scopeType": "child"
         },
         {
           "id": "node_garden",
           "worldId": "shared_garden",
           "label": "Family Garden",
-          "x": 264,
-          "y": 132,
+          "x": 443,
+          "y": 184,
           "scopeType": "family_shared"
         },
         {
           "id": "node_feature_lab",
           "worldId": "feature_playground",
           "label": "Feature Lab",
-          "x": 190,
-          "y": 56,
+          "x": 268,
+          "y": 180,
           "scopeType": "child"
         }
       ]
@@ -231,7 +231,7 @@ export const compiledContent = {
           },
           "width": 88,
           "height": 132,
-          "text": null
+          "text": "lantern test"
         },
         {
           "type": "interaction_hotspot",
@@ -1298,7 +1298,7 @@ export const compiledContent = {
               },
               "width": 88,
               "height": 132,
-              "text": null
+              "text": "lantern test"
             },
             {
               "type": "interaction_hotspot",
@@ -1840,7 +1840,7 @@ export const compiledContent = {
               },
               "width": 88,
               "height": 132,
-              "text": null
+              "text": "lantern test"
             },
             {
               "type": "interaction_hotspot",
