@@ -616,15 +616,7 @@ export const compiledContent = {
               },
               {
                 "type": "live_value",
-                "key": "featured_point_amount_today"
-              },
-              {
-                "type": "text",
-                "text": " "
-              },
-              {
-                "type": "live_value",
-                "key": "featured_point_type_name_today"
+                "key": "points_breakdown_today"
               },
               {
                 "type": "text",

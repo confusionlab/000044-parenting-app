@@ -50,12 +50,34 @@ type MessageRenderHome = {
   pointTypes: { id: string; name: string }[];
   todayPointsSummary: {
     total: number;
+    byPointType: {
+      pointTypeId: string;
+      pointTypeName: string;
+      amount: number;
+    }[];
     featured: {
       pointTypeName: string;
       amount: number;
     } | null;
   };
 };
+
+function formatList(items: string[]) {
+  if (items.length <= 1) {
+    return items[0] ?? "0 points";
+  }
+  if (items.length === 2) {
+    return `${items[0]} and ${items[1]}`;
+  }
+  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
+}
+
+function formatPointsBreakdownToday(home: MessageRenderHome) {
+  const entries = home.todayPointsSummary.byPointType.map(
+    (entry) => `${entry.amount} ${entry.pointTypeName}`,
+  );
+  return formatList(entries);
+}
 
 function resolveMessageLine(
   line: PreparedMessage["lines"][number],
@@ -77,6 +99,8 @@ function resolveMessageLine(
           return String(home.activeQuests.length);
         case "total_points_today":
           return String(home.todayPointsSummary.total);
+        case "points_breakdown_today":
+          return formatPointsBreakdownToday(home);
         case "featured_point_amount_today":
           return String(home.todayPointsSummary.featured?.amount ?? 0);
         case "featured_point_type_name_today":

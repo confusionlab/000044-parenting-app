@@ -29,9 +29,7 @@ const scriptPack: ScriptPackDefinition = {
         id: "points",
         parts: [
           { type: "text", text: "You earned " },
-          { type: "live_value", key: "featured_point_amount_today" },
-          { type: "text", text: " " },
-          { type: "live_value", key: "featured_point_type_name_today" },
+          { type: "live_value", key: "points_breakdown_today" },
           { type: "text", text: " today." },
         ],
         conditions: [{ type: "always" }],
@@ -70,9 +68,7 @@ describe("prepareCharacterMessage", () => {
     expect(message.lines.some((line) => line.text.includes("You were kind today."))).toBe(true);
     expect(message.lines.find((line) => line.id === "points")?.parts).toEqual([
       { type: "text", text: "You earned " },
-      { type: "live_value", key: "featured_point_amount_today" },
-      { type: "text", text: " " },
-      { type: "live_value", key: "featured_point_type_name_today" },
+      { type: "live_value", key: "points_breakdown_today" },
       { type: "text", text: " today." },
     ]);
   });

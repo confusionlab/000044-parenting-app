@@ -172,6 +172,7 @@ export const liveValueKeySchema = z.enum([
   "child_name",
   "active_quest_count",
   "total_points_today",
+  "points_breakdown_today",
   "featured_point_amount_today",
   "featured_point_type_name_today",
 ]);
