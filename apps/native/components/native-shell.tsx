@@ -21,6 +21,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import * as SecureStore from "expo-secure-store";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
@@ -30,8 +31,41 @@ import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
 type KidPanel = "points" | "quests" | "tickets";
+type ShellModeState = { kind: "parent" } | { kind: "kid"; childId: string };
 
 const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
+const shellModeStorageKey = "native-shell-mode";
+
+function parseShellModeState(value: string | null): ShellModeState {
+  if (!value) {
+    return { kind: "parent" };
+  }
+
+  try {
+    const parsed = JSON.parse(value) as { kind?: string; childId?: string };
+    if (parsed.kind === "kid" && typeof parsed.childId === "string" && parsed.childId.length > 0) {
+      return { kind: "kid", childId: parsed.childId };
+    }
+  } catch {
+    // Ignore malformed persisted state and fall back to parent mode.
+  }
+
+  return { kind: "parent" };
+}
+
+async function readPersistedShellMode() {
+  const rawValue = await SecureStore.getItemAsync(shellModeStorageKey);
+  return parseShellModeState(rawValue);
+}
+
+async function persistShellMode(state: ShellModeState) {
+  if (state.kind === "parent") {
+    await SecureStore.deleteItemAsync(shellModeStorageKey);
+    return;
+  }
+
+  await SecureStore.setItemAsync(shellModeStorageKey, JSON.stringify(state));
+}
 
 function formatTimestamp(value: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -981,16 +1015,55 @@ function ParentShell({ familyId }: { familyId: string }) {
   const publishDraft = useMutation(api.config.publishDraft);
   const viewer = useQuery(api.families.viewerState, {});
   const [section, setSection] = useState<ParentSection>("dashboard");
-  const [kidChildId, setKidChildId] = useState<string | null>(null);
+  const [shellMode, setShellMode] = useState<ShellModeState>({ kind: "parent" });
+  const [isHydratingShellMode, setIsHydratingShellMode] = useState(true);
   const [hasConfigPendingChanges, setHasConfigPendingChanges] = useState(false);
   const [applyingConfigChanges, setApplyingConfigChanges] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void readPersistedShellMode()
+      .then((persistedState) => {
+        if (!cancelled) {
+          setShellMode(persistedState);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsHydratingShellMode(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isHydratingShellMode) {
+      return;
+    }
+
+    void persistShellMode(shellMode);
+  }, [isHydratingShellMode, shellMode]);
 
   if (!viewer?.membership) {
     return <BootstrapFamilyScreen />;
   }
 
-  if (kidChildId) {
-    return <KidModeShell familyId={familyId} childId={kidChildId} onExit={() => setKidChildId(null)} />;
+  if (isHydratingShellMode) {
+    return <LoadingScreen label="Restoring app mode..." />;
+  }
+
+  if (shellMode.kind === "kid") {
+    return (
+      <KidModeShell
+        familyId={familyId}
+        childId={shellMode.childId}
+        onExit={() => setShellMode({ kind: "parent" })}
+      />
+    );
   }
 
   return (
@@ -1014,7 +1087,7 @@ function ParentShell({ familyId }: { familyId: string }) {
             familyId={familyId}
             onEnterKidMode={async (childId) => {
               await recordKidSessionOpen({ familyId, childId });
-              setKidChildId(childId);
+              setShellMode({ kind: "kid", childId });
             }}
           />
         ) : null}
