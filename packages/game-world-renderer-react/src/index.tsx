@@ -453,6 +453,8 @@ export function GameWorldRenderer({
   const activeAmbientLine = !ambientSequenceDone ? ambientLines[ambientBeatIndex] ?? null : null;
   const activeBanterLine = banterIndex === null ? null : characterBanterLines[banterIndex] ?? null;
   const activeLine = state.lastLine ?? activeAmbientLine ?? activeBanterLine;
+  const selectedInventoryLabel =
+    state.inventory.find((item) => item.id === selectedInventoryItemId)?.label ?? selectedInventoryItemId;
   const statusChips = [
     state.lastAnimation ? `Anim: ${state.lastAnimation}` : null,
     state.lastAudioCue ? `Audio: ${state.lastAudioCue}` : null,
@@ -723,6 +725,13 @@ export function GameWorldRenderer({
                 })
               )}
             </View>
+            <Text style={styles.inventoryHelper}>
+              {selectedInventoryLabel
+                ? `Using ${selectedInventoryLabel}. Tap object.`
+                : state.inventory.length > 0
+                  ? "Pick item, tap object."
+                  : "Items show up here."}
+            </Text>
           </View>
         </View>
       </View>
@@ -802,7 +811,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   bottomHud: {
-    alignItems: "stretch",
+    alignItems: "center",
   },
   chipRow: {
     flexDirection: "row",
@@ -823,6 +832,10 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   inventoryPanel: {
+    width: "auto",
+    minWidth: 220,
+    maxWidth: 320,
+    alignSelf: "center",
     borderRadius: radii.lg,
     backgroundColor: "rgba(255,255,255,0.92)",
     borderWidth: 1,
@@ -863,8 +876,12 @@ const styles = StyleSheet.create({
   },
   inventoryHelper: {
     color: colors.inkSoft,
-    fontSize: 12,
+    alignSelf: "center",
+    textAlign: "center",
+    fontSize: 11,
+    lineHeight: 14,
     fontWeight: "600",
+    maxWidth: 220,
   },
   characterAnchor: {
     position: "absolute",

@@ -161,21 +161,34 @@ export function KidModeShell({
   const [kidError, setKidError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (home?.personalWorld?.id) {
-      setKidActiveWorldId((current) => current ?? home.personalWorld?.id ?? null);
+    const defaultWorldId = home?.personalWorld?.id ?? home?.availableWorlds[0]?.id ?? null;
+    if (defaultWorldId) {
+      setKidActiveWorldId((current) => current ?? defaultWorldId);
     }
-  }, [home?.personalWorld?.id]);
+  }, [home?.availableWorlds, home?.personalWorld?.id]);
+
+  useEffect(() => {
+    if (!home?.availableWorlds?.length) {
+      return;
+    }
+    if (!kidActiveWorldId || home.availableWorlds.some((world) => world.id === kidActiveWorldId)) {
+      return;
+    }
+    setKidActiveWorldId(home.personalWorld?.id ?? home.availableWorlds[0]?.id ?? null);
+  }, [home?.availableWorlds, home?.personalWorld?.id, kidActiveWorldId]);
 
   if (!home) {
     return <KidLoadingScreen label="Loading kid mode..." />;
   }
 
   const kidActiveWorld =
-    [home.personalWorld, home.sharedWorld].find((world) => world?.id === kidActiveWorldId) ??
+    home.availableWorlds.find((world) => world.id === kidActiveWorldId) ??
     home.personalWorld ??
-    home.sharedWorld;
+    home.sharedWorld ??
+    home.availableWorlds[0] ??
+    null;
   const kidActiveWorldUnlockedIds =
-    kidActiveWorld?.id === home.sharedWorld?.id ? home.sharedUnlockedIds : home.unlockedIds;
+    kidActiveWorld?.scopeType === "family_shared" ? home.sharedUnlockedIds : home.unlockedIds;
   const kidSlotValues = kidTextMap(
     home.worldSlotValues.filter(
       (slotValue) =>

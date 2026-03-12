@@ -1,5 +1,5 @@
 import { buildFamilyProjection, getLocalDateKey, type DomainEvent } from "@repo/domain";
-import { getCompiledMaps, getCompiledWorld, unlockDefinitions } from "@repo/game-world-content";
+import { getCompiledMaps, getCompiledWorld, getCompiledWorlds, unlockDefinitions } from "@repo/game-world-content";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import {
   asActionDefinition,
@@ -210,8 +210,17 @@ export async function buildKidHomeView(
     throw new Error("Child not found.");
   }
 
-  const personalWorldId = getCompiledMaps()[0]?.initialWorldByScope.child ?? "home_base";
-  const sharedWorldId = getCompiledMaps()[0]?.initialWorldByScope.family_shared ?? "shared_garden";
+  const worldMap = getCompiledMaps()[0] ?? null;
+  const personalWorldId = worldMap?.initialWorldByScope.child ?? "home_base";
+  const sharedWorldId = worldMap?.initialWorldByScope.family_shared ?? "shared_garden";
+  const compiledWorldById = new Map(getCompiledWorlds().map((world) => [world.id, world]));
+  const availableWorlds = worldMap
+    ? worldMap.nodes
+        .map((node) => compiledWorldById.get(node.worldId) ?? null)
+        .filter((world): world is NonNullable<typeof world> => world !== null)
+    : [getCompiledWorld(personalWorldId), getCompiledWorld(sharedWorldId)].filter(
+        (world): world is NonNullable<typeof world> => world !== null,
+      );
 
   return {
     child,
@@ -254,7 +263,8 @@ export async function buildKidHomeView(
         windowUsage: 0,
       },
     })),
-    worldMap: getCompiledMaps()[0] ?? null,
+    worldMap,
+    availableWorlds,
     personalWorld: getCompiledWorld(personalWorldId),
     sharedWorld: getCompiledWorld(sharedWorldId),
     worldSlotValues: dashboard.worldSlotValues,
