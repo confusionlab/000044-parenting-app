@@ -811,8 +811,8 @@ function ConfigSection({
   const [worldPrefs, setWorldPrefs] = useState("mint garden, tiny carnival prizes");
   const [showCreateChooser, setShowCreateChooser] = useState(false);
   const [createOption, setCreateOption] = useState<CreateOption | null>(null);
-  const [createName, setCreateName] = useState("");
   const [createPending, setCreatePending] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [editName, setEditName] = useState("");
   const [editIcon, setEditIcon] = useState("");
@@ -909,6 +909,50 @@ function ConfigSection({
     return trimmed.length > 0 ? trimmed : undefined;
   }
 
+  function resetEditorFields() {
+    setEditName("");
+    setEditIcon("star");
+    setEditPointTypeId(firstPointType?.id ?? "");
+    setEditCategoryId("none");
+    setEditValueText("");
+    setEditTagsText("");
+    setEditRateLimitText(JSON.stringify({ type: "none" }, null, 2));
+    setEditDashboardVisibility("default");
+    setEditScopeType("child");
+    setEditTemplateType("action_count");
+    setEditTemplateParamsText(
+      JSON.stringify(
+        {
+          actionDefinitionId: editable?.actionDefinitions.find((item) => item.status === "active")?.id ?? null,
+          pointTypeId: null,
+          targetCount: Number(questTarget),
+          startAt: null,
+          endAt: null,
+          retroactive: false,
+        },
+        null,
+        2,
+      ),
+    );
+    setEditScale("small");
+    setEditSourceType("parent_created");
+    setEditPreferredTheme("home");
+  }
+
+  function openCreateEditor(option: CreateOption) {
+    resetEditorFields();
+    setCreateError(null);
+    if (option === "action") {
+      setEditValueText("10");
+      setEditCategoryId(firstActionCategory?.id ?? "none");
+    } else if (option === "ticket") {
+      setEditValueText("50");
+      setEditCategoryId(firstTicketCategory?.id ?? "none");
+      setEditRateLimitText(JSON.stringify({ type: "once_per_day" }, null, 2));
+    }
+    setCreateOption(option);
+  }
+
   function openEditModal(target: EditTarget) {
     setEditTarget(target);
     setEditError(null);
@@ -950,12 +994,13 @@ function ConfigSection({
   }
 
   async function handleCreateSubmit() {
-    const trimmedName = createName.trim();
+    const trimmedName = editName.trim();
     if (!createOption || !trimmedName) {
       return;
     }
 
     setCreatePending(true);
+    setCreateError(null);
     try {
       if (createOption === "action_category") {
         await upsertCategory({
@@ -972,62 +1017,67 @@ function ConfigSection({
           sortOrder: ticketCategories.length,
         });
       } else if (createOption === "point") {
-        await upsertPointType({ familyId, name: trimmedName, icon: "star" });
+        await upsertPointType({ familyId, name: trimmedName, icon: editIcon.trim() || "star" });
       } else if (createOption === "quest") {
-        const firstAction = editable!.actionDefinitions.find((item) => item.status === "active");
-        if (!firstAction) {
-          throw new Error("Create an action first.");
-        }
+        JSON.parse(editTemplateParamsText);
         await upsertQuest({
           familyId,
           name: trimmedName,
-          scopeType: "child",
-          templateType: "action_count",
-          templateParamsJson: JSON.stringify({
-            actionDefinitionId: firstAction.id,
-            pointTypeId: null,
-            targetCount: Number(questTarget),
-            startAt: null,
-            endAt: null,
-            retroactive: false,
-          }),
-          scale: "small",
-          sourceType: "parent_created",
-          preferredTheme: "home",
+          scopeType: editScopeType,
+          templateType: editTemplateType.trim() || "action_count",
+          templateParamsJson: editTemplateParamsText,
+          scale: editScale,
+          sourceType: editSourceType,
+          preferredTheme: normalizeOptionalText(editPreferredTheme),
         });
       } else if (createOption === "action") {
         if (!firstPointType) {
           throw new Error("Create a point type first.");
         }
+        const pointsAwarded = Number(editValueText);
+        if (!Number.isFinite(pointsAwarded)) {
+          throw new Error("Points must be a number.");
+        }
+        JSON.parse(editRateLimitText);
         await upsertAction({
           familyId,
           name: trimmedName,
-          pointTypeId: firstPointType.id,
-          pointsAwarded: 10,
-          categoryId: firstActionCategory?.id,
-          tags: [],
-          rateLimitPolicyJson: JSON.stringify({ type: "none" }),
-          dashboardVisibility: "default",
+          pointTypeId: editPointTypeId || firstPointType.id,
+          pointsAwarded,
+          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
+          tags: editTagsText
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean),
+          rateLimitPolicyJson: editRateLimitText,
+          dashboardVisibility: editDashboardVisibility.trim() || "default",
           sortOrder: editable!.actionDefinitions.length,
         });
       } else if (createOption === "ticket") {
         if (!firstPointType) {
           throw new Error("Create a point type first.");
         }
+        const costPoints = Number(editValueText);
+        if (!Number.isFinite(costPoints)) {
+          throw new Error("Cost must be a number.");
+        }
+        JSON.parse(editRateLimitText);
         await upsertTicket({
           familyId,
           name: trimmedName,
-          pointTypeId: firstPointType.id,
-          costPoints: 50,
-          categoryId: firstTicketCategory?.id,
-          rateLimitPolicyJson: JSON.stringify({ type: "once_per_day" }),
+          pointTypeId: editPointTypeId || firstPointType.id,
+          costPoints,
+          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
+          rateLimitPolicyJson: editRateLimitText,
           sortOrder: editable!.ticketDefinitions.length,
         });
       }
 
-      setCreateName("");
+      resetEditorFields();
       setCreateOption(null);
       setShowCreateChooser(false);
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : "Couldn't create this item.");
     } finally {
       setCreatePending(false);
     }
@@ -1139,6 +1189,172 @@ function ConfigSection({
     setEditTarget(null);
     setEditName("");
     setEditError(null);
+  }
+
+  function renderEntityEditorFields(kind: CreateOption | EditTarget["kind"], mode: "create" | "edit") {
+    const error = mode === "create" ? createError : editError;
+
+    return (
+      <>
+        <View style={styles.editFieldStack}>
+          <Text style={styles.editFieldLabel}>Name</Text>
+          <LabeledInput value={editName} onChangeText={setEditName} placeholder="Name" />
+        </View>
+
+        {kind === "point" ? (
+          <View style={styles.editFieldStack}>
+            <Text style={styles.editFieldLabel}>Icon</Text>
+            <LabeledInput value={editIcon} onChangeText={setEditIcon} placeholder="Icon" />
+          </View>
+        ) : null}
+
+        {kind === "action" || kind === "ticket" ? (
+          <>
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Point type</Text>
+              <SelectionRow
+                value={editPointTypeId}
+                options={(editable?.pointTypes ?? []).map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+                onChange={setEditPointTypeId}
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>{kind === "action" ? "Points awarded" : "Cost"}</Text>
+              <LabeledInput
+                value={editValueText}
+                onChangeText={setEditValueText}
+                placeholder={kind === "action" ? "Points awarded" : "Cost"}
+                keyboardType="number-pad"
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Category</Text>
+              <SelectionRow
+                value={editCategoryId}
+                options={[
+                  { value: "none", label: "None" },
+                  ...((kind === "action" ? actionCategories : ticketCategories).map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })) ?? []),
+                ]}
+                onChange={setEditCategoryId}
+              />
+            </View>
+          </>
+        ) : null}
+
+        {kind === "action" ? (
+          <>
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Tags</Text>
+              <LabeledInput
+                value={editTagsText}
+                onChangeText={setEditTagsText}
+                placeholder="Comma separated tags"
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Dashboard visibility</Text>
+              <LabeledInput
+                value={editDashboardVisibility}
+                onChangeText={setEditDashboardVisibility}
+                placeholder="default"
+              />
+            </View>
+          </>
+        ) : null}
+
+        {kind === "action" || kind === "ticket" ? (
+          <View style={styles.editFieldStack}>
+            <Text style={styles.editFieldLabel}>Rate limit policy (JSON)</Text>
+            <LabeledInput
+              value={editRateLimitText}
+              onChangeText={setEditRateLimitText}
+              placeholder='{"type":"none"}'
+              multiline
+            />
+          </View>
+        ) : null}
+
+        {kind === "quest" ? (
+          <>
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Scope</Text>
+              <SelectionRow
+                value={editScopeType}
+                options={[
+                  { value: "child", label: "Child" },
+                  { value: "family_shared", label: "Family" },
+                ]}
+                onChange={(value) => setEditScopeType(value as "child" | "family_shared")}
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Template type</Text>
+              <LabeledInput
+                value={editTemplateType}
+                onChangeText={setEditTemplateType}
+                placeholder="action_count"
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Template params (JSON)</Text>
+              <LabeledInput
+                value={editTemplateParamsText}
+                onChangeText={setEditTemplateParamsText}
+                placeholder="{}"
+                multiline
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Scale</Text>
+              <SelectionRow
+                value={editScale}
+                options={[
+                  { value: "small", label: "Small" },
+                  { value: "medium", label: "Medium" },
+                  { value: "large", label: "Large" },
+                ]}
+                onChange={(value) => setEditScale(value as "small" | "medium" | "large")}
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Source</Text>
+              <SelectionRow
+                value={editSourceType}
+                options={[
+                  { value: "parent_created", label: "Parent" },
+                  { value: "system_generated_default", label: "System" },
+                ]}
+                onChange={(value) => setEditSourceType(value as "parent_created" | "system_generated_default")}
+              />
+            </View>
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Preferred theme</Text>
+              <LabeledInput
+                value={editPreferredTheme}
+                onChangeText={setEditPreferredTheme}
+                placeholder="Optional theme"
+              />
+            </View>
+          </>
+        ) : null}
+
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      </>
+    );
   }
 
   async function handlePointReorder(fromIndex: number, toIndex: number) {
@@ -1439,14 +1655,12 @@ function ConfigSection({
           <Pressable
             onPress={() => {
               if (activeTab === "points") {
-                setCreateName("");
-                setCreateOption("point");
+                openCreateEditor("point");
                 setShowCreateChooser(false);
                 return;
               }
               if (activeTab === "quests") {
-                setCreateName("");
-                setCreateOption("quest");
+                openCreateEditor("quest");
                 setShowCreateChooser(false);
                 return;
               }
@@ -1463,9 +1677,8 @@ function ConfigSection({
                 <Pressable
                   key={choice.key}
                   onPress={() => {
-                    setCreateOption(choice.key);
+                    openCreateEditor(choice.key);
                     setShowCreateChooser(false);
-                    setCreateName("");
                   }}
                   style={styles.configFabMenuItem}
                 >
@@ -1481,17 +1694,30 @@ function ConfigSection({
         <View style={styles.modalBackdrop}>
           <View style={styles.createModalCard}>
             <Text style={styles.createModalTitle}>{createTitle}</Text>
-            <LabeledInput value={createName} onChangeText={setCreateName} placeholder="Name" />
+            <ScrollView
+              style={styles.editModalScroll}
+              contentContainerStyle={styles.editModalContent}
+              showsVerticalScrollIndicator={false}
+            >
+              {createOption ? renderEntityEditorFields(createOption, "create") : null}
+            </ScrollView>
             <View style={styles.createModalActions}>
-              <Pressable onPress={() => setCreateOption(null)} style={styles.createModalSecondaryButton}>
+              <Pressable
+                onPress={() => {
+                  setCreateOption(null);
+                  setCreateError(null);
+                  resetEditorFields();
+                }}
+                style={styles.createModalSecondaryButton}
+              >
                 <Text style={styles.createModalSecondaryLabel}>Cancel</Text>
               </Pressable>
               <Pressable
                 onPress={() => void handleCreateSubmit()}
-                disabled={!createName.trim() || createPending}
+                disabled={!editName.trim() || createPending}
                 style={[
                   styles.createModalPrimaryButton,
-                  !createName.trim() || createPending ? styles.createModalPrimaryButtonDisabled : null,
+                  !editName.trim() || createPending ? styles.createModalPrimaryButtonDisabled : null,
                 ]}
               >
                 <Text style={styles.createModalPrimaryLabel}>{createPending ? "Creating..." : "Create"}</Text>
@@ -1514,167 +1740,7 @@ function ConfigSection({
               contentContainerStyle={styles.editModalContent}
               showsVerticalScrollIndicator={false}
             >
-              <View style={styles.editFieldStack}>
-                <Text style={styles.editFieldLabel}>Name</Text>
-                <LabeledInput value={editName} onChangeText={setEditName} placeholder="Name" />
-              </View>
-
-              {editTarget?.kind === "point" ? (
-                <View style={styles.editFieldStack}>
-                  <Text style={styles.editFieldLabel}>Icon</Text>
-                  <LabeledInput value={editIcon} onChangeText={setEditIcon} placeholder="Icon" />
-                </View>
-              ) : null}
-
-              {editTarget?.kind === "action" || editTarget?.kind === "ticket" ? (
-                <>
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Point type</Text>
-                    <SelectionRow
-                      value={editPointTypeId}
-                      options={editable.pointTypes.map((item) => ({
-                        value: item.id,
-                        label: item.name,
-                      }))}
-                      onChange={setEditPointTypeId}
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>
-                      {editTarget.kind === "action" ? "Points awarded" : "Cost"}
-                    </Text>
-                    <LabeledInput
-                      value={editValueText}
-                      onChangeText={setEditValueText}
-                      placeholder={editTarget.kind === "action" ? "Points awarded" : "Cost"}
-                      keyboardType="number-pad"
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Category</Text>
-                    <SelectionRow
-                      value={editCategoryId}
-                      options={[
-                        { value: "none", label: "None" },
-                        ...(editTarget.kind === "action" ? actionCategories : ticketCategories).map((item) => ({
-                          value: item.id,
-                          label: item.name,
-                        })),
-                      ]}
-                      onChange={setEditCategoryId}
-                    />
-                  </View>
-                </>
-              ) : null}
-
-              {editTarget?.kind === "action" ? (
-                <>
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Tags</Text>
-                    <LabeledInput
-                      value={editTagsText}
-                      onChangeText={setEditTagsText}
-                      placeholder="Comma separated tags"
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Dashboard visibility</Text>
-                    <LabeledInput
-                      value={editDashboardVisibility}
-                      onChangeText={setEditDashboardVisibility}
-                      placeholder="default"
-                    />
-                  </View>
-                </>
-              ) : null}
-
-              {editTarget?.kind === "action" || editTarget?.kind === "ticket" ? (
-                <View style={styles.editFieldStack}>
-                  <Text style={styles.editFieldLabel}>Rate limit policy (JSON)</Text>
-                  <LabeledInput
-                    value={editRateLimitText}
-                    onChangeText={setEditRateLimitText}
-                    placeholder='{"type":"none"}'
-                    multiline
-                  />
-                </View>
-              ) : null}
-
-              {editTarget?.kind === "quest" ? (
-                <>
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Scope</Text>
-                    <SelectionRow
-                      value={editScopeType}
-                      options={[
-                        { value: "child", label: "Child" },
-                        { value: "family_shared", label: "Family" },
-                      ]}
-                      onChange={(value) => setEditScopeType(value as "child" | "family_shared")}
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Template type</Text>
-                    <LabeledInput
-                      value={editTemplateType}
-                      onChangeText={setEditTemplateType}
-                      placeholder="action_count"
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Template params (JSON)</Text>
-                    <LabeledInput
-                      value={editTemplateParamsText}
-                      onChangeText={setEditTemplateParamsText}
-                      placeholder="{}"
-                      multiline
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Scale</Text>
-                    <SelectionRow
-                      value={editScale}
-                      options={[
-                        { value: "small", label: "Small" },
-                        { value: "medium", label: "Medium" },
-                        { value: "large", label: "Large" },
-                      ]}
-                      onChange={(value) => setEditScale(value as "small" | "medium" | "large")}
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Source</Text>
-                    <SelectionRow
-                      value={editSourceType}
-                      options={[
-                        { value: "parent_created", label: "Parent" },
-                        { value: "system_generated_default", label: "System" },
-                      ]}
-                      onChange={(value) =>
-                        setEditSourceType(value as "parent_created" | "system_generated_default")
-                      }
-                    />
-                  </View>
-
-                  <View style={styles.editFieldStack}>
-                    <Text style={styles.editFieldLabel}>Preferred theme</Text>
-                    <LabeledInput
-                      value={editPreferredTheme}
-                      onChangeText={setEditPreferredTheme}
-                      placeholder="Optional theme"
-                    />
-                  </View>
-                </>
-              ) : null}
-
-              {editError ? <Text style={styles.errorText}>{editError}</Text> : null}
+              {editTarget ? renderEntityEditorFields(editTarget.kind, "edit") : null}
             </ScrollView>
 
             <View style={styles.createModalActions}>

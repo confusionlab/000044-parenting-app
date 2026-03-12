@@ -45,6 +45,12 @@ type WorldOffset = {
   y: number;
 };
 
+const characterBanterLines = [
+  "I am just a tiny test friend for now.",
+  "Tap the world and I will wander through the story with you.",
+  "One day I will be a real ripe character.",
+] as const;
+
 function getObjectStyle(
   object: CompiledWorldManifest["objects"][number],
   state: WorldRuntimeState,
@@ -103,6 +109,8 @@ export function GameWorldRenderer({
   const [viewport, setViewport] = useState<ViewportSize>({ width: 0, height: 0 });
   const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
   const [ambientBeatIndex, setAmbientBeatIndex] = useState(0);
+  const [ambientSequenceDone, setAmbientSequenceDone] = useState(ambientLines.length === 0);
+  const [banterIndex, setBanterIndex] = useState<number | null>(null);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const touchMovedRef = useRef(false);
 
@@ -112,6 +120,8 @@ export function GameWorldRenderer({
 
   useEffect(() => {
     setAmbientBeatIndex(0);
+    setAmbientSequenceDone(ambientLines.length === 0);
+    setBanterIndex(null);
   }, [ambientLines, manifest.id]);
 
   useEffect(() => {
@@ -129,8 +139,9 @@ export function GameWorldRenderer({
 
   const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
   const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
-  const activeAmbientLine = ambientLines[ambientBeatIndex] ?? null;
-  const activeLine = state.lastLine ?? activeAmbientLine;
+  const activeAmbientLine = !ambientSequenceDone ? ambientLines[ambientBeatIndex] ?? null : null;
+  const activeBanterLine = banterIndex === null ? null : characterBanterLines[banterIndex] ?? null;
+  const activeLine = state.lastLine ?? activeAmbientLine ?? activeBanterLine;
 
   const panResponder = useMemo(
     () =>
@@ -158,8 +169,23 @@ export function GameWorldRenderer({
             ),
           );
         },
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderRelease: () => {
+          if (touchMovedRef.current || state.lastLine) {
+            return;
+          }
+          if (ambientSequenceDone) {
+            return;
+          }
+          if (ambientBeatIndex < ambientLines.length - 1) {
+            setAmbientBeatIndex((current) => Math.min(current + 1, ambientLines.length - 1));
+            return;
+          }
+          setAmbientSequenceDone(true);
+          setBanterIndex(null);
+        },
       }),
-    [offset, viewport, worldBounds.height, worldBounds.width],
+    [ambientBeatIndex, ambientLines.length, ambientSequenceDone, offset, state.lastLine, viewport, worldBounds.height, worldBounds.width],
   );
 
   const handleViewportLayout = (event: LayoutChangeEvent) => {
@@ -178,17 +204,13 @@ export function GameWorldRenderer({
   };
 
   return (
-    <Pressable
+    <View
       style={[styles.shell, immersive ? styles.shellImmersive : null]}
       onLayout={handleViewportLayout}
-      onPress={() => {
-        if (ambientBeatIndex < ambientLines.length - 1) {
-          setAmbientBeatIndex((current) => Math.min(current + 1, ambientLines.length - 1));
-        }
-      }}
       {...panResponder.panHandlers}
     >
       <View
+        pointerEvents="box-none"
         style={[
           styles.world,
           {
@@ -223,13 +245,26 @@ export function GameWorldRenderer({
           </Pressable>
         ))}
       </View>
-      <View pointerEvents="none" style={styles.characterLayer}>
+      <View pointerEvents="box-none" style={styles.characterLayer}>
         {activeLine ? (
-          <View style={styles.characterBubble}>
+          <View pointerEvents="none" style={styles.characterBubble}>
             <Text style={styles.messageText}>{activeLine}</Text>
           </View>
         ) : null}
-        <View style={styles.characterAnchor}>
+        <Pressable
+          style={styles.characterAnchor}
+          onPress={() => {
+            if (!ambientSequenceDone) {
+              if (ambientBeatIndex < ambientLines.length - 1) {
+                setAmbientBeatIndex((current) => Math.min(current + 1, ambientLines.length - 1));
+              } else {
+                setAmbientSequenceDone(true);
+              }
+              return;
+            }
+            setBanterIndex((current) => (current === null ? 0 : (current + 1) % characterBanterLines.length));
+          }}
+        >
           <View
             style={[
               styles.characterBody,
@@ -243,9 +278,9 @@ export function GameWorldRenderer({
               ]}
             />
           </View>
-        </View>
+        </Pressable>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
