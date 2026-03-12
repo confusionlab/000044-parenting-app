@@ -30,6 +30,7 @@ import type { PreparedMessage } from "@repo/domain";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import { ParentAddScreen } from "./parent-add-screen";
+import { ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
@@ -1178,13 +1179,13 @@ function ParentShell({ familyId }: { familyId: string }) {
               hasConfigPendingChanges ? styles.contentWithStickyAction : null,
             ]}
           >
-            <View style={styles.configureHeaderWrap}>
+            <ParentScreenInset>
               <HeaderBar
                 title="Configure"
                 subtitle="Adjust actions, tickets, quests, and profiles."
                 action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
               />
-            </View>
+            </ParentScreenInset>
             <ConfigSection familyId={familyId} setHasPendingChanges={setHasConfigPendingChanges} />
           </ScrollView>
         ) : null}
@@ -1399,7 +1400,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    padding: spacing.lg,
+    padding: parentScreenHorizontalPadding,
     gap: spacing.md,
   },
   configureContent: {
@@ -1407,9 +1408,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
     gap: spacing.md,
-  },
-  configureHeaderWrap: {
-    paddingHorizontal: spacing.lg,
   },
   contentWithStickyAction: {
     paddingBottom: spacing.xl * 5,
@@ -1578,6 +1576,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   configTabsContainer: {
+    paddingHorizontal: parentScreenHorizontalPadding,
     paddingBottom: spacing.xs,
   },
   configTabsRow: {
@@ -1595,10 +1594,10 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
     fontWeight: "600",
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: parentScreenHorizontalPadding,
   },
   configPageInner: {
-    paddingHorizontal: 0,
+    paddingHorizontal: parentScreenHorizontalPadding,
   },
   bottomNav: {
     position: "absolute",

@@ -7,6 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 
+import { ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type PanelKey = "action" | "ticket" | "requests";
@@ -751,11 +752,11 @@ export function ParentAddScreen({
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomNavOffset + 112 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topInset}>
+        <ParentScreenInset>
           <Text style={styles.screenTitle}>Add</Text>
-        </View>
+        </ParentScreenInset>
 
-        <View style={styles.topInset}>
+        <ParentScreenInset>
           <View style={styles.childRow}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.childScroll}>
               <View style={styles.childPillsRow}>
@@ -774,7 +775,7 @@ export function ParentAddScreen({
               </View>
             </ScrollView>
           </View>
-        </View>
+        </ParentScreenInset>
 
         <SegmentedPager
           tabs={pagerTabs}
@@ -788,7 +789,7 @@ export function ParentAddScreen({
           tabLabelStyle={styles.topTabLabel}
           activeTabLabelStyle={styles.topTabLabelActive}
           betweenContent={
-            <View style={styles.topInset}>
+            <ParentScreenInset>
               <View style={styles.searchWrap}>
                 <TextInput
                   value={search}
@@ -798,7 +799,7 @@ export function ParentAddScreen({
                   style={styles.searchInput}
                 />
               </View>
-            </View>
+            </ParentScreenInset>
           }
           pageInnerStyle={styles.pageInner}
         />
@@ -902,9 +903,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     gap: spacing.lg,
   },
-  topInset: {
-    paddingHorizontal: spacing.lg,
-  },
   screenTitle: {
     color: colors.ink,
     fontSize: 42,
@@ -942,7 +940,7 @@ const styles = StyleSheet.create({
     color: colors.paperStrong,
   },
   topTabsScroll: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: parentScreenHorizontalPadding,
   },
   topTabsRow: {
     flexDirection: "row",
@@ -976,7 +974,7 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   pageInner: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: parentScreenHorizontalPadding,
   },
   panelStack: {
     gap: spacing.lg,
