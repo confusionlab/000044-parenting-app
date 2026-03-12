@@ -195,6 +195,9 @@ function compileWorld(
 
 function validateNavigationTargets(bundle: CompiledContentBundle) {
   const worldIds = new Set(bundle.worlds.map((world) => world.id));
+  const mapWorldIdsByMapId = new Map(
+    bundle.maps.map((map) => [map.id, new Set(map.nodes.map((node) => node.worldId))]),
+  );
 
   for (const map of bundle.maps) {
     for (const node of map.nodes) {
@@ -206,13 +209,31 @@ function validateNavigationTargets(bundle: CompiledContentBundle) {
       if (!worldIds.has(initialWorldId)) {
         throw new Error(`Map "${map.id}" initial world "${initialWorldId}" does not exist.`);
       }
+      if (!mapWorldIdsByMapId.get(map.id)?.has(initialWorldId)) {
+        throw new Error(
+          `Map "${map.id}" initial world "${initialWorldId}" must also appear as a map node.`,
+        );
+      }
     }
   }
 
   for (const world of bundle.worlds) {
+    const mapWorldIds = mapWorldIdsByMapId.get(world.mapId);
+    if (!mapWorldIds) {
+      throw new Error(`World "${world.id}" references missing map "${world.mapId}".`);
+    }
+    if (!mapWorldIds.has(world.id)) {
+      throw new Error(`World "${world.id}" must appear as a node on map "${world.mapId}".`);
+    }
+
     for (const link of world.navigation) {
       if (!worldIds.has(link.targetWorldId)) {
         throw new Error(`World "${world.id}" navigation link references missing world "${link.targetWorldId}".`);
+      }
+      if (!mapWorldIds.has(link.targetWorldId)) {
+        throw new Error(
+          `World "${world.id}" links to "${link.targetWorldId}", but that world is not present on map "${world.mapId}".`,
+        );
       }
     }
     for (const object of world.objects) {
@@ -222,12 +243,22 @@ function validateNavigationTargets(bundle: CompiledContentBundle) {
           `World "${world.id}" object "${object.id}" links to missing world "${navigationLink.targetWorldId}".`,
         );
       }
+      if (navigationLink && !mapWorldIds.has(navigationLink.targetWorldId)) {
+        throw new Error(
+          `World "${world.id}" object "${object.id}" links to "${navigationLink.targetWorldId}", but that world is not present on map "${world.mapId}".`,
+        );
+      }
     }
     for (const rule of world.logicRules) {
       for (const action of rule.actions) {
         if (action.type === "open_world" && !worldIds.has(action.targetWorldId)) {
           throw new Error(
             `World "${world.id}" logic rule "${rule.id}" opens missing world "${action.targetWorldId}".`,
+          );
+        }
+        if (action.type === "open_world" && !mapWorldIds.has(action.targetWorldId)) {
+          throw new Error(
+            `World "${world.id}" logic rule "${rule.id}" opens "${action.targetWorldId}", but that world is not present on map "${world.mapId}".`,
           );
         }
       }
