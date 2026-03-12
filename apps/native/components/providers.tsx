@@ -5,6 +5,7 @@ import { ClerkProvider, useAuth } from "@clerk/clerk-expo";
 import { tokenCache } from "@clerk/clerk-expo/token-cache";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { ConvexReactClient } from "convex/react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 export function NativeProviders({
   children,
@@ -19,9 +20,11 @@ export function NativeProviders({
 
   return (
     <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache}>
-      <ConvexProviderWithClerk client={client} useAuth={useAuth}>
-        {children}
-      </ConvexProviderWithClerk>
+      <SafeAreaProvider>
+        <ConvexProviderWithClerk client={client} useAuth={useAuth}>
+          {children}
+        </ConvexProviderWithClerk>
+      </SafeAreaProvider>
     </ClerkProvider>
   );
 }

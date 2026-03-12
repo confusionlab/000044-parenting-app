@@ -14,7 +14,6 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,6 +21,7 @@ import {
   View,
 } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
@@ -38,6 +38,7 @@ type ShellModeState = { kind: "parent" } | { kind: "kid"; childId: string };
 
 const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
 const shellModeStorageKey = "native-shell-mode";
+const parentBottomNavBaseHeight = 58;
 
 function parseShellModeState(value: string | null): ShellModeState {
   if (!value) {
@@ -1098,6 +1099,7 @@ function KidModeShell({
 
 function ParentShell({ familyId }: { familyId: string }) {
   const { signOut } = useClerk();
+  const insets = useSafeAreaInsets();
   const recordKidSessionOpen = useMutation(api.events.recordKidSessionOpen);
   const publishDraft = useMutation(api.config.publishDraft);
   const viewer = useQuery(api.families.viewerState, {});
@@ -1107,6 +1109,7 @@ function ParentShell({ familyId }: { familyId: string }) {
   const [isHydratingShellMode, setIsHydratingShellMode] = useState(true);
   const [hasConfigPendingChanges, setHasConfigPendingChanges] = useState(false);
   const [applyingConfigChanges, setApplyingConfigChanges] = useState(false);
+  const bottomNavHeight = parentBottomNavBaseHeight + insets.bottom;
 
   useEffect(() => {
     let cancelled = false;
@@ -1155,7 +1158,7 @@ function ParentShell({ familyId }: { familyId: string }) {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <StatusBar style="dark" />
       <View style={styles.screenBody}>
         {parentView === "add" ? (
@@ -1163,6 +1166,7 @@ function ParentShell({ familyId }: { familyId: string }) {
             familyId={familyId}
             selectedChildId={selectedChildId}
             onSelectChildId={setSelectedChildId}
+            bottomNavOffset={bottomNavHeight}
           />
         ) : null}
 
@@ -1170,6 +1174,7 @@ function ParentShell({ familyId }: { familyId: string }) {
           <ScrollView
             contentContainerStyle={[
               styles.configureContent,
+              { paddingBottom: bottomNavHeight + spacing.lg },
               hasConfigPendingChanges ? styles.contentWithStickyAction : null,
             ]}
           >
@@ -1185,7 +1190,7 @@ function ParentShell({ familyId }: { familyId: string }) {
         ) : null}
 
         {parentView === "more" ? (
-          <ScrollView contentContainerStyle={styles.content}>
+          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomNavHeight + spacing.lg }]}>
             <HeaderBar
               title="More"
               subtitle="Family setup and activity history."
@@ -1210,7 +1215,7 @@ function ParentShell({ familyId }: { familyId: string }) {
         ) : null}
 
         {parentView === "configure" && hasConfigPendingChanges ? (
-          <View style={styles.stickyApplyWrap}>
+          <View style={[styles.stickyApplyWrap, { bottom: bottomNavHeight + spacing.sm }]}>
             <View style={styles.stickyApplyCard}>
               <Text style={styles.stickyApplyCaption}>Unapplied changes</Text>
               <AppButton
@@ -1228,7 +1233,7 @@ function ParentShell({ familyId }: { familyId: string }) {
           </View>
         ) : null}
 
-        <View style={styles.bottomNav}>
+        <View style={[styles.bottomNav, { paddingBottom: insets.bottom + spacing.sm }]}>
           {[
             { key: "add" as const, icon: "+", label: "Add" },
             { key: "configure" as const, icon: "#", label: "Configure" },

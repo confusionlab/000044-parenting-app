@@ -457,10 +457,12 @@ export function ParentAddScreen({
   familyId,
   selectedChildId,
   onSelectChildId,
+  bottomNavOffset,
 }: {
   familyId: string;
   selectedChildId: string | null;
   onSelectChildId: (childId: string) => void;
+  bottomNavOffset: number;
 }) {
   const dashboard = useQuery(api.dashboard.parentDashboard, { familyId });
   const approvals = useQuery(api.dashboard.pendingApprovals, { familyId });
@@ -745,7 +747,10 @@ export function ParentAddScreen({
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomNavOffset + 112 }]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.topInset}>
           <Text style={styles.screenTitle}>Add</Text>
         </View>
@@ -800,17 +805,17 @@ export function ParentAddScreen({
       </ScrollView>
 
       {activePanel !== "requests" ? (
-        <Pressable onPress={() => setCartOpen((current) => !current)} style={styles.summaryPill}>
+        <Pressable onPress={() => setCartOpen((current) => !current)} style={[styles.summaryPill, { bottom: bottomNavOffset + 16 }]}>
           <Text style={styles.summaryPillLabel}>{summaryText}</Text>
         </Pressable>
       ) : (
-        <View style={styles.summaryPill}>
+        <View style={[styles.summaryPill, { bottom: bottomNavOffset + 16 }]}>
           <Text style={styles.summaryPillLabel}>{summaryText}</Text>
         </View>
       )}
 
       {cartOpen ? (
-        <View style={styles.cartSheet}>
+        <View style={[styles.cartSheet, { bottom: bottomNavOffset + 16 }]}>
           <View style={styles.cartCard}>
             <View style={styles.cartHeader}>
               <View style={{ gap: 4 }}>
@@ -895,7 +900,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: spacing.md,
-    paddingBottom: 180,
     gap: spacing.lg,
   },
   topInset: {
