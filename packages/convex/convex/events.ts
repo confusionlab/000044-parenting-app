@@ -273,6 +273,51 @@ export const approveTicketRequest = mutation({
   },
 });
 
+export const purchaseTicket = mutation({
+  args: {
+    familyId: v.string(),
+    childId: v.string(),
+    ticketDefinitionId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const membership = await requireFamilyMembership(ctx, args.familyId);
+    const dashboard = await buildDashboardView(ctx, args.familyId);
+    const ticket = resolveTicket(dashboard.ticketDefinitions, args.ticketDefinitionId);
+    const balance = dashboard.projection.balancesByChild[args.childId]?.[ticket.pointTypeId] ?? 0;
+    const availability = dashboard.projection.ticketAvailabilityByChild[args.childId]?.[ticket.id];
+    if (balance < ticket.costPoints) {
+      throw new Error("Not enough points.");
+    }
+    if (availability && !availability.allowed) {
+      throw new Error("This ticket is currently rate limited.");
+    }
+
+    await insertDomainEvent(ctx, {
+      kind: "ticket_purchased",
+      eventId: createStableId("evt"),
+      familyId: args.familyId,
+      childId: args.childId,
+      occurredAt: new Date().toISOString(),
+      requestEventId: null,
+      actorMembershipId: membership.id,
+      snapshot: {
+        ticketDefinitionId: ticket.id,
+        ticketName: ticket.name,
+        pointTypeId: ticket.pointTypeId,
+        pointTypeName:
+          dashboard.pointTypes.find((item) => item.id === ticket.pointTypeId)?.name ?? "Points",
+        costPoints: ticket.costPoints,
+      },
+    });
+    await scheduleMessagePreparation(ctx, {
+      familyId: args.familyId,
+      childId: args.childId,
+      reason: "ticket_reaction",
+    });
+    return { ok: true };
+  },
+});
+
 export const rejectTicketRequest = mutation({
   args: {
     familyId: v.string(),

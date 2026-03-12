@@ -29,6 +29,8 @@ import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
 import type { PreparedMessage } from "@repo/domain";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
+import { ParentAddScreen } from "./parent-add-screen";
+
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
 type KidPanel = "points" | "quests" | "tickets";
 type ShellModeState = { kind: "parent" } | { kind: "kid"; childId: string };
@@ -1014,8 +1016,9 @@ function ParentShell({ familyId }: { familyId: string }) {
   const recordKidSessionOpen = useMutation(api.events.recordKidSessionOpen);
   const publishDraft = useMutation(api.config.publishDraft);
   const viewer = useQuery(api.families.viewerState, {});
-  const [section, setSection] = useState<ParentSection>("dashboard");
+  const [parentView, setParentView] = useState<"add" | "configure" | "more">("add");
   const [shellMode, setShellMode] = useState<ShellModeState>({ kind: "parent" });
+  const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const [isHydratingShellMode, setIsHydratingShellMode] = useState(true);
   const [hasConfigPendingChanges, setHasConfigPendingChanges] = useState(false);
   const [applyingConfigChanges, setApplyingConfigChanges] = useState(false);
@@ -1070,52 +1073,81 @@ function ParentShell({ familyId }: { familyId: string }) {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
       <View style={styles.screenBody}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          section === "config" && hasConfigPendingChanges ? styles.contentWithStickyAction : null,
-        ]}
-      >
-        <HeaderBar
-          title="Parent dashboard"
-          subtitle="Quick add first. Deeper setup stays behind a tab."
-          action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
-        />
-        <TabRow value={section} values={parentSections} onChange={setSection} />
-        {section === "dashboard" ? (
-          <DashboardSection
+        {parentView === "add" ? (
+          <ParentAddScreen
             familyId={familyId}
+            selectedChildId={selectedChildId}
+            onSelectChildId={setSelectedChildId}
             onEnterKidMode={async (childId) => {
               await recordKidSessionOpen({ familyId, childId });
               setShellMode({ kind: "kid", childId });
             }}
           />
         ) : null}
-        {section === "approvals" ? <ApprovalsSection familyId={familyId} /> : null}
-        {section === "history" ? <HistorySection familyId={familyId} /> : null}
-        {section === "config" ? (
-          <ConfigSection familyId={familyId} setHasPendingChanges={setHasConfigPendingChanges} />
-        ) : null}
-        {section === "family" ? <FamilySection familyId={familyId} /> : null}
-      </ScrollView>
-      {section === "config" && hasConfigPendingChanges ? (
-        <View style={styles.stickyApplyWrap}>
-          <View style={styles.stickyApplyCard}>
-            <Text style={styles.stickyApplyCaption}>Unapplied changes</Text>
-            <AppButton
-              label={applyingConfigChanges ? "Applying..." : "Apply changes"}
-              onPress={async () => {
-                setApplyingConfigChanges(true);
-                try {
-                  await publishDraft({ familyId });
-                } finally {
-                  setApplyingConfigChanges(false);
-                }
-              }}
+
+        {parentView === "configure" ? (
+          <ScrollView
+            contentContainerStyle={[styles.content, hasConfigPendingChanges ? styles.contentWithStickyAction : null]}
+          >
+            <HeaderBar
+              title="Configure"
+              subtitle="Adjust actions, tickets, quests, and profiles."
+              action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
             />
+            <ConfigSection familyId={familyId} setHasPendingChanges={setHasConfigPendingChanges} />
+          </ScrollView>
+        ) : null}
+
+        {parentView === "more" ? (
+          <ScrollView contentContainerStyle={styles.content}>
+            <HeaderBar
+              title="More"
+              subtitle="Family setup and activity history."
+              action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
+            />
+            <HistorySection familyId={familyId} />
+            <FamilySection familyId={familyId} />
+          </ScrollView>
+        ) : null}
+
+        {parentView === "configure" && hasConfigPendingChanges ? (
+          <View style={styles.stickyApplyWrap}>
+            <View style={styles.stickyApplyCard}>
+              <Text style={styles.stickyApplyCaption}>Unapplied changes</Text>
+              <AppButton
+                label={applyingConfigChanges ? "Applying..." : "Apply changes"}
+                onPress={async () => {
+                  setApplyingConfigChanges(true);
+                  try {
+                    await publishDraft({ familyId });
+                  } finally {
+                    setApplyingConfigChanges(false);
+                  }
+                }}
+              />
+            </View>
           </View>
+        ) : null}
+
+        <View style={styles.bottomNav}>
+          {[
+            { key: "add" as const, icon: "+", label: "Add" },
+            { key: "configure" as const, icon: "#", label: "Configure" },
+            { key: "more" as const, icon: "=", label: "More" },
+          ].map((item) => {
+            const active = item.key === parentView;
+            return (
+              <Pressable
+                key={item.key}
+                onPress={() => setParentView(item.key)}
+                style={[styles.bottomNavItem, active ? styles.bottomNavItemActive : null]}
+              >
+                <Text style={styles.bottomNavIcon}>{item.icon}</Text>
+                <Text style={[styles.bottomNavLabel, active ? styles.bottomNavLabelActive : null]}>{item.label}</Text>
+              </Pressable>
+            );
+          })}
         </View>
-      ) : null}
       </View>
     </SafeAreaView>
   );
@@ -1427,6 +1459,46 @@ const styles = StyleSheet.create({
   stickyApplyCaption: {
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
+    fontWeight: "700",
+  },
+  bottomNav: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: "row",
+    justifyContent: "space-around",
+    alignItems: "center",
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    backgroundColor: "#d0d0d0",
+    borderTopWidth: 1,
+    borderTopColor: "#c3c3c3",
+  },
+  bottomNavItem: {
+    minWidth: 96,
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.lg,
+  },
+  bottomNavItemActive: {
+    backgroundColor: "#f7ad2f",
+  },
+  bottomNavIcon: {
+    color: "#111111",
+    fontSize: 34,
+    fontWeight: "700",
+    lineHeight: 34,
+  },
+  bottomNavLabel: {
+    color: "#111111",
+    fontSize: typography.small.fontSize,
+    fontWeight: "500",
+  },
+  bottomNavLabelActive: {
     fontWeight: "700",
   },
 });

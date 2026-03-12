@@ -14,8 +14,11 @@ export const parentDashboard = query({
     return {
       family: dashboard.family,
       children: dashboard.children,
+      categories: dashboard.categories,
+      pointTypes: dashboard.pointTypes,
       balancesByChild: dashboard.projection.balancesByChild,
       actionAvailabilityByChild: dashboard.projection.actionAvailabilityByChild,
+      ticketAvailabilityByChild: dashboard.projection.ticketAvailabilityByChild,
       actions: dashboard.actionDefinitions,
       tickets: dashboard.ticketDefinitions,
       activeQuests: dashboard.projection.activeQuestProgress,
