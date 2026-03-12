@@ -388,6 +388,7 @@ export function GameWorldRenderer({
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
   const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<string | null>(null);
   const [activeDraggedObjectId, setActiveDraggedObjectId] = useState<string | null>(null);
+  const dragStartPositionRef = useRef<Record<string, { x: number; y: number }>>({});
   const shellRef = useRef<View | null>(null);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
@@ -413,6 +414,7 @@ export function GameWorldRenderer({
     previousUnlockedIdsRef.current = unlockedIds;
     setSelectedInventoryItemId(null);
     setActiveDraggedObjectId(null);
+    dragStartPositionRef.current = {};
   }, [runtimeManifest]);
 
   useEffect(() => {
@@ -812,16 +814,18 @@ export function GameWorldRenderer({
                   .minDistance(1)
                   .hitSlop(objectHitSlopPx)
                   .onBegin(() => {
+                    dragStartPositionRef.current[object.id] = getObjectPosition(object, state);
                     setActiveDraggedObjectId(object.id);
                   })
                   .onUpdate((event) => {
+                    const dragStartPosition = dragStartPositionRef.current[object.id] ?? position;
                     const nextPosition = clampObjectPosition(
                       object,
                       applyDragAxis(
-                        position,
+                        dragStartPosition,
                         {
-                          x: position.x + event.translationX,
-                          y: position.y + event.translationY,
+                          x: dragStartPosition.x + event.translationX,
+                          y: dragStartPosition.y + event.translationY,
                         },
                         draggable.axis,
                       ),
@@ -830,13 +834,14 @@ export function GameWorldRenderer({
                     updateDraggedObjectPosition(object, nextPosition);
                   })
                   .onEnd((event) => {
+                    const dragStartPosition = dragStartPositionRef.current[object.id] ?? position;
                     const releasedPosition = clampObjectPosition(
                       object,
                       applyDragAxis(
-                        position,
+                        dragStartPosition,
                         {
-                          x: position.x + event.translationX,
-                          y: position.y + event.translationY,
+                          x: dragStartPosition.x + event.translationX,
+                          y: dragStartPosition.y + event.translationY,
                         },
                         draggable.axis,
                       ),
@@ -849,6 +854,7 @@ export function GameWorldRenderer({
                     setActiveDraggedObjectId(null);
                   })
                   .onFinalize(() => {
+                    delete dragStartPositionRef.current[object.id];
                     setActiveDraggedObjectId((current) => (current === object.id ? null : current));
                   }),
               )
