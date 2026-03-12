@@ -1,21 +1,13 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { useEffect, useRef, useState, type ReactElement } from "react";
-import {
-  LayoutChangeEvent,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { useEffect, useState, type ReactElement } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
+
+import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type PanelKey = "action" | "ticket" | "requests";
 type CategoryItem = {
@@ -42,12 +34,6 @@ type TicketFavorite = {
   categoryId: string | null;
 };
 type FavoriteItem = ActionFavorite | TicketFavorite;
-
-const panels: Array<{ key: PanelKey; label: string }> = [
-  { key: "action", label: "Action" },
-  { key: "ticket", label: "Ticket" },
-  { key: "requests", label: "Requests" },
-];
 
 function formatPointsLabel(value: number) {
   return `${value} pt`;
@@ -428,33 +414,6 @@ function CategoryPanel({
   );
 }
 
-function TopTabs({
-  activePanel,
-  onChange,
-}: {
-  activePanel: PanelKey;
-  onChange: (panel: PanelKey) => void;
-}) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topTabsScroll}>
-      <View style={styles.topTabsRow}>
-        {panels.map((panel) => {
-          const active = panel.key === activePanel;
-          return (
-            <Pressable
-              key={panel.key}
-              onPress={() => onChange(panel.key)}
-              style={[styles.topTab, active ? styles.topTabActive : null]}
-            >
-              <Text style={[styles.topTabLabel, active ? styles.topTabLabelActive : null]}>{panel.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
-  );
-}
-
 export function ParentAddScreen({
   familyId,
   selectedChildId,
@@ -472,9 +431,7 @@ export function ParentAddScreen({
   const rejectActionRequest = useMutation(api.events.rejectActionRequest);
   const approveTicketRequest = useMutation(api.events.approveTicketRequest);
   const rejectTicketRequest = useMutation(api.events.rejectTicketRequest);
-  const pagerRef = useRef<ScrollView>(null);
   const [activePanel, setActivePanel] = useState<PanelKey>("action");
-  const [panelWidth, setPanelWidth] = useState(0);
   const [searchByPanel, setSearchByPanel] = useState<Record<PanelKey, string>>({
     action: "",
     ticket: "",
@@ -571,32 +528,6 @@ export function ParentAddScreen({
       categoryId: ticket.categoryId,
     }));
   const search = searchByPanel[activePanel];
-  function scrollToPanel(panel: PanelKey) {
-    setActivePanel(panel);
-    const index = panels.findIndex((item) => item.key === panel);
-    if (pagerRef.current && panelWidth > 0 && index >= 0) {
-      pagerRef.current.scrollTo({ x: panelWidth * index, animated: true });
-    }
-  }
-
-  function handlePagerScrollEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    if (panelWidth <= 0) {
-      return;
-    }
-    const nextIndex = Math.round(event.nativeEvent.contentOffset.x / panelWidth);
-    const nextPanel = panels[nextIndex]?.key;
-    if (nextPanel) {
-      setActivePanel(nextPanel);
-    }
-  }
-
-  function handleLayout(event: LayoutChangeEvent) {
-    const nextWidth = event.nativeEvent.layout.width;
-    if (!nextWidth || nextWidth === panelWidth) {
-      return;
-    }
-    setPanelWidth(nextWidth);
-  }
 
   async function handleAddAction(actionId: string) {
     await logAction({
@@ -632,9 +563,80 @@ export function ParentAddScreen({
       : activePanel === "requests"
         ? `${approvals.pendingActionRequests.length + approvals.pendingTicketRequests.length} Requests Pending`
         : `${actionAddedCount} Actions Added`;
+  const pagerTabs: Array<SegmentedPagerTab<PanelKey>> = [
+    {
+      key: "action",
+      label: "Action",
+      icon: "+",
+      content: (
+        <CategoryPanel
+          panelType="actions"
+          search={searchByPanel.action}
+          categories={dashboard.categories}
+          favorites={actionFavorites}
+          openMap={openActionCategories}
+          setOpenMap={setOpenActionCategories}
+          onAddAction={(actionId) => void handleAddAction(actionId)}
+          onAddTicket={() => {}}
+          selectedChildBalanceLabelByPointType={balanceLabelByPointType}
+          actionAvailabilityById={dashboard.actionAvailabilityByChild[selectedChild.id] ?? {}}
+          ticketAvailabilityById={{}}
+        />
+      ),
+    },
+    {
+      key: "ticket",
+      label: "Ticket",
+      icon: "#",
+      content: (
+        <CategoryPanel
+          panelType="tickets"
+          search={searchByPanel.ticket}
+          categories={dashboard.categories}
+          favorites={ticketFavorites}
+          openMap={openTicketCategories}
+          setOpenMap={setOpenTicketCategories}
+          onAddAction={() => {}}
+          onAddTicket={(ticketId) => void handleAddTicket(ticketId)}
+          selectedChildBalanceLabelByPointType={balanceLabelByPointType}
+          actionAvailabilityById={{}}
+          ticketAvailabilityById={dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {}}
+        />
+      ),
+    },
+    {
+      key: "requests",
+      label: "Requests",
+      icon: "?",
+      content: (
+        <RequestsPanel
+          search={searchByPanel.requests}
+          approvals={approvals}
+          childNames={childNames}
+          busyRequestId={busyRequestId}
+          onApproveAction={(requestId) =>
+            runRequestAction(requestId, () => approveActionRequest({ familyId, requestEventId: requestId }))
+          }
+          onRejectAction={(requestId) =>
+            runRequestAction(requestId, () =>
+              rejectActionRequest({ familyId, requestEventId: requestId, reason: "Not this time" }),
+            )
+          }
+          onApproveTicket={(requestId) =>
+            runRequestAction(requestId, () => approveTicketRequest({ familyId, requestEventId: requestId }))
+          }
+          onRejectTicket={(requestId) =>
+            runRequestAction(requestId, () =>
+              rejectTicketRequest({ familyId, requestEventId: requestId, reason: "Try later" }),
+            )
+          }
+        />
+      ),
+    },
+  ];
 
   return (
-    <View style={styles.root} onLayout={handleLayout}>
+    <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.topInset}>
           <Text style={styles.screenTitle}>Add</Text>
@@ -661,93 +663,32 @@ export function ParentAddScreen({
           </View>
         </View>
 
-        <View style={styles.topInset}>
-          <TopTabs activePanel={activePanel} onChange={scrollToPanel} />
-        </View>
-
-        <View style={styles.topInset}>
-          <View style={styles.searchWrap}>
-            <TextInput
-              value={search}
-              onChangeText={(value) => setSearchByPanel((current) => ({ ...current, [activePanel]: value }))}
-              placeholder="Search"
-              placeholderTextColor="rgba(15, 15, 15, 0.45)"
-              style={styles.searchInput}
-            />
-          </View>
-        </View>
-
-        <ScrollView
-          ref={pagerRef}
-          horizontal
-          pagingEnabled
-          onMomentumScrollEnd={handlePagerScrollEnd}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.pagerContent}
-        >
-          <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <View style={styles.pageInner}>
-              <CategoryPanel
-                panelType="actions"
-                search={searchByPanel.action}
-                categories={dashboard.categories}
-                favorites={actionFavorites}
-                openMap={openActionCategories}
-                setOpenMap={setOpenActionCategories}
-                onAddAction={(actionId) => void handleAddAction(actionId)}
-                onAddTicket={() => {}}
-                selectedChildBalanceLabelByPointType={balanceLabelByPointType}
-                actionAvailabilityById={dashboard.actionAvailabilityByChild[selectedChild.id] ?? {}}
-                ticketAvailabilityById={{}}
-              />
+        <SegmentedPager
+          tabs={pagerTabs}
+          activeKey={activePanel}
+          onChange={setActivePanel}
+          pagerStyle={styles.segmentedPager}
+          tabBarContainerStyle={styles.topTabsScroll}
+          tabBarContentStyle={styles.topTabsRow}
+          tabStyle={styles.topTab}
+          activeTabStyle={styles.topTabActive}
+          tabLabelStyle={styles.topTabLabel}
+          activeTabLabelStyle={styles.topTabLabelActive}
+          betweenContent={
+            <View style={styles.topInset}>
+              <View style={styles.searchWrap}>
+                <TextInput
+                  value={search}
+                  onChangeText={(value) => setSearchByPanel((current) => ({ ...current, [activePanel]: value }))}
+                  placeholder="Search"
+                  placeholderTextColor="rgba(15, 15, 15, 0.45)"
+                  style={styles.searchInput}
+                />
+              </View>
             </View>
-          </View>
-
-          <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <View style={styles.pageInner}>
-              <CategoryPanel
-                panelType="tickets"
-                search={searchByPanel.ticket}
-                categories={dashboard.categories}
-                favorites={ticketFavorites}
-                openMap={openTicketCategories}
-                setOpenMap={setOpenTicketCategories}
-                onAddAction={() => {}}
-                onAddTicket={(ticketId) => void handleAddTicket(ticketId)}
-                selectedChildBalanceLabelByPointType={balanceLabelByPointType}
-                actionAvailabilityById={{}}
-                ticketAvailabilityById={dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {}}
-              />
-            </View>
-          </View>
-
-          <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <View style={styles.pageInner}>
-              <RequestsPanel
-                search={searchByPanel.requests}
-                approvals={approvals}
-                childNames={childNames}
-                busyRequestId={busyRequestId}
-                onApproveAction={(requestId) =>
-                  runRequestAction(requestId, () => approveActionRequest({ familyId, requestEventId: requestId }))
-                }
-                onRejectAction={(requestId) =>
-                  runRequestAction(requestId, () =>
-                    rejectActionRequest({ familyId, requestEventId: requestId, reason: "Not this time" }),
-                  )
-                }
-                onApproveTicket={(requestId) =>
-                  runRequestAction(requestId, () => approveTicketRequest({ familyId, requestEventId: requestId }))
-                }
-                onRejectTicket={(requestId) =>
-                  runRequestAction(requestId, () =>
-                    rejectTicketRequest({ familyId, requestEventId: requestId, reason: "Try later" }),
-                  )
-                }
-              />
-            </View>
-          </View>
-        </ScrollView>
+          }
+          pageInnerStyle={styles.pageInner}
+        />
       </ScrollView>
 
       <View style={styles.summaryPill}>
@@ -816,34 +757,21 @@ const styles = StyleSheet.create({
     color: colors.paperStrong,
   },
   topTabsScroll: {
-    paddingRight: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   topTabsRow: {
     flexDirection: "row",
     gap: spacing.sm,
+    width: "100%",
   },
   topTab: {
-    minWidth: 132,
-    borderRadius: radii.pill,
-    backgroundColor: colors.paperStrong,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: colors.line,
+    minWidth: 0,
   },
   topTabActive: {
-    backgroundColor: colors.coral,
-    borderColor: colors.coral,
-    ...shadows.card,
   },
   topTabLabel: {
-    color: colors.inkSoft,
-    fontSize: 21,
-    fontWeight: "600",
-    textAlign: "center",
   },
   topTabLabelActive: {
-    color: colors.paperStrong,
   },
   searchWrap: {
     borderRadius: 28,
@@ -859,16 +787,10 @@ const styles = StyleSheet.create({
     fontSize: 22,
     paddingVertical: 15,
   },
-  pagerContent: {
-    alignItems: "flex-start",
-  },
-  page: {
-    justifyContent: "flex-start",
-    alignItems: "flex-start",
+  segmentedPager: {
+    gap: spacing.lg,
   },
   pageInner: {
-    width: "100%",
-    maxWidth: "100%",
     paddingHorizontal: spacing.lg,
   },
   panelStack: {

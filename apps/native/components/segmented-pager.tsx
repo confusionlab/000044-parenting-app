@@ -1,0 +1,196 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
+
+import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
+
+export type SegmentedPagerTab<T extends string> = {
+  key: T;
+  label: string;
+  icon: string;
+  content: ReactNode;
+};
+
+export function SegmentedPager<T extends string>({
+  tabs,
+  activeKey,
+  onChange,
+  betweenContent,
+  pageInnerStyle,
+  pagerStyle,
+  tabBarContainerStyle,
+  tabBarContentStyle,
+  tabStyle,
+  activeTabStyle,
+  tabLabelStyle,
+  activeTabLabelStyle,
+}: {
+  tabs: Array<SegmentedPagerTab<T>>;
+  activeKey: T;
+  onChange: (key: T) => void;
+  betweenContent?: ReactNode;
+  pageInnerStyle?: StyleProp<ViewStyle>;
+  pagerStyle?: StyleProp<ViewStyle>;
+  tabBarContainerStyle?: StyleProp<ViewStyle>;
+  tabBarContentStyle?: StyleProp<ViewStyle>;
+  tabStyle?: StyleProp<ViewStyle>;
+  activeTabStyle?: StyleProp<ViewStyle>;
+  tabLabelStyle?: StyleProp<TextStyle>;
+  activeTabLabelStyle?: StyleProp<TextStyle>;
+}) {
+  const pagerRef = useRef<ScrollView>(null);
+  const [pageWidth, setPageWidth] = useState(0);
+
+  useEffect(() => {
+    const index = tabs.findIndex((tab) => tab.key === activeKey);
+    if (pagerRef.current && pageWidth > 0 && index >= 0) {
+      pagerRef.current.scrollTo({ x: pageWidth * index, animated: true });
+    }
+  }, [activeKey, pageWidth, tabs]);
+
+  function handleLayout(event: LayoutChangeEvent) {
+    const nextWidth = event.nativeEvent.layout.width;
+    if (!nextWidth || nextWidth === pageWidth) {
+      return;
+    }
+    setPageWidth(nextWidth);
+  }
+
+  function handlePagerScrollEnd(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (pageWidth <= 0) {
+      return;
+    }
+    const nextIndex = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+    const nextTab = tabs[nextIndex];
+    if (nextTab && nextTab.key !== activeKey) {
+      onChange(nextTab.key);
+    }
+  }
+
+  return (
+    <View style={pagerStyle} onLayout={handleLayout}>
+      <View style={tabBarContainerStyle}>
+        <View style={tabBarContentStyle}>
+          {tabs.map((tab) => {
+            const active = tab.key === activeKey;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => onChange(tab.key)}
+                style={[
+                  styles.tab,
+                  active ? styles.activeTab : styles.inactiveTab,
+                  tabStyle,
+                  active ? activeTabStyle : null,
+                ]}
+              >
+                <View style={styles.tabInner}>
+                  <View style={styles.tabIconWrap}>
+                    <Text style={[styles.tabIcon, active ? styles.activeTabIcon : null]}>{tab.icon}</Text>
+                  </View>
+                  {active ? (
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.tabLabel, tabLabelStyle, styles.activeTabLabel, activeTabLabelStyle]}
+                    >
+                      {tab.label}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {betweenContent}
+
+      <ScrollView
+        ref={pagerRef}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={handlePagerScrollEnd}
+      >
+        {tabs.map((tab) => (
+          <View key={tab.key} style={[styles.page, pageWidth ? { width: pageWidth } : null]}>
+            <View style={[styles.pageInner, pageInnerStyle]}>{tab.content}</View>
+          </View>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tab: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.paperStrong,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    minHeight: 56,
+  },
+  activeTab: {
+    flex: 1.5,
+    backgroundColor: colors.coral,
+    borderColor: colors.coral,
+    ...shadows.card,
+  },
+  inactiveTab: {
+    flex: 0.75,
+  },
+  tabInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    minWidth: 0,
+  },
+  tabIconWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabIcon: {
+    color: colors.inkSoft,
+    fontSize: 22,
+    fontWeight: "800",
+    lineHeight: 22,
+  },
+  activeTabIcon: {
+    color: colors.paperStrong,
+  },
+  tabLabel: {
+    color: colors.paperStrong,
+    fontSize: 18,
+    fontWeight: "600",
+    textAlign: "center",
+    flexShrink: 1,
+  },
+  activeTabLabel: {
+    color: colors.paperStrong,
+  },
+  page: {
+    justifyContent: "flex-start",
+    alignItems: "flex-start",
+  },
+  pageInner: {
+    width: "100%",
+    maxWidth: "100%",
+    paddingHorizontal: spacing.lg,
+  },
+});
