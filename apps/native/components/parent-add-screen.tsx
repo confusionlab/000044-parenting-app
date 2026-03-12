@@ -459,12 +459,10 @@ export function ParentAddScreen({
   familyId,
   selectedChildId,
   onSelectChildId,
-  onEnterKidMode,
 }: {
   familyId: string;
   selectedChildId: string | null;
   onSelectChildId: (childId: string) => void;
-  onEnterKidMode: (childId: string) => Promise<void>;
 }) {
   const dashboard = useQuery(api.dashboard.parentDashboard, { familyId });
   const approvals = useQuery(api.dashboard.pendingApprovals, { familyId });
@@ -573,8 +571,6 @@ export function ParentAddScreen({
       categoryId: ticket.categoryId,
     }));
   const search = searchByPanel[activePanel];
-  const pageWidth = panelWidth > 0 ? panelWidth - spacing.lg * 2 : undefined;
-
   function scrollToPanel(panel: PanelKey) {
     setActivePanel(panel);
     const index = panels.findIndex((item) => item.key === panel);
@@ -640,40 +636,45 @@ export function ParentAddScreen({
   return (
     <View style={styles.root} onLayout={handleLayout}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.screenTitle}>Add</Text>
-
-        <View style={styles.childRow}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.childScroll}>
-            <View style={styles.childPillsRow}>
-              {dashboard.children.map((child) => {
-                const active = child.id === selectedChild.id;
-                return (
-                  <Pressable
-                    key={child.id}
-                    onPress={() => onSelectChildId(child.id)}
-                    style={[styles.childPill, active ? styles.childPillActive : null]}
-                  >
-                    <Text style={[styles.childPillLabel, active ? styles.childPillLabelActive : null]}>{child.name}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
-          <Pressable onPress={() => void onEnterKidMode(selectedChild.id)} style={styles.kidModeButton}>
-            <Text style={styles.kidModeLabel}>Kid mode</Text>
-          </Pressable>
+        <View style={styles.topInset}>
+          <Text style={styles.screenTitle}>Add</Text>
         </View>
 
-        <TopTabs activePanel={activePanel} onChange={scrollToPanel} />
+        <View style={styles.topInset}>
+          <View style={styles.childRow}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.childScroll}>
+              <View style={styles.childPillsRow}>
+                {dashboard.children.map((child) => {
+                  const active = child.id === selectedChild.id;
+                  return (
+                    <Pressable
+                      key={child.id}
+                      onPress={() => onSelectChildId(child.id)}
+                      style={[styles.childPill, active ? styles.childPillActive : null]}
+                    >
+                      <Text style={[styles.childPillLabel, active ? styles.childPillLabelActive : null]}>{child.name}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </View>
+        </View>
 
-        <View style={styles.searchWrap}>
-          <TextInput
-            value={search}
-            onChangeText={(value) => setSearchByPanel((current) => ({ ...current, [activePanel]: value }))}
-            placeholder="Search"
-            placeholderTextColor="rgba(15, 15, 15, 0.45)"
-            style={styles.searchInput}
-          />
+        <View style={styles.topInset}>
+          <TopTabs activePanel={activePanel} onChange={scrollToPanel} />
+        </View>
+
+        <View style={styles.topInset}>
+          <View style={styles.searchWrap}>
+            <TextInput
+              value={search}
+              onChangeText={(value) => setSearchByPanel((current) => ({ ...current, [activePanel]: value }))}
+              placeholder="Search"
+              placeholderTextColor="rgba(15, 15, 15, 0.45)"
+              style={styles.searchInput}
+            />
+          </View>
         </View>
 
         <ScrollView
@@ -685,7 +686,7 @@ export function ParentAddScreen({
           contentContainerStyle={styles.pagerContent}
         >
           <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <View style={[styles.pageInner, pageWidth ? { width: pageWidth } : null]}>
+            <View style={styles.pageInner}>
               <CategoryPanel
                 panelType="actions"
                 search={searchByPanel.action}
@@ -703,7 +704,7 @@ export function ParentAddScreen({
           </View>
 
           <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <View style={[styles.pageInner, pageWidth ? { width: pageWidth } : null]}>
+            <View style={styles.pageInner}>
               <CategoryPanel
                 panelType="tickets"
                 search={searchByPanel.ticket}
@@ -721,7 +722,7 @@ export function ParentAddScreen({
           </View>
 
           <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <View style={[styles.pageInner, pageWidth ? { width: pageWidth } : null]}>
+            <View style={styles.pageInner}>
               <RequestsPanel
                 search={searchByPanel.requests}
                 approvals={approvals}
@@ -771,10 +772,12 @@ const styles = StyleSheet.create({
     fontSize: typography.body.fontSize,
   },
   scrollContent: {
-    paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: 180,
     gap: spacing.lg,
+  },
+  topInset: {
+    paddingHorizontal: spacing.lg,
   },
   screenTitle: {
     color: colors.ink,
@@ -783,9 +786,7 @@ const styles = StyleSheet.create({
     letterSpacing: -1.2,
   },
   childRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
+    width: "100%",
   },
   childScroll: {
     flexGrow: 1,
@@ -813,18 +814,6 @@ const styles = StyleSheet.create({
   },
   childPillLabelActive: {
     color: colors.paperStrong,
-  },
-  kidModeButton: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.sun,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    ...shadows.card,
-  },
-  kidModeLabel: {
-    color: colors.ink,
-    fontSize: typography.small.fontSize,
-    fontWeight: "700",
   },
   topTabsScroll: {
     paddingRight: spacing.md,
@@ -878,7 +867,9 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   pageInner: {
+    width: "100%",
     maxWidth: "100%",
+    paddingHorizontal: spacing.lg,
   },
   panelStack: {
     gap: spacing.lg,

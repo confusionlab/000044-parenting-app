@@ -1078,10 +1078,6 @@ function ParentShell({ familyId }: { familyId: string }) {
             familyId={familyId}
             selectedChildId={selectedChildId}
             onSelectChildId={setSelectedChildId}
-            onEnterKidMode={async (childId) => {
-              await recordKidSessionOpen({ familyId, childId });
-              setShellMode({ kind: "kid", childId });
-            }}
           />
         ) : null}
 
@@ -1105,6 +1101,19 @@ function ParentShell({ familyId }: { familyId: string }) {
               subtitle="Family setup and activity history."
               action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
             />
+            {selectedChildId ? (
+              <Surface tone="sand">
+                <SectionHeading title="Kid mode" caption="Open the selected child view." />
+                <AppButton
+                  label="Enter kid mode"
+                  tone="secondary"
+                  onPress={async () => {
+                    await recordKidSessionOpen({ familyId, childId: selectedChildId });
+                    setShellMode({ kind: "kid", childId: selectedChildId });
+                  }}
+                />
+              </Surface>
+            ) : null}
             <HistorySection familyId={familyId} />
             <FamilySection familyId={familyId} />
           </ScrollView>
