@@ -723,11 +723,6 @@ export function GameWorldRenderer({
                 })
               )}
             </View>
-            {selectedInventoryItemId ? (
-              <Text style={styles.inventoryHelper}>Tap an object to use {selectedInventoryItemId}.</Text>
-            ) : (
-              <Text style={styles.inventoryHelper}>Tap an item first to use it.</Text>
-            )}
           </View>
         </View>
       </View>
