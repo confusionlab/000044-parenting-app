@@ -77,7 +77,6 @@ function makeActionEvent(params: {
       pointTypeName: params.pointType.name,
       pointsAwarded: params.action.pointsAwarded,
       categoryId: params.action.categoryId,
-      tags: params.action.tags,
     },
   };
 }

@@ -89,9 +89,7 @@ export default defineSchema({
     pointTypeId: v.string(),
     pointsAwarded: v.number(),
     categoryId: v.optional(v.string()),
-    tagsJson: v.string(),
     rateLimitPolicyJson: v.string(),
-    dashboardVisibility: v.string(),
     status: v.union(v.literal("active"), v.literal("archived")),
     sortOrder: v.number(),
   })

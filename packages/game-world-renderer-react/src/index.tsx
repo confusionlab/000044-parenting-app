@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  type GestureResponderEvent,
   PanResponder,
   Pressable,
   StyleSheet,
@@ -90,7 +91,14 @@ function clampOffset(offset: WorldOffset, viewport: ViewportSize, world: { width
 }
 
 function getInitialOffset(viewport: ViewportSize, world: { width: number; height: number }) {
-  return clampOffset({ x: 0, y: 0 }, viewport, world);
+  return clampOffset(
+    {
+      x: (viewport.width - world.width) / 2,
+      y: (viewport.height - world.height) / 2,
+    },
+    viewport,
+    world,
+  );
 }
 
 export function GameWorldRenderer({
@@ -112,7 +120,7 @@ export function GameWorldRenderer({
   const [ambientSequenceDone, setAmbientSequenceDone] = useState(ambientLines.length === 0);
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
-  const touchMovedRef = useRef(false);
+  const dragDistanceRef = useRef(0);
 
   useEffect(() => {
     setState(createInitialWorldState(runtimeManifest));
@@ -143,21 +151,81 @@ export function GameWorldRenderer({
   const activeBanterLine = banterIndex === null ? null : characterBanterLines[banterIndex] ?? null;
   const activeLine = state.lastLine ?? activeAmbientLine ?? activeBanterLine;
 
+  const advanceAmbientDialogue = () => {
+    if (state.lastLine || ambientSequenceDone) {
+      return;
+    }
+
+    if (ambientBeatIndex < ambientLines.length - 1) {
+      setAmbientBeatIndex((current) => Math.min(current + 1, ambientLines.length - 1));
+      return;
+    }
+
+    setAmbientSequenceDone(true);
+    setBanterIndex(null);
+  };
+
+  const handleCharacterTap = () => {
+    if (!ambientSequenceDone) {
+      advanceAmbientDialogue();
+      return;
+    }
+
+    setBanterIndex((current) => (current === null ? 0 : (current + 1) % characterBanterLines.length));
+  };
+
+  const handleObjectTap = (objectId: string) => {
+    const result = runTapInteraction(runtimeManifest, state, objectId, unlockedIds);
+    setState(result.state);
+    if (result.state.navigationTargetWorldId) {
+      onNavigate?.(result.state.navigationTargetWorldId);
+    }
+  };
+
+  const handleWorldTap = (event: GestureResponderEvent) => {
+    const { locationX, locationY } = event.nativeEvent;
+    const characterDx = locationX - viewport.width / 2;
+    const characterDy = locationY - viewport.height / 2;
+    const characterRadius = 48;
+
+    if ((characterDx * characterDx) + (characterDy * characterDy) <= characterRadius * characterRadius) {
+      handleCharacterTap();
+      return;
+    }
+
+    const worldX = locationX - offset.x;
+    const worldY = locationY - offset.y;
+    const tappedObject = [...visibleObjects].reverse().find((object) => {
+      const position = state.positions[object.id] ?? { x: object.x, y: object.y };
+      return (
+        worldX >= position.x &&
+        worldX <= position.x + object.width &&
+        worldY >= position.y &&
+        worldY <= position.y + object.height
+      );
+    });
+
+    if (tappedObject) {
+      handleObjectTap(tappedObject.id);
+      return;
+    }
+
+    advanceAmbientDialogue();
+  };
+
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onStartShouldSetPanResponderCapture: () => false,
-        onMoveShouldSetPanResponder: (_event, gestureState) =>
-          Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
-        onMoveShouldSetPanResponderCapture: (_event, gestureState) =>
-          Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
         onPanResponderGrant: () => {
-          touchMovedRef.current = false;
+          dragDistanceRef.current = 0;
           panStartRef.current = offset;
         },
         onPanResponderMove: (_event, gestureState) => {
-          touchMovedRef.current = true;
+          dragDistanceRef.current = Math.max(Math.abs(gestureState.dx), Math.abs(gestureState.dy));
           setOffset(
             clampOffset(
               {
@@ -170,22 +238,14 @@ export function GameWorldRenderer({
           );
         },
         onPanResponderTerminationRequest: () => false,
-        onPanResponderRelease: () => {
-          if (touchMovedRef.current || state.lastLine) {
+        onPanResponderRelease: (event) => {
+          if (dragDistanceRef.current > 6) {
             return;
           }
-          if (ambientSequenceDone) {
-            return;
-          }
-          if (ambientBeatIndex < ambientLines.length - 1) {
-            setAmbientBeatIndex((current) => Math.min(current + 1, ambientLines.length - 1));
-            return;
-          }
-          setAmbientSequenceDone(true);
-          setBanterIndex(null);
+          handleWorldTap(event);
         },
       }),
-    [ambientBeatIndex, ambientLines.length, ambientSequenceDone, offset, state.lastLine, viewport, worldBounds.height, worldBounds.width],
+    [handleWorldTap, offset, viewport, worldBounds.height, worldBounds.width],
   );
 
   const handleViewportLayout = (event: LayoutChangeEvent) => {
@@ -230,19 +290,12 @@ export function GameWorldRenderer({
           ]}
         />
         {visibleObjects.map((object) => (
-          <Pressable
+          <View
             key={object.id}
-            onPress={() => {
-              const result = runTapInteraction(runtimeManifest, state, object.id, unlockedIds);
-              setState(result.state);
-              if (result.state.navigationTargetWorldId) {
-                onNavigate?.(result.state.navigationTargetWorldId);
-              }
-            }}
             style={getObjectStyle(object, state)}
           >
             <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
-          </Pressable>
+          </View>
         ))}
       </View>
       <View pointerEvents="box-none" style={styles.characterLayer}>
@@ -251,20 +304,7 @@ export function GameWorldRenderer({
             <Text style={styles.messageText}>{activeLine}</Text>
           </View>
         ) : null}
-        <Pressable
-          style={styles.characterAnchor}
-          onPress={() => {
-            if (!ambientSequenceDone) {
-              if (ambientBeatIndex < ambientLines.length - 1) {
-                setAmbientBeatIndex((current) => Math.min(current + 1, ambientLines.length - 1));
-              } else {
-                setAmbientSequenceDone(true);
-              }
-              return;
-            }
-            setBanterIndex((current) => (current === null ? 0 : (current + 1) % characterBanterLines.length));
-          }}
-        >
+        <View style={styles.characterAnchor}>
           <View
             style={[
               styles.characterBody,
@@ -278,7 +318,7 @@ export function GameWorldRenderer({
               ]}
             />
           </View>
-        </Pressable>
+        </View>
       </View>
     </View>
   );

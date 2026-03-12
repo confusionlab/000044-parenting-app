@@ -754,12 +754,14 @@ function ConfigSection({
         panelType: "actions" | "tickets";
         parentCategoryId: string | null;
         sortOrder: number;
+        status: "active" | "archived";
       }
     | {
         kind: "point";
         id: string;
         name: string;
         icon: string;
+        status: "active" | "archived";
       }
     | {
         kind: "action";
@@ -768,10 +770,9 @@ function ConfigSection({
         pointTypeId: string;
         pointsAwarded: number;
         categoryId: string | null;
-        tags: string[];
         rateLimitPolicy: unknown;
-        dashboardVisibility: string;
         sortOrder: number;
+        status: "active" | "archived";
       }
     | {
         kind: "ticket";
@@ -782,6 +783,7 @@ function ConfigSection({
         categoryId: string | null;
         rateLimitPolicy: unknown;
         sortOrder: number;
+        status: "active" | "archived";
       }
     | {
         kind: "quest";
@@ -794,6 +796,7 @@ function ConfigSection({
         sourceType: "parent_created" | "system_generated_default";
         preferredTheme: string | null;
         sortOrder: number;
+        status: "active" | "archived";
       };
   const data = useQuery(api.config.editorState, { familyId });
   const upsertPointType = useMutation(api.config.upsertPointType);
@@ -804,7 +807,7 @@ function ConfigSection({
   const reorderConfigEntities = useMutation(api.config.reorderConfigEntities);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const saveWorldProfile = useMutation(api.config.saveWorldProfile);
-  const archiveEntity = useMutation(api.config.archiveConfigEntity);
+  const setConfigEntityStatus = useMutation(api.config.setConfigEntityStatus);
   const [activeTab, setActiveTab] = useState<ConfigTab>("actions");
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
@@ -819,9 +822,7 @@ function ConfigSection({
   const [editPointTypeId, setEditPointTypeId] = useState("");
   const [editCategoryId, setEditCategoryId] = useState<string>("none");
   const [editValueText, setEditValueText] = useState("");
-  const [editTagsText, setEditTagsText] = useState("");
   const [editRateLimitText, setEditRateLimitText] = useState("");
-  const [editDashboardVisibility, setEditDashboardVisibility] = useState("");
   const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">("child");
   const [editTemplateType, setEditTemplateType] = useState("");
   const [editTemplateParamsText, setEditTemplateParamsText] = useState("");
@@ -852,10 +853,20 @@ function ConfigSection({
   const ticketCategories = editable?.categories.filter(
     (item) => item.panelType === "tickets" && item.status === "active",
   ) ?? [];
+  const archivedActionCategories = editable?.categories.filter(
+    (item) => item.panelType === "actions" && item.status === "archived",
+  ) ?? [];
+  const archivedTicketCategories = editable?.categories.filter(
+    (item) => item.panelType === "tickets" && item.status === "archived",
+  ) ?? [];
   const activeActions = editable?.actionDefinitions.filter((item) => item.status === "active") ?? [];
   const activeTickets = editable?.ticketDefinitions.filter((item) => item.status === "active") ?? [];
   const activePointTypes = editable?.pointTypes.filter((item) => item.status === "active") ?? [];
   const activeQuests = editable?.questDefinitions.filter((item) => item.status === "active") ?? [];
+  const archivedActions = editable?.actionDefinitions.filter((item) => item.status === "archived") ?? [];
+  const archivedTickets = editable?.ticketDefinitions.filter((item) => item.status === "archived") ?? [];
+  const archivedPointTypes = editable?.pointTypes.filter((item) => item.status === "archived") ?? [];
+  const archivedQuests = editable?.questDefinitions.filter((item) => item.status === "archived") ?? [];
   const actionSignature = [
     ...actionCategories.map((item) => `${item.id}:${item.sortOrder}`),
     ...activeActions.map((item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`),
@@ -915,9 +926,7 @@ function ConfigSection({
     setEditPointTypeId(firstPointType?.id ?? "");
     setEditCategoryId("none");
     setEditValueText("");
-    setEditTagsText("");
     setEditRateLimitText(JSON.stringify({ type: "none" }, null, 2));
-    setEditDashboardVisibility("default");
     setEditScopeType("child");
     setEditTemplateType("action_count");
     setEditTemplateParamsText(
@@ -971,9 +980,7 @@ function ConfigSection({
       setEditPointTypeId(target.pointTypeId);
       setEditCategoryId(target.categoryId ?? "none");
       setEditValueText(String(target.pointsAwarded));
-      setEditTagsText(target.tags.join(", "));
       setEditRateLimitText(JSON.stringify(target.rateLimitPolicy, null, 2));
-      setEditDashboardVisibility(target.dashboardVisibility);
       return;
     }
 
@@ -1045,12 +1052,7 @@ function ConfigSection({
           pointTypeId: editPointTypeId || firstPointType.id,
           pointsAwarded,
           categoryId: editCategoryId === "none" ? undefined : editCategoryId,
-          tags: editTagsText
-            .split(",")
-            .map((item) => item.trim())
-            .filter(Boolean),
           rateLimitPolicyJson: editRateLimitText,
-          dashboardVisibility: editDashboardVisibility.trim() || "default",
           sortOrder: editable!.actionDefinitions.length,
         });
       } else if (createOption === "ticket") {
@@ -1121,12 +1123,7 @@ function ConfigSection({
           pointTypeId: editPointTypeId,
           pointsAwarded,
           categoryId: editCategoryId === "none" ? undefined : editCategoryId,
-          tags: editTagsText
-            .split(",")
-            .map((item) => item.trim())
-            .filter(Boolean),
           rateLimitPolicyJson: editRateLimitText,
-          dashboardVisibility: editDashboardVisibility.trim() || "default",
           sortOrder: editTarget.sortOrder,
         });
       } else if (editTarget.kind === "ticket") {
@@ -1169,7 +1166,7 @@ function ConfigSection({
     }
   }
 
-  async function handleEditArchive() {
+  async function handleEditStatusToggle() {
     if (!editTarget) {
       return;
     }
@@ -1185,7 +1182,12 @@ function ConfigSection({
             ? "pointTypes"
             : "questDefinitions";
 
-    await archiveEntity({ familyId, entityType, id: editTarget.id });
+    await setConfigEntityStatus({
+      familyId,
+      entityType,
+      id: editTarget.id,
+      status: editTarget.status === "archived" ? "active" : "archived",
+    });
     setEditTarget(null);
     setEditName("");
     setEditError(null);
@@ -1244,28 +1246,6 @@ function ConfigSection({
                   })) ?? []),
                 ]}
                 onChange={setEditCategoryId}
-              />
-            </View>
-          </>
-        ) : null}
-
-        {kind === "action" ? (
-          <>
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Tags</Text>
-              <LabeledInput
-                value={editTagsText}
-                onChangeText={setEditTagsText}
-                placeholder="Comma separated tags"
-              />
-            </View>
-
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Dashboard visibility</Text>
-              <LabeledInput
-                value={editDashboardVisibility}
-                onChangeText={setEditDashboardVisibility}
-                placeholder="default"
               />
             </View>
           </>
@@ -1459,6 +1439,7 @@ function ConfigSection({
               panelType: category.panelType,
               parentCategoryId: category.parentCategoryId,
               sortOrder: category.sortOrder,
+              status: category.status,
             })
           }
           onItemPress={(item) =>
@@ -1469,12 +1450,14 @@ function ConfigSection({
               pointTypeId: item.pointTypeId,
               pointsAwarded: item.pointsAwarded,
               categoryId: item.categoryId,
-              tags: item.tags,
               rateLimitPolicy: item.rateLimitPolicy,
-              dashboardVisibility: item.dashboardVisibility,
               sortOrder: item.sortOrder,
+              status: item.status,
             })
           }
+          archivedCategories={archivedActionCategories}
+          archivedItems={archivedActions}
+          formatArchivedTrailingText={(item) => `${item.pointsAwarded} pt`}
           onReordered={handleActionReorder}
         />
       ),
@@ -1487,17 +1470,20 @@ function ConfigSection({
         <ReorderableConfigGroup
           title="Points"
           items={pointItems}
+          archivedItems={archivedPointTypes}
           minHeight={configViewportHeight}
           bottomInset={configFabBottomOffset + 88}
           onDragStateChange={setIsDraggingConfigItem}
           getKey={(item) => item.id}
           getTitle={(item) => item.name}
+          getSubtitle={(item) => item.icon}
           onSelect={(item) =>
             openEditModal({
               kind: "point",
               id: item.id,
               name: item.name,
               icon: item.icon,
+              status: item.status,
             })
           }
           onReordered={handlePointReorder}
@@ -1524,6 +1510,7 @@ function ConfigSection({
               panelType: category.panelType,
               parentCategoryId: category.parentCategoryId,
               sortOrder: category.sortOrder,
+              status: category.status,
             })
           }
           onItemPress={(item) =>
@@ -1536,8 +1523,12 @@ function ConfigSection({
               categoryId: item.categoryId,
               rateLimitPolicy: item.rateLimitPolicy,
               sortOrder: item.sortOrder,
+              status: item.status,
             })
           }
+          archivedCategories={archivedTicketCategories}
+          archivedItems={archivedTickets}
+          formatArchivedTrailingText={(item) => `${item.costPoints} pt`}
           onReordered={handleTicketReorder}
         />
       ),
@@ -1550,11 +1541,13 @@ function ConfigSection({
         <ReorderableConfigGroup
           title="Quests"
           items={questItems}
+          archivedItems={archivedQuests}
           minHeight={configViewportHeight}
           bottomInset={configFabBottomOffset + 88}
           onDragStateChange={setIsDraggingConfigItem}
           getKey={(item) => item.id}
           getTitle={(item) => item.name}
+          getSubtitle={(item) => item.scale}
           onSelect={(item) =>
             openEditModal({
               kind: "quest",
@@ -1567,6 +1560,7 @@ function ConfigSection({
               sourceType: item.sourceType,
               preferredTheme: item.preferredTheme,
               sortOrder: item.sortOrder,
+              status: item.status,
             })
           }
           onReordered={handleQuestReorder}
@@ -1745,8 +1739,21 @@ function ConfigSection({
 
             <View style={styles.createModalActions}>
               {editTarget ? (
-                <Pressable onPress={() => void handleEditArchive()} style={styles.editArchiveButton}>
-                  <Text style={styles.editArchiveButtonLabel}>Archive</Text>
+                <Pressable
+                  onPress={() => void handleEditStatusToggle()}
+                  style={[
+                    styles.editStatusButton,
+                    editTarget.status === "archived" ? styles.editRestoreButton : styles.editArchiveButton,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.editStatusButtonLabel,
+                      editTarget.status === "archived" ? styles.editRestoreButtonLabel : styles.editArchiveButtonLabel,
+                    ]}
+                  >
+                    {editTarget.status === "archived" ? "Restore" : "Archive"}
+                  </Text>
                 </Pressable>
               ) : null}
               <Pressable
@@ -2046,11 +2053,59 @@ function ConfigListGroup({
   );
 }
 
+function InlineArchivedSection({
+  title = "Archived",
+  items,
+}: {
+  title?: string;
+  items: Array<{
+    id: string;
+    title: string;
+    subtitle?: string;
+    trailingText?: string;
+    onSelect?: () => void;
+  }>;
+}) {
+  if (!items.length) {
+    return null;
+  }
+
+  return (
+    <View style={styles.archivedSection}>
+      <Text style={styles.archivedSectionTitle}>{title}</Text>
+      <View style={styles.list}>
+        {items.map((item) => (
+          <View key={item.id} style={styles.listRow}>
+            <Pressable
+              onPress={item.onSelect}
+              disabled={!item.onSelect}
+              style={({ pressed }) => [
+                styles.configListItemPressable,
+                item.trailingText ? styles.configListItemPressableWithTrailing : null,
+                pressed ? styles.configListItemPressed : null,
+              ]}
+            >
+              <View style={{ gap: 2, flex: 1 }}>
+                <Text style={styles.listTitle}>{item.title}</Text>
+                <Text style={styles.listSubtitle}>{item.subtitle ?? "Archived"}</Text>
+              </View>
+              {item.trailingText ? <Text style={styles.configListTrailingText}>{item.trailingText}</Text> : null}
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function ReorderableConfigGroup<T>({
   title,
   items,
+  archivedItems = [],
   getKey,
   getTitle,
+  getSubtitle,
+  getTrailingText,
   onSelect,
   onReordered,
   onDragStateChange,
@@ -2059,8 +2114,11 @@ function ReorderableConfigGroup<T>({
 }: {
   title: string;
   items: T[];
+  archivedItems?: T[];
   getKey: (item: T) => string;
   getTitle: (item: T) => string;
+  getSubtitle?: (item: T) => string | undefined;
+  getTrailingText?: (item: T) => string | undefined;
   onSelect: (item: T) => void;
   onReordered: (fromIndex: number, toIndex: number) => Promise<void>;
   onDragStateChange?: (isDragging: boolean) => void;
@@ -2083,6 +2141,19 @@ function ReorderableConfigGroup<T>({
         onDragEnd={() => onDragStateChange?.(false)}
         onReordered={onReordered}
         ListEmptyComponent={<Text style={styles.listSubtitle}>No items yet.</Text>}
+        ListFooterComponent={
+          archivedItems.length ? (
+            <InlineArchivedSection
+              items={archivedItems.map((item) => ({
+                id: `archived-${getKey(item)}`,
+                title: getTitle(item),
+                subtitle: getSubtitle?.(item),
+                trailingText: getTrailingText?.(item),
+                onSelect: () => onSelect(item),
+              }))}
+            />
+          ) : null
+        }
         renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<T>) => (
           <Pressable
             onPress={() => onSelect(item)}
@@ -2108,6 +2179,9 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
   title,
   rows,
   emptyLabel,
+  archivedCategories = [],
+  archivedItems = [],
+  formatArchivedTrailingText,
   onCategoryPress,
   onItemPress,
   onReordered,
@@ -2118,6 +2192,9 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
   title: string;
   rows: Array<CatalogListRow<TItem>>;
   emptyLabel: string;
+  archivedCategories?: CatalogCategory[];
+  archivedItems?: TItem[];
+  formatArchivedTrailingText: (item: TItem) => string;
   onCategoryPress: (category: CatalogCategory) => void;
   onItemPress: (item: TItem) => void;
   onReordered: (fromIndex: number, toIndex: number) => Promise<void>;
@@ -2140,6 +2217,27 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
         onDragBegin={() => onDragStateChange?.(true)}
         onDragEnd={() => onDragStateChange?.(false)}
         onReordered={onReordered}
+        ListFooterComponent={
+          archivedCategories.length || archivedItems.length ? (
+            <InlineArchivedSection
+              items={[
+                ...archivedCategories.map((category) => ({
+                  id: `archived-category-${category.id}`,
+                  title: category.name,
+                  subtitle: "Archived category",
+                  onSelect: () => onCategoryPress(category),
+                })),
+                ...archivedItems.map((item) => ({
+                  id: `archived-item-${item.id}`,
+                  title: item.name,
+                  subtitle: "Archived",
+                  trailingText: formatArchivedTrailingText(item),
+                  onSelect: () => onItemPress(item),
+                })),
+              ]}
+            />
+          ) : null
+        }
         renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<CatalogListRow<TItem>>) => {
           if (item.kind === "bucket") {
             return (
@@ -2429,6 +2527,17 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flexShrink: 0,
   },
+  archivedSection: {
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+  },
+  archivedSectionTitle: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
   reorderableRow: {
     minHeight: 52,
     borderRadius: radii.md,
@@ -2648,20 +2757,32 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
   },
-  editArchiveButton: {
+  editStatusButton: {
     borderRadius: radii.pill,
     backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.danger,
     paddingVertical: 12,
     paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  editArchiveButtonLabel: {
-    color: colors.danger,
+  editStatusButtonLabel: {
     fontSize: typography.body.fontSize,
     fontWeight: "700",
+  },
+  editArchiveButton: {
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  editArchiveButtonLabel: {
+    color: colors.danger,
+  },
+  editRestoreButton: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.sky,
+  },
+  editRestoreButtonLabel: {
+    color: colors.ink,
   },
   createModalSecondaryButton: {
     flex: 1,

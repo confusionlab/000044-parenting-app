@@ -65,7 +65,6 @@ export function asActionDefinition(doc: Record<string, unknown>): ActionDefiniti
   return actionDefinitionSchema.parse({
     ...doc,
     categoryId: doc.categoryId ?? null,
-    tags: parseJsonSafely(doc.tagsJson as string, []),
     rateLimitPolicy: parseJsonSafely(doc.rateLimitPolicyJson as string, { type: "none" }),
   });
 }

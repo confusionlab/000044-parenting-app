@@ -52,9 +52,7 @@ const actionDefinitions: ActionDefinition[] = [
     pointTypeId: "pt_1",
     pointsAwarded: 10,
     categoryId: null,
-    tags: [],
     rateLimitPolicy: { type: "once_per_day" },
-    dashboardVisibility: "default",
     status: "active",
     sortOrder: 0,
   },
@@ -142,7 +140,6 @@ function makeEvents(): DomainEvent[] {
         pointTypeName: "Kindness",
         pointsAwarded: 10,
         categoryId: null,
-        tags: [],
       },
     },
     {
@@ -162,7 +159,6 @@ function makeEvents(): DomainEvent[] {
         pointTypeName: "Kindness",
         pointsAwarded: 10,
         categoryId: null,
-        tags: [],
       },
     },
     {

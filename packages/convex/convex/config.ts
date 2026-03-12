@@ -133,9 +133,7 @@ export const upsertActionDefinition = mutation({
     pointTypeId: v.string(),
     pointsAwarded: v.number(),
     categoryId: v.optional(v.string()),
-    tags: v.array(v.string()),
     rateLimitPolicyJson: v.string(),
-    dashboardVisibility: v.string(),
     sortOrder: v.number(),
   },
   handler: async (ctx, args) => {
@@ -151,9 +149,7 @@ export const upsertActionDefinition = mutation({
         pointTypeId: args.pointTypeId,
         pointsAwarded: args.pointsAwarded,
         categoryId: args.categoryId,
-        tagsJson: JSON.stringify(args.tags),
         rateLimitPolicyJson: args.rateLimitPolicyJson,
-        dashboardVisibility: args.dashboardVisibility,
         sortOrder: args.sortOrder,
       });
     } else {
@@ -165,9 +161,7 @@ export const upsertActionDefinition = mutation({
         pointTypeId: args.pointTypeId,
         pointsAwarded: args.pointsAwarded,
         categoryId: args.categoryId,
-        tagsJson: JSON.stringify(args.tags),
         rateLimitPolicyJson: args.rateLimitPolicyJson,
-        dashboardVisibility: args.dashboardVisibility,
         status: "active",
         sortOrder: args.sortOrder,
       });
@@ -540,6 +534,33 @@ export const archiveConfigEntity = mutation({
     }
     await ctx.db.patch(existing._id, {
       status: "archived",
+    });
+    return { ok: true };
+  },
+});
+
+export const setConfigEntityStatus = mutation({
+  args: {
+    familyId: v.string(),
+    entityType: v.union(
+      v.literal("categories"),
+      v.literal("pointTypes"),
+      v.literal("actionDefinitions"),
+      v.literal("ticketDefinitions"),
+      v.literal("questDefinitions"),
+    ),
+    id: v.string(),
+    status: v.union(v.literal("active"), v.literal("archived")),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const draft = await ensureDraftConfigVersion(ctx, args.familyId);
+    const existing = await getVersionedDoc(ctx, args.entityType, args.familyId, draft.id, args.id);
+    if (!existing) {
+      throw new Error("Entity not found in draft config.");
+    }
+    await ctx.db.patch(existing._id, {
+      status: args.status,
     });
     return { ok: true };
   },

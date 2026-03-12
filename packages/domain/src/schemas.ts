@@ -5,7 +5,6 @@ export const ownerScopeTypeSchema = z.enum(["child", "family_shared"]);
 export const configStatusSchema = z.enum(["draft", "published", "archived"]);
 export const entityStatusSchema = z.enum(["active", "archived"]);
 export const panelTypeSchema = z.enum(["actions", "tickets"]);
-export const dashboardVisibilitySchema = z.enum(["default", "hidden"]);
 export const pointTypeIconSchema = z.enum([
   "star",
   "leaf",
@@ -94,9 +93,7 @@ export const actionDefinitionSchema = z.object({
   pointTypeId: z.string(),
   pointsAwarded: z.number().int().positive(),
   categoryId: z.string().nullable().default(null),
-  tags: z.array(z.string()).default([]),
   rateLimitPolicy: rateLimitPolicySchema.default({ type: "none" }),
-  dashboardVisibility: dashboardVisibilitySchema.default("default"),
   status: entityStatusSchema.default("active"),
   sortOrder: z.number().int().nonnegative().default(0),
 });
@@ -225,7 +222,6 @@ export const actionSnapshotSchema = z.object({
   pointTypeName: z.string(),
   pointsAwarded: z.number().int(),
   categoryId: z.string().nullable().default(null),
-  tags: z.array(z.string()).default([]),
 });
 
 export const ticketSnapshotSchema = z.object({

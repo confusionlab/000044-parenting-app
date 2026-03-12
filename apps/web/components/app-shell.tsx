@@ -518,9 +518,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
                 pointTypeId: firstPointType.id,
                 pointsAwarded: Number(actionPoints),
                 categoryId: firstActionCategory?.id,
-                tags: [],
                 rateLimitPolicyJson: formatJson({ type: "none" }),
-                dashboardVisibility: "default",
                 sortOrder: editable.actionDefinitions.length,
               });
               setActionName("");

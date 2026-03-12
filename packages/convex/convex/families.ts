@@ -71,9 +71,7 @@ async function seedDefaults(
     pointTypeId: pointTypeKindness,
     pointsAwarded: 10,
     categoryId: actionsCategory,
-    tagsJson: JSON.stringify(["daily"]),
     rateLimitPolicyJson: JSON.stringify({ type: "once_per_day" }),
-    dashboardVisibility: "default",
     status: "active",
     sortOrder: 0,
   });
@@ -85,9 +83,7 @@ async function seedDefaults(
     pointTypeId: pointTypeAdventure,
     pointsAwarded: 15,
     categoryId: actionsCategory,
-    tagsJson: JSON.stringify(["books"]),
     rateLimitPolicyJson: JSON.stringify({ type: "none" }),
-    dashboardVisibility: "default",
     status: "active",
     sortOrder: 1,
   });
@@ -99,9 +95,7 @@ async function seedDefaults(
     pointTypeId: pointTypeAdventure,
     pointsAwarded: 20,
     categoryId: actionsCategory,
-    tagsJson: JSON.stringify(["family"]),
     rateLimitPolicyJson: JSON.stringify({ type: "none" }),
-    dashboardVisibility: "default",
     status: "active",
     sortOrder: 2,
   });
