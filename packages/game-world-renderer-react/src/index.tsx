@@ -26,7 +26,7 @@ type GameWorldRendererProps = {
   slotValues?: Record<string, string | boolean>;
   onNavigate?: (worldId: string) => void;
   immersive?: boolean;
-  ambientLine?: string | null;
+  ambientLines?: string[];
 };
 
 type WorldMapProps = {
@@ -93,7 +93,7 @@ export function GameWorldRenderer({
   slotValues = {},
   onNavigate,
   immersive = false,
-  ambientLine = null,
+  ambientLines = [],
 }: GameWorldRendererProps) {
   const runtimeManifest = useMemo(
     () => applyConfigurableSlots(manifest, slotValues),
@@ -102,11 +102,17 @@ export function GameWorldRenderer({
   const [state, setState] = useState(() => createInitialWorldState(runtimeManifest));
   const [viewport, setViewport] = useState<ViewportSize>({ width: 0, height: 0 });
   const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
+  const [ambientBeatIndex, setAmbientBeatIndex] = useState(0);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
+  const touchMovedRef = useRef(false);
 
   useEffect(() => {
     setState(createInitialWorldState(runtimeManifest));
   }, [runtimeManifest]);
+
+  useEffect(() => {
+    setAmbientBeatIndex(0);
+  }, [ambientLines, manifest.id]);
 
   useEffect(() => {
     setOffset((current) => {
@@ -123,7 +129,8 @@ export function GameWorldRenderer({
 
   const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
   const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
-  const activeLine = state.lastLine ?? ambientLine;
+  const activeAmbientLine = ambientLines[ambientBeatIndex] ?? null;
+  const activeLine = state.lastLine ?? activeAmbientLine;
 
   const panResponder = useMemo(
     () =>
@@ -135,9 +142,11 @@ export function GameWorldRenderer({
         onMoveShouldSetPanResponderCapture: (_event, gestureState) =>
           Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
         onPanResponderGrant: () => {
+          touchMovedRef.current = false;
           panStartRef.current = offset;
         },
         onPanResponderMove: (_event, gestureState) => {
+          touchMovedRef.current = true;
           setOffset(
             clampOffset(
               {
@@ -169,9 +178,14 @@ export function GameWorldRenderer({
   };
 
   return (
-    <View
+    <Pressable
       style={[styles.shell, immersive ? styles.shellImmersive : null]}
       onLayout={handleViewportLayout}
+      onPress={() => {
+        if (ambientBeatIndex < ambientLines.length - 1) {
+          setAmbientBeatIndex((current) => Math.min(current + 1, ambientLines.length - 1));
+        }
+      }}
       {...panResponder.panHandlers}
     >
       <View
@@ -231,7 +245,7 @@ export function GameWorldRenderer({
           </View>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

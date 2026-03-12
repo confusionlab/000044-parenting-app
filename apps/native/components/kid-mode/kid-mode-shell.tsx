@@ -183,9 +183,9 @@ export function KidModeShell({
         (slotValue.ownerScopeType === "family_shared" && slotValue.ownerScopeId === familyId),
     ),
   );
-  const kidAmbientLine = home.preparedMessage
-    ? home.preparedMessage.lines.map((line) => kidResolveMessageLine(line, home)).join(" ")
-    : null;
+  const kidAmbientLines = home.preparedMessage
+    ? home.preparedMessage.lines.map((line) => kidResolveMessageLine(line, home))
+    : [];
 
   const closeKidPanels = () => {
     setKidShowUiPanel(false);
@@ -207,7 +207,7 @@ export function KidModeShell({
               slotValues={kidSlotValues}
               onNavigate={(worldId) => setKidActiveWorldId(worldId)}
               immersive
-              ambientLine={kidAmbientLine}
+              ambientLines={kidAmbientLines}
             />
           ) : (
             <KidLoadingScreen label="Loading world..." />
