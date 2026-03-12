@@ -68,6 +68,7 @@ const characterRadiusPx = characterSizePx / 2;
 const characterFollowDelayMs = 100;
 const characterFollowMaxSpeedPxPerSec = 320;
 const objectHitSlopPx = 24;
+const defaultDragSnapDistancePx = 96;
 
 function clampAxis(offset: number, viewport: number, world: number) {
   if (viewport >= world) {
@@ -174,11 +175,18 @@ function snapDraggedObjectPosition(
     return candidate;
   }
 
-  return points.reduce((closest, point) => {
+  const closestPoint = points.reduce((closest, point) => {
     const currentDistance = Math.hypot(candidate.x - point.x, candidate.y - point.y);
     const closestDistance = Math.hypot(candidate.x - closest.x, candidate.y - closest.y);
     return currentDistance < closestDistance ? point : closest;
   });
+
+  const closestDistance = Math.hypot(candidate.x - closestPoint.x, candidate.y - closestPoint.y);
+  if (closestDistance > defaultDragSnapDistancePx) {
+    return candidate;
+  }
+
+  return closestPoint;
 }
 
 function objectIsInteractive(
