@@ -143,12 +143,18 @@ export async function loadFamilyGraph(
       ctx.db.query("events").withIndex("by_family", (query) => query.eq("familyId", familyId)).collect(),
     ]);
 
-  const children = childrenDocs.map((doc) => asChild(doc));
-  const categories = categoryDocs.map((doc) => asCategory(doc));
-  const pointTypes = pointTypeDocs.map((doc) => asPointType(doc));
-  const actionDefinitions = actionDocs.map((doc) => asActionDefinition(doc));
-  const ticketDefinitions = ticketDocs.map((doc) => asTicketDefinition(doc));
-  const questDefinitions = questDocs.map((doc) => asQuestDefinition(doc));
+  const children = childrenDocs.map((doc) => asChild(doc)).sort((left, right) => left.sortOrder - right.sortOrder);
+  const categories = categoryDocs.map((doc) => asCategory(doc)).sort((left, right) => left.sortOrder - right.sortOrder);
+  const pointTypes = pointTypeDocs.map((doc) => asPointType(doc)).sort((left, right) => left.sortOrder - right.sortOrder);
+  const actionDefinitions = actionDocs
+    .map((doc) => asActionDefinition(doc))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+  const ticketDefinitions = ticketDocs
+    .map((doc) => asTicketDefinition(doc))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
+  const questDefinitions = questDocs
+    .map((doc) => asQuestDefinition(doc))
+    .sort((left, right) => left.sortOrder - right.sortOrder);
   const questQueueEntries = queueDocs.map((doc) => asQuestQueueEntry(doc));
   const aiProfile = aiDocs[0] ? asAiProfile(aiDocs[0]) : null;
   const worldProfile = worldDocs[0] ? asWorldProfile(worldDocs[0]) : null;

@@ -77,6 +77,7 @@ export default defineSchema({
     name: v.string(),
     icon: v.string(),
     status: v.union(v.literal("active"), v.literal("archived")),
+    sortOrder: v.number(),
   })
     .index("by_family_version", ["familyId", "configVersionId"])
     .index("by_family_id", ["familyId", "id"]),
@@ -122,6 +123,7 @@ export default defineSchema({
     sourceType: v.union(v.literal("parent_created"), v.literal("system_generated_default")),
     preferredTheme: v.optional(v.string()),
     status: v.union(v.literal("active"), v.literal("archived")),
+    sortOrder: v.number(),
   })
     .index("by_family_version", ["familyId", "configVersionId"])
     .index("by_family_id", ["familyId", "id"]),

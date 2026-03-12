@@ -52,6 +52,7 @@ async function seedDefaults(
     name: "Kindness",
     icon: "heart",
     status: "active",
+    sortOrder: 0,
   });
   await ctx.db.insert("pointTypes", {
     id: pointTypeAdventure,
@@ -60,6 +61,7 @@ async function seedDefaults(
     name: "Adventure",
     icon: "spark",
     status: "active",
+    sortOrder: 1,
   });
   await ctx.db.insert("actionDefinitions", {
     id: brushTeethAction,
@@ -146,6 +148,7 @@ async function seedDefaults(
     sourceType: "system_generated_default",
     preferredTheme: "home",
     status: "active",
+    sortOrder: 0,
   });
   await ctx.db.insert("questDefinitions", {
     id: familyQuest,
@@ -166,6 +169,7 @@ async function seedDefaults(
     sourceType: "system_generated_default",
     preferredTheme: "garden",
     status: "active",
+    sortOrder: 1,
   });
   for (const [index, childId] of params.childIds.entries()) {
     await ctx.db.insert("questQueueEntries", {

@@ -84,6 +84,7 @@ export const pointTypeSchema = z.object({
   name: z.string().min(1),
   icon: pointTypeIconSchema.default("star"),
   status: entityStatusSchema.default("active"),
+  sortOrder: z.number().int().nonnegative().default(0),
 });
 
 export const actionDefinitionSchema = z.object({
@@ -144,6 +145,7 @@ export const questDefinitionSchema = z.object({
   sourceType: z.enum(["parent_created", "system_generated_default"]),
   preferredTheme: z.string().nullable().default(null),
   status: entityStatusSchema.default("active"),
+  sortOrder: z.number().int().nonnegative().default(0),
 });
 
 export const questQueueStateSchema = z.enum(["queued", "active", "completed"]);

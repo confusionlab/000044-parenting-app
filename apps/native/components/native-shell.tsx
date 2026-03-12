@@ -22,13 +22,14 @@ import {
   View,
 } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import DragList, { type DragListRenderItemInfo } from "react-native-draglist";
 import { ScreenStack, ScreenStackItem } from "react-native-screens";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
-import type { PreparedMessage } from "@repo/domain";
+import type { ActionDefinition, CatalogCategory, PointType, PreparedMessage, QuestDefinition, TicketDefinition } from "@repo/domain";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import { ParentAddScreen } from "./parent-add-screen";
@@ -42,6 +43,101 @@ type ShellModeState = { kind: "parent" } | { kind: "kid"; childId: string };
 const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
 const shellModeStorageKey = "native-shell-mode";
 const parentBottomNavBaseHeight = 58;
+
+type CatalogListRow<TItem> =
+  | { kind: "bucket"; id: string; label: string }
+  | { kind: "category"; id: string; category: CatalogCategory }
+  | { kind: "item"; id: string; item: TItem; trailingText: string };
+
+function moveArrayItem<T>(items: T[], fromIndex: number, toIndex: number) {
+  const next = [...items];
+  const [moved] = next.splice(fromIndex, 1);
+  if (moved === undefined) {
+    return items;
+  }
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+function buildCatalogRows<TItem extends { id: string; categoryId: string | null; sortOrder: number }>(
+  categories: CatalogCategory[],
+  items: TItem[],
+  formatTrailingText: (item: TItem) => string,
+): Array<CatalogListRow<TItem>> {
+  const rows: Array<CatalogListRow<TItem>> = [];
+  const ungroupedItems = items.filter((item) => item.categoryId === null).sort((left, right) => left.sortOrder - right.sortOrder);
+
+  if (ungroupedItems.length > 0) {
+    rows.push({ kind: "bucket", id: "bucket-uncategorized", label: "Uncategorized" });
+    rows.push(
+      ...ungroupedItems.map((item) => ({
+        kind: "item" as const,
+        id: `item-${item.id}`,
+        item,
+        trailingText: formatTrailingText(item),
+      })),
+    );
+  }
+
+  for (const category of categories.sort((left, right) => left.sortOrder - right.sortOrder)) {
+    rows.push({ kind: "category", id: `category-${category.id}`, category });
+    const categoryItems = items
+      .filter((item) => item.categoryId === category.id)
+      .sort((left, right) => left.sortOrder - right.sortOrder);
+    rows.push(
+      ...categoryItems.map((item) => ({
+        kind: "item" as const,
+        id: `item-${item.id}`,
+        item,
+        trailingText: formatTrailingText(item),
+      })),
+    );
+  }
+
+  if (!rows.length) {
+    rows.push({ kind: "bucket", id: "bucket-empty", label: "No categories yet" });
+  }
+
+  return rows;
+}
+
+function buildReorderEntries<TItem>(rows: Array<CatalogListRow<TItem & { id: string }>>) {
+  const entries: Array<{ id: string; sortOrder: number; categoryId?: string }> = [];
+  let activeCategoryId: string | undefined;
+  let ungroupedSortOrder = 0;
+  const categorySortOrder = new Map<string, number>();
+
+  for (const row of rows) {
+    if (row.kind === "bucket") {
+      activeCategoryId = undefined;
+      continue;
+    }
+    if (row.kind === "category") {
+      activeCategoryId = row.category.id;
+      categorySortOrder.set(activeCategoryId, 0);
+      continue;
+    }
+
+    if (!activeCategoryId) {
+      entries.push({
+        id: row.item.id,
+        sortOrder: ungroupedSortOrder,
+      });
+      ungroupedSortOrder += 1;
+      continue;
+    }
+
+    const nextSortOrder = categorySortOrder.get(activeCategoryId) ?? 0;
+    entries.push({
+      id: row.item.id,
+      sortOrder: nextSortOrder,
+      categoryId: activeCategoryId,
+    });
+    categorySortOrder.set(activeCategoryId, nextSortOrder + 1);
+  }
+
+  return entries;
+}
 
 function parseShellModeState(value: string | null): ShellModeState {
   if (!value) {
@@ -741,6 +837,14 @@ function ConfigSection({
   type CreateOption = "action" | "ticket" | "point" | "quest" | "action_category" | "ticket_category";
   type EditTarget =
     | {
+        kind: "category";
+        id: string;
+        name: string;
+        panelType: "actions" | "tickets";
+        parentCategoryId: string | null;
+        sortOrder: number;
+      }
+    | {
         kind: "point";
         id: string;
         name: string;
@@ -778,6 +882,7 @@ function ConfigSection({
         scale: "small" | "medium" | "large";
         sourceType: "parent_created" | "system_generated_default";
         preferredTheme: string | null;
+        sortOrder: number;
       };
   const data = useQuery(api.config.editorState, { familyId });
   const upsertPointType = useMutation(api.config.upsertPointType);
@@ -785,6 +890,7 @@ function ConfigSection({
   const upsertAction = useMutation(api.config.upsertActionDefinition);
   const upsertTicket = useMutation(api.config.upsertTicketDefinition);
   const upsertQuest = useMutation(api.config.upsertQuestDefinition);
+  const reorderConfigEntities = useMutation(api.config.reorderConfigEntities);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const saveWorldProfile = useMutation(api.config.saveWorldProfile);
   const archiveEntity = useMutation(api.config.archiveConfigEntity);
@@ -815,27 +921,76 @@ function ConfigSection({
   const [editPreferredTheme, setEditPreferredTheme] = useState("");
   const [editPending, setEditPending] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
+  const [actionRowsOverride, setActionRowsOverride] = useState<Array<CatalogListRow<ActionDefinition>> | null>(null);
+  const [ticketRowsOverride, setTicketRowsOverride] = useState<Array<CatalogListRow<TicketDefinition>> | null>(null);
+  const [pointItemsOverride, setPointItemsOverride] = useState<PointType[] | null>(null);
+  const [questItemsOverride, setQuestItemsOverride] = useState<QuestDefinition[] | null>(null);
   const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
+  const editable = data?.editable;
+  const firstPointType = editable?.pointTypes.find((item) => item.status === "active");
+  const firstActionCategory = editable?.categories.find(
+    (item) => item.panelType === "actions" && item.status === "active",
+  );
+  const firstTicketCategory = editable?.categories.find(
+    (item) => item.panelType === "tickets" && item.status === "active",
+  );
+  const actionCategories = editable?.categories.filter(
+    (item) => item.panelType === "actions" && item.status === "active",
+  ) ?? [];
+  const ticketCategories = editable?.categories.filter(
+    (item) => item.panelType === "tickets" && item.status === "active",
+  ) ?? [];
+  const activeActions = editable?.actionDefinitions.filter((item) => item.status === "active") ?? [];
+  const activeTickets = editable?.ticketDefinitions.filter((item) => item.status === "active") ?? [];
+  const activePointTypes = editable?.pointTypes.filter((item) => item.status === "active") ?? [];
+  const activeQuests = editable?.questDefinitions.filter((item) => item.status === "active") ?? [];
+  const actionSignature = [
+    ...actionCategories.map((item) => `${item.id}:${item.sortOrder}`),
+    ...activeActions.map((item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`),
+  ].join("|");
+  const ticketSignature = [
+    ...ticketCategories.map((item) => `${item.id}:${item.sortOrder}`),
+    ...activeTickets.map((item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`),
+  ].join("|");
+  const pointSignature = activePointTypes.map((item) => `${item.id}:${item.sortOrder}`).join("|");
+  const questSignature = activeQuests.map((item) => `${item.id}:${item.sortOrder}`).join("|");
+  const derivedActionRows = buildCatalogRows(actionCategories, activeActions, (item) => `${item.pointsAwarded} pt`);
+  const derivedTicketRows = buildCatalogRows(ticketCategories, activeTickets, (item) => `${item.costPoints} pt`);
+  const derivedPointItems = [...activePointTypes].sort((left, right) => left.sortOrder - right.sortOrder);
+  const derivedQuestItems = [...activeQuests].sort((left, right) => left.sortOrder - right.sortOrder);
+  const actionRows = actionRowsOverride ?? derivedActionRows;
+  const ticketRows = ticketRowsOverride ?? derivedTicketRows;
+  const pointItems = pointItemsOverride ?? derivedPointItems;
+  const questItems = questItemsOverride ?? derivedQuestItems;
 
   useEffect(() => {
     setHasPendingChanges(hasPendingChanges);
     return () => setHasPendingChanges(false);
   }, [hasPendingChanges, setHasPendingChanges]);
 
-  if (!data) {
+  useEffect(() => {
+    setActionRowsOverride(null);
+  }, [actionSignature]);
+
+  useEffect(() => {
+    setTicketRowsOverride(null);
+  }, [ticketSignature]);
+
+  useEffect(() => {
+    setPointItemsOverride(null);
+  }, [pointSignature]);
+
+  useEffect(() => {
+    setQuestItemsOverride(null);
+  }, [questSignature]);
+
+  if (!data || !editable) {
     return (
       <View style={styles.configureSection}>
         <LoadingSurface label="Loading config..." />
       </View>
     );
   }
-
-  const editable = data.editable;
-  const firstPointType = editable.pointTypes.find((item) => item.status === "active");
-  const firstActionCategory = editable.categories.find((item) => item.panelType === "actions" && item.status === "active");
-  const firstTicketCategory = editable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
-  const actionCategories = editable.categories.filter((item) => item.panelType === "actions");
-  const ticketCategories = editable.categories.filter((item) => item.panelType === "tickets");
 
   function normalizeOptionalText(value: string) {
     const trimmed = value.trim();
@@ -846,6 +1001,10 @@ function ConfigSection({
     setEditTarget(target);
     setEditError(null);
     setEditName(target.name);
+
+    if (target.kind === "category") {
+      return;
+    }
 
     if (target.kind === "point") {
       setEditIcon(target.icon);
@@ -903,7 +1062,7 @@ function ConfigSection({
       } else if (createOption === "point") {
         await upsertPointType({ familyId, name: trimmedName, icon: "star" });
       } else if (createOption === "quest") {
-        const firstAction = editable.actionDefinitions.find((item) => item.status === "active");
+        const firstAction = editable!.actionDefinitions.find((item) => item.status === "active");
         if (!firstAction) {
           throw new Error("Create an action first.");
         }
@@ -937,7 +1096,7 @@ function ConfigSection({
           tags: [],
           rateLimitPolicyJson: JSON.stringify({ type: "none" }),
           dashboardVisibility: "default",
-          sortOrder: editable.actionDefinitions.length,
+          sortOrder: editable!.actionDefinitions.length,
         });
       } else if (createOption === "ticket") {
         if (!firstPointType) {
@@ -950,7 +1109,7 @@ function ConfigSection({
           costPoints: 50,
           categoryId: firstTicketCategory?.id,
           rateLimitPolicyJson: JSON.stringify({ type: "once_per_day" }),
-          sortOrder: editable.ticketDefinitions.length,
+          sortOrder: editable!.ticketDefinitions.length,
         });
       }
 
@@ -977,6 +1136,15 @@ function ConfigSection({
           id: editTarget.id,
           name: trimmedName,
           icon: editIcon.trim() || editTarget.icon,
+        });
+      } else if (editTarget.kind === "category") {
+        await upsertCategory({
+          familyId,
+          id: editTarget.id,
+          panelType: editTarget.panelType,
+          name: trimmedName,
+          parentCategoryId: editTarget.parentCategoryId ?? undefined,
+          sortOrder: editTarget.sortOrder,
         });
       } else if (editTarget.kind === "action") {
         const pointsAwarded = Number(editValueText);
@@ -1045,7 +1213,9 @@ function ConfigSection({
     }
 
     const entityType =
-      editTarget.kind === "action"
+      editTarget.kind === "category"
+        ? "categories"
+        : editTarget.kind === "action"
         ? "actionDefinitions"
         : editTarget.kind === "ticket"
           ? "ticketDefinitions"
@@ -1057,6 +1227,58 @@ function ConfigSection({
     setEditTarget(null);
     setEditName("");
     setEditError(null);
+  }
+
+  async function handlePointReorder(fromIndex: number, toIndex: number) {
+    const nextItems = moveArrayItem(pointItems, fromIndex, toIndex).map((item, index) => ({
+      ...item,
+      sortOrder: index,
+    }));
+    setPointItemsOverride(nextItems);
+    await reorderConfigEntities({
+      familyId,
+      entityType: "pointTypes",
+      entries: nextItems.map((item) => ({
+        id: item.id,
+        sortOrder: item.sortOrder,
+      })),
+    });
+  }
+
+  async function handleQuestReorder(fromIndex: number, toIndex: number) {
+    const nextItems = moveArrayItem(questItems, fromIndex, toIndex).map((item, index) => ({
+      ...item,
+      sortOrder: index,
+    }));
+    setQuestItemsOverride(nextItems);
+    await reorderConfigEntities({
+      familyId,
+      entityType: "questDefinitions",
+      entries: nextItems.map((item) => ({
+        id: item.id,
+        sortOrder: item.sortOrder,
+      })),
+    });
+  }
+
+  async function handleActionReorder(fromIndex: number, toIndex: number) {
+    const nextRows = moveArrayItem(actionRows, fromIndex, toIndex);
+    setActionRowsOverride(nextRows);
+    await reorderConfigEntities({
+      familyId,
+      entityType: "actionDefinitions",
+      entries: buildReorderEntries(nextRows),
+    });
+  }
+
+  async function handleTicketReorder(fromIndex: number, toIndex: number) {
+    const nextRows = moveArrayItem(ticketRows, fromIndex, toIndex);
+    setTicketRowsOverride(nextRows);
+    await reorderConfigEntities({
+      familyId,
+      entityType: "ticketDefinitions",
+      entries: buildReorderEntries(nextRows),
+    });
   }
 
   const showConfigureFab =
@@ -1085,6 +1307,7 @@ function ConfigSection({
           : createOption === "quest"
             ? "New quest"
         : "New category";
+  const configFabBottomOffset = bottomNavHeight + spacing.lg;
 
   const configTabs: Array<SegmentedPagerTab<ConfigTab>> = [
     {
@@ -1092,36 +1315,37 @@ function ConfigSection({
       label: "Actions",
       icon: "+",
       content: (
-        <View style={styles.sectionStack}>
-          <ConfigListGroup
-            title="Action categories"
-            items={actionCategories.map((item) => ({
+        <ReorderableCatalogGroup
+          title="Actions"
+          rows={actionRows}
+          emptyLabel="No actions yet"
+          bottomInset={configFabBottomOffset + 88}
+          onCategoryPress={(category) =>
+            openEditModal({
+              kind: "category",
+              id: category.id,
+              name: category.name,
+              panelType: category.panelType,
+              parentCategoryId: category.parentCategoryId,
+              sortOrder: category.sortOrder,
+            })
+          }
+          onItemPress={(item) =>
+            openEditModal({
+              kind: "action",
               id: item.id,
-              title: item.name,
-            }))}
-          />
-          <ConfigListGroup
-            title="Actions"
-            items={editable.actionDefinitions.map((item) => ({
-              id: item.id,
-              title: item.name,
-              onSelect: () =>
-                openEditModal({
-                  kind: "action",
-                  id: item.id,
-                  name: item.name,
-                  pointTypeId: item.pointTypeId,
-                  pointsAwarded: item.pointsAwarded,
-                  categoryId: item.categoryId,
-                  tags: item.tags,
-                  rateLimitPolicy: item.rateLimitPolicy,
-                  dashboardVisibility: item.dashboardVisibility,
-                  sortOrder: item.sortOrder,
-                }),
-              trailingText: `${item.pointsAwarded} pt`,
-            }))}
-          />
-        </View>
+              name: item.name,
+              pointTypeId: item.pointTypeId,
+              pointsAwarded: item.pointsAwarded,
+              categoryId: item.categoryId,
+              tags: item.tags,
+              rateLimitPolicy: item.rateLimitPolicy,
+              dashboardVisibility: item.dashboardVisibility,
+              sortOrder: item.sortOrder,
+            })
+          }
+          onReordered={handleActionReorder}
+        />
       ),
     },
     {
@@ -1129,19 +1353,21 @@ function ConfigSection({
       label: "Points",
       icon: "$",
       content: (
-        <ConfigListGroup
+        <ReorderableConfigGroup
           title="Points"
-          items={editable.pointTypes.map((item) => ({
-            id: item.id,
-            title: item.name,
-            onSelect: () =>
-              openEditModal({
-                kind: "point",
-                id: item.id,
-                name: item.name,
-                icon: item.icon,
-              }),
-          }))}
+          items={pointItems}
+          bottomInset={configFabBottomOffset + 88}
+          getKey={(item) => item.id}
+          getTitle={(item) => item.name}
+          onSelect={(item) =>
+            openEditModal({
+              kind: "point",
+              id: item.id,
+              name: item.name,
+              icon: item.icon,
+            })
+          }
+          onReordered={handlePointReorder}
         />
       ),
     },
@@ -1150,34 +1376,35 @@ function ConfigSection({
       label: "Tickets",
       icon: "#",
       content: (
-        <View style={styles.sectionStack}>
-          <ConfigListGroup
-            title="Ticket categories"
-            items={ticketCategories.map((item) => ({
+        <ReorderableCatalogGroup
+          title="Tickets"
+          rows={ticketRows}
+          emptyLabel="No tickets yet"
+          bottomInset={configFabBottomOffset + 88}
+          onCategoryPress={(category) =>
+            openEditModal({
+              kind: "category",
+              id: category.id,
+              name: category.name,
+              panelType: category.panelType,
+              parentCategoryId: category.parentCategoryId,
+              sortOrder: category.sortOrder,
+            })
+          }
+          onItemPress={(item) =>
+            openEditModal({
+              kind: "ticket",
               id: item.id,
-              title: item.name,
-            }))}
-          />
-          <ConfigListGroup
-            title="Tickets"
-            items={editable.ticketDefinitions.map((item) => ({
-              id: item.id,
-              title: item.name,
-              onSelect: () =>
-                openEditModal({
-                  kind: "ticket",
-                  id: item.id,
-                  name: item.name,
-                  pointTypeId: item.pointTypeId,
-                  costPoints: item.costPoints,
-                  categoryId: item.categoryId,
-                  rateLimitPolicy: item.rateLimitPolicy,
-                  sortOrder: item.sortOrder,
-                }),
-              trailingText: `${item.costPoints} pt`,
-            }))}
-          />
-        </View>
+              name: item.name,
+              pointTypeId: item.pointTypeId,
+              costPoints: item.costPoints,
+              categoryId: item.categoryId,
+              rateLimitPolicy: item.rateLimitPolicy,
+              sortOrder: item.sortOrder,
+            })
+          }
+          onReordered={handleTicketReorder}
+        />
       ),
     },
     {
@@ -1185,24 +1412,27 @@ function ConfigSection({
       label: "Quests",
       icon: "?",
       content: (
-        <ConfigListGroup
+        <ReorderableConfigGroup
           title="Quests"
-          items={editable.questDefinitions.map((item) => ({
-            id: item.id,
-            title: item.name,
-            onSelect: () =>
-              openEditModal({
-                kind: "quest",
-                id: item.id,
-                name: item.name,
-                scopeType: item.scopeType,
-                templateType: item.templateType,
-                templateParams: item.templateParams,
-                scale: item.scale,
-                sourceType: item.sourceType,
-                preferredTheme: item.preferredTheme,
-              }),
-          }))}
+          items={questItems}
+          bottomInset={configFabBottomOffset + 88}
+          getKey={(item) => item.id}
+          getTitle={(item) => item.name}
+          onSelect={(item) =>
+            openEditModal({
+              kind: "quest",
+              id: item.id,
+              name: item.name,
+              scopeType: item.scopeType,
+              templateType: item.templateType,
+              templateParams: item.templateParams,
+              scale: item.scale,
+              sourceType: item.sourceType,
+              preferredTheme: item.preferredTheme,
+              sortOrder: item.sortOrder,
+            })
+          }
+          onReordered={handleQuestReorder}
         />
       ),
     },
@@ -1211,23 +1441,29 @@ function ConfigSection({
       label: "AI",
       icon: "A",
       content: (
-        <Surface tone="sky">
-          <SectionHeading title="AI profile" caption="Short tone hints for the character runtime." />
-          <LabeledInput value={aiTone} onChangeText={setAiTone} placeholder="Tone hints" multiline />
-          <AppButton
-            label="Save AI profile"
-            onPress={() =>
-              saveAiProfile({
-                familyId,
-                tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
-                communicationPrefs: ["short"],
-                childContext: [],
-                specialDaysJson: "[]",
-                safetyStatus: "approved",
-              })
-            }
-          />
-        </Surface>
+        <ScrollView
+          style={styles.configTabScroll}
+          contentContainerStyle={[styles.configTabScrollContent, { paddingBottom: bottomNavHeight + spacing.lg }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <Surface tone="sky">
+            <SectionHeading title="AI profile" caption="Short tone hints for the character runtime." />
+            <LabeledInput value={aiTone} onChangeText={setAiTone} placeholder="Tone hints" multiline />
+            <AppButton
+              label="Save AI profile"
+              onPress={() =>
+                saveAiProfile({
+                  familyId,
+                  tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
+                  communicationPrefs: ["short"],
+                  childContext: [],
+                  specialDaysJson: "[]",
+                  safetyStatus: "approved",
+                })
+              }
+            />
+          </Surface>
+        </ScrollView>
       ),
     },
     {
@@ -1235,50 +1471,47 @@ function ConfigSection({
       label: "World",
       icon: "W",
       content: (
-        <Surface tone="sand">
-          <SectionHeading title="World profile" caption="Theme cues used by the shared world." />
-          <LabeledInput value={worldPrefs} onChangeText={setWorldPrefs} placeholder="World preferences" multiline />
-          <AppButton
-            label="Save world profile"
-            tone="secondary"
-            onPress={() =>
-              saveWorldProfile({
-                familyId,
-                themedPreferencesJson: JSON.stringify([{ theme: "garden", value: worldPrefs }]),
-                textInputsJson: JSON.stringify([{ key: "board_title", value: "Today's Stars" }]),
-                imageAssetRefsJson: "[]",
-              })
-            }
-          />
-        </Surface>
+        <ScrollView
+          style={styles.configTabScroll}
+          contentContainerStyle={[styles.configTabScrollContent, { paddingBottom: bottomNavHeight + spacing.lg }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <Surface tone="sand">
+            <SectionHeading title="World profile" caption="Theme cues used by the shared world." />
+            <LabeledInput value={worldPrefs} onChangeText={setWorldPrefs} placeholder="World preferences" multiline />
+            <AppButton
+              label="Save world profile"
+              tone="secondary"
+              onPress={() =>
+                saveWorldProfile({
+                  familyId,
+                  themedPreferencesJson: JSON.stringify([{ theme: "garden", value: worldPrefs }]),
+                  textInputsJson: JSON.stringify([{ key: "board_title", value: "Today's Stars" }]),
+                  imageAssetRefsJson: "[]",
+                })
+              }
+            />
+          </Surface>
+        </ScrollView>
       ),
     },
   ];
 
   return (
     <View style={styles.configureSection}>
-      <ScrollView
-        style={styles.configureScroll}
-        contentContainerStyle={[
-          styles.configureSectionContent,
-          { paddingBottom: bottomNavHeight + (showConfigureFab ? 88 : spacing.lg) },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        <SegmentedPager
-          tabs={configTabs}
-          activeKey={activeTab}
-          onChange={setActiveTab}
-          pagerStyle={styles.configPager}
-          tabBarContainerStyle={styles.configTabsContainer}
-          tabBarContentStyle={styles.configTabsRow}
-          tabStyle={styles.configTab}
-          activeTabStyle={styles.configTabActive}
-          tabLabelStyle={styles.configTabLabel}
-          activeTabLabelStyle={styles.configTabLabelActive}
-          pageInnerStyle={styles.configPageInner}
-        />
-      </ScrollView>
+      <SegmentedPager
+        tabs={configTabs}
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        pagerStyle={styles.configPager}
+        tabBarContainerStyle={styles.configTabsContainer}
+        tabBarContentStyle={styles.configTabsRow}
+        tabStyle={styles.configTab}
+        activeTabStyle={styles.configTabActive}
+        tabLabelStyle={styles.configTabLabel}
+        activeTabLabelStyle={styles.configTabLabelActive}
+        pageInnerStyle={styles.configPageInner}
+      />
       {showConfigureFab ? (
         <>
           <Pressable
@@ -1297,13 +1530,13 @@ function ConfigSection({
               }
               setShowCreateChooser((current) => !current);
             }}
-            style={[styles.configFab, { bottom: bottomNavHeight + spacing.md }]}
+            style={[styles.configFab, { bottom: configFabBottomOffset }]}
           >
             <Text style={styles.configFabLabel}>+</Text>
           </Pressable>
 
           {showCreateChooser ? (
-            <View style={[styles.configFabMenu, { bottom: bottomNavHeight + spacing.md + 70 }]}>
+            <View style={[styles.configFabMenu, { bottom: configFabBottomOffset + 70 }]}>
               {createChoices.map((choice) => (
                 <Pressable
                   key={choice.key}
@@ -2010,6 +2243,120 @@ function ConfigListGroup({
   );
 }
 
+function ReorderableConfigGroup<T>({
+  title,
+  items,
+  getKey,
+  getTitle,
+  onSelect,
+  onReordered,
+  bottomInset = 0,
+}: {
+  title: string;
+  items: T[];
+  getKey: (item: T) => string;
+  getTitle: (item: T) => string;
+  onSelect: (item: T) => void;
+  onReordered: (fromIndex: number, toIndex: number) => Promise<void>;
+  bottomInset?: number;
+}) {
+  return (
+    <Surface tone="paper">
+      <SectionHeading title={title} caption="Long press and drag to reorder." />
+      <DragList
+        data={items}
+        keyExtractor={(item) => getKey(item)}
+        style={styles.reorderList}
+        contentContainerStyle={[styles.list, { paddingBottom: bottomInset }]}
+        onReordered={onReordered}
+        renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<T>) => (
+          <Pressable
+            onPress={() => onSelect(item)}
+            onLongPress={onDragStart}
+            onPressOut={onDragEnd}
+            delayLongPress={180}
+            style={[
+              styles.reorderableRow,
+              isActive ? styles.reorderableRowActive : null,
+            ]}
+          >
+            <Text style={styles.listTitle}>{getTitle(item)}</Text>
+            <Text style={styles.reorderHint}>Reorder</Text>
+          </Pressable>
+        )}
+      />
+    </Surface>
+  );
+}
+
+function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
+  title,
+  rows,
+  emptyLabel,
+  onCategoryPress,
+  onItemPress,
+  onReordered,
+  bottomInset = 0,
+}: {
+  title: string;
+  rows: Array<CatalogListRow<TItem>>;
+  emptyLabel: string;
+  onCategoryPress: (category: CatalogCategory) => void;
+  onItemPress: (item: TItem) => void;
+  onReordered: (fromIndex: number, toIndex: number) => Promise<void>;
+  bottomInset?: number;
+}) {
+  return (
+    <Surface tone="paper">
+      <SectionHeading title={title} caption="Long press an item and drag to reorder." />
+      <DragList
+        data={rows}
+        keyExtractor={(row) => row.id}
+        style={styles.reorderList}
+        contentContainerStyle={[styles.list, { paddingBottom: bottomInset }]}
+        onReordered={onReordered}
+        renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<CatalogListRow<TItem>>) => {
+          if (item.kind === "bucket") {
+            return (
+              <View style={styles.categoryHeaderRow}>
+                <Text style={styles.categoryHeaderLabel}>{rows.length === 1 ? emptyLabel : item.label}</Text>
+              </View>
+            );
+          }
+
+          if (item.kind === "category") {
+            return (
+              <Pressable onPress={() => onCategoryPress(item.category)} style={styles.categoryHeaderRow}>
+                <Text style={styles.categoryHeaderLabel}>{item.category.name}</Text>
+              </Pressable>
+            );
+          }
+
+          return (
+            <Pressable
+              onPress={() => onItemPress(item.item)}
+              onLongPress={onDragStart}
+              onPressOut={onDragEnd}
+              delayLongPress={180}
+              style={[
+                styles.reorderableRow,
+                styles.reorderableCatalogRow,
+                isActive ? styles.reorderableRowActive : null,
+              ]}
+            >
+              <Text style={styles.listTitle}>{item.item.name}</Text>
+              <View style={styles.configRowMeta}>
+                <Text style={styles.configListTrailingText}>{item.trailingText}</Text>
+                <Text style={styles.reorderHint}>Reorder</Text>
+              </View>
+            </Pressable>
+          );
+        }}
+      />
+    </Surface>
+  );
+}
+
 function SelectionRow({
   value,
   options,
@@ -2256,6 +2603,54 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flexShrink: 0,
   },
+  reorderableRow: {
+    minHeight: 52,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  reorderList: {
+    flex: 1,
+  },
+  reorderableCatalogRow: {
+    marginLeft: spacing.md,
+  },
+  reorderableRowActive: {
+    backgroundColor: colors.sky,
+    ...shadows.card,
+  },
+  reorderHint: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
+  },
+  configRowMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    flexShrink: 0,
+  },
+  categoryHeaderRow: {
+    minHeight: 38,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    justifyContent: "center",
+  },
+  categoryHeaderLabel: {
+    color: colors.ink,
+    fontSize: typography.small.fontSize,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
   listTitle: {
     color: colors.ink,
     fontWeight: "700",
@@ -2310,14 +2705,16 @@ const styles = StyleSheet.create({
   configureSection: {
     flex: 1,
   },
-  configureScroll: {
+  configTabScroll: {
     flex: 1,
   },
-  configureSectionContent: {
+  configTabScrollContent: {
     flexGrow: 1,
     gap: spacing.md,
+    paddingBottom: spacing.lg,
   },
   configPager: {
+    flex: 1,
     gap: spacing.md,
   },
   configTabsContainer: {

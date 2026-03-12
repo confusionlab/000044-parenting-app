@@ -187,6 +187,7 @@ export function SegmentedPager<T extends string>({
 
       <ScrollView
         ref={pagerRef}
+        style={styles.pagesScroll}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -260,11 +261,16 @@ const styles = StyleSheet.create({
   activeTabLabel: {
     color: colors.paperStrong,
   },
+  pagesScroll: {
+    flex: 1,
+  },
   page: {
+    flex: 1,
     justifyContent: "flex-start",
     alignItems: "flex-start",
   },
   pageInner: {
+    flex: 1,
     width: "100%",
     maxWidth: "100%",
     paddingHorizontal: spacing.lg,

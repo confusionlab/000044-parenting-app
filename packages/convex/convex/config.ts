@@ -49,6 +49,7 @@ export const upsertPointType = mutation({
     id: v.optional(v.string()),
     name: v.string(),
     icon: v.string(),
+    sortOrder: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
@@ -57,9 +58,20 @@ export const upsertPointType = mutation({
     const existing = args.id
       ? await getVersionedDoc(ctx, "pointTypes", args.familyId, draft.id, args.id)
       : null;
+    const existingSortOrder = (existing as { sortOrder?: number } | null)?.sortOrder ?? 0;
     if (existing) {
-      await ctx.db.patch(existing._id, { name: args.name, icon: args.icon });
+      await ctx.db.patch(existing._id, {
+        name: args.name,
+        icon: args.icon,
+        sortOrder: args.sortOrder ?? existingSortOrder,
+      });
     } else {
+      const pointTypes = await ctx.db
+        .query("pointTypes")
+        .withIndex("by_family_version", (query) =>
+          query.eq("familyId", args.familyId).eq("configVersionId", draft.id),
+        )
+        .collect();
       await ctx.db.insert("pointTypes", {
         id,
         familyId: args.familyId,
@@ -67,6 +79,7 @@ export const upsertPointType = mutation({
         name: args.name,
         icon: args.icon,
         status: "active",
+        sortOrder: args.sortOrder ?? pointTypes.length,
       });
     }
     return { id };
@@ -219,6 +232,7 @@ export const upsertQuestDefinition = mutation({
     scale: v.union(v.literal("small"), v.literal("medium"), v.literal("large")),
     sourceType: v.union(v.literal("parent_created"), v.literal("system_generated_default")),
     preferredTheme: v.optional(v.string()),
+    sortOrder: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
@@ -227,6 +241,7 @@ export const upsertQuestDefinition = mutation({
     const existing = args.id
       ? await getVersionedDoc(ctx, "questDefinitions", args.familyId, draft.id, args.id)
       : null;
+    const existingSortOrder = (existing as { sortOrder?: number } | null)?.sortOrder ?? 0;
     if (existing) {
       await ctx.db.patch(existing._id, {
         name: args.name,
@@ -236,8 +251,15 @@ export const upsertQuestDefinition = mutation({
         scale: args.scale,
         sourceType: args.sourceType,
         preferredTheme: args.preferredTheme,
+        sortOrder: args.sortOrder ?? existingSortOrder,
       });
     } else {
+      const questDefinitions = await ctx.db
+        .query("questDefinitions")
+        .withIndex("by_family_version", (query) =>
+          query.eq("familyId", args.familyId).eq("configVersionId", draft.id),
+        )
+        .collect();
       await ctx.db.insert("questDefinitions", {
         id,
         familyId: args.familyId,
@@ -250,9 +272,49 @@ export const upsertQuestDefinition = mutation({
         sourceType: args.sourceType,
         preferredTheme: args.preferredTheme,
         status: "active",
+        sortOrder: args.sortOrder ?? questDefinitions.length,
       });
     }
     return { id };
+  },
+});
+
+export const reorderConfigEntities = mutation({
+  args: {
+    familyId: v.string(),
+    entityType: v.union(
+      v.literal("pointTypes"),
+      v.literal("actionDefinitions"),
+      v.literal("ticketDefinitions"),
+      v.literal("questDefinitions"),
+    ),
+    entries: v.array(
+      v.object({
+        id: v.string(),
+        sortOrder: v.number(),
+        categoryId: v.optional(v.string()),
+      }),
+    ),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const draft = await ensureDraftConfigVersion(ctx, args.familyId);
+
+    for (const entry of args.entries) {
+      const existing = await getVersionedDoc(ctx, args.entityType, args.familyId, draft.id, entry.id);
+      if (!existing) {
+        continue;
+      }
+
+      await ctx.db.patch(existing._id, {
+        sortOrder: entry.sortOrder,
+        ...(args.entityType === "actionDefinitions" || args.entityType === "ticketDefinitions"
+          ? { categoryId: entry.categoryId }
+          : {}),
+      });
+    }
+
+    return { ok: true };
   },
 });
 
