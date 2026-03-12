@@ -16,6 +16,8 @@ build
 
 # expo
 .expo
+apps/native/ios
+apps/native/android
 
 # misc
 .DS_Store

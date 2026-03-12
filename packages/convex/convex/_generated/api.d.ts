@@ -16,6 +16,7 @@ import type * as events from "../events.js";
 import type * as families from "../families.js";
 import type * as kid from "../kid.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_clerk from "../lib/clerk.js";
 import type * as lib_config from "../lib/config.js";
 import type * as lib_events from "../lib/events.js";
 import type * as lib_projections from "../lib/projections.js";
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   families: typeof families;
   kid: typeof kid;
   "lib/auth": typeof lib_auth;
+  "lib/clerk": typeof lib_clerk;
   "lib/config": typeof lib_config;
   "lib/events": typeof lib_events;
   "lib/projections": typeof lib_projections;
