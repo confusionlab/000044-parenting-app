@@ -83,6 +83,7 @@ const questDefinitions: QuestDefinition[] = [
       actionDefinitionId: "action_1",
       pointTypeId: null,
       targetCount: 2,
+      durationDays: null,
       startAt: null,
       endAt: null,
       retroactive: false,

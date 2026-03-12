@@ -123,7 +123,7 @@ function CategoryRow({
 }) {
   return (
     <Pressable onPress={onPress} style={[styles.categoryToggle, { paddingLeft: depth * 20 }]}>
-      <Text style={styles.categoryArrow}>{open ? "v" : ">"}</Text>
+      <Text style={styles.categoryArrow}>{open ? "▼" : "▶"}</Text>
       <Text style={styles.categoryTitle}>{name}</Text>
     </Pressable>
   );
@@ -1036,8 +1036,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   categoryArrow: {
-    color: colors.coral,
-    fontSize: 18,
+    color: colors.ink,
+    fontSize: 15,
     fontWeight: "700",
     width: 16,
   },

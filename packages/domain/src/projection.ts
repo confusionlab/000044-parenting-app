@@ -245,6 +245,16 @@ function calculateQuestValue(
     : filteredByActivation;
   const byTimebox = (events: Extract<DomainEvent, { kind: "action_logged" }>[]) =>
     events.filter((event) => {
+      if (quest.templateParams.durationDays) {
+        const activationDate = new Date(activationTime);
+        if (!Number.isNaN(activationDate.getTime())) {
+          const endDate = new Date(activationDate);
+          endDate.setUTCDate(endDate.getUTCDate() + quest.templateParams.durationDays);
+          if (event.occurredAt > endDate.toISOString()) {
+            return false;
+          }
+        }
+      }
       if (quest.templateParams.startAt && event.occurredAt < quest.templateParams.startAt) {
         return false;
       }

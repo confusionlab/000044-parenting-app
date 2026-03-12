@@ -594,6 +594,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
                   actionDefinitionId: action.id,
                   pointTypeId: null,
                   targetCount: Number(questTarget),
+                  durationDays: null,
                   startAt: null,
                   endAt: null,
                   retroactive: false,

@@ -70,18 +70,10 @@ const questScaleOptions = [
   { value: "medium", label: "Medium" },
   { value: "large", label: "Large" },
 ] as const;
-const questSourceOptions = [
-  { value: "parent_created", label: "Parent" },
-  { value: "system_generated_default", label: "System" },
-] as const;
 const rateLimitUnitOptions = [
   { value: "day", label: "Day" },
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
-] as const;
-const booleanOptions = [
-  { value: "false", label: "No" },
-  { value: "true", label: "Yes" },
 ] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -891,14 +883,8 @@ function ConfigSection({
   const [editQuestActionDefinitionId, setEditQuestActionDefinitionId] = useState("none");
   const [editQuestPointTypeId, setEditQuestPointTypeId] = useState("none");
   const [editQuestTargetCount, setEditQuestTargetCount] = useState(1);
-  const [editQuestStartAt, setEditQuestStartAt] = useState("");
-  const [editQuestEndAt, setEditQuestEndAt] = useState("");
-  const [editQuestRetroactive, setEditQuestRetroactive] = useState(false);
+  const [editQuestDurationDays, setEditQuestDurationDays] = useState(7);
   const [editScale, setEditScale] = useState<"small" | "medium" | "large">("small");
-  const [editSourceType, setEditSourceType] = useState<"parent_created" | "system_generated_default">(
-    "parent_created",
-  );
-  const [editPreferredTheme, setEditPreferredTheme] = useState("");
   const [editPending, setEditPending] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [isDraggingConfigItem, setIsDraggingConfigItem] = useState(false);
@@ -910,6 +896,7 @@ function ConfigSection({
   const editable = data?.editable;
   const firstPointType = editable?.pointTypes.find((item) => item.status === "active");
   const firstActionDefinition = editable?.actionDefinitions.find((item) => item.status === "active");
+  const hasSingleChild = (editable?.children.length ?? 0) <= 1;
   const actionCategories = editable?.categories.filter(
     (item) => item.panelType === "actions" && item.status === "active",
   ) ?? [];
@@ -1044,18 +1031,18 @@ function ConfigSection({
       setEditQuestActionDefinitionId(firstActionDefinition?.id ?? "none");
       setEditQuestPointTypeId("none");
       setEditQuestTargetCount(Math.max(1, Number(questTarget) || 1));
-      setEditQuestStartAt("");
-      setEditQuestEndAt("");
-      setEditQuestRetroactive(false);
+      setEditQuestDurationDays(7);
       return;
     }
 
     setEditQuestActionDefinitionId(coerceNullableId(params.actionDefinitionId));
     setEditQuestPointTypeId(coerceNullableId(params.pointTypeId));
     setEditQuestTargetCount(coercePositiveInt(params.targetCount, Math.max(1, Number(questTarget) || 1)));
-    setEditQuestStartAt(coerceStringOrEmpty(params.startAt));
-    setEditQuestEndAt(coerceStringOrEmpty(params.endAt));
-    setEditQuestRetroactive(params.retroactive === true);
+    const durationFromParams =
+      typeof params.durationDays === "number" && Number.isFinite(params.durationDays) && params.durationDays > 0
+        ? Math.floor(params.durationDays)
+        : 7;
+    setEditQuestDurationDays(durationFromParams);
   }
 
   function buildQuestTemplateParams() {
@@ -1063,9 +1050,10 @@ function ConfigSection({
       actionDefinitionId: editQuestActionDefinitionId === "none" ? null : editQuestActionDefinitionId,
       pointTypeId: editQuestPointTypeId === "none" ? null : editQuestPointTypeId,
       targetCount: Math.max(1, editQuestTargetCount),
-      startAt: normalizeOptionalText(editQuestStartAt) ?? null,
-      endAt: normalizeOptionalText(editQuestEndAt) ?? null,
-      retroactive: editQuestRetroactive,
+      durationDays: editTemplateType === "timeboxed_action_count" || editTemplateType === "timeboxed_point_total" ? Math.max(1, editQuestDurationDays) : null,
+      startAt: null,
+      endAt: null,
+      retroactive: false,
     };
   }
 
@@ -1081,13 +1069,12 @@ function ConfigSection({
       actionDefinitionId: firstActionDefinition?.id ?? null,
       pointTypeId: null,
       targetCount: Math.max(1, Number(questTarget) || 1),
+      durationDays: 7,
       startAt: null,
       endAt: null,
       retroactive: false,
     });
     setEditScale("small");
-    setEditSourceType("parent_created");
-    setEditPreferredTheme("home");
   }
 
   function openCreateEditor(option: CreateOption) {
@@ -1134,8 +1121,9 @@ function ConfigSection({
     setEditTemplateType(target.templateType);
     loadQuestTemplateParams(target.templateParams);
     setEditScale(target.scale);
-    setEditSourceType(target.sourceType);
-    setEditPreferredTheme(target.preferredTheme ?? "");
+    if (hasSingleChild) {
+      setEditScopeType("child");
+    }
   }
 
   async function handleCreateSubmit() {
@@ -1167,12 +1155,12 @@ function ConfigSection({
         await upsertQuest({
           familyId,
           name: trimmedName,
-          scopeType: editScopeType,
+          scopeType: hasSingleChild ? "child" : editScopeType,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
           scale: editScale,
-          sourceType: editSourceType,
-          preferredTheme: normalizeOptionalText(editPreferredTheme),
+          sourceType: "parent_created",
+          preferredTheme: undefined,
         });
       } else if (createOption === "action") {
         if (!firstPointType) {
@@ -1262,12 +1250,12 @@ function ConfigSection({
           familyId,
           id: editTarget.id,
           name: trimmedName,
-          scopeType: editScopeType,
+          scopeType: hasSingleChild ? "child" : editScopeType,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
           scale: editScale,
-          sourceType: editSourceType,
-          preferredTheme: normalizeOptionalText(editPreferredTheme),
+          sourceType: editTarget.sourceType,
+          preferredTheme: editTarget.preferredTheme ?? undefined,
         });
       }
       setEditTarget(null);
@@ -1389,14 +1377,16 @@ function ConfigSection({
 
         {kind === "quest" ? (
           <>
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Scope</Text>
-              <SelectField
-                value={editScopeType}
-                options={[...questScopeOptions]}
-                onChange={(value) => setEditScopeType(value as "child" | "family_shared")}
-              />
-            </View>
+            {!hasSingleChild ? (
+              <View style={styles.editFieldStack}>
+                <Text style={styles.editFieldLabel}>Scope</Text>
+                <SelectField
+                  value={editScopeType}
+                  options={[...questScopeOptions]}
+                  onChange={(value) => setEditScopeType(value as "child" | "family_shared")}
+                />
+              </View>
+            ) : null}
 
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Template type</Text>
@@ -1447,26 +1437,11 @@ function ConfigSection({
             </View>
 
             {showsTimeboxFields ? (
-              <>
-                <View style={styles.editFieldStack}>
-                  <Text style={styles.editFieldLabel}>Start</Text>
-                  <LabeledInput value={editQuestStartAt} onChangeText={setEditQuestStartAt} placeholder="Optional ISO date-time" />
-                </View>
-                <View style={styles.editFieldStack}>
-                  <Text style={styles.editFieldLabel}>End</Text>
-                  <LabeledInput value={editQuestEndAt} onChangeText={setEditQuestEndAt} placeholder="Optional ISO date-time" />
-                </View>
-              </>
+              <View style={styles.editFieldStack}>
+                <Text style={styles.editFieldLabel}>Duration (days)</Text>
+                <StepperField value={editQuestDurationDays} onChange={setEditQuestDurationDays} min={1} />
+              </View>
             ) : null}
-
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Retroactive</Text>
-              <SelectField
-                value={editQuestRetroactive ? "true" : "false"}
-                options={[...booleanOptions]}
-                onChange={(value) => setEditQuestRetroactive(value === "true")}
-              />
-            </View>
 
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Scale</Text>
@@ -1474,24 +1449,6 @@ function ConfigSection({
                 value={editScale}
                 options={[...questScaleOptions]}
                 onChange={(value) => setEditScale(value as "small" | "medium" | "large")}
-              />
-            </View>
-
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Source</Text>
-              <SelectField
-                value={editSourceType}
-                options={[...questSourceOptions]}
-                onChange={(value) => setEditSourceType(value as "parent_created" | "system_generated_default")}
-              />
-            </View>
-
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Preferred theme</Text>
-              <LabeledInput
-                value={editPreferredTheme}
-                onChangeText={setEditPreferredTheme}
-                placeholder="Optional theme"
               />
             </View>
           </>

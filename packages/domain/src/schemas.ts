@@ -126,6 +126,7 @@ export const questTemplateParamsSchema = z.object({
   actionDefinitionId: z.string().nullable().default(null),
   pointTypeId: z.string().nullable().default(null),
   targetCount: z.number().int().positive().default(1),
+  durationDays: z.number().int().positive().nullable().default(null),
   startAt: z.string().nullable().default(null),
   endAt: z.string().nullable().default(null),
   retroactive: z.boolean().default(false),
