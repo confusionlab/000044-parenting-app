@@ -26,6 +26,7 @@ cp .env.example .env.local
 Required values:
 
 - `CLERK_JWT_ISSUER_DOMAIN`
+- `CLERK_FRONTEND_API_URL`
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
 - `CLERK_SECRET_KEY`
 - `NEXT_PUBLIC_CONVEX_URL`
@@ -38,7 +39,7 @@ Optional values:
 - `OPENROUTER_API_KEY`
 - `OPENROUTER_MODEL`
 
-`CLERK_JWT_ISSUER_DOMAIN` must exist both in your local environment and in the Convex deployment environment before `convex deploy` can succeed.
+Set either `CLERK_JWT_ISSUER_DOMAIN` or `CLERK_FRONTEND_API_URL` to your Clerk Frontend API URL. That value must exist both locally and in the Convex deployment environment before `convex deploy` can succeed.
 
 3. Run Convex from the repo root:
 
@@ -49,6 +50,12 @@ pnpm convex:deploy
 ```
 
 `pnpm convex:push` is an alias for `pnpm convex:deploy`.
+
+If Convex reports `No auth provider found matching the given token`, the backend auth provider is out of sync with the token your client is sending. Confirm that:
+
+- your Clerk publishable key belongs to the same Clerk instance as the issuer URL
+- your Clerk JWT template is named `convex`
+- the Convex deployment has been resynced after auth config or env changes with `pnpm convex:dev` or `pnpm convex:deploy`
 
 ## Notes
 

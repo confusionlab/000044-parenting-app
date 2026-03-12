@@ -1,8 +1,9 @@
-const clerkIssuerDomain = process.env.CLERK_JWT_ISSUER_DOMAIN;
+const clerkIssuerDomain =
+  process.env.CLERK_JWT_ISSUER_DOMAIN ?? process.env.CLERK_FRONTEND_API_URL;
 
 if (!clerkIssuerDomain) {
   throw new Error(
-    "Missing CLERK_JWT_ISSUER_DOMAIN. Set it to your Clerk JWT issuer domain before running Convex.",
+    "Missing Clerk issuer domain. Set CLERK_JWT_ISSUER_DOMAIN or CLERK_FRONTEND_API_URL to your Clerk Frontend API URL, then rerun `pnpm convex:dev` or `pnpm convex:deploy` so the auth provider syncs to Convex.",
   );
 }
 
