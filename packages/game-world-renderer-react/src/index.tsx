@@ -121,6 +121,8 @@ export function GameWorldRenderer({
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const dragDistanceRef = useRef(0);
+  const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
+  const cameraInitializedRef = useRef(false);
 
   useEffect(() => {
     setState(createInitialWorldState(runtimeManifest));
@@ -133,17 +135,22 @@ export function GameWorldRenderer({
   }, [ambientLines, manifest.id]);
 
   useEffect(() => {
-    setOffset((current) => {
-      if (viewport.width === 0 || viewport.height === 0) {
-        return current;
-      }
+    cameraInitializedRef.current = false;
+    const nextViewport = viewportRef.current;
+    if (nextViewport.width === 0 || nextViewport.height === 0) {
+      setOffset({ x: 0, y: 0 });
+      panStartRef.current = { x: 0, y: 0 };
+      return;
+    }
 
-      return clampOffset(current, viewport, {
-        width: runtimeManifest.width,
-        height: runtimeManifest.height,
-      });
+    const nextOffset = getInitialOffset(nextViewport, {
+      width: runtimeManifest.width,
+      height: runtimeManifest.height,
     });
-  }, [runtimeManifest.height, runtimeManifest.width, viewport]);
+    cameraInitializedRef.current = true;
+    setOffset(nextOffset);
+    panStartRef.current = nextOffset;
+  }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
 
   const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
   const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
@@ -253,11 +260,17 @@ export function GameWorldRenderer({
       width: event.nativeEvent.layout.width,
       height: event.nativeEvent.layout.height,
     };
-    setViewport(nextViewport);
+    viewportRef.current = nextViewport;
+    setViewport((current) => (
+      current.width === nextViewport.width && current.height === nextViewport.height
+        ? current
+        : nextViewport
+    ));
     setOffset((current) => {
-      const nextOffset = viewport.width === 0 && viewport.height === 0
+      const nextOffset = !cameraInitializedRef.current
         ? getInitialOffset(nextViewport, worldBounds)
         : clampOffset(current, nextViewport, worldBounds);
+      cameraInitializedRef.current = true;
       panStartRef.current = nextOffset;
       return nextOffset;
     });

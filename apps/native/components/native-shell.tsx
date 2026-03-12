@@ -820,7 +820,6 @@ function ConfigSection({
   const [editName, setEditName] = useState("");
   const [editIcon, setEditIcon] = useState("");
   const [editPointTypeId, setEditPointTypeId] = useState("");
-  const [editCategoryId, setEditCategoryId] = useState<string>("none");
   const [editValueText, setEditValueText] = useState("");
   const [editRateLimitText, setEditRateLimitText] = useState("");
   const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">("child");
@@ -841,12 +840,6 @@ function ConfigSection({
   const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
   const editable = data?.editable;
   const firstPointType = editable?.pointTypes.find((item) => item.status === "active");
-  const firstActionCategory = editable?.categories.find(
-    (item) => item.panelType === "actions" && item.status === "active",
-  );
-  const firstTicketCategory = editable?.categories.find(
-    (item) => item.panelType === "tickets" && item.status === "active",
-  );
   const actionCategories = editable?.categories.filter(
     (item) => item.panelType === "actions" && item.status === "active",
   ) ?? [];
@@ -924,7 +917,6 @@ function ConfigSection({
     setEditName("");
     setEditIcon("star");
     setEditPointTypeId(firstPointType?.id ?? "");
-    setEditCategoryId("none");
     setEditValueText("");
     setEditRateLimitText(JSON.stringify({ type: "none" }, null, 2));
     setEditScopeType("child");
@@ -953,10 +945,8 @@ function ConfigSection({
     setCreateError(null);
     if (option === "action") {
       setEditValueText("10");
-      setEditCategoryId(firstActionCategory?.id ?? "none");
     } else if (option === "ticket") {
       setEditValueText("50");
-      setEditCategoryId(firstTicketCategory?.id ?? "none");
       setEditRateLimitText(JSON.stringify({ type: "once_per_day" }, null, 2));
     }
     setCreateOption(option);
@@ -978,7 +968,6 @@ function ConfigSection({
 
     if (target.kind === "action") {
       setEditPointTypeId(target.pointTypeId);
-      setEditCategoryId(target.categoryId ?? "none");
       setEditValueText(String(target.pointsAwarded));
       setEditRateLimitText(JSON.stringify(target.rateLimitPolicy, null, 2));
       return;
@@ -986,7 +975,6 @@ function ConfigSection({
 
     if (target.kind === "ticket") {
       setEditPointTypeId(target.pointTypeId);
-      setEditCategoryId(target.categoryId ?? "none");
       setEditValueText(String(target.costPoints));
       setEditRateLimitText(JSON.stringify(target.rateLimitPolicy, null, 2));
       return;
@@ -1051,7 +1039,6 @@ function ConfigSection({
           name: trimmedName,
           pointTypeId: editPointTypeId || firstPointType.id,
           pointsAwarded,
-          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
           rateLimitPolicyJson: editRateLimitText,
           sortOrder: editable!.actionDefinitions.length,
         });
@@ -1069,7 +1056,6 @@ function ConfigSection({
           name: trimmedName,
           pointTypeId: editPointTypeId || firstPointType.id,
           costPoints,
-          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
           rateLimitPolicyJson: editRateLimitText,
           sortOrder: editable!.ticketDefinitions.length,
         });
@@ -1122,7 +1108,7 @@ function ConfigSection({
           name: trimmedName,
           pointTypeId: editPointTypeId,
           pointsAwarded,
-          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
+          categoryId: editTarget.categoryId ?? undefined,
           rateLimitPolicyJson: editRateLimitText,
           sortOrder: editTarget.sortOrder,
         });
@@ -1138,7 +1124,7 @@ function ConfigSection({
           name: trimmedName,
           pointTypeId: editPointTypeId,
           costPoints,
-          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
+          categoryId: editTarget.categoryId ?? undefined,
           rateLimitPolicyJson: editRateLimitText,
           sortOrder: editTarget.sortOrder,
         });
@@ -1234,20 +1220,6 @@ function ConfigSection({
               />
             </View>
 
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Category</Text>
-              <SelectionRow
-                value={editCategoryId}
-                options={[
-                  { value: "none", label: "None" },
-                  ...((kind === "action" ? actionCategories : ticketCategories).map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  })) ?? []),
-                ]}
-                onChange={setEditCategoryId}
-              />
-            </View>
           </>
         ) : null}
 
