@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type ReactElement } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
@@ -38,7 +38,6 @@ type FavoriteItem = ActionFavorite | TicketFavorite;
 type PendingEntry = {
   id: string;
   childId: string;
-  kind: "action" | "ticket";
   itemId: string;
   name: string;
   pointsLabel: string;
@@ -63,7 +62,6 @@ function groupPendingEntries(entries: PendingEntry[]) {
   const groups = new Map<
     string,
     {
-      kind: PendingEntry["kind"];
       itemId: string;
       name: string;
       pointsLabel: string;
@@ -72,14 +70,13 @@ function groupPendingEntries(entries: PendingEntry[]) {
   >();
 
   for (const entry of entries) {
-    const key = `${entry.kind}:${entry.itemId}`;
+    const key = entry.itemId;
     const current = groups.get(key);
     if (current) {
       current.quantity += 1;
       continue;
     }
     groups.set(key, {
-      kind: entry.kind,
       itemId: entry.itemId,
       name: entry.name,
       pointsLabel: entry.pointsLabel,
@@ -133,15 +130,21 @@ function FavoriteCard({
   title,
   meta,
   active,
+  disabled,
   onPress,
 }: {
   title: string;
   meta: string;
   active: boolean;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.favoriteCard, !active ? styles.favoriteCardDisabled : null]}>
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.favoriteCard, !active ? styles.favoriteCardDisabled : null]}
+    >
       <Text numberOfLines={2} style={styles.favoriteTitle}>
         {title}
       </Text>
@@ -154,11 +157,13 @@ function ItemRow({
   title,
   pointsLabel,
   disabled,
+  actionLabel = "+",
   onPress,
 }: {
   title: string;
   pointsLabel: string;
   disabled?: boolean;
+  actionLabel?: string;
   onPress: () => void;
 }) {
   return (
@@ -168,7 +173,9 @@ function ItemRow({
       </Text>
       <Text style={styles.itemPoints}>{pointsLabel}</Text>
       <Pressable disabled={disabled} onPress={onPress} style={[styles.addButton, disabled ? styles.addButtonDisabled : null]}>
-        <Text style={styles.addButtonLabel}>+</Text>
+        <Text style={[styles.addButtonLabel, actionLabel === "cart" ? styles.addButtonLabelCart : null]}>
+          {actionLabel === "cart" ? "🛒" : actionLabel}
+        </Text>
       </Pressable>
     </View>
   );
@@ -365,6 +372,7 @@ function CategoryPanel({
                     key={item.id}
                     title={item.name}
                     pointsLabel={formatPointsLabel(item.costPoints)}
+                    actionLabel="cart"
                     disabled={ticketAvailabilityById[item.id]?.allowed === false}
                     onPress={() => onAddTicket(item.id)}
                   />
@@ -399,6 +407,7 @@ function CategoryPanel({
                 title={favorite.name}
                 meta={meta.trim()}
                 active={!disabled}
+                disabled={disabled}
                 onPress={() => (favorite.kind === "action" ? onAddAction(favorite.id) : onAddTicket(favorite.id))}
               />
             );
@@ -440,6 +449,7 @@ function CategoryPanel({
                           key={item.id}
                           title={item.name}
                           pointsLabel={formatPointsLabel(item.costPoints)}
+                          actionLabel="cart"
                           disabled={ticketAvailabilityById[item.id]?.allowed === false}
                           onPress={() => onAddTicket(item.id)}
                         />
@@ -483,6 +493,9 @@ export function ParentAddScreen({
   const [cartOpen, setCartOpen] = useState(false);
   const [submittingCart, setSubmittingCart] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [ticketToConfirmId, setTicketToConfirmId] = useState<string | null>(null);
+  const [ticketError, setTicketError] = useState<string | null>(null);
+  const [submittingTicket, setSubmittingTicket] = useState(false);
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [openActionCategories, setOpenActionCategories] = useState<Record<string, boolean>>({});
   const [openTicketCategories, setOpenTicketCategories] = useState<Record<string, boolean>>({});
@@ -524,6 +537,12 @@ export function ParentAddScreen({
     });
   }, [dashboard]);
 
+  useEffect(() => {
+    if (activePanel !== "action") {
+      setCartOpen(false);
+    }
+  }, [activePanel]);
+
   if (!dashboard || !approvals) {
     return (
       <View style={styles.loadingWrap}>
@@ -543,6 +562,7 @@ export function ParentAddScreen({
 
   const childNames = Object.fromEntries(dashboard.children.map((child) => [child.id, child.name]));
   const childBalances = dashboard.balancesByChild[selectedChild.id] ?? {};
+  const selectedTicketAvailabilityById = dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {};
   const balanceLabelByPointType = Object.fromEntries(
     dashboard.pointTypes.map((pointType) => [pointType.id, `${childBalances[pointType.id] ?? 0} ${pointType.name}`]),
   );
@@ -574,6 +594,7 @@ export function ParentAddScreen({
   const search = searchByPanel[activePanel];
   const selectedChildEntries = pendingEntries.filter((entry) => entry.childId === selectedChild.id);
   const groupedSelectedChildEntries = groupPendingEntries(selectedChildEntries);
+  const ticketToConfirm = ticketToConfirmId ? ticketFavorites.find((ticket) => ticket.id === ticketToConfirmId) ?? null : null;
 
   function stageAction(actionId: string) {
     const action = actionFavorites.find((item) => item.id === actionId);
@@ -586,7 +607,6 @@ export function ParentAddScreen({
       {
         id: `${Date.now()}-${actionId}-${current.length}`,
         childId: selectedChild.id,
-        kind: "action",
         itemId: actionId,
         name: action.name,
         pointsLabel: formatPointsLabel(action.pointsAwarded),
@@ -594,23 +614,16 @@ export function ParentAddScreen({
     ]);
   }
 
-  function stageTicket(ticketId: string) {
+  function openTicketConfirm(ticketId: string) {
     const ticket = ticketFavorites.find((item) => item.id === ticketId);
     if (!ticket) {
       return;
     }
-    setSubmitError(null);
-    setPendingEntries((current) => [
-      ...current,
-      {
-        id: `${Date.now()}-${ticketId}-${current.length}`,
-        childId: selectedChild.id,
-        kind: "ticket",
-        itemId: ticketId,
-        name: ticket.name,
-        pointsLabel: formatPointsLabel(ticket.costPoints),
-      },
-    ]);
+    if (selectedTicketAvailabilityById[ticket.id]?.allowed === false) {
+      return;
+    }
+    setTicketError(null);
+    setTicketToConfirmId(ticketId);
   }
 
   async function runRequestAction(requestId: string, action: () => Promise<unknown>) {
@@ -633,20 +646,12 @@ export function ParentAddScreen({
 
     try {
       for (const entry of selectedChildEntries) {
-        if (entry.kind === "action") {
-          await logAction({
-            familyId,
-            childIds: [entry.childId],
-            actionDefinitionId: entry.itemId,
-            idempotencyKey: `${entry.id}-${entry.itemId}-${entry.childId}`,
-          });
-        } else {
-          await purchaseTicket({
-            familyId,
-            childId: entry.childId,
-            ticketDefinitionId: entry.itemId,
-          });
-        }
+        await logAction({
+          familyId,
+          childIds: [entry.childId],
+          actionDefinitionId: entry.itemId,
+          idempotencyKey: `${entry.id}-${entry.itemId}-${entry.childId}`,
+        });
         processedIds.push(entry.id);
       }
 
@@ -660,18 +665,38 @@ export function ParentAddScreen({
     }
   }
 
-  function removeGroupedEntries(kind: PendingEntry["kind"], itemId: string) {
+  async function confirmTicketPurchase() {
+    if (!ticketToConfirm || submittingTicket) {
+      return;
+    }
+
+    setSubmittingTicket(true);
+    setTicketError(null);
+
+    try {
+      await purchaseTicket({
+        familyId,
+        childId: selectedChild.id,
+        ticketDefinitionId: ticketToConfirm.id,
+      });
+      setTicketToConfirmId(null);
+    } catch (error) {
+      setTicketError(error instanceof Error ? error.message : "Could not buy ticket.");
+    } finally {
+      setSubmittingTicket(false);
+    }
+  }
+
+  function removeGroupedEntries(itemId: string) {
     setPendingEntries((current) =>
-      current.filter(
-        (entry) => !(entry.childId === selectedChild.id && entry.kind === kind && entry.itemId === itemId),
-      ),
+      current.filter((entry) => !(entry.childId === selectedChild.id && entry.itemId === itemId)),
     );
   }
 
   const summaryText =
     activePanel === "requests"
       ? `${approvals.pendingActionRequests.length + approvals.pendingTicketRequests.length} Requests Pending`
-      : selectedChildEntries.length > 0
+      : activePanel === "action" && selectedChildEntries.length > 0
         ? `Cart ${selectedChildEntries.length}`
         : "Cart 0";
   const pagerTabs: Array<SegmentedPagerTab<PanelKey>> = [
@@ -708,10 +733,10 @@ export function ParentAddScreen({
           openMap={openTicketCategories}
           setOpenMap={setOpenTicketCategories}
           onAddAction={() => {}}
-          onAddTicket={stageTicket}
+          onAddTicket={openTicketConfirm}
           selectedChildBalanceLabelByPointType={balanceLabelByPointType}
           actionAvailabilityById={{}}
-          ticketAvailabilityById={dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {}}
+          ticketAvailabilityById={selectedTicketAvailabilityById}
         />
       ),
     },
@@ -805,17 +830,17 @@ export function ParentAddScreen({
         />
       </ScrollView>
 
-      {activePanel !== "requests" ? (
+      {activePanel === "action" ? (
         <Pressable onPress={() => setCartOpen((current) => !current)} style={[styles.summaryPill, { bottom: bottomNavOffset + 16 }]}>
           <Text style={styles.summaryPillLabel}>{summaryText}</Text>
         </Pressable>
-      ) : (
+      ) : activePanel === "requests" ? (
         <View style={[styles.summaryPill, { bottom: bottomNavOffset + 16 }]}>
           <Text style={styles.summaryPillLabel}>{summaryText}</Text>
         </View>
-      )}
+      ) : null}
 
-      {cartOpen ? (
+      {activePanel === "action" && cartOpen ? (
         <View style={[styles.cartSheet, { bottom: bottomNavOffset + 16 }]}>
           <View style={styles.cartCard}>
             <View style={styles.cartHeader}>
@@ -833,17 +858,14 @@ export function ParentAddScreen({
                 <Text style={styles.emptyText}>No items added yet.</Text>
               ) : (
                 groupedSelectedChildEntries.map((entry) => (
-                  <View key={`${entry.kind}:${entry.itemId}`} style={styles.cartRow}>
+                  <View key={entry.itemId} style={styles.cartRow}>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={styles.cartRowTitle}>{entry.name}</Text>
                       <Text style={styles.cartRowMeta}>
-                        {entry.pointsLabel}  {entry.quantity > 1 ? `x${entry.quantity}` : entry.kind}
+                        {entry.pointsLabel}  {entry.quantity > 1 ? `x${entry.quantity}` : "action"}
                       </Text>
                     </View>
-                    <Pressable
-                      onPress={() => removeGroupedEntries(entry.kind, entry.itemId)}
-                      style={styles.cartRemoveButton}
-                    >
+                    <Pressable onPress={() => removeGroupedEntries(entry.itemId)} style={styles.cartRemoveButton}>
                       <Text style={styles.cartRemoveLabel}>Remove</Text>
                     </Pressable>
                   </View>
@@ -876,6 +898,61 @@ export function ParentAddScreen({
           </View>
         </View>
       ) : null}
+
+      <Modal
+        visible={ticketToConfirm !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          if (!submittingTicket) {
+            setTicketToConfirmId(null);
+            setTicketError(null);
+          }
+        }}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmHeader}>
+              <Text style={styles.confirmTitle}>Buy ticket?</Text>
+              <Text style={styles.confirmSubtitle}>{selectedChild.name}</Text>
+            </View>
+            {ticketToConfirm ? (
+              <View style={styles.confirmSummary}>
+                <Text style={styles.confirmItemName}>{ticketToConfirm.name}</Text>
+                <Text style={styles.confirmItemMeta}>
+                  {formatPointsLabel(ticketToConfirm.costPoints)}  {balanceLabelByPointType[ticketToConfirm.pointTypeId] ?? ""}
+                </Text>
+              </View>
+            ) : null}
+            <Text style={styles.confirmBody}>
+              This will use {ticketToConfirm ? formatPointsLabel(ticketToConfirm.costPoints) : ""}.
+            </Text>
+            {ticketError ? <Text style={styles.errorText}>{ticketError}</Text> : null}
+            <View style={styles.confirmActions}>
+              <Pressable
+                onPress={() => {
+                  setTicketToConfirmId(null);
+                  setTicketError(null);
+                }}
+                disabled={submittingTicket}
+                style={styles.confirmSecondaryButton}
+              >
+                <Text style={styles.confirmSecondaryLabel}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void confirmTicketPurchase()}
+                disabled={!ticketToConfirm || submittingTicket}
+                style={[
+                  styles.confirmPrimaryButton,
+                  !ticketToConfirm || submittingTicket ? styles.confirmPrimaryButtonDisabled : null,
+                ]}
+              >
+                <Text style={styles.confirmPrimaryLabel}>{submittingTicket ? "Buying..." : "Confirm"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1064,8 +1141,8 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderRadius: radii.md,
     paddingLeft: spacing.md,
-    paddingRight: 14,
-    paddingVertical: 14,
+    paddingRight: spacing.sm,
+    paddingVertical: 9,
   },
   itemRowDisabled: {
     opacity: 0.5,
@@ -1083,23 +1160,25 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   addButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.sun,
+    minWidth: 28,
+    paddingHorizontal: 2,
     alignItems: "center",
     justifyContent: "center",
-    ...shadows.card,
   },
   addButtonDisabled: {
-    backgroundColor: "#e3d0a1",
+    opacity: 0.35,
   },
   addButtonLabel: {
     color: colors.ink,
-    fontSize: 34,
-    lineHeight: 34,
+    fontSize: 30,
+    lineHeight: 30,
     fontWeight: "700",
-    marginTop: -2,
+    marginTop: -1,
+  },
+  addButtonLabelCart: {
+    fontSize: 20,
+    lineHeight: 22,
+    marginTop: 0,
   },
   requestCard: {
     gap: spacing.sm,
@@ -1108,7 +1187,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
   },
   requestHeader: {
     flexDirection: "row",
@@ -1138,7 +1217,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: radii.pill,
     backgroundColor: colors.coral,
-    paddingVertical: 12,
+    paddingVertical: 8,
     alignItems: "center",
   },
   requestApproveLabel: {
@@ -1152,7 +1231,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paperStrong,
     borderWidth: 1,
     borderColor: colors.line,
-    paddingVertical: 12,
+    paddingVertical: 8,
     alignItems: "center",
   },
   requestRejectLabel: {
@@ -1301,6 +1380,93 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   cartPrimaryLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 15, 15, 0.3)",
+    padding: spacing.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmCard: {
+    width: "100%",
+    maxWidth: 360,
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...shadows.card,
+  },
+  confirmHeader: {
+    gap: 4,
+  },
+  confirmTitle: {
+    color: colors.ink,
+    fontSize: typography.heading.fontSize,
+    fontWeight: "700",
+  },
+  confirmSubtitle: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "600",
+  },
+  confirmSummary: {
+    borderRadius: radii.md,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: 2,
+  },
+  confirmItemName: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  confirmItemMeta: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "600",
+  },
+  confirmBody: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+  },
+  confirmActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  confirmSecondaryButton: {
+    flex: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  confirmSecondaryLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  confirmPrimaryButton: {
+    flex: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sun,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  confirmPrimaryButtonDisabled: {
+    opacity: 0.5,
+  },
+  confirmPrimaryLabel: {
     color: colors.ink,
     fontSize: typography.body.fontSize,
     fontWeight: "700",
