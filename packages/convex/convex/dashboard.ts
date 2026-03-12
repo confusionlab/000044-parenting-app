@@ -77,6 +77,7 @@ export const pendingApprovals = query({
               childId: event.childId,
               ticketName: event.snapshot.ticketName,
               costPoints: event.snapshot.costPoints,
+              pointTypeName: event.snapshot.pointTypeName,
               occurredAt: event.occurredAt,
             },
           ]

@@ -32,6 +32,7 @@ type TicketFavorite = {
   name: string;
   costPoints: number;
   pointTypeId: string;
+  pointTypeName: string;
   categoryId: string | null;
 };
 type FavoriteItem = ActionFavorite | TicketFavorite;
@@ -45,6 +46,10 @@ type PendingEntry = {
 
 function formatPointsLabel(value: number) {
   return `${value} pt`;
+}
+
+function formatTypedPointsLabel(value: number, pointTypeName: string) {
+  return `${value} ${pointTypeName}`;
 }
 
 function normalize(value: string) {
@@ -204,6 +209,7 @@ function RequestsPanel({
       childId: string;
       ticketName: string;
       costPoints: number;
+      pointTypeName: string;
     }>;
   };
   childNames: Record<string, string>;
@@ -258,7 +264,7 @@ function RequestsPanel({
                 <Text style={styles.requestTitle}>{request.ticketName}</Text>
                 <Text style={styles.requestMeta}>{childNames[request.childId] ?? "Child"}</Text>
               </View>
-              <Text style={styles.requestNote}>{formatPointsLabel(request.costPoints)}</Text>
+              <Text style={styles.requestNote}>{formatTypedPointsLabel(request.costPoints, request.pointTypeName)}</Text>
               <View style={styles.requestActions}>
                 <Pressable onPress={() => void onApproveTicket(request.requestId)} style={styles.requestApproveButton}>
                   <Text style={styles.requestApproveLabel}>{busy ? "..." : "Approve"}</Text>
@@ -371,7 +377,7 @@ function CategoryPanel({
                   <ItemRow
                     key={item.id}
                     title={item.name}
-                    pointsLabel={formatPointsLabel(item.costPoints)}
+                    pointsLabel={formatTypedPointsLabel(item.costPoints, item.pointTypeName)}
                     actionLabel="cart"
                     disabled={ticketAvailabilityById[item.id]?.allowed === false}
                     onPress={() => onAddTicket(item.id)}
@@ -399,7 +405,7 @@ function CategoryPanel({
             const meta =
               favorite.kind === "action"
                 ? formatPointsLabel(favorite.pointsAwarded)
-                : `${formatPointsLabel(favorite.costPoints)}  ${selectedChildBalanceLabelByPointType[favorite.pointTypeId] ?? ""}`;
+                : `${formatTypedPointsLabel(favorite.costPoints, favorite.pointTypeName)}  ${selectedChildBalanceLabelByPointType[favorite.pointTypeId] ?? ""}`;
 
             return (
               <FavoriteCard
@@ -448,7 +454,7 @@ function CategoryPanel({
                         <ItemRow
                           key={item.id}
                           title={item.name}
-                          pointsLabel={formatPointsLabel(item.costPoints)}
+                          pointsLabel={formatTypedPointsLabel(item.costPoints, item.pointTypeName)}
                           actionLabel="cart"
                           disabled={ticketAvailabilityById[item.id]?.allowed === false}
                           onPress={() => onAddTicket(item.id)}
@@ -563,8 +569,9 @@ export function ParentAddScreen({
   const childNames = Object.fromEntries(dashboard.children.map((child) => [child.id, child.name]));
   const childBalances = dashboard.balancesByChild[selectedChild.id] ?? {};
   const selectedTicketAvailabilityById = dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {};
+  const pointTypeNameById = Object.fromEntries(dashboard.pointTypes.map((pointType) => [pointType.id, pointType.name]));
   const balanceLabelByPointType = Object.fromEntries(
-    dashboard.pointTypes.map((pointType) => [pointType.id, `${childBalances[pointType.id] ?? 0} ${pointType.name}`]),
+    dashboard.pointTypes.map((pointType) => [pointType.id, `${childBalances[pointType.id] ?? 0} available`]),
   );
   const actionFavorites = dashboard.actions
     .filter((action) => action.status === "active")
@@ -589,6 +596,7 @@ export function ParentAddScreen({
       name: ticket.name,
       costPoints: ticket.costPoints,
       pointTypeId: ticket.pointTypeId,
+      pointTypeName: pointTypeNameById[ticket.pointTypeId] ?? "points",
       categoryId: ticket.categoryId,
     }));
   const search = searchByPanel[activePanel];
@@ -920,12 +928,12 @@ export function ParentAddScreen({
               <View style={styles.confirmSummary}>
                 <Text style={styles.confirmItemName}>{ticketToConfirm.name}</Text>
                 <Text style={styles.confirmItemMeta}>
-                  {formatPointsLabel(ticketToConfirm.costPoints)}  {balanceLabelByPointType[ticketToConfirm.pointTypeId] ?? ""}
+                  {formatTypedPointsLabel(ticketToConfirm.costPoints, ticketToConfirm.pointTypeName)}  {balanceLabelByPointType[ticketToConfirm.pointTypeId] ?? ""}
                 </Text>
               </View>
             ) : null}
             <Text style={styles.confirmBody}>
-              This will use {ticketToConfirm ? formatPointsLabel(ticketToConfirm.costPoints) : ""}.
+              This will use {ticketToConfirm ? formatTypedPointsLabel(ticketToConfirm.costPoints, ticketToConfirm.pointTypeName) : ""}.
             </Text>
             {ticketError ? <Text style={styles.errorText}>{ticketError}</Text> : null}
             <View style={styles.confirmActions}>
