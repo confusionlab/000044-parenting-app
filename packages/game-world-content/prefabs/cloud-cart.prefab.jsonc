@@ -1,7 +1,7 @@
 {
   "id": "cloud_cart",
   "name": "Cloud Cart",
-  "defaultWidth": 176,
+  "defaultWidth": 170,
   "defaultHeight": 104,
   "components": [
     {

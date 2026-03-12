@@ -40,7 +40,7 @@ export const compiledContent = {
     {
       "id": "cloud_cart",
       "name": "Cloud Cart",
-      "defaultWidth": 176,
+      "defaultWidth": 170,
       "defaultHeight": 104,
       "components": [
         {
@@ -1109,7 +1109,7 @@ export const compiledContent = {
           "prefabId": "cloud_cart",
           "x": 1050,
           "y": 560,
-          "width": 176,
+          "width": 170,
           "height": 104,
           "components": [
             {
