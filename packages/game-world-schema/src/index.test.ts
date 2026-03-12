@@ -39,4 +39,34 @@ describe("game world schema", () => {
     expect(logicPack.rules[0]?.trigger.type).toBe("enter_world");
     expect(logicPack.rules[0]?.actions[0]?.type).toBe("set_flag");
   });
+
+  it("parses draggable prefab components", () => {
+    const prefab = parseJsoncDocument(
+      `{
+        "id": "cart",
+        "name": "Cart",
+        "defaultWidth": 120,
+        "defaultHeight": 80,
+        "components": [
+          {
+            "type": "draggable",
+            "axis": "x",
+            "snapToPath": true
+          },
+          {
+            "type": "movement_path",
+            "points": [{ "key": "dock", "x": 100, "y": 200 }]
+          }
+        ]
+      }`,
+      prefabDefinitionSchema,
+    );
+
+    expect(prefab.components[0]?.type).toBe("draggable");
+    expect(prefab.components[0]).toMatchObject({
+      axis: "x",
+      snapToPath: true,
+      pathObjectId: null,
+    });
+  });
 });

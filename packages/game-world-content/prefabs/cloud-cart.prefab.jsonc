@@ -25,6 +25,12 @@
         { "key": "dock", "x": 1050, "y": 560, "label": "Dock" },
         { "key": "sky", "x": 1280, "y": 380, "label": "Sky" }
       ]
+    },
+    {
+      "type": "draggable",
+      "axis": "both",
+      "snapToPath": true,
+      "pathObjectId": null
     }
   ],
   "slotDefinitions": [],

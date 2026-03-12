@@ -4,10 +4,10 @@ import {
   StyleSheet,
   Text,
   View,
-  type GestureResponderEvent,
   type LayoutChangeEvent,
   type ViewStyle,
 } from "react-native";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { colors, radii, spacing } from "@repo/design-tokens";
 import type { CompiledWorldManifest, MapDefinition } from "@repo/game-world-schema";
@@ -56,6 +56,8 @@ type CharacterPosition = {
   y: number;
 };
 
+type WorldObject = CompiledWorldManifest["objects"][number];
+
 const characterBanterLines = [
   "I am just a tiny test friend for now.",
   "Tap the world and I will wander through the story with you.",
@@ -65,6 +67,7 @@ const characterSizePx = 78;
 const characterRadiusPx = characterSizePx / 2;
 const characterFollowDelayMs = 100;
 const characterFollowMaxSpeedPxPerSec = 320;
+const objectHitSlopPx = 24;
 
 function clampAxis(offset: number, viewport: number, world: number) {
   if (viewport >= world) {
@@ -94,10 +97,6 @@ function getInitialOffset(viewport: ViewportSize, world: { width: number; height
   );
 }
 
-function getDistance(dx: number, dy: number) {
-  return Math.max(Math.abs(dx), Math.abs(dy));
-}
-
 function clampCharacterPosition(position: CharacterPosition, world: { width: number; height: number }) {
   return {
     x: Math.max(characterRadiusPx, Math.min(world.width - characterRadiusPx, position.x)),
@@ -114,16 +113,109 @@ function buildInitialWorldState(
   return runUnlockGrantedInteraction(manifest, afterEnter.state, unlockedIds).state;
 }
 
+function getObjectPosition(object: WorldObject, state: WorldRuntimeState) {
+  return state.positions[object.id] ?? { x: object.x, y: object.y };
+}
+
+function getDraggableComponent(object: WorldObject) {
+  const draggable = object.components.find((component) => component.type === "draggable");
+  return draggable?.type === "draggable" ? draggable : null;
+}
+
+function getMovementPathPoints(
+  manifest: CompiledWorldManifest,
+  object: WorldObject,
+) {
+  const draggable = getDraggableComponent(object);
+  const pathTargetId = draggable?.pathObjectId ?? object.id;
+  const pathTarget = manifest.objects.find((candidate) => candidate.id === pathTargetId);
+  const movementPath = pathTarget?.components.find((component) => component.type === "movement_path");
+  return movementPath?.type === "movement_path" ? movementPath.points : [];
+}
+
+function clampObjectPosition(
+  object: WorldObject,
+  position: { x: number; y: number },
+  world: { width: number; height: number },
+) {
+  return {
+    x: Math.max(0, Math.min(world.width - object.width, position.x)),
+    y: Math.max(0, Math.min(world.height - object.height, position.y)),
+  };
+}
+
+function applyDragAxis(
+  start: { x: number; y: number },
+  candidate: { x: number; y: number },
+  axis: "both" | "x" | "y",
+) {
+  switch (axis) {
+    case "x":
+      return { x: candidate.x, y: start.y };
+    case "y":
+      return { x: start.x, y: candidate.y };
+    default:
+      return candidate;
+  }
+}
+
+function snapDraggedObjectPosition(
+  manifest: CompiledWorldManifest,
+  object: WorldObject,
+  candidate: { x: number; y: number },
+) {
+  const draggable = getDraggableComponent(object);
+  if (!draggable?.snapToPath) {
+    return candidate;
+  }
+
+  const points = getMovementPathPoints(manifest, object);
+  if (points.length === 0) {
+    return candidate;
+  }
+
+  return points.reduce((closest, point) => {
+    const currentDistance = Math.hypot(candidate.x - point.x, candidate.y - point.y);
+    const closestDistance = Math.hypot(candidate.x - closest.x, candidate.y - closest.y);
+    return currentDistance < closestDistance ? point : closest;
+  });
+}
+
+function objectIsInteractive(
+  manifest: CompiledWorldManifest,
+  object: WorldObject,
+) {
+  if (getDraggableComponent(object)) {
+    return true;
+  }
+
+  if (getApplicableRules(manifest, object.id).length > 0) {
+    return true;
+  }
+
+  return object.components.some((component) => {
+    switch (component.type) {
+      case "interaction_hotspot":
+      case "game_world_item_gate":
+      case "navigation_link":
+      case "audio_cue":
+        return true;
+      default:
+        return false;
+    }
+  });
+}
+
 function getObjectStyle(
-  object: CompiledWorldManifest["objects"][number],
-  state: WorldRuntimeState,
+  object: WorldObject,
+  position: { x: number; y: number },
   selectedInventoryItemId: string | null,
+  dragging = false,
 ): ViewStyle {
-  const position = state.positions[object.id] ?? { x: object.x, y: object.y };
-  const isLit = Object.values(state.states).includes("lit");
   const isRiveActor = object.components.some((component) => component.type === "rive_actor");
   const isMovementObject = object.components.some((component) => component.type === "movement_path");
   const isItemGate = object.components.some((component) => component.type === "game_world_item_gate");
+  const isDraggable = getDraggableComponent(object) !== null;
 
   return {
     position: "absolute",
@@ -134,27 +226,25 @@ function getObjectStyle(
     borderRadius: radii.md,
     backgroundColor: getObjectColor(object),
     borderWidth: selectedInventoryItemId ? 3 : 2,
-    borderColor: selectedInventoryItemId
-      ? colors.sun
-      : isLit
-        ? colors.sun
-        : colors.paperStrong,
+    borderColor: dragging || selectedInventoryItemId ? colors.sun : colors.paperStrong,
     padding: spacing.sm,
     justifyContent: "space-between",
     shadowColor: "#18314a",
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
+    shadowOpacity: dragging ? 0.24 : 0.18,
+    shadowRadius: dragging ? 16 : 12,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 5,
+    elevation: dragging ? 8 : 5,
     opacity: isRiveActor ? 0.92 : 1,
-    borderStyle: isMovementObject || isItemGate ? "dashed" : "solid",
+    borderStyle: isMovementObject || isItemGate || isDraggable ? "dashed" : "solid",
+    zIndex: dragging ? 20 : 1,
   };
 }
 
-function getObjectHint(object: CompiledWorldManifest["objects"][number]) {
+function getObjectHint(object: WorldObject) {
   const hotspot = object.components.find((component) => component.type === "interaction_hotspot");
+  const draggable = getDraggableComponent(object);
   if (hotspot?.type === "interaction_hotspot") {
-    return hotspot.label;
+    return draggable ? `${hotspot.label} or drag` : hotspot.label;
   }
 
   const gate = object.components.find((component) => component.type === "game_world_item_gate");
@@ -172,16 +262,22 @@ function getObjectHint(object: CompiledWorldManifest["objects"][number]) {
     return audioCue.label;
   }
 
+  if (draggable) {
+    return "Drag";
+  }
+
   return null;
 }
 
-function getObjectBadges(object: CompiledWorldManifest["objects"][number]) {
+function getObjectBadges(object: WorldObject) {
   return object.components.flatMap((component) => {
     switch (component.type) {
       case "rive_actor":
         return ["Rive"];
       case "movement_path":
         return ["Path"];
+      case "draggable":
+        return ["Drag"];
       case "game_world_item_gate":
         return ["Gate"];
       case "audio_cue":
@@ -291,10 +387,11 @@ export function GameWorldRenderer({
   const [ambientSequenceDone, setAmbientSequenceDone] = useState(ambientLines.length === 0);
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
   const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<string | null>(null);
+  const [activeDraggedObjectId, setActiveDraggedObjectId] = useState<string | null>(null);
+  const shellRef = useRef<View | null>(null);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const dragDistanceRef = useRef(0);
   const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
+  const viewportOriginRef = useRef({ x: 0, y: 0 });
   const cameraInitializedRef = useRef(false);
   const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const previousUnlockedIdsRef = useRef<string[]>(unlockedIds);
@@ -315,6 +412,7 @@ export function GameWorldRenderer({
     setState(buildInitialWorldState(runtimeManifest, unlockedIds));
     previousUnlockedIdsRef.current = unlockedIds;
     setSelectedInventoryItemId(null);
+    setActiveDraggedObjectId(null);
   }, [runtimeManifest]);
 
   useEffect(() => {
@@ -413,6 +511,14 @@ export function GameWorldRenderer({
     startCharacterFollow();
   };
 
+  const measureViewportOrigin = () => {
+    requestAnimationFrame(() => {
+      shellRef.current?.measureInWindow((pageX, pageY) => {
+        viewportOriginRef.current = { x: pageX, y: pageY };
+      });
+    });
+  };
+
   useEffect(() => {
     const nextCharacterPosition = clampCharacterPosition(
       {
@@ -505,7 +611,7 @@ export function GameWorldRenderer({
     commitInteractionResult(result.state);
   };
 
-  const handleWorldTap = (x: number, y: number) => {
+  const handleViewportTap = (x: number, y: number) => {
     const worldX = x - offsetRef.current.x;
     const worldY = y - offsetRef.current.y;
     const characterDx = worldX - characterPositionRef.current.x;
@@ -513,21 +619,6 @@ export function GameWorldRenderer({
 
     if ((characterDx * characterDx) + (characterDy * characterDy) <= characterRadiusPx * characterRadiusPx) {
       handleCharacterTap();
-      return;
-    }
-
-    const tappedObject = [...visibleObjects].reverse().find((object) => {
-      const position = state.positions[object.id] ?? { x: object.x, y: object.y };
-      return (
-        worldX >= position.x &&
-        worldX <= position.x + object.width &&
-        worldY >= position.y &&
-        worldY <= position.y + object.height
-      );
-    });
-
-    if (tappedObject) {
-      handleObjectTap(tappedObject.id);
       return;
     }
 
@@ -539,44 +630,25 @@ export function GameWorldRenderer({
     advanceAmbientDialogue();
   };
 
-  const handleResponderGrant = (event: GestureResponderEvent) => {
-    dragDistanceRef.current = 0;
-    panStartRef.current = offsetRef.current;
-    touchStartRef.current = {
-      x: event.nativeEvent.locationX,
-      y: event.nativeEvent.locationY,
-    };
-  };
-
-  const handleResponderMove = (event: GestureResponderEvent) => {
-    const start = touchStartRef.current;
-    if (!start) {
-      return;
-    }
-
-    const dx = event.nativeEvent.locationX - start.x;
-    const dy = event.nativeEvent.locationY - start.y;
-    dragDistanceRef.current = getDistance(dx, dy);
-    setCameraOffset(
-      clampOffset(
-        {
-          x: panStartRef.current.x + dx,
-          y: panStartRef.current.y + dy,
-        },
-        viewportRef.current,
-        worldBounds,
-      ),
+  const handleAbsoluteWorldTap = (absoluteX: number, absoluteY: number) => {
+    handleViewportTap(
+      absoluteX - viewportOriginRef.current.x,
+      absoluteY - viewportOriginRef.current.y,
     );
   };
 
-  const handleResponderRelease = (event: GestureResponderEvent) => {
-    if (dragDistanceRef.current <= 6) {
-      handleWorldTap(event.nativeEvent.locationX, event.nativeEvent.locationY);
-    }
+  const updateDraggedObjectPosition = (object: WorldObject, nextPosition: { x: number; y: number }) => {
+    setState((current) => ({
+      ...current,
+      positions: {
+        ...current.positions,
+        [object.id]: nextPosition,
+      },
+    }));
+  };
 
+  const finishWorldPan = () => {
     panStartRef.current = offsetRef.current;
-    touchStartRef.current = null;
-    dragDistanceRef.current = 0;
   };
 
   const handleViewportLayout = (event: LayoutChangeEvent) => {
@@ -591,20 +663,54 @@ export function GameWorldRenderer({
     cameraInitializedRef.current = true;
     panStartRef.current = nextOffset;
     setCameraOffset(nextOffset);
+    measureViewportOrigin();
   };
+
+  const worldSurfaceGesture = Gesture.Race(
+    Gesture.Tap()
+      .runOnJS(true)
+      .maxDistance(12)
+      .onEnd((event, success) => {
+        if (!success) {
+          return;
+        }
+        handleAbsoluteWorldTap(event.absoluteX, event.absoluteY);
+      }),
+    Gesture.Pan()
+      .runOnJS(true)
+      .minDistance(1)
+      .onBegin(() => {
+        panStartRef.current = offsetRef.current;
+      })
+      .onUpdate((event) => {
+        setCameraOffset(
+          clampOffset(
+            {
+              x: panStartRef.current.x + event.translationX,
+              y: panStartRef.current.y + event.translationY,
+            },
+            viewportRef.current,
+            worldBounds,
+          ),
+        );
+      })
+      .onEnd(() => {
+        finishWorldPan();
+      })
+      .onFinalize(() => {
+        finishWorldPan();
+      }),
+  );
 
   return (
     <View
+      ref={shellRef}
       style={[styles.shell, immersive ? styles.shellImmersive : null]}
       onLayout={handleViewportLayout}
-      onStartShouldSetResponder={() => true}
-      onMoveShouldSetResponder={() => true}
-      onResponderGrant={handleResponderGrant}
-      onResponderMove={handleResponderMove}
-      onResponderRelease={handleResponderRelease}
-      onResponderTerminate={handleResponderRelease}
-      onResponderTerminationRequest={() => false}
     >
+      <GestureDetector gesture={worldSurfaceGesture}>
+        <View style={styles.gestureSurface} />
+      </GestureDetector>
       <View
         pointerEvents="box-none"
         style={[
@@ -618,6 +724,7 @@ export function GameWorldRenderer({
         ]}
       >
         <View
+          pointerEvents="none"
           style={[
             styles.sky,
             {
@@ -626,16 +733,51 @@ export function GameWorldRenderer({
           ]}
         />
         {visibleObjects.map((object) => {
+          const position = getObjectPosition(object, state);
           const badges = getObjectBadges(object);
           const hint = getObjectHint(object);
+          const draggable = getDraggableComponent(object);
+          const interactive = objectIsInteractive(runtimeManifest, object);
           const appliesItemMode =
             selectedInventoryItemId !== null &&
             getApplicableRules(runtimeManifest, object.id).some((rule) => rule.trigger.type === "item_used");
+          const isDragging = activeDraggedObjectId === object.id;
 
-          return (
+          if (!interactive) {
+            return (
+              <View
+                key={object.id}
+                pointerEvents="none"
+                style={getObjectStyle(
+                  object,
+                  position,
+                  appliesItemMode ? selectedInventoryItemId : null,
+                  isDragging,
+                )}
+              >
+                <View style={styles.objectBadgeRow}>
+                  {badges.map((badge) => (
+                    <View key={`${object.id}-${badge}`} style={styles.objectBadge}>
+                      <Text style={styles.objectBadgeText}>{badge}</Text>
+                    </View>
+                  ))}
+                </View>
+                <View>
+                  <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
+                  {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
+                </View>
+              </View>
+            );
+          }
+
+          const objectView = (
             <View
-              key={object.id}
-              style={getObjectStyle(object, state, appliesItemMode ? selectedInventoryItemId : null)}
+              style={getObjectStyle(
+                object,
+                position,
+                appliesItemMode ? selectedInventoryItemId : null,
+                isDragging,
+              )}
             >
               <View style={styles.objectBadgeRow}>
                 {badges.map((badge) => (
@@ -649,6 +791,73 @@ export function GameWorldRenderer({
                 {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
               </View>
             </View>
+          );
+
+          const tapGesture = Gesture.Tap()
+            .runOnJS(true)
+            .maxDistance(12)
+            .hitSlop(objectHitSlopPx)
+            .onEnd((_event, success) => {
+              if (!success) {
+                return;
+              }
+              handleObjectTap(object.id);
+            });
+
+          const gesture = draggable
+            ? Gesture.Race(
+                tapGesture,
+                Gesture.Pan()
+                  .runOnJS(true)
+                  .minDistance(1)
+                  .hitSlop(objectHitSlopPx)
+                  .onBegin(() => {
+                    setActiveDraggedObjectId(object.id);
+                  })
+                  .onUpdate((event) => {
+                    const nextPosition = clampObjectPosition(
+                      object,
+                      applyDragAxis(
+                        position,
+                        {
+                          x: position.x + event.translationX,
+                          y: position.y + event.translationY,
+                        },
+                        draggable.axis,
+                      ),
+                      worldBounds,
+                    );
+                    updateDraggedObjectPosition(object, nextPosition);
+                  })
+                  .onEnd((event) => {
+                    const releasedPosition = clampObjectPosition(
+                      object,
+                      applyDragAxis(
+                        position,
+                        {
+                          x: position.x + event.translationX,
+                          y: position.y + event.translationY,
+                        },
+                        draggable.axis,
+                      ),
+                      worldBounds,
+                    );
+                    updateDraggedObjectPosition(
+                      object,
+                      snapDraggedObjectPosition(runtimeManifest, object, releasedPosition),
+                    );
+                    setActiveDraggedObjectId(null);
+                  })
+                  .onFinalize(() => {
+                    setActiveDraggedObjectId((current) => (current === object.id ? null : current));
+                  }),
+              )
+            : tapGesture;
+
+          return (
+            <GestureDetector key={object.id} gesture={gesture}>
+              {objectView}
+            </GestureDetector>
           );
         })}
         {activeLine ? (
@@ -666,6 +875,7 @@ export function GameWorldRenderer({
           </View>
         ) : null}
         <View
+          pointerEvents="none"
           style={[
             styles.characterAnchor,
             {
@@ -781,6 +991,7 @@ export function WorldMap({ map, activeWorldId, onSelectWorld }: WorldMapProps) {
 
 const styles = StyleSheet.create({
   shell: {
+    position: "relative",
     borderRadius: radii.lg,
     overflow: "hidden",
     backgroundColor: colors.paperStrong,
@@ -798,6 +1009,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 220,
+  },
+  gestureSurface: {
+    ...StyleSheet.absoluteFillObject,
   },
   world: {
     position: "relative",

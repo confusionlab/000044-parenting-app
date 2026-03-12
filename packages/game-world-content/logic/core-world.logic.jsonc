@@ -125,7 +125,7 @@
       "trigger": { "type": "tap", "targetId": "cloud_cart" },
       "conditions": [{ "type": "state_equals", "stateKey": "feature_gate", "value": "closed" }],
       "actions": [
-        { "type": "show_line", "text": "The cloud cart is still docked. Try the gate first." }
+        { "type": "show_line", "text": "The cloud cart is docked. Drag it around to test direct movement." }
       ]
     },
     {
@@ -133,7 +133,7 @@
       "trigger": { "type": "tap", "targetId": "cloud_cart" },
       "conditions": [{ "type": "state_equals", "stateKey": "feature_gate", "value": "open" }],
       "actions": [
-        { "type": "show_line", "text": "The cloud cart is gliding along its movement path." }
+        { "type": "show_line", "text": "The cloud cart is ready. Drag it between the dock and the sky." }
       ]
     },
     {

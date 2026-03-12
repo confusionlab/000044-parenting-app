@@ -93,6 +93,12 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
     points: z.array(movementPathPointSchema).min(1),
   }),
   z.object({
+    type: z.literal("draggable"),
+    axis: z.enum(["both", "x", "y"]).default("both"),
+    snapToPath: z.boolean().default(false),
+    pathObjectId: z.string().nullable().default(null),
+  }),
+  z.object({
     type: z.literal("audio_cue"),
     cueKey: z.string(),
     label: z.string(),

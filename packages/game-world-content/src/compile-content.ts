@@ -104,6 +104,28 @@ function resolveWorldRules(
 function validateMovementTargets(world: CompiledWorldManifest) {
   const objectLookup = new Map(world.objects.map((object) => [object.id, object]));
 
+  for (const object of world.objects) {
+    const draggable = object.components.find((component) => component.type === "draggable");
+    if (!draggable || draggable.type !== "draggable" || !draggable.snapToPath) {
+      continue;
+    }
+
+    const pathTargetId = draggable.pathObjectId ?? object.id;
+    const pathTargetObject = objectLookup.get(pathTargetId);
+    if (!pathTargetObject) {
+      throw new Error(
+        `World "${world.id}" draggable object "${object.id}" references missing path object "${pathTargetId}".`,
+      );
+    }
+
+    const movementPath = pathTargetObject.components.find((component) => component.type === "movement_path");
+    if (!movementPath || movementPath.points.length === 0) {
+      throw new Error(
+        `World "${world.id}" draggable object "${object.id}" requires a movement_path on "${pathTargetId}".`,
+      );
+    }
+  }
+
   for (const rule of world.logicRules) {
     for (const action of rule.actions) {
       if (action.type !== "move_object" || action.pointKey === null) {

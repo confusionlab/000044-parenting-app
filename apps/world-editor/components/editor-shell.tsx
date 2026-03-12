@@ -117,8 +117,9 @@ function objectLabel(worldObject: CompiledWorldManifest["objects"][number]) {
 
 function objectHint(worldObject: CompiledWorldManifest["objects"][number]) {
   const hotspot = worldObject.components.find((component) => component.type === "interaction_hotspot");
+  const draggable = worldObject.components.find((component) => component.type === "draggable");
   if (hotspot?.type === "interaction_hotspot") {
-    return hotspot.label;
+    return draggable?.type === "draggable" ? `${hotspot.label} or drag` : hotspot.label;
   }
 
   const gate = worldObject.components.find((component) => component.type === "game_world_item_gate");
@@ -129,6 +130,10 @@ function objectHint(worldObject: CompiledWorldManifest["objects"][number]) {
   const audioCue = worldObject.components.find((component) => component.type === "audio_cue");
   if (audioCue?.type === "audio_cue") {
     return audioCue.label;
+  }
+
+  if (draggable?.type === "draggable") {
+    return "Drag";
   }
 
   return null;

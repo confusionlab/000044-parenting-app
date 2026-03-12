@@ -79,6 +79,12 @@ export const compiledContent = {
               "label": "Sky"
             }
           ]
+        },
+        {
+          "type": "draggable",
+          "axis": "both",
+          "snapToPath": true,
+          "pathObjectId": null
         }
       ],
       "slotDefinitions": [],
@@ -826,7 +832,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "show_line",
-              "text": "The cloud cart is still docked. Try the gate first."
+              "text": "The cloud cart is docked. Drag it around to test direct movement."
             }
           ]
         },
@@ -846,7 +852,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "show_line",
-              "text": "The cloud cart is gliding along its movement path."
+              "text": "The cloud cart is ready. Drag it between the dock and the sky."
             }
           ]
         },
@@ -1142,6 +1148,12 @@ export const compiledContent = {
                   "label": "Sky"
                 }
               ]
+            },
+            {
+              "type": "draggable",
+              "axis": "both",
+              "snapToPath": true,
+              "pathObjectId": null
             }
           ],
           "states": {},
@@ -1533,7 +1545,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "show_line",
-              "text": "The cloud cart is still docked. Try the gate first."
+              "text": "The cloud cart is docked. Drag it around to test direct movement."
             }
           ]
         },
@@ -1553,7 +1565,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "show_line",
-              "text": "The cloud cart is gliding along its movement path."
+              "text": "The cloud cart is ready. Drag it between the dock and the sky."
             }
           ]
         },
