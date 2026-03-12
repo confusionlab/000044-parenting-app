@@ -30,6 +30,7 @@ import type { PreparedMessage } from "@repo/domain";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import { ParentAddScreen } from "./parent-add-screen";
+import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
 type KidPanel = "points" | "quests" | "tickets";
@@ -611,6 +612,7 @@ function ConfigSection({
   familyId: string;
   setHasPendingChanges: Dispatch<SetStateAction<boolean>>;
 }) {
+  type ConfigTab = "actions" | "points" | "tickets" | "quests" | "ai" | "world";
   const data = useQuery(api.config.editorState, { familyId });
   const upsertPointType = useMutation(api.config.upsertPointType);
   const upsertCategory = useMutation(api.config.upsertCategory);
@@ -620,8 +622,10 @@ function ConfigSection({
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const saveWorldProfile = useMutation(api.config.saveWorldProfile);
   const archiveEntity = useMutation(api.config.archiveConfigEntity);
+  const [activeTab, setActiveTab] = useState<ConfigTab>("actions");
   const [pointName, setPointName] = useState("");
-  const [categoryName, setCategoryName] = useState("");
+  const [actionCategoryName, setActionCategoryName] = useState("");
+  const [ticketCategoryName, setTicketCategoryName] = useState("");
   const [actionName, setActionName] = useState("");
   const [ticketName, setTicketName] = useState("");
   const [questName, setQuestName] = useState("");
@@ -645,48 +649,34 @@ function ConfigSection({
   const firstPointType = editable.pointTypes.find((item) => item.status === "active");
   const firstActionCategory = editable.categories.find((item) => item.panelType === "actions" && item.status === "active");
   const firstTicketCategory = editable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
+  const actionCategories = editable.categories.filter((item) => item.panelType === "actions");
+  const ticketCategories = editable.categories.filter((item) => item.panelType === "tickets");
 
-  return (
-    <View style={styles.sectionStack}>
-      <Surface tone="paper">
-        <HeaderBar
-          title="Configure"
-          subtitle={hasPendingChanges ? "You have changes ready to apply." : "Changes will appear here as you edit."}
-        />
+  const configTabs: Array<SegmentedPagerTab<ConfigTab>> = [
+    {
+      key: "actions",
+      label: "Actions",
+      icon: "+",
+      content: (
         <View style={styles.sectionStack}>
           <ConfigGroup
-            title="Points"
-            value={pointName}
-            onChangeText={setPointName}
-            placeholder="Point type"
-            onSubmit={async () => {
-              await upsertPointType({ familyId, name: pointName, icon: "star" });
-              setPointName("");
-            }}
-            items={editable.pointTypes.map((item) => ({
-              id: item.id,
-              title: item.name,
-              action: () => archiveEntity({ familyId, entityType: "pointTypes", id: item.id }),
-            }))}
-          />
-          <ConfigGroup
-            title="Categories"
-            value={categoryName}
-            onChangeText={setCategoryName}
-            placeholder="Action category"
+            title="Action categories"
+            value={actionCategoryName}
+            onChangeText={setActionCategoryName}
+            placeholder="New action category"
             onSubmit={async () => {
               await upsertCategory({
                 familyId,
                 panelType: "actions",
-                name: categoryName,
-                sortOrder: editable.categories.length,
+                name: actionCategoryName,
+                sortOrder: actionCategories.length,
               });
-              setCategoryName("");
+              setActionCategoryName("");
             }}
-            items={editable.categories.map((item) => ({
+            items={actionCategories.map((item) => ({
               id: item.id,
               title: item.name,
-              subtitle: item.panelType,
+              action: () => archiveEntity({ familyId, entityType: "categories", id: item.id }),
             }))}
           />
           <ConfigGroup
@@ -720,6 +710,57 @@ function ConfigSection({
               action: () => archiveEntity({ familyId, entityType: "actionDefinitions", id: item.id }),
             }))}
           />
+        </View>
+      ),
+    },
+    {
+      key: "points",
+      label: "Points",
+      icon: "$",
+      content: (
+        <ConfigGroup
+          title="Points"
+          value={pointName}
+          onChangeText={setPointName}
+          placeholder="Point type"
+          onSubmit={async () => {
+            await upsertPointType({ familyId, name: pointName, icon: "star" });
+            setPointName("");
+          }}
+          items={editable.pointTypes.map((item) => ({
+            id: item.id,
+            title: item.name,
+            action: () => archiveEntity({ familyId, entityType: "pointTypes", id: item.id }),
+          }))}
+        />
+      ),
+    },
+    {
+      key: "tickets",
+      label: "Tickets",
+      icon: "#",
+      content: (
+        <View style={styles.sectionStack}>
+          <ConfigGroup
+            title="Ticket categories"
+            value={ticketCategoryName}
+            onChangeText={setTicketCategoryName}
+            placeholder="New ticket category"
+            onSubmit={async () => {
+              await upsertCategory({
+                familyId,
+                panelType: "tickets",
+                name: ticketCategoryName,
+                sortOrder: ticketCategories.length,
+              });
+              setTicketCategoryName("");
+            }}
+            items={ticketCategories.map((item) => ({
+              id: item.id,
+              title: item.name,
+              action: () => archiveEntity({ familyId, entityType: "categories", id: item.id }),
+            }))}
+          />
           <ConfigGroup
             title="Tickets"
             value={ticketName}
@@ -749,78 +790,124 @@ function ConfigSection({
               action: () => archiveEntity({ familyId, entityType: "ticketDefinitions", id: item.id }),
             }))}
           />
-          <ConfigGroup
-            title="Quests"
-            value={questName}
-            onChangeText={setQuestName}
-            placeholder="Quest name"
-            extraValue={questTarget}
-            onExtraValueChange={setQuestTarget}
-            extraPlaceholder="Target"
-            onSubmit={async () => {
-              const firstAction = editable.actionDefinitions.find((item) => item.status === "active");
-              if (!firstAction) {
-                return;
-              }
-              await upsertQuest({
-                familyId,
-                name: questName,
-                scopeType: "child",
-                templateType: "action_count",
-                templateParamsJson: JSON.stringify({
-                  actionDefinitionId: firstAction.id,
-                  pointTypeId: null,
-                  targetCount: Number(questTarget),
-                  startAt: null,
-                  endAt: null,
-                  retroactive: false,
-                }),
-                scale: "small",
-                sourceType: "parent_created",
-                preferredTheme: "home",
-              });
-              setQuestName("");
-            }}
-            items={editable.questDefinitions.map((item) => ({
-              id: item.id,
-              title: item.name,
-              action: () => archiveEntity({ familyId, entityType: "questDefinitions", id: item.id }),
-            }))}
-          />
-          <Surface tone="sky">
-            <SectionHeading title="AI profile" caption="Short tone hints for the character runtime." />
-            <LabeledInput value={aiTone} onChangeText={setAiTone} placeholder="Tone hints" multiline />
-            <AppButton
-              label="Save AI profile"
-              onPress={() =>
-                saveAiProfile({
-                  familyId,
-                  tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
-                  communicationPrefs: ["short"],
-                  childContext: [],
-                  specialDaysJson: "[]",
-                  safetyStatus: "approved",
-                })
-              }
-            />
-          </Surface>
-          <Surface tone="sand">
-            <SectionHeading title="World profile" caption="Theme cues used by the shared world." />
-            <LabeledInput value={worldPrefs} onChangeText={setWorldPrefs} placeholder="World preferences" multiline />
-            <AppButton
-              label="Save world profile"
-              tone="secondary"
-              onPress={() =>
-                saveWorldProfile({
-                  familyId,
-                  themedPreferencesJson: JSON.stringify([{ theme: "garden", value: worldPrefs }]),
-                  textInputsJson: JSON.stringify([{ key: "board_title", value: "Today's Stars" }]),
-                  imageAssetRefsJson: "[]",
-                })
-              }
-            />
-          </Surface>
         </View>
+      ),
+    },
+    {
+      key: "quests",
+      label: "Quests",
+      icon: "?",
+      content: (
+        <ConfigGroup
+          title="Quests"
+          value={questName}
+          onChangeText={setQuestName}
+          placeholder="Quest name"
+          extraValue={questTarget}
+          onExtraValueChange={setQuestTarget}
+          extraPlaceholder="Target"
+          onSubmit={async () => {
+            const firstAction = editable.actionDefinitions.find((item) => item.status === "active");
+            if (!firstAction) {
+              return;
+            }
+            await upsertQuest({
+              familyId,
+              name: questName,
+              scopeType: "child",
+              templateType: "action_count",
+              templateParamsJson: JSON.stringify({
+                actionDefinitionId: firstAction.id,
+                pointTypeId: null,
+                targetCount: Number(questTarget),
+                startAt: null,
+                endAt: null,
+                retroactive: false,
+              }),
+              scale: "small",
+              sourceType: "parent_created",
+              preferredTheme: "home",
+            });
+            setQuestName("");
+          }}
+          items={editable.questDefinitions.map((item) => ({
+            id: item.id,
+            title: item.name,
+            action: () => archiveEntity({ familyId, entityType: "questDefinitions", id: item.id }),
+          }))}
+        />
+      ),
+    },
+    {
+      key: "ai",
+      label: "AI",
+      icon: "A",
+      content: (
+        <Surface tone="sky">
+          <SectionHeading title="AI profile" caption="Short tone hints for the character runtime." />
+          <LabeledInput value={aiTone} onChangeText={setAiTone} placeholder="Tone hints" multiline />
+          <AppButton
+            label="Save AI profile"
+            onPress={() =>
+              saveAiProfile({
+                familyId,
+                tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
+                communicationPrefs: ["short"],
+                childContext: [],
+                specialDaysJson: "[]",
+                safetyStatus: "approved",
+              })
+            }
+          />
+        </Surface>
+      ),
+    },
+    {
+      key: "world",
+      label: "World",
+      icon: "W",
+      content: (
+        <Surface tone="sand">
+          <SectionHeading title="World profile" caption="Theme cues used by the shared world." />
+          <LabeledInput value={worldPrefs} onChangeText={setWorldPrefs} placeholder="World preferences" multiline />
+          <AppButton
+            label="Save world profile"
+            tone="secondary"
+            onPress={() =>
+              saveWorldProfile({
+                familyId,
+                themedPreferencesJson: JSON.stringify([{ theme: "garden", value: worldPrefs }]),
+                textInputsJson: JSON.stringify([{ key: "board_title", value: "Today's Stars" }]),
+                imageAssetRefsJson: "[]",
+              })
+            }
+          />
+        </Surface>
+      ),
+    },
+  ];
+
+  return (
+    <View style={styles.sectionStack}>
+      <Surface tone="paper">
+        <SegmentedPager
+          tabs={configTabs}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          pagerStyle={styles.configPager}
+          tabBarContainerStyle={styles.configTabsContainer}
+          tabBarContentStyle={styles.configTabsRow}
+          tabStyle={styles.configTab}
+          activeTabStyle={styles.configTabActive}
+          tabLabelStyle={styles.configTabLabel}
+          activeTabLabelStyle={styles.configTabLabelActive}
+          betweenContent={
+            <Text style={styles.configHint}>
+              {hasPendingChanges ? "Draft changes are ready to apply." : "Changes stay in draft until you apply them."}
+            </Text>
+          }
+          pageInnerStyle={styles.configPageInner}
+        />
       </Surface>
     </View>
   );
@@ -1469,6 +1556,32 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
     fontWeight: "700",
+  },
+  configPager: {
+    gap: spacing.md,
+  },
+  configTabsContainer: {
+    paddingBottom: spacing.xs,
+  },
+  configTabsRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    width: "100%",
+  },
+  configTab: {
+    minWidth: 0,
+  },
+  configTabActive: {},
+  configTabLabel: {},
+  configTabLabelActive: {},
+  configHint: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "600",
+    paddingHorizontal: spacing.xs,
+  },
+  configPageInner: {
+    paddingHorizontal: 0,
   },
   bottomNav: {
     position: "absolute",
