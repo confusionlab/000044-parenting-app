@@ -3,8 +3,8 @@
   "mapId": "storybook_map",
   "name": "Home Base",
   "scopeType": "child",
-  "width": 980,
-  "height": 620,
+  "width": 1800,
+  "height": 1200,
   "background": {
     "skyColor": "#D8F0FF",
     "groundColor": "#F7E9C6",
@@ -14,8 +14,8 @@
     {
       "id": "quest_board",
       "prefabId": "quest_board",
-      "x": 140,
-      "y": 280,
+      "x": 260,
+      "y": 560,
       "slotValues": {
         "board_title": "Today's Stars"
       },
@@ -29,8 +29,8 @@
     {
       "id": "garden_door",
       "prefabId": "world_door",
-      "x": 640,
-      "y": 250,
+      "x": 1330,
+      "y": 500,
       "slotValues": {},
       "overrides": {
         "label": "Family garden",
@@ -42,8 +42,8 @@
     {
       "id": "lantern_unlock",
       "prefabId": "lantern",
-      "x": 470,
-      "y": 270,
+      "x": 880,
+      "y": 540,
       "slotValues": {
         "lantern_label": "Starlight"
       },
@@ -60,8 +60,8 @@
       "id": "to_shared_garden",
       "label": "Map to garden",
       "targetWorldId": "shared_garden",
-      "x": 760,
-      "y": 160
+      "x": 1480,
+      "y": 280
     }
   ],
   "logicRules": [

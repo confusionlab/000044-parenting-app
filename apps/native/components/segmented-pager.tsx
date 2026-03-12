@@ -188,6 +188,7 @@ export function SegmentedPager<T extends string>({
       <ScrollView
         ref={pagerRef}
         style={styles.pagesScroll}
+        contentContainerStyle={styles.pagesScrollContent}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
@@ -264,8 +265,12 @@ const styles = StyleSheet.create({
   pagesScroll: {
     flex: 1,
   },
+  pagesScrollContent: {
+    flexGrow: 1,
+  },
   page: {
     flex: 1,
+    height: "100%",
     justifyContent: "flex-start",
     alignItems: "flex-start",
   },

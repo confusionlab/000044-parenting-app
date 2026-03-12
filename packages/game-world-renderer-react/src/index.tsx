@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  PanResponder,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
   type ViewStyle,
 } from "react-native";
 
@@ -24,12 +25,23 @@ type GameWorldRendererProps = {
   unlockedIds: string[];
   slotValues?: Record<string, string | boolean>;
   onNavigate?: (worldId: string) => void;
+  immersive?: boolean;
 };
 
 type WorldMapProps = {
   map: MapDefinition;
   activeWorldId: string;
   onSelectWorld: (worldId: string) => void;
+};
+
+type ViewportSize = {
+  width: number;
+  height: number;
+};
+
+type WorldOffset = {
+  x: number;
+  y: number;
 };
 
 function getObjectStyle(
@@ -53,71 +65,147 @@ function getObjectStyle(
   };
 }
 
+function clampAxis(offset: number, viewport: number, world: number) {
+  if (viewport >= world) {
+    return (viewport - world) / 2;
+  }
+
+  const min = viewport - world;
+  const max = 0;
+  return Math.min(max, Math.max(min, offset));
+}
+
+function clampOffset(offset: WorldOffset, viewport: ViewportSize, world: { width: number; height: number }) {
+  return {
+    x: clampAxis(offset.x, viewport.width, world.width),
+    y: clampAxis(offset.y, viewport.height, world.height),
+  };
+}
+
+function getInitialOffset(viewport: ViewportSize, world: { width: number; height: number }) {
+  return clampOffset({ x: 0, y: 0 }, viewport, world);
+}
+
 export function GameWorldRenderer({
   manifest,
   unlockedIds,
   slotValues = {},
   onNavigate,
+  immersive = false,
 }: GameWorldRendererProps) {
   const runtimeManifest = useMemo(
     () => applyConfigurableSlots(manifest, slotValues),
     [manifest, slotValues],
   );
   const [state, setState] = useState(() => createInitialWorldState(runtimeManifest));
+  const [viewport, setViewport] = useState<ViewportSize>({ width: 0, height: 0 });
+  const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
+  const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
 
   useEffect(() => {
     setState(createInitialWorldState(runtimeManifest));
   }, [runtimeManifest]);
 
+  useEffect(() => {
+    setOffset((current) => {
+      if (viewport.width === 0 || viewport.height === 0) {
+        return current;
+      }
+
+      return clampOffset(current, viewport, {
+        width: runtimeManifest.width,
+        height: runtimeManifest.height,
+      });
+    });
+  }, [runtimeManifest.height, runtimeManifest.width, viewport]);
+
   const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
+  const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => false,
+        onStartShouldSetPanResponderCapture: () => false,
+        onMoveShouldSetPanResponder: (_event, gestureState) =>
+          Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
+        onMoveShouldSetPanResponderCapture: (_event, gestureState) =>
+          Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4,
+        onPanResponderGrant: () => {
+          panStartRef.current = offset;
+        },
+        onPanResponderMove: (_event, gestureState) => {
+          setOffset(
+            clampOffset(
+              {
+                x: panStartRef.current.x + gestureState.dx,
+                y: panStartRef.current.y + gestureState.dy,
+              },
+              viewport,
+              worldBounds,
+            ),
+          );
+        },
+      }),
+    [offset, viewport, worldBounds.height, worldBounds.width],
+  );
+
+  const handleViewportLayout = (event: LayoutChangeEvent) => {
+    const nextViewport = {
+      width: event.nativeEvent.layout.width,
+      height: event.nativeEvent.layout.height,
+    };
+    setViewport(nextViewport);
+    setOffset((current) => {
+      const nextOffset = viewport.width === 0 && viewport.height === 0
+        ? getInitialOffset(nextViewport, worldBounds)
+        : clampOffset(current, nextViewport, worldBounds);
+      panStartRef.current = nextOffset;
+      return nextOffset;
+    });
+  };
 
   return (
-    <View style={styles.shell}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <ScrollView showsVerticalScrollIndicator={false}>
-          <View
-            style={[
-              styles.world,
-              {
-                width: runtimeManifest.width,
-                height: runtimeManifest.height,
-                backgroundColor: runtimeManifest.background.groundColor,
-              },
-            ]}
+    <View
+      style={[styles.shell, immersive ? styles.shellImmersive : null]}
+      onLayout={handleViewportLayout}
+      {...panResponder.panHandlers}
+    >
+      <View
+        style={[
+          styles.world,
+          {
+            width: runtimeManifest.width,
+            height: runtimeManifest.height,
+            backgroundColor: runtimeManifest.background.groundColor,
+            transform: [{ translateX: offset.x }, { translateY: offset.y }],
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.sky,
+            {
+              backgroundColor: runtimeManifest.background.skyColor,
+            },
+          ]}
+        />
+        {visibleObjects.map((object) => (
+          <Pressable
+            key={object.id}
+            onPress={() => {
+              const result = runTapInteraction(runtimeManifest, state, object.id, unlockedIds);
+              setState(result.state);
+              if (result.state.navigationTargetWorldId) {
+                onNavigate?.(result.state.navigationTargetWorldId);
+              }
+            }}
+            style={getObjectStyle(object, state)}
           >
-            <View
-              style={[
-                styles.sky,
-                {
-                  backgroundColor: runtimeManifest.background.skyColor,
-                },
-              ]}
-            />
-            {visibleObjects.map((object) => (
-              <Pressable
-                key={object.id}
-                onPress={() => {
-                  const result = runTapInteraction(runtimeManifest, state, object.id, unlockedIds);
-                  setState(result.state);
-                  if (result.state.navigationTargetWorldId) {
-                    onNavigate?.(result.state.navigationTargetWorldId);
-                  }
-                }}
-                style={getObjectStyle(object, state)}
-              >
-                <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
-              </Pressable>
-            ))}
-            <View style={styles.navigationRow}>
-              {runtimeManifest.navigation.map((link) => (
-                <Pressable key={link.id} onPress={() => onNavigate?.(link.targetWorldId)} style={styles.navChip}>
-                  <Text style={styles.navChipText}>{link.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        </ScrollView>
-      </ScrollView>
+            <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
+          </Pressable>
+        ))}
+      </View>
       {state.lastLine ? (
         <View style={styles.messageBubble}>
           <Text style={styles.messageText}>{state.lastLine}</Text>
@@ -161,6 +249,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
+  shellImmersive: {
+    flex: 1,
+    borderRadius: 0,
+    borderWidth: 0,
+  },
   sky: {
     position: "absolute",
     top: 0,
@@ -172,26 +265,6 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   objectLabel: {
-    color: colors.ink,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  navigationRow: {
-    position: "absolute",
-    top: spacing.md,
-    right: spacing.md,
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  navChip: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.paperStrong,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  navChipText: {
     color: colors.ink,
     fontSize: 13,
     fontWeight: "700",

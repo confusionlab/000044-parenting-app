@@ -201,8 +201,8 @@ export const compiledContent = {
       "mapId": "storybook_map",
       "name": "Home Base",
       "scopeType": "child",
-      "width": 980,
-      "height": 620,
+      "width": 1800,
+      "height": 1200,
       "background": {
         "skyColor": "#D8F0FF",
         "groundColor": "#F7E9C6",
@@ -212,8 +212,8 @@ export const compiledContent = {
         {
           "id": "quest_board",
           "prefabId": "quest_board",
-          "x": 140,
-          "y": 280,
+          "x": 260,
+          "y": 560,
           "width": 152,
           "height": 180,
           "components": [
@@ -250,8 +250,8 @@ export const compiledContent = {
         {
           "id": "garden_door",
           "prefabId": "world_door",
-          "x": 640,
-          "y": 250,
+          "x": 1330,
+          "y": 500,
           "width": 140,
           "height": 180,
           "components": [
@@ -290,8 +290,8 @@ export const compiledContent = {
         {
           "id": "lantern_unlock",
           "prefabId": "lantern",
-          "x": 470,
-          "y": 270,
+          "x": 880,
+          "y": 540,
           "width": 88,
           "height": 132,
           "components": [
@@ -334,8 +334,8 @@ export const compiledContent = {
           "id": "to_shared_garden",
           "label": "Map to garden",
           "targetWorldId": "shared_garden",
-          "x": 760,
-          "y": 160
+          "x": 1480,
+          "y": 280
         }
       ],
       "logicRules": [
@@ -434,8 +434,8 @@ export const compiledContent = {
       "mapId": "storybook_map",
       "name": "Shared Garden",
       "scopeType": "family_shared",
-      "width": 1080,
-      "height": 680,
+      "width": 2000,
+      "height": 1300,
       "background": {
         "skyColor": "#E6F7FF",
         "groundColor": "#D6EFC7",
@@ -445,8 +445,8 @@ export const compiledContent = {
         {
           "id": "main_fountain",
           "prefabId": "fountain",
-          "x": 420,
-          "y": 280,
+          "x": 980,
+          "y": 590,
           "width": 180,
           "height": 160,
           "components": [
@@ -483,8 +483,8 @@ export const compiledContent = {
         {
           "id": "home_path",
           "prefabId": "world_door",
-          "x": 120,
-          "y": 280,
+          "x": 240,
+          "y": 600,
           "width": 140,
           "height": 180,
           "components": [
@@ -526,8 +526,8 @@ export const compiledContent = {
           "id": "to_home",
           "label": "Map to home",
           "targetWorldId": "home_base",
-          "x": 180,
-          "y": 170
+          "x": 340,
+          "y": 320
         }
       ],
       "logicRules": [

@@ -3,8 +3,8 @@
   "mapId": "storybook_map",
   "name": "Shared Garden",
   "scopeType": "family_shared",
-  "width": 1080,
-  "height": 680,
+  "width": 2000,
+  "height": 1300,
   "background": {
     "skyColor": "#E6F7FF",
     "groundColor": "#D6EFC7",
@@ -14,8 +14,8 @@
     {
       "id": "main_fountain",
       "prefabId": "fountain",
-      "x": 420,
-      "y": 280,
+      "x": 980,
+      "y": 590,
       "slotValues": {
         "fountain_theme": "mint"
       },
@@ -29,8 +29,8 @@
     {
       "id": "home_path",
       "prefabId": "world_door",
-      "x": 120,
-      "y": 280,
+      "x": 240,
+      "y": 600,
       "slotValues": {},
       "overrides": {
         "label": "Back home",
@@ -45,8 +45,8 @@
       "id": "to_home",
       "label": "Map to home",
       "targetWorldId": "home_base",
-      "x": 180,
-      "y": 170
+      "x": 340,
+      "y": 320
     }
   ],
   "logicRules": [
