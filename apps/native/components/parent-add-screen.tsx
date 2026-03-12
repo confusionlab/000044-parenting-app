@@ -34,6 +34,14 @@ type TicketFavorite = {
   categoryId: string | null;
 };
 type FavoriteItem = ActionFavorite | TicketFavorite;
+type PendingEntry = {
+  id: string;
+  childId: string;
+  kind: "action" | "ticket";
+  itemId: string;
+  name: string;
+  pointsLabel: string;
+};
 
 function formatPointsLabel(value: number) {
   return `${value} pt`;
@@ -48,6 +56,37 @@ function matchesSearch(name: string, search: string) {
     return true;
   }
   return normalize(name).includes(normalize(search));
+}
+
+function groupPendingEntries(entries: PendingEntry[]) {
+  const groups = new Map<
+    string,
+    {
+      kind: PendingEntry["kind"];
+      itemId: string;
+      name: string;
+      pointsLabel: string;
+      quantity: number;
+    }
+  >();
+
+  for (const entry of entries) {
+    const key = `${entry.kind}:${entry.itemId}`;
+    const current = groups.get(key);
+    if (current) {
+      current.quantity += 1;
+      continue;
+    }
+    groups.set(key, {
+      kind: entry.kind,
+      itemId: entry.itemId,
+      name: entry.name,
+      pointsLabel: entry.pointsLabel,
+      quantity: 1,
+    });
+  }
+
+  return [...groups.values()];
 }
 
 function buildCategoryMap(categories: CategoryItem[], panelType: "actions" | "tickets") {
@@ -437,8 +476,10 @@ export function ParentAddScreen({
     ticket: "",
     requests: "",
   });
-  const [actionAddedCount, setActionAddedCount] = useState(0);
-  const [ticketAddedCount, setTicketAddedCount] = useState(0);
+  const [pendingEntries, setPendingEntries] = useState<PendingEntry[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [submittingCart, setSubmittingCart] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [openActionCategories, setOpenActionCategories] = useState<Record<string, boolean>>({});
   const [openTicketCategories, setOpenTicketCategories] = useState<Record<string, boolean>>({});
@@ -528,24 +569,45 @@ export function ParentAddScreen({
       categoryId: ticket.categoryId,
     }));
   const search = searchByPanel[activePanel];
+  const selectedChildEntries = pendingEntries.filter((entry) => entry.childId === selectedChild.id);
+  const groupedSelectedChildEntries = groupPendingEntries(selectedChildEntries);
 
-  async function handleAddAction(actionId: string) {
-    await logAction({
-      familyId,
-      childIds: [selectedChild.id],
-      actionDefinitionId: actionId,
-      idempotencyKey: `${Date.now()}-${actionId}-${selectedChild.id}`,
-    });
-    setActionAddedCount((count) => count + 1);
+  function stageAction(actionId: string) {
+    const action = actionFavorites.find((item) => item.id === actionId);
+    if (!action) {
+      return;
+    }
+    setSubmitError(null);
+    setPendingEntries((current) => [
+      ...current,
+      {
+        id: `${Date.now()}-${actionId}-${current.length}`,
+        childId: selectedChild.id,
+        kind: "action",
+        itemId: actionId,
+        name: action.name,
+        pointsLabel: formatPointsLabel(action.pointsAwarded),
+      },
+    ]);
   }
 
-  async function handleAddTicket(ticketId: string) {
-    await purchaseTicket({
-      familyId,
-      childId: selectedChild.id,
-      ticketDefinitionId: ticketId,
-    });
-    setTicketAddedCount((count) => count + 1);
+  function stageTicket(ticketId: string) {
+    const ticket = ticketFavorites.find((item) => item.id === ticketId);
+    if (!ticket) {
+      return;
+    }
+    setSubmitError(null);
+    setPendingEntries((current) => [
+      ...current,
+      {
+        id: `${Date.now()}-${ticketId}-${current.length}`,
+        childId: selectedChild.id,
+        kind: "ticket",
+        itemId: ticketId,
+        name: ticket.name,
+        pointsLabel: formatPointsLabel(ticket.costPoints),
+      },
+    ]);
   }
 
   async function runRequestAction(requestId: string, action: () => Promise<unknown>) {
@@ -557,12 +619,58 @@ export function ParentAddScreen({
     }
   }
 
+  async function submitCart() {
+    if (selectedChildEntries.length === 0 || submittingCart) {
+      return;
+    }
+
+    setSubmittingCart(true);
+    setSubmitError(null);
+    const processedIds: string[] = [];
+
+    try {
+      for (const entry of selectedChildEntries) {
+        if (entry.kind === "action") {
+          await logAction({
+            familyId,
+            childIds: [entry.childId],
+            actionDefinitionId: entry.itemId,
+            idempotencyKey: `${entry.id}-${entry.itemId}-${entry.childId}`,
+          });
+        } else {
+          await purchaseTicket({
+            familyId,
+            childId: entry.childId,
+            ticketDefinitionId: entry.itemId,
+          });
+        }
+        processedIds.push(entry.id);
+      }
+
+      setPendingEntries((current) => current.filter((entry) => !processedIds.includes(entry.id)));
+      setCartOpen(false);
+    } catch (error) {
+      setPendingEntries((current) => current.filter((entry) => !processedIds.includes(entry.id)));
+      setSubmitError(error instanceof Error ? error.message : "Could not submit cart.");
+    } finally {
+      setSubmittingCart(false);
+    }
+  }
+
+  function removeGroupedEntries(kind: PendingEntry["kind"], itemId: string) {
+    setPendingEntries((current) =>
+      current.filter(
+        (entry) => !(entry.childId === selectedChild.id && entry.kind === kind && entry.itemId === itemId),
+      ),
+    );
+  }
+
   const summaryText =
-    activePanel === "ticket"
-      ? `${ticketAddedCount} Tickets Added`
-      : activePanel === "requests"
-        ? `${approvals.pendingActionRequests.length + approvals.pendingTicketRequests.length} Requests Pending`
-        : `${actionAddedCount} Actions Added`;
+    activePanel === "requests"
+      ? `${approvals.pendingActionRequests.length + approvals.pendingTicketRequests.length} Requests Pending`
+      : selectedChildEntries.length > 0
+        ? `Cart ${selectedChildEntries.length}`
+        : "Cart 0";
   const pagerTabs: Array<SegmentedPagerTab<PanelKey>> = [
     {
       key: "action",
@@ -576,7 +684,7 @@ export function ParentAddScreen({
           favorites={actionFavorites}
           openMap={openActionCategories}
           setOpenMap={setOpenActionCategories}
-          onAddAction={(actionId) => void handleAddAction(actionId)}
+          onAddAction={stageAction}
           onAddTicket={() => {}}
           selectedChildBalanceLabelByPointType={balanceLabelByPointType}
           actionAvailabilityById={dashboard.actionAvailabilityByChild[selectedChild.id] ?? {}}
@@ -597,7 +705,7 @@ export function ParentAddScreen({
           openMap={openTicketCategories}
           setOpenMap={setOpenTicketCategories}
           onAddAction={() => {}}
-          onAddTicket={(ticketId) => void handleAddTicket(ticketId)}
+          onAddTicket={stageTicket}
           selectedChildBalanceLabelByPointType={balanceLabelByPointType}
           actionAvailabilityById={{}}
           ticketAvailabilityById={dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {}}
@@ -691,9 +799,77 @@ export function ParentAddScreen({
         />
       </ScrollView>
 
-      <View style={styles.summaryPill}>
-        <Text style={styles.summaryPillLabel}>{summaryText}</Text>
-      </View>
+      {activePanel !== "requests" ? (
+        <Pressable onPress={() => setCartOpen((current) => !current)} style={styles.summaryPill}>
+          <Text style={styles.summaryPillLabel}>{summaryText}</Text>
+        </Pressable>
+      ) : (
+        <View style={styles.summaryPill}>
+          <Text style={styles.summaryPillLabel}>{summaryText}</Text>
+        </View>
+      )}
+
+      {cartOpen ? (
+        <View style={styles.cartSheet}>
+          <View style={styles.cartCard}>
+            <View style={styles.cartHeader}>
+              <View style={{ gap: 4 }}>
+                <Text style={styles.cartTitle}>Submission list</Text>
+                <Text style={styles.cartSubtitle}>{selectedChild.name}</Text>
+              </View>
+              <Pressable onPress={() => setCartOpen(false)} style={styles.cartCloseButton}>
+                <Text style={styles.cartCloseLabel}>Close</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.cartList} contentContainerStyle={styles.cartListContent}>
+              {groupedSelectedChildEntries.length === 0 ? (
+                <Text style={styles.emptyText}>No items added yet.</Text>
+              ) : (
+                groupedSelectedChildEntries.map((entry) => (
+                  <View key={`${entry.kind}:${entry.itemId}`} style={styles.cartRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.cartRowTitle}>{entry.name}</Text>
+                      <Text style={styles.cartRowMeta}>
+                        {entry.pointsLabel}  {entry.quantity > 1 ? `x${entry.quantity}` : entry.kind}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={() => removeGroupedEntries(entry.kind, entry.itemId)}
+                      style={styles.cartRemoveButton}
+                    >
+                      <Text style={styles.cartRemoveLabel}>Remove</Text>
+                    </Pressable>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+
+            {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
+
+            <View style={styles.cartActions}>
+              <Pressable
+                onPress={() =>
+                  setPendingEntries((current) => current.filter((entry) => entry.childId !== selectedChild.id))
+                }
+                style={styles.cartSecondaryButton}
+              >
+                <Text style={styles.cartSecondaryLabel}>Clear</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void submitCart()}
+                style={[
+                  styles.cartPrimaryButton,
+                  groupedSelectedChildEntries.length === 0 ? styles.cartPrimaryButtonDisabled : null,
+                ]}
+                disabled={groupedSelectedChildEntries.length === 0 || submittingCart}
+              >
+                <Text style={styles.cartPrimaryLabel}>{submittingCart ? "Submitting..." : "Submit"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -711,6 +887,11 @@ const styles = StyleSheet.create({
   loadingText: {
     color: colors.ink,
     fontSize: typography.body.fontSize,
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
   },
   scrollContent: {
     paddingTop: spacing.md,
@@ -994,7 +1175,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 116,
     alignItems: "center",
-    pointerEvents: "none",
   },
   summaryPillLabel: {
     minWidth: 240,
@@ -1010,5 +1190,123 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     ...shadows.card,
+  },
+  cartSheet: {
+    position: "absolute",
+    left: spacing.md,
+    right: spacing.md,
+    bottom: 116,
+  },
+  cartCard: {
+    maxHeight: 360,
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.md,
+    gap: spacing.md,
+    ...shadows.card,
+  },
+  cartHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  cartTitle: {
+    color: colors.ink,
+    fontSize: typography.heading.fontSize,
+    fontWeight: "700",
+  },
+  cartSubtitle: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "600",
+  },
+  cartCloseButton: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  cartCloseLabel: {
+    color: colors.ink,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
+  },
+  cartList: {
+    maxHeight: 180,
+  },
+  cartListContent: {
+    gap: spacing.sm,
+  },
+  cartRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    backgroundColor: colors.paper,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  cartRowTitle: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  cartRowMeta: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "600",
+  },
+  cartRemoveButton: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  cartRemoveLabel: {
+    color: colors.ink,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
+  },
+  cartActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  cartSecondaryButton: {
+    flex: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  cartSecondaryLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  cartPrimaryButton: {
+    flex: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sun,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  cartPrimaryButtonDisabled: {
+    opacity: 0.5,
+  },
+  cartPrimaryLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
   },
 });
