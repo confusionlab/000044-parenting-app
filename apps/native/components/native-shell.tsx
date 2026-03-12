@@ -1039,6 +1039,26 @@ function ConfigSection({
     }
   }
 
+  async function handleEditArchive() {
+    if (!editTarget) {
+      return;
+    }
+
+    const entityType =
+      editTarget.kind === "action"
+        ? "actionDefinitions"
+        : editTarget.kind === "ticket"
+          ? "ticketDefinitions"
+          : editTarget.kind === "point"
+            ? "pointTypes"
+            : "questDefinitions";
+
+    await archiveEntity({ familyId, entityType, id: editTarget.id });
+    setEditTarget(null);
+    setEditName("");
+    setEditError(null);
+  }
+
   const showConfigureFab =
     activeTab === "actions" || activeTab === "tickets" || activeTab === "points" || activeTab === "quests";
   const createChoices =
@@ -1075,10 +1095,9 @@ function ConfigSection({
         <View style={styles.sectionStack}>
           <ConfigListGroup
             title="Action categories"
-          items={actionCategories.map((item) => ({
+            items={actionCategories.map((item) => ({
               id: item.id,
               title: item.name,
-              action: () => archiveEntity({ familyId, entityType: "categories", id: item.id }),
             }))}
           />
           <ConfigListGroup
@@ -1099,7 +1118,7 @@ function ConfigSection({
                   dashboardVisibility: item.dashboardVisibility,
                   sortOrder: item.sortOrder,
                 }),
-              action: () => archiveEntity({ familyId, entityType: "actionDefinitions", id: item.id }),
+              trailingText: `${item.pointsAwarded} pt`,
             }))}
           />
         </View>
@@ -1122,7 +1141,6 @@ function ConfigSection({
                 name: item.name,
                 icon: item.icon,
               }),
-            action: () => archiveEntity({ familyId, entityType: "pointTypes", id: item.id }),
           }))}
         />
       ),
@@ -1138,7 +1156,6 @@ function ConfigSection({
             items={ticketCategories.map((item) => ({
               id: item.id,
               title: item.name,
-              action: () => archiveEntity({ familyId, entityType: "categories", id: item.id }),
             }))}
           />
           <ConfigListGroup
@@ -1157,7 +1174,7 @@ function ConfigSection({
                   rateLimitPolicy: item.rateLimitPolicy,
                   sortOrder: item.sortOrder,
                 }),
-              action: () => archiveEntity({ familyId, entityType: "ticketDefinitions", id: item.id }),
+              trailingText: `${item.costPoints} pt`,
             }))}
           />
         </View>
@@ -1185,7 +1202,6 @@ function ConfigSection({
                 sourceType: item.sourceType,
                 preferredTheme: item.preferredTheme,
               }),
-            action: () => archiveEntity({ familyId, entityType: "questDefinitions", id: item.id }),
           }))}
         />
       ),
@@ -1507,6 +1523,11 @@ function ConfigSection({
             </ScrollView>
 
             <View style={styles.createModalActions}>
+              {editTarget ? (
+                <Pressable onPress={() => void handleEditArchive()} style={styles.editArchiveButton}>
+                  <Text style={styles.editArchiveButtonLabel}>Archive</Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 onPress={() => {
                   setEditTarget(null);
@@ -1957,8 +1978,8 @@ function ConfigListGroup({
     id: string;
     title: string;
     subtitle?: string;
-    action?: () => Promise<unknown>;
     onSelect?: () => void;
+    trailingText?: string;
   }>;
 }) {
   return (
@@ -1970,14 +1991,18 @@ function ConfigListGroup({
             <Pressable
               onPress={item.onSelect}
               disabled={!item.onSelect}
-              style={({ pressed }) => [styles.configListItemPressable, pressed ? styles.configListItemPressed : null]}
+              style={({ pressed }) => [
+                styles.configListItemPressable,
+                item.trailingText ? styles.configListItemPressableWithTrailing : null,
+                pressed ? styles.configListItemPressed : null,
+              ]}
             >
               <View style={{ gap: 2, flex: 1 }}>
                 <Text style={styles.listTitle}>{item.title}</Text>
                 {item.subtitle ? <Text style={styles.listSubtitle}>{item.subtitle}</Text> : null}
               </View>
+              {item.trailingText ? <Text style={styles.configListTrailingText}>{item.trailingText}</Text> : null}
             </Pressable>
-            {item.action ? <AppButton label="Archive" tone="ghost" onPress={() => void item.action?.()} /> : null}
           </View>
         ))}
       </View>
@@ -2216,8 +2241,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radii.sm,
   },
+  configListItemPressableWithTrailing: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
   configListItemPressed: {
     opacity: 0.72,
+  },
+  configListTrailingText: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
+    flexShrink: 0,
   },
   listTitle: {
     color: colors.ink,
@@ -2381,6 +2418,21 @@ const styles = StyleSheet.create({
   createModalActions: {
     flexDirection: "row",
     gap: spacing.sm,
+  },
+  editArchiveButton: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  editArchiveButtonLabel: {
+    color: colors.danger,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
   },
   createModalSecondaryButton: {
     flex: 1,
