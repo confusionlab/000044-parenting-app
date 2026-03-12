@@ -1217,22 +1217,14 @@ function MapSceneEditor({
   onSelectKey,
   zoom,
   onZoomChange,
-  pendingWorldId,
-  onPendingWorldIdChange,
   onMoveNode,
-  onCreateNode,
-  worldOptions,
 }: {
   map: MapDefinition;
   selectedKey: SelectionKey;
   onSelectKey: (key: SelectionKey) => void;
   zoom: number;
   onZoomChange: (value: number) => void;
-  pendingWorldId: string | null;
-  onPendingWorldIdChange: (value: string | null) => void;
   onMoveNode: (nodeId: string, x: number, y: number) => void;
-  onCreateNode: (worldId: string, x: number, y: number) => void;
-  worldOptions: Array<{ value: string; label: string }>;
 }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [dragState, setDragState] = useState<null | { id: string; startPointer: { x: number; y: number }; startValue: { x: number; y: number }; width: number; height: number }>(null);
@@ -1270,13 +1262,11 @@ function MapSceneEditor({
 
   return (
     <div className="editor-scene-shell">
-      <div className="editor-scene-toolbar">
-        <div className="editor-pill-row">
-          <span className="editor-pill">{map.nodes.length} nodes</span>
-          <span className="editor-pill">{map.initialWorldByScope.child} starts child</span>
-          <span className="editor-pill">{map.initialWorldByScope.family_shared} starts shared</span>
-        </div>
+      <div className="editor-scene-toolbar editor-scene-toolbar-actions-only">
         <div className="editor-scene-actions">
+          <Button tone={selectedKey === "map:root" ? "secondary" : "ghost"} onClick={() => onSelectKey("map:root")}>
+            Map settings
+          </Button>
           <label className="editor-zoom">
             <span>Zoom</span>
             <input
@@ -1290,24 +1280,6 @@ function MapSceneEditor({
             <strong>{Math.round(zoom * 100)}%</strong>
           </label>
         </div>
-      </div>
-
-      <div className="editor-place-strip">
-        <div className="editor-label">Place node</div>
-        <div className="editor-chip-grid">
-          {worldOptions.map((world) => (
-            <button
-              key={world.value}
-              className="editor-tag"
-              data-active={pendingWorldId === world.value}
-              onClick={() => onPendingWorldIdChange(pendingWorldId === world.value ? null : world.value)}
-              type="button"
-            >
-              {world.label}
-            </button>
-          ))}
-        </div>
-        {pendingWorldId ? <div className="editor-scene-note">Click the map to create a node for {pendingWorldId}.</div> : null}
       </div>
 
       <div className="editor-scene-viewport">
@@ -1326,17 +1298,7 @@ function MapSceneEditor({
               height: `${sceneHeight}px`,
               transform: `scale(${zoom})`,
             }}
-            onClick={(event) => {
-              if (!stageRef.current) {
-                return;
-              }
-              if (pendingWorldId) {
-                const point = getStagePoint(stageRef.current, event.clientX, event.clientY, sceneWidth, sceneHeight);
-                onCreateNode(pendingWorldId, point.x, point.y);
-                return;
-              }
-              onSelectKey("map:root");
-            }}
+            onClick={() => onSelectKey("map:root")}
           >
             {map.nodes.map((node) => (
               <button
@@ -2384,8 +2346,7 @@ function getDefaultSelection(kind: EditorFileKind, document: EditorDocument): Se
       return world.placements[0] ? `world:placement:${world.placements[0].id}` : "world:root";
     }
     case "map": {
-      const map = document as MapDefinition;
-      return map.nodes[0] ? `map:node:${map.nodes[0].id}` : "map:root";
+      return "map:root";
     }
     case "prefab": {
       const prefab = document as PrefabDefinition;
@@ -2406,6 +2367,58 @@ function getDefaultSelection(kind: EditorFileKind, document: EditorDocument): Se
     default:
       return "world:root";
   }
+}
+
+function defaultMapNodePosition(index: number) {
+  const columns = 3;
+  const column = index % columns;
+  const row = Math.floor(index / columns);
+  return {
+    x: 140 + column * 240,
+    y: 120 + row * 180,
+  };
+}
+
+function syncMapNodesToWorlds(map: MapDefinition, worlds: CompiledWorldManifest[]) {
+  const mapWorlds = worlds.filter((world) => world.mapId === map.id);
+  const mapWorldById = new Map(mapWorlds.map((world) => [world.id, world]));
+  const seenWorldIds = new Set<string>();
+  const usedNodeIds = new Set<string>();
+  const nextNodes: MapDefinition["nodes"] = [];
+
+  for (const node of map.nodes) {
+    const world = mapWorldById.get(node.worldId);
+    if (!world || seenWorldIds.has(node.worldId)) {
+      continue;
+    }
+    seenWorldIds.add(node.worldId);
+    usedNodeIds.add(node.id);
+    nextNodes.push({
+      ...node,
+      worldId: world.id,
+      label: node.label.trim() ? node.label : world.name,
+      scopeType: world.scopeType,
+    });
+  }
+
+  for (const world of mapWorlds) {
+    if (seenWorldIds.has(world.id)) {
+      continue;
+    }
+    const nextNode = createMapNode(Array.from(usedNodeIds), world.id, world.name);
+    const position = defaultMapNodePosition(nextNodes.length);
+    usedNodeIds.add(nextNode.id);
+    nextNodes.push({
+      ...nextNode,
+      ...position,
+      scopeType: world.scopeType,
+    });
+  }
+
+  return {
+    ...map,
+    nodes: nextNodes,
+  };
 }
 
 function createLogicTrigger(type: (typeof logicTriggerTypeOptions)[number]): LogicTrigger {
@@ -2449,7 +2462,6 @@ export function EditorShell() {
   const [sceneZoom, setSceneZoom] = useState(0.72);
   const [mapZoom, setMapZoom] = useState(1);
   const [pendingPrefabId, setPendingPrefabId] = useState<string | null>(null);
-  const [pendingMapWorldId, setPendingMapWorldId] = useState<string | null>(null);
   const [previewUnlockDraft, setPreviewUnlockDraft] = useState("");
   const [previewResetSeed, setPreviewResetSeed] = useState(0);
   const [isPending, startTransition] = useTransition();
@@ -2484,7 +2496,6 @@ export function EditorShell() {
           setDraftDocument(parsed);
           setSelectedKey(getDefaultSelection(payload.file.kind, parsed));
           setPendingPrefabId(null);
-          setPendingMapWorldId(null);
           setSourceError(null);
           setStatus(`Opened ${payload.file.label}.`);
         } catch (parseError) {
@@ -2513,7 +2524,6 @@ export function EditorShell() {
   const assetLookup = useMemo(() => new Map(assets.map((asset) => [asset.assetKey, asset])), [assets]);
   const prefabLookup = useMemo(() => new Map(compiled.prefabs.map((prefab) => [prefab.id, prefab])), [compiled.prefabs]);
   const compiledWorld = worldDocument ? compiled.worlds.find((item) => item.id === worldDocument.id) ?? null : null;
-  const compiledMap = mapDocument ? compiled.maps.find((item) => item.id === mapDocument.id) ?? null : null;
   const previewKeyValue = `${compiledWorld?.id ?? "none"}:${previewUnlockDraft}:${previewResetSeed}`;
   const debugSourcePreview = useMemo(() => {
     try {
@@ -2544,6 +2554,17 @@ export function EditorShell() {
       setSelectedKey(getDefaultSelection(currentKind, draftDocument));
     }
   }, [currentKind, draftDocument, selectedKey]);
+
+  useEffect(() => {
+    if (currentKind !== "map" || !mapDocument) {
+      return;
+    }
+    const normalizedMap = syncMapNodesToWorlds(mapDocument, compiled.worlds);
+    if (serializeEditorDocument("map", normalizedMap) === serializeEditorDocument("map", mapDocument)) {
+      return;
+    }
+    commitDocument("map", normalizedMap, "Synced map worlds.");
+  }, [currentKind, currentFile?.file.relativePath, compiled.compiledAt]);
 
   function commitDocument<K extends EditorFileKind>(
     kind: K,
@@ -3001,6 +3022,8 @@ export function EditorShell() {
     return null;
   })();
 
+  const showHierarchyPanel = currentKind !== "map";
+
   const workspacePanel = (() => {
     if (!currentKind || !draftDocument) {
       return (
@@ -3100,35 +3123,13 @@ export function EditorShell() {
             onSelectKey={setSelectedKey}
             zoom={mapZoom}
             onZoomChange={setMapZoom}
-            pendingWorldId={pendingMapWorldId}
-            onPendingWorldIdChange={setPendingMapWorldId}
-            worldOptions={worldOptions}
             onMoveNode={(nodeId, x, y) =>
               updateMap((map) => ({
                 ...map,
                 nodes: map.nodes.map((node) => (node.id === nodeId ? { ...node, x, y } : node)),
               }))
             }
-            onCreateNode={(worldId, x, y) => {
-              const world = compiled.worlds.find((item) => item.id === worldId) ?? null;
-              const nextNode = createMapNode(mapDocument.nodes.map((node) => node.id), worldId, world?.name);
-              updateMap(
-                (map) => ({
-                  ...map,
-                  nodes: [...map.nodes, { ...nextNode, x, y, scopeType: world?.scopeType ?? "child" }],
-                }),
-                "Added map node.",
-              );
-              setSelectedKey(`map:node:${nextNode.id}`);
-            }}
           />
-          {compiledMap ? (
-            <div className="editor-summary-grid">
-              <SummaryTile label="Compiled nodes" value={String(compiledMap.nodes.length)} />
-              <SummaryTile label="Child entry" value={compiledMap.initialWorldByScope.child} />
-              <SummaryTile label="Shared entry" value={compiledMap.initialWorldByScope.family_shared} />
-            </div>
-          ) : null}
         </Panel>
       );
     }
@@ -3730,32 +3731,28 @@ export function EditorShell() {
         if (!node) {
           return null;
         }
+        const nodeWorld = compiled.worlds.find((item) => item.id === node.worldId) ?? null;
         return (
-          <Panel title="Inspector" subtitle={`Node • ${node.id}`}>
+          <Panel title="Inspector" subtitle={`Node • ${nodeWorld?.name ?? node.label}`}>
             <div className="editor-stack">
               <div className="editor-inline-actions">
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    updateMap((map) => ({ ...map, nodes: map.nodes.filter((item) => item.id !== node.id) }), "Deleted node.");
-                    setSelectedKey("map:root");
-                  }}
-                >
-                  Delete
+                <Button tone="ghost" onClick={() => setSelectedKey("map:root")}>
+                  Back to map settings
                 </Button>
               </div>
               <div className="editor-two-column">
-                <TextField label="Node id" value={node.id} onChange={(value) => updateMap((map) => ({ ...map, nodes: map.nodes.map((item) => (item.id === node.id ? { ...item, id: value } : item)) }))} />
-                <SelectField label="World" value={node.worldId} onChange={(value) => updateMap((map) => ({ ...map, nodes: map.nodes.map((item) => (item.id === node.id ? { ...item, worldId: value } : item)) }))} options={worldOptions} />
+                <Field label="World">
+                  <div className="editor-input editor-readonly-value">{nodeWorld?.name ?? node.label}</div>
+                </Field>
+                <Field label="World id">
+                  <div className="editor-input editor-readonly-value">{node.worldId}</div>
+                </Field>
               </div>
               <div className="editor-two-column">
                 <TextField label="Label" value={node.label} onChange={(value) => updateMap((map) => ({ ...map, nodes: map.nodes.map((item) => (item.id === node.id ? { ...item, label: value } : item)) }))} />
-                <SelectField
-                  label="Scope type"
-                  value={node.scopeType}
-                  onChange={(value) => updateMap((map) => ({ ...map, nodes: map.nodes.map((item) => (item.id === node.id ? { ...item, scopeType: value as (typeof scopeTypeOptions)[number] } : item)) }))}
-                  options={scopeTypeOptions.map((option) => ({ value: option, label: formatTitle(option) }))}
-                />
+                <Field label="Scope type">
+                  <div className="editor-input editor-readonly-value">{formatTitle(nodeWorld?.scopeType ?? node.scopeType)}</div>
+                </Field>
               </div>
               <div className="editor-two-column">
                 <NumberField label="X" value={node.x} onChange={(value) => updateMap((map) => ({ ...map, nodes: map.nodes.map((item) => (item.id === node.id ? { ...item, x: value } : item)) }))} />
@@ -4115,8 +4112,8 @@ export function EditorShell() {
         </div>
       ) : null}
 
-      <div className="editor-layout">
-        <aside className="editor-sidebar">{hierarchyPanel}</aside>
+      <div className={cn("editor-layout", !showHierarchyPanel && "editor-layout-no-sidebar")}>
+        {showHierarchyPanel ? <aside className="editor-sidebar">{hierarchyPanel}</aside> : null}
         <main className="editor-workspace">
           {workspacePanel}
           {showDebug ? (

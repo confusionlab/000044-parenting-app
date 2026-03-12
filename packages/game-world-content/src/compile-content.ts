@@ -37,7 +37,7 @@ const sourceDirs = {
   generated: path.join(packageRoot, "src", "generated.ts"),
 };
 
-type CompiledContentBundle = {
+export type CompiledContentBundle = {
   maps: MapDefinition[];
   prefabs: PrefabDefinition[];
   logicPacks: LogicPackDefinition[];
@@ -279,16 +279,33 @@ function compileWorld(
   return compiledWorld;
 }
 
-function validateNavigationTargets(bundle: CompiledContentBundle) {
+export function validateNavigationTargets(bundle: CompiledContentBundle) {
   const worldIds = new Set(bundle.worlds.map((world) => world.id));
+  const worldById = new Map(bundle.worlds.map((world) => [world.id, world]));
   const mapWorldIdsByMapId = new Map(
     bundle.maps.map((map) => [map.id, new Set(map.nodes.map((node) => node.worldId))]),
   );
 
   for (const map of bundle.maps) {
+    const expectedWorldIds = new Set(bundle.worlds.filter((world) => world.mapId === map.id).map((world) => world.id));
+    const seenNodeWorldIds = new Set<string>();
+
     for (const node of map.nodes) {
-      if (!worldIds.has(node.worldId)) {
+      const nodeWorld = worldById.get(node.worldId);
+      if (!nodeWorld || !worldIds.has(node.worldId)) {
         throw new Error(`Map "${map.id}" references missing world "${node.worldId}".`);
+      }
+      if (nodeWorld.mapId !== map.id) {
+        throw new Error(`Map "${map.id}" cannot include world "${node.worldId}" from map "${nodeWorld.mapId}".`);
+      }
+      if (seenNodeWorldIds.has(node.worldId)) {
+        throw new Error(`Map "${map.id}" must include world "${node.worldId}" exactly once.`);
+      }
+      seenNodeWorldIds.add(node.worldId);
+    }
+    for (const expectedWorldId of expectedWorldIds) {
+      if (!seenNodeWorldIds.has(expectedWorldId)) {
+        throw new Error(`Map "${map.id}" must include world "${expectedWorldId}" exactly once.`);
       }
     }
     for (const initialWorldId of Object.values(map.initialWorldByScope)) {

@@ -14,8 +14,10 @@
     {
       "id": "quest_board",
       "prefabId": "quest_board",
-      "x": 260,
+      "x": 272,
       "y": 560,
+      "width": null,
+      "height": null,
       "slotValues": {
         "board_title": "Today's Stars"
       },
@@ -24,26 +26,35 @@
         "targetWorldId": null,
         "hiddenUntilUnlockId": null
       },
-      "logicRuleIds": ["quest_board_line"]
+      "logicRuleIds": [
+        "quest_board_line"
+      ]
     },
     {
       "id": "garden_door",
       "prefabId": "world_door",
       "x": 1330,
       "y": 500,
+      "width": null,
+      "height": null,
       "slotValues": {},
       "overrides": {
         "label": "Family garden",
         "targetWorldId": "shared_garden",
         "hiddenUntilUnlockId": null
       },
-      "logicRuleIds": ["door_toggle", "go_to_garden"]
+      "logicRuleIds": [
+        "door_toggle",
+        "go_to_garden"
+      ]
     },
     {
       "id": "lantern_unlock",
       "prefabId": "lantern",
       "x": 880,
       "y": 540,
+      "width": null,
+      "height": null,
       "slotValues": {
         "lantern_label": "Starlight"
       },
@@ -52,7 +63,9 @@
         "targetWorldId": null,
         "hiddenUntilUnlockId": "unlock_garden_lantern"
       },
-      "logicRuleIds": ["lantern_toggle"]
+      "logicRuleIds": [
+        "lantern_toggle"
+      ]
     }
   ],
   "navigation": [
@@ -71,5 +84,7 @@
       "y": 220
     }
   ],
+  "logicRuleIds": [],
+  "logicRules": [],
   "entryMessageTag": "daily_open"
 }

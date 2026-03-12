@@ -1768,7 +1768,7 @@ export const compiledContent = {
         {
           "id": "quest_board",
           "prefabId": "quest_board",
-          "x": 260,
+          "x": 272,
           "y": 560,
           "width": 152,
           "height": 180,
