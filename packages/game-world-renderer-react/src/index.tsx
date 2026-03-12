@@ -45,11 +45,20 @@ type WorldOffset = {
   y: number;
 };
 
+type CharacterOffset = {
+  x: number;
+  y: number;
+};
+
 const characterBanterLines = [
   "I am just a tiny test friend for now.",
   "Tap the world and I will wander through the story with you.",
   "One day I will be a real ripe character.",
 ] as const;
+const characterFollowDelayMs = 500;
+const characterFollowMaxSpeedPxPerSec = 320;
+const characterLagFactor = 0.35;
+const characterMaxLagPx = 96;
 
 function getObjectStyle(
   object: CompiledWorldManifest["objects"][number],
@@ -104,6 +113,13 @@ function getDistance(dx: number, dy: number) {
   return Math.max(Math.abs(dx), Math.abs(dy));
 }
 
+function clampCharacterOffset(offset: CharacterOffset) {
+  return {
+    x: Math.max(-characterMaxLagPx, Math.min(characterMaxLagPx, offset.x)),
+    y: Math.max(-characterMaxLagPx, Math.min(characterMaxLagPx, offset.y)),
+  };
+}
+
 export function GameWorldRenderer({
   manifest,
   unlockedIds,
@@ -118,6 +134,7 @@ export function GameWorldRenderer({
   );
   const [state, setState] = useState(() => createInitialWorldState(runtimeManifest));
   const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
+  const [characterOffset, setCharacterOffset] = useState<CharacterOffset>({ x: 0, y: 0 });
   const [ambientBeatIndex, setAmbientBeatIndex] = useState(0);
   const [ambientSequenceDone, setAmbientSequenceDone] = useState(ambientLines.length === 0);
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
@@ -127,14 +144,70 @@ export function GameWorldRenderer({
   const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
   const cameraInitializedRef = useRef(false);
   const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
+  const characterOffsetRef = useRef<CharacterOffset>({ x: 0, y: 0 });
+  const characterFollowTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const characterFollowFrameRef = useRef<number | null>(null);
 
   useEffect(() => {
     setState(createInitialWorldState(runtimeManifest));
   }, [runtimeManifest]);
 
   const setCameraOffset = (nextOffset: WorldOffset) => {
+    const deltaX = nextOffset.x - offsetRef.current.x;
+    const deltaY = nextOffset.y - offsetRef.current.y;
     offsetRef.current = nextOffset;
     setOffset(nextOffset);
+
+    if (deltaX !== 0 || deltaY !== 0) {
+      if (characterFollowTimeoutRef.current) {
+        clearTimeout(characterFollowTimeoutRef.current);
+        characterFollowTimeoutRef.current = null;
+      }
+      if (characterFollowFrameRef.current !== null) {
+        cancelAnimationFrame(characterFollowFrameRef.current);
+        characterFollowFrameRef.current = null;
+      }
+
+      const nextCharacterOffset = clampCharacterOffset({
+        x: characterOffsetRef.current.x + (deltaX * characterLagFactor),
+        y: characterOffsetRef.current.y + (deltaY * characterLagFactor),
+      });
+      characterOffsetRef.current = nextCharacterOffset;
+      setCharacterOffset(nextCharacterOffset);
+
+      characterFollowTimeoutRef.current = setTimeout(() => {
+        let previousTime = Date.now();
+
+        const tick = () => {
+          const now = Date.now();
+          const dt = (now - previousTime) / 1000;
+          previousTime = now;
+
+          const current = characterOffsetRef.current;
+          const distance = Math.hypot(current.x, current.y);
+          if (distance <= 1) {
+            characterOffsetRef.current = { x: 0, y: 0 };
+            setCharacterOffset({ x: 0, y: 0 });
+            characterFollowFrameRef.current = null;
+            return;
+          }
+
+          const maxStep = characterFollowMaxSpeedPxPerSec * dt;
+          const step = Math.min(distance, maxStep);
+          const scale = (distance - step) / distance;
+          const next = {
+            x: current.x * scale,
+            y: current.y * scale,
+          };
+
+          characterOffsetRef.current = next;
+          setCharacterOffset(next);
+          characterFollowFrameRef.current = requestAnimationFrame(tick);
+        };
+
+        characterFollowFrameRef.current = requestAnimationFrame(tick);
+      }, characterFollowDelayMs);
+    }
   };
 
   useEffect(() => {
@@ -142,6 +215,20 @@ export function GameWorldRenderer({
     setAmbientSequenceDone(ambientLines.length === 0);
     setBanterIndex(null);
   }, [ambientLines, manifest.id]);
+
+  useEffect(() => {
+    characterOffsetRef.current = { x: 0, y: 0 };
+    setCharacterOffset({ x: 0, y: 0 });
+  }, [manifest.id]);
+
+  useEffect(() => () => {
+    if (characterFollowTimeoutRef.current) {
+      clearTimeout(characterFollowTimeoutRef.current);
+    }
+    if (characterFollowFrameRef.current !== null) {
+      cancelAnimationFrame(characterFollowFrameRef.current);
+    }
+  }, []);
 
   useEffect(() => {
     cameraInitializedRef.current = false;
@@ -329,7 +416,17 @@ export function GameWorldRenderer({
             <Text style={styles.messageText}>{activeLine}</Text>
           </View>
         ) : null}
-        <View style={styles.characterAnchor}>
+        <View
+          style={[
+            styles.characterAnchor,
+            {
+              transform: [
+                { translateX: characterOffset.x },
+                { translateY: characterOffset.y },
+              ],
+            },
+          ]}
+        >
           <View
             style={[
               styles.characterBody,

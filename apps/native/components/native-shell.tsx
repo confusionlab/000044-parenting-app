@@ -52,12 +52,6 @@ const pointIconOptions: Array<{ value: PointType["icon"]; label: string }> = [
   { value: "sun", label: "Sun" },
   { value: "book", label: "Book" },
 ];
-const rateLimitOptions: Array<{ value: ActionDefinition["rateLimitPolicy"]["type"]; label: string }> = [
-  { value: "none", label: "None" },
-  { value: "once_per_day", label: "Once a day" },
-  { value: "once_per_week", label: "Once a week" },
-  { value: "rolling_window", label: "Rolling window" },
-];
 const questScopeOptions = [
   { value: "child", label: "Child" },
   { value: "family_shared", label: "Family" },
@@ -79,6 +73,15 @@ const questScaleOptions = [
 const questSourceOptions = [
   { value: "parent_created", label: "Parent" },
   { value: "system_generated_default", label: "System" },
+] as const;
+const rateLimitModeOptions = [
+  { value: "none", label: "No limit" },
+  { value: "limited", label: "Limit" },
+] as const;
+const rateLimitUnitOptions = [
+  { value: "day", label: "Day" },
+  { value: "week", label: "Week" },
+  { value: "month", label: "Month" },
 ] as const;
 const booleanOptions = [
   { value: "false", label: "No" },
@@ -880,7 +883,7 @@ function ConfigSection({
   const [editValue, setEditValue] = useState(10);
   const [editRateLimitType, setEditRateLimitType] = useState<ActionDefinition["rateLimitPolicy"]["type"]>("none");
   const [editRateLimitMaxCount, setEditRateLimitMaxCount] = useState(1);
-  const [editRateLimitWindowDays, setEditRateLimitWindowDays] = useState(1);
+  const [editRateLimitUnit, setEditRateLimitUnit] = useState<"day" | "week" | "month">("day");
   const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">("child");
   const [editTemplateType, setEditTemplateType] = useState<QuestDefinition["templateType"]>("action_count");
   const [editQuestActionDefinitionId, setEditQuestActionDefinitionId] = useState("none");
@@ -982,39 +985,56 @@ function ConfigSection({
     if (!isRecord(policy) || typeof policy.type !== "string") {
       setEditRateLimitType("none");
       setEditRateLimitMaxCount(1);
-      setEditRateLimitWindowDays(1);
+      setEditRateLimitUnit("day");
       return;
     }
 
     if (policy.type === "rolling_window") {
       setEditRateLimitType("rolling_window");
       setEditRateLimitMaxCount(coercePositiveInt(policy.maxCount, 1));
-      setEditRateLimitWindowDays(coercePositiveInt(policy.windowDays, 1));
+      const windowDays = coercePositiveInt(policy.windowDays, 1);
+      setEditRateLimitUnit(windowDays >= 30 ? "month" : windowDays >= 7 ? "week" : "day");
       return;
     }
 
-    if (policy.type === "once_per_day" || policy.type === "once_per_week") {
+    if (policy.type === "once_per_day") {
       setEditRateLimitType(policy.type);
       setEditRateLimitMaxCount(1);
-      setEditRateLimitWindowDays(1);
+      setEditRateLimitUnit("day");
+      return;
+    }
+
+    if (policy.type === "once_per_week") {
+      setEditRateLimitType(policy.type);
+      setEditRateLimitMaxCount(1);
+      setEditRateLimitUnit("week");
       return;
     }
 
     setEditRateLimitType("none");
     setEditRateLimitMaxCount(1);
-    setEditRateLimitWindowDays(1);
+    setEditRateLimitUnit("day");
   }
 
   function buildRateLimitPolicy() {
-    if (editRateLimitType === "rolling_window") {
-      return {
-        type: "rolling_window" as const,
-        maxCount: Math.max(1, editRateLimitMaxCount),
-        windowDays: Math.max(1, editRateLimitWindowDays),
-      };
+    if (editRateLimitType === "none") {
+      return { type: "none" as const };
     }
 
-    return { type: editRateLimitType } as Extract<ActionDefinition["rateLimitPolicy"], { type: typeof editRateLimitType }>;
+    if (editRateLimitMaxCount === 1 && editRateLimitUnit === "day") {
+      return { type: "once_per_day" as const };
+    }
+
+    if (editRateLimitMaxCount === 1 && editRateLimitUnit === "week") {
+      return { type: "once_per_week" as const };
+    }
+
+    const windowDays = editRateLimitUnit === "month" ? 30 : editRateLimitUnit === "week" ? 7 : 1;
+    return {
+      type: "rolling_window" as const,
+      maxCount: Math.max(1, editRateLimitMaxCount),
+      windowDays,
+    };
   }
 
   function loadQuestTemplateParams(params: QuestDefinition["templateParams"] | unknown) {
@@ -1339,19 +1359,28 @@ function ConfigSection({
           <>
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Rate limit</Text>
-              <SelectField value={editRateLimitType} options={rateLimitOptions} onChange={(value) => setEditRateLimitType(value as ActionDefinition["rateLimitPolicy"]["type"])} />
+              <SelectField
+                value={editRateLimitType === "none" ? "none" : "limited"}
+                options={[...rateLimitModeOptions]}
+                onChange={(value) =>
+                  setEditRateLimitType(value === "none" ? "none" : "rolling_window")
+                }
+              />
             </View>
-            {editRateLimitType === "rolling_window" ? (
-              <>
-                <View style={styles.editFieldStack}>
-                  <Text style={styles.editFieldLabel}>Max uses</Text>
+            {editRateLimitType !== "none" ? (
+              <View style={styles.rateLimitInlineRow}>
+                <View style={styles.rateLimitStepperWrap}>
                   <StepperField value={editRateLimitMaxCount} onChange={setEditRateLimitMaxCount} min={1} />
                 </View>
-                <View style={styles.editFieldStack}>
-                  <Text style={styles.editFieldLabel}>Window days</Text>
-                  <StepperField value={editRateLimitWindowDays} onChange={setEditRateLimitWindowDays} min={1} />
+                <Text style={styles.rateLimitSlash}>/</Text>
+                <View style={styles.rateLimitUnitWrap}>
+                  <SelectField
+                    value={editRateLimitUnit}
+                    options={[...rateLimitUnitOptions]}
+                    onChange={(value) => setEditRateLimitUnit(value as "day" | "week" | "month")}
+                  />
                 </View>
-              </>
+              </View>
             ) : null}
           </>
         ) : null}
@@ -2428,7 +2457,7 @@ function SelectField({
   const selectedOption = options.find((option) => option.value === value);
 
   return (
-    <View style={styles.selectField}>
+    <View style={[styles.selectField, open ? styles.selectFieldOpen : null]}>
       <Pressable onPress={() => setOpen((current) => !current)} style={styles.selectTrigger}>
         <Text style={styles.selectTriggerLabel}>{selectedOption?.label ?? "Select"}</Text>
         <Text style={styles.selectTriggerChevron}>{open ? "−" : "+"}</Text>
@@ -2787,6 +2816,10 @@ const styles = StyleSheet.create({
   },
   selectField: {
     gap: spacing.sm,
+    position: "relative",
+  },
+  selectFieldOpen: {
+    zIndex: 40,
   },
   selectTrigger: {
     minHeight: 48,
@@ -2813,11 +2846,17 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   selectMenu: {
+    position: "absolute",
+    top: 56,
+    left: 0,
+    right: 0,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.paperStrong,
     overflow: "hidden",
+    zIndex: 41,
+    ...shadows.card,
   },
   selectMenuItem: {
     paddingHorizontal: spacing.md,
@@ -2835,6 +2874,23 @@ const styles = StyleSheet.create({
   },
   selectMenuItemLabelActive: {
     fontWeight: "700",
+  },
+  rateLimitInlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  rateLimitStepperWrap: {
+    flex: 1,
+  },
+  rateLimitSlash: {
+    color: colors.inkSoft,
+    fontSize: typography.heading.fontSize,
+    fontWeight: "700",
+    lineHeight: typography.heading.fontSize,
+  },
+  rateLimitUnitWrap: {
+    width: 132,
   },
   stepperField: {
     minHeight: 48,
