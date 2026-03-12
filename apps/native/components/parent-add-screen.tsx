@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 
-import { ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
+import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type PanelKey = "action" | "ticket" | "requests";
@@ -752,30 +752,30 @@ export function ParentAddScreen({
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomNavOffset + 112 }]}
         showsVerticalScrollIndicator={false}
       >
-        <ParentScreenInset>
-          <Text style={styles.screenTitle}>Add</Text>
-        </ParentScreenInset>
+        <ParentScreenHeader title="Add" />
 
-        <ParentScreenInset>
-          <View style={styles.childRow}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.childScroll}>
-              <View style={styles.childPillsRow}>
-                {dashboard.children.map((child) => {
-                  const active = child.id === selectedChild.id;
-                  return (
-                    <Pressable
-                      key={child.id}
-                      onPress={() => onSelectChildId(child.id)}
-                      style={[styles.childPill, active ? styles.childPillActive : null]}
-                    >
-                      <Text style={[styles.childPillLabel, active ? styles.childPillLabelActive : null]}>{child.name}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
-          </View>
-        </ParentScreenInset>
+        {dashboard.children.length > 1 ? (
+          <ParentScreenInset>
+            <View style={styles.childRow}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.childScroll}>
+                <View style={styles.childPillsRow}>
+                  {dashboard.children.map((child) => {
+                    const active = child.id === selectedChild.id;
+                    return (
+                      <Pressable
+                        key={child.id}
+                        onPress={() => onSelectChildId(child.id)}
+                        style={[styles.childPill, active ? styles.childPillActive : null]}
+                      >
+                        <Text style={[styles.childPillLabel, active ? styles.childPillLabelActive : null]}>{child.name}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            </View>
+          </ParentScreenInset>
+        ) : null}
 
         <SegmentedPager
           tabs={pagerTabs}
@@ -902,12 +902,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingTop: spacing.md,
     gap: spacing.lg,
-  },
-  screenTitle: {
-    color: colors.ink,
-    fontSize: 42,
-    fontWeight: "800",
-    letterSpacing: -1.2,
   },
   childRow: {
     width: "100%",

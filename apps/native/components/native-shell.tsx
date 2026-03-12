@@ -13,6 +13,7 @@ import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +22,7 @@ import {
   View,
 } from "react-native";
 import * as SecureStore from "expo-secure-store";
+import { ScreenStack, ScreenStackItem } from "react-native-screens";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
@@ -30,7 +32,7 @@ import type { PreparedMessage } from "@repo/domain";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import { ParentAddScreen } from "./parent-add-screen";
-import { ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
+import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
@@ -607,6 +609,125 @@ function FamilySection({ familyId }: { familyId: string }) {
   );
 }
 
+type MoreScreenKey = "root" | "history" | "family";
+
+function MoreSection({
+  familyId,
+  selectedChildId,
+  bottomNavHeight,
+  onEnterKidMode,
+  onSignOut,
+}: {
+  familyId: string;
+  selectedChildId: string | null;
+  bottomNavHeight: number;
+  onEnterKidMode: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+}) {
+  const [screen, setScreen] = useState<MoreScreenKey>("root");
+
+  const menuItems: Array<{
+    key: string;
+    title: string;
+    subtitle: string;
+    icon: string;
+    onPress: () => void | Promise<void>;
+  }> = [
+    {
+      key: "history",
+      title: "History",
+      subtitle: "Recent activity",
+      icon: "H",
+      onPress: () => setScreen("history"),
+    },
+    {
+      key: "family",
+      title: "Family",
+      subtitle: "Parents and kids",
+      icon: "F",
+      onPress: () => setScreen("family"),
+    },
+    {
+      key: "kid-mode",
+      title: "Kid mode",
+      subtitle: selectedChildId ? "Open selected child" : "Pick a child in Add",
+      icon: "K",
+      onPress: () => {
+        if (!selectedChildId) {
+          return;
+        }
+        void onEnterKidMode();
+      },
+    },
+    {
+      key: "sign-out",
+      title: "Sign out",
+      subtitle: "Leave parent mode",
+      icon: "S",
+      onPress: () => void onSignOut(),
+    },
+  ];
+
+  return (
+    <ScreenStack style={styles.moreStack}>
+      <ScreenStackItem
+        activityState={screen === "root" ? 2 : 0}
+        screenId="more-root"
+        headerConfig={{ hidden: true }}
+      >
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomNavHeight + spacing.lg }]}>
+          <ParentScreenHeader title="More" />
+          <ParentScreenInset>
+            <View style={styles.moreMenuGrid}>
+              {menuItems.map((item) => (
+                <Pressable key={item.key} onPress={item.onPress} style={styles.moreMenuCard}>
+                  <Text style={styles.moreMenuIcon}>{item.icon}</Text>
+                  <View style={styles.moreMenuText}>
+                    <Text style={styles.moreMenuTitle}>{item.title}</Text>
+                    <Text style={styles.moreMenuSubtitle}>{item.subtitle}</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </ParentScreenInset>
+        </ScrollView>
+      </ScreenStackItem>
+
+      <ScreenStackItem
+        activityState={screen === "history" ? 2 : 0}
+        screenId="more-history"
+        gestureEnabled
+        onDismissed={() => setScreen("root")}
+        headerConfig={{
+          title: "History",
+          backTitleVisible: false,
+          hideShadow: true,
+        }}
+      >
+        <ScrollView contentContainerStyle={[styles.content, { paddingTop: spacing.md, paddingBottom: bottomNavHeight + spacing.lg }]}>
+          <HistorySection familyId={familyId} />
+        </ScrollView>
+      </ScreenStackItem>
+
+      <ScreenStackItem
+        activityState={screen === "family" ? 2 : 0}
+        screenId="more-family"
+        gestureEnabled
+        onDismissed={() => setScreen("root")}
+        headerConfig={{
+          title: "Family",
+          backTitleVisible: false,
+          hideShadow: true,
+        }}
+      >
+        <ScrollView contentContainerStyle={[styles.content, { paddingTop: spacing.md, paddingBottom: bottomNavHeight + spacing.lg }]}>
+          <FamilySection familyId={familyId} />
+        </ScrollView>
+      </ScreenStackItem>
+    </ScreenStack>
+  );
+}
+
 function ConfigSection({
   familyId,
   setHasPendingChanges,
@@ -615,6 +736,7 @@ function ConfigSection({
   setHasPendingChanges: Dispatch<SetStateAction<boolean>>;
 }) {
   type ConfigTab = "actions" | "points" | "tickets" | "quests" | "ai" | "world";
+  type CreateOption = "action" | "ticket" | "point" | "quest" | "action_category" | "ticket_category";
   const data = useQuery(api.config.editorState, { familyId });
   const upsertPointType = useMutation(api.config.upsertPointType);
   const upsertCategory = useMutation(api.config.upsertCategory);
@@ -625,17 +747,13 @@ function ConfigSection({
   const saveWorldProfile = useMutation(api.config.saveWorldProfile);
   const archiveEntity = useMutation(api.config.archiveConfigEntity);
   const [activeTab, setActiveTab] = useState<ConfigTab>("actions");
-  const [pointName, setPointName] = useState("");
-  const [actionCategoryName, setActionCategoryName] = useState("");
-  const [ticketCategoryName, setTicketCategoryName] = useState("");
-  const [actionName, setActionName] = useState("");
-  const [ticketName, setTicketName] = useState("");
-  const [questName, setQuestName] = useState("");
-  const [actionPoints, setActionPoints] = useState("10");
-  const [ticketCost, setTicketCost] = useState("50");
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
   const [worldPrefs, setWorldPrefs] = useState("mint garden, tiny carnival prizes");
+  const [showCreateChooser, setShowCreateChooser] = useState(false);
+  const [createOption, setCreateOption] = useState<CreateOption | null>(null);
+  const [createName, setCreateName] = useState("");
+  const [createPending, setCreatePending] = useState(false);
   const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
 
   useEffect(() => {
@@ -654,6 +772,117 @@ function ConfigSection({
   const actionCategories = editable.categories.filter((item) => item.panelType === "actions");
   const ticketCategories = editable.categories.filter((item) => item.panelType === "tickets");
 
+  async function handleCreateSubmit() {
+    const trimmedName = createName.trim();
+    if (!createOption || !trimmedName) {
+      return;
+    }
+
+    setCreatePending(true);
+    try {
+      if (createOption === "action_category") {
+        await upsertCategory({
+          familyId,
+          panelType: "actions",
+          name: trimmedName,
+          sortOrder: actionCategories.length,
+        });
+      } else if (createOption === "ticket_category") {
+        await upsertCategory({
+          familyId,
+          panelType: "tickets",
+          name: trimmedName,
+          sortOrder: ticketCategories.length,
+        });
+      } else if (createOption === "point") {
+        await upsertPointType({ familyId, name: trimmedName, icon: "star" });
+      } else if (createOption === "quest") {
+        const firstAction = editable.actionDefinitions.find((item) => item.status === "active");
+        if (!firstAction) {
+          throw new Error("Create an action first.");
+        }
+        await upsertQuest({
+          familyId,
+          name: trimmedName,
+          scopeType: "child",
+          templateType: "action_count",
+          templateParamsJson: JSON.stringify({
+            actionDefinitionId: firstAction.id,
+            pointTypeId: null,
+            targetCount: Number(questTarget),
+            startAt: null,
+            endAt: null,
+            retroactive: false,
+          }),
+          scale: "small",
+          sourceType: "parent_created",
+          preferredTheme: "home",
+        });
+      } else if (createOption === "action") {
+        if (!firstPointType) {
+          throw new Error("Create a point type first.");
+        }
+        await upsertAction({
+          familyId,
+          name: trimmedName,
+          pointTypeId: firstPointType.id,
+          pointsAwarded: 10,
+          categoryId: firstActionCategory?.id,
+          tags: [],
+          rateLimitPolicyJson: JSON.stringify({ type: "none" }),
+          dashboardVisibility: "default",
+          sortOrder: editable.actionDefinitions.length,
+        });
+      } else if (createOption === "ticket") {
+        if (!firstPointType) {
+          throw new Error("Create a point type first.");
+        }
+        await upsertTicket({
+          familyId,
+          name: trimmedName,
+          pointTypeId: firstPointType.id,
+          costPoints: 50,
+          categoryId: firstTicketCategory?.id,
+          rateLimitPolicyJson: JSON.stringify({ type: "once_per_day" }),
+          sortOrder: editable.ticketDefinitions.length,
+        });
+      }
+
+      setCreateName("");
+      setCreateOption(null);
+      setShowCreateChooser(false);
+    } finally {
+      setCreatePending(false);
+    }
+  }
+
+  const showConfigureFab =
+    activeTab === "actions" || activeTab === "tickets" || activeTab === "points" || activeTab === "quests";
+  const createChoices =
+    activeTab === "points"
+      ? []
+      : activeTab === "quests"
+        ? []
+      : activeTab === "tickets"
+      ? [
+          { key: "ticket" as const, label: "Ticket" },
+          { key: "ticket_category" as const, label: "Category" },
+        ]
+      : [
+          { key: "action" as const, label: "Action" },
+          { key: "action_category" as const, label: "Category" },
+        ];
+  const createTitle =
+    createOption === "action"
+      ? "New action"
+      : createOption === "ticket"
+        ? "New ticket"
+        : createOption === "point"
+          ? "New point"
+          : createOption === "quest"
+            ? "New quest"
+        : "New category";
+
   const configTabs: Array<SegmentedPagerTab<ConfigTab>> = [
     {
       key: "actions",
@@ -661,51 +890,16 @@ function ConfigSection({
       icon: "+",
       content: (
         <View style={styles.sectionStack}>
-          <ConfigGroup
+          <ConfigListGroup
             title="Action categories"
-            value={actionCategoryName}
-            onChangeText={setActionCategoryName}
-            placeholder="New action category"
-            onSubmit={async () => {
-              await upsertCategory({
-                familyId,
-                panelType: "actions",
-                name: actionCategoryName,
-                sortOrder: actionCategories.length,
-              });
-              setActionCategoryName("");
-            }}
             items={actionCategories.map((item) => ({
               id: item.id,
               title: item.name,
               action: () => archiveEntity({ familyId, entityType: "categories", id: item.id }),
             }))}
           />
-          <ConfigGroup
+          <ConfigListGroup
             title="Actions"
-            value={actionName}
-            onChangeText={setActionName}
-            placeholder="Action name"
-            extraValue={actionPoints}
-            onExtraValueChange={setActionPoints}
-            extraPlaceholder="Points"
-            onSubmit={async () => {
-              if (!firstPointType) {
-                return;
-              }
-              await upsertAction({
-                familyId,
-                name: actionName,
-                pointTypeId: firstPointType.id,
-                pointsAwarded: Number(actionPoints),
-                categoryId: firstActionCategory?.id,
-                tags: [],
-                rateLimitPolicyJson: JSON.stringify({ type: "none" }),
-                dashboardVisibility: "default",
-                sortOrder: editable.actionDefinitions.length,
-              });
-              setActionName("");
-            }}
             items={editable.actionDefinitions.map((item) => ({
               id: item.id,
               title: item.name,
@@ -720,15 +914,8 @@ function ConfigSection({
       label: "Points",
       icon: "$",
       content: (
-        <ConfigGroup
+        <ConfigListGroup
           title="Points"
-          value={pointName}
-          onChangeText={setPointName}
-          placeholder="Point type"
-          onSubmit={async () => {
-            await upsertPointType({ familyId, name: pointName, icon: "star" });
-            setPointName("");
-          }}
           items={editable.pointTypes.map((item) => ({
             id: item.id,
             title: item.name,
@@ -743,49 +930,16 @@ function ConfigSection({
       icon: "#",
       content: (
         <View style={styles.sectionStack}>
-          <ConfigGroup
+          <ConfigListGroup
             title="Ticket categories"
-            value={ticketCategoryName}
-            onChangeText={setTicketCategoryName}
-            placeholder="New ticket category"
-            onSubmit={async () => {
-              await upsertCategory({
-                familyId,
-                panelType: "tickets",
-                name: ticketCategoryName,
-                sortOrder: ticketCategories.length,
-              });
-              setTicketCategoryName("");
-            }}
             items={ticketCategories.map((item) => ({
               id: item.id,
               title: item.name,
               action: () => archiveEntity({ familyId, entityType: "categories", id: item.id }),
             }))}
           />
-          <ConfigGroup
+          <ConfigListGroup
             title="Tickets"
-            value={ticketName}
-            onChangeText={setTicketName}
-            placeholder="Ticket name"
-            extraValue={ticketCost}
-            onExtraValueChange={setTicketCost}
-            extraPlaceholder="Cost"
-            onSubmit={async () => {
-              if (!firstPointType) {
-                return;
-              }
-              await upsertTicket({
-                familyId,
-                name: ticketName,
-                pointTypeId: firstPointType.id,
-                costPoints: Number(ticketCost),
-                categoryId: firstTicketCategory?.id,
-                rateLimitPolicyJson: JSON.stringify({ type: "once_per_day" }),
-                sortOrder: editable.ticketDefinitions.length,
-              });
-              setTicketName("");
-            }}
             items={editable.ticketDefinitions.map((item) => ({
               id: item.id,
               title: item.name,
@@ -800,38 +954,8 @@ function ConfigSection({
       label: "Quests",
       icon: "?",
       content: (
-        <ConfigGroup
+        <ConfigListGroup
           title="Quests"
-          value={questName}
-          onChangeText={setQuestName}
-          placeholder="Quest name"
-          extraValue={questTarget}
-          onExtraValueChange={setQuestTarget}
-          extraPlaceholder="Target"
-          onSubmit={async () => {
-            const firstAction = editable.actionDefinitions.find((item) => item.status === "active");
-            if (!firstAction) {
-              return;
-            }
-            await upsertQuest({
-              familyId,
-              name: questName,
-              scopeType: "child",
-              templateType: "action_count",
-              templateParamsJson: JSON.stringify({
-                actionDefinitionId: firstAction.id,
-                pointTypeId: null,
-                targetCount: Number(questTarget),
-                startAt: null,
-                endAt: null,
-                retroactive: false,
-              }),
-              scale: "small",
-              sourceType: "parent_created",
-              preferredTheme: "home",
-            });
-            setQuestName("");
-          }}
           items={editable.questDefinitions.map((item) => ({
             id: item.id,
             title: item.name,
@@ -902,13 +1026,74 @@ function ConfigSection({
         activeTabStyle={styles.configTabActive}
         tabLabelStyle={styles.configTabLabel}
         activeTabLabelStyle={styles.configTabLabelActive}
-        betweenContent={
-          <Text style={styles.configHint}>
-            {hasPendingChanges ? "Draft changes are ready to apply." : "Changes stay in draft until you apply them."}
-          </Text>
-        }
         pageInnerStyle={styles.configPageInner}
       />
+      {showConfigureFab ? (
+        <>
+          <Pressable
+            onPress={() => {
+              if (activeTab === "points") {
+                setCreateName("");
+                setCreateOption("point");
+                setShowCreateChooser(false);
+                return;
+              }
+              if (activeTab === "quests") {
+                setCreateName("");
+                setCreateOption("quest");
+                setShowCreateChooser(false);
+                return;
+              }
+              setShowCreateChooser((current) => !current);
+            }}
+            style={styles.configFab}
+          >
+            <Text style={styles.configFabLabel}>+</Text>
+          </Pressable>
+
+          {showCreateChooser ? (
+            <View style={styles.configFabMenu}>
+              {createChoices.map((choice) => (
+                <Pressable
+                  key={choice.key}
+                  onPress={() => {
+                    setCreateOption(choice.key);
+                    setShowCreateChooser(false);
+                    setCreateName("");
+                  }}
+                  style={styles.configFabMenuItem}
+                >
+                  <Text style={styles.configFabMenuLabel}>{choice.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      <Modal visible={createOption !== null} transparent animationType="fade" onRequestClose={() => setCreateOption(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.createModalCard}>
+            <Text style={styles.createModalTitle}>{createTitle}</Text>
+            <LabeledInput value={createName} onChangeText={setCreateName} placeholder="Name" />
+            <View style={styles.createModalActions}>
+              <Pressable onPress={() => setCreateOption(null)} style={styles.createModalSecondaryButton}>
+                <Text style={styles.createModalSecondaryLabel}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleCreateSubmit()}
+                disabled={!createName.trim() || createPending}
+                style={[
+                  styles.createModalPrimaryButton,
+                  !createName.trim() || createPending ? styles.createModalPrimaryButtonDisabled : null,
+                ]}
+              >
+                <Text style={styles.createModalPrimaryLabel}>{createPending ? "Creating..." : "Create"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1162,16 +1347,25 @@ function ParentShell({ familyId }: { familyId: string }) {
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <StatusBar style="dark" />
       <View style={styles.screenBody}>
-        {parentView === "add" ? (
+        <View
+          pointerEvents={parentView === "add" ? "auto" : "none"}
+          style={[styles.parentViewPane, parentView === "add" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
+        >
           <ParentAddScreen
             familyId={familyId}
             selectedChildId={selectedChildId}
             onSelectChildId={setSelectedChildId}
             bottomNavOffset={bottomNavHeight}
           />
-        ) : null}
+        </View>
 
-        {parentView === "configure" ? (
+        <View
+          pointerEvents={parentView === "configure" ? "auto" : "none"}
+          style={[
+            styles.parentViewPane,
+            parentView === "configure" ? styles.parentViewPaneActive : styles.parentViewPaneHidden,
+          ]}
+        >
           <ScrollView
             contentContainerStyle={[
               styles.configureContent,
@@ -1179,41 +1373,29 @@ function ParentShell({ familyId }: { familyId: string }) {
               hasConfigPendingChanges ? styles.contentWithStickyAction : null,
             ]}
           >
-            <ParentScreenInset>
-              <HeaderBar
-                title="Configure"
-                subtitle="Adjust actions, tickets, quests, and profiles."
-                action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
-              />
-            </ParentScreenInset>
+            <ParentScreenHeader title="Configure" />
             <ConfigSection familyId={familyId} setHasPendingChanges={setHasConfigPendingChanges} />
           </ScrollView>
-        ) : null}
+        </View>
 
-        {parentView === "more" ? (
-          <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomNavHeight + spacing.lg }]}>
-            <HeaderBar
-              title="More"
-              subtitle="Family setup and activity history."
-              action={<AppButton label="Sign out" tone="ghost" onPress={() => void signOut()} />}
-            />
-            {selectedChildId ? (
-              <Surface tone="sand">
-                <SectionHeading title="Kid mode" caption="Open the selected child view." />
-                <AppButton
-                  label="Enter kid mode"
-                  tone="secondary"
-                  onPress={async () => {
-                    await recordKidSessionOpen({ familyId, childId: selectedChildId });
-                    setShellMode({ kind: "kid", childId: selectedChildId });
-                  }}
-                />
-              </Surface>
-            ) : null}
-            <HistorySection familyId={familyId} />
-            <FamilySection familyId={familyId} />
-          </ScrollView>
-        ) : null}
+        <View
+          pointerEvents={parentView === "more" ? "auto" : "none"}
+          style={[styles.parentViewPane, parentView === "more" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
+        >
+          <MoreSection
+            familyId={familyId}
+            selectedChildId={selectedChildId}
+            bottomNavHeight={bottomNavHeight}
+            onEnterKidMode={async () => {
+              if (!selectedChildId) {
+                return;
+              }
+              await recordKidSessionOpen({ familyId, childId: selectedChildId });
+              setShellMode({ kind: "kid", childId: selectedChildId });
+            }}
+            onSignOut={signOut}
+          />
+        </View>
 
         {parentView === "configure" && hasConfigPendingChanges ? (
           <View style={[styles.stickyApplyWrap, { bottom: bottomNavHeight + spacing.sm }]}>
@@ -1325,6 +1507,31 @@ function ConfigGroup({
   );
 }
 
+function ConfigListGroup({
+  title,
+  items,
+}: {
+  title: string;
+  items: Array<{ id: string; title: string; subtitle?: string; action?: () => Promise<unknown> }>;
+}) {
+  return (
+    <Surface tone="paper">
+      <SectionHeading title={title} caption="Draft edit" />
+      <View style={styles.list}>
+        {items.map((item) => (
+          <View key={item.id} style={styles.listRow}>
+            <View style={{ gap: 2, flex: 1 }}>
+              <Text style={styles.listTitle}>{item.title}</Text>
+              {item.subtitle ? <Text style={styles.listSubtitle}>{item.subtitle}</Text> : null}
+            </View>
+            {item.action ? <AppButton label="Archive" tone="ghost" onPress={() => void item.action?.()} /> : null}
+          </View>
+        ))}
+      </View>
+    </Surface>
+  );
+}
+
 function LabeledInput({
   value,
   onChangeText,
@@ -1414,6 +1621,17 @@ const styles = StyleSheet.create({
   },
   screenBody: {
     flex: 1,
+  },
+  parentViewPane: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  parentViewPaneActive: {
+    opacity: 1,
+    zIndex: 1,
+  },
+  parentViewPaneHidden: {
+    opacity: 0,
+    zIndex: 0,
   },
   sectionStack: {
     gap: spacing.md,
@@ -1590,20 +1808,152 @@ const styles = StyleSheet.create({
   configTabActive: {},
   configTabLabel: {},
   configTabLabelActive: {},
-  configHint: {
-    color: colors.inkSoft,
-    fontSize: typography.small.fontSize,
-    fontWeight: "600",
-    paddingHorizontal: parentScreenHorizontalPadding,
-  },
   configPageInner: {
     paddingHorizontal: parentScreenHorizontalPadding,
+  },
+  configFab: {
+    position: "absolute",
+    left: spacing.lg,
+    bottom: spacing.lg,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: colors.sun,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 12,
+    ...shadows.card,
+  },
+  configFabLabel: {
+    color: colors.ink,
+    fontSize: 34,
+    lineHeight: 34,
+    fontWeight: "700",
+  },
+  configFabMenu: {
+    position: "absolute",
+    left: spacing.lg,
+    bottom: spacing.lg + 70,
+    gap: spacing.sm,
+    zIndex: 12,
+  },
+  configFabMenuItem: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    ...shadows.card,
+  },
+  configFabMenuLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(32, 48, 66, 0.22)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+  },
+  createModalCard: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...shadows.card,
+  },
+  createModalTitle: {
+    color: colors.ink,
+    fontSize: typography.heading.fontSize,
+    fontWeight: "700",
+  },
+  createModalActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  createModalSecondaryButton: {
+    flex: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  createModalSecondaryLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  createModalPrimaryButton: {
+    flex: 1,
+    borderRadius: radii.pill,
+    backgroundColor: colors.sun,
+    paddingVertical: 12,
+    alignItems: "center",
+  },
+  createModalPrimaryButtonDisabled: {
+    opacity: 0.5,
+  },
+  createModalPrimaryLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+  },
+  moreStack: {
+    flex: 1,
+  },
+  moreMenuGrid: {
+    flexDirection: "column",
+    gap: spacing.md,
+  },
+  moreMenuCard: {
+    width: "100%",
+    minHeight: 88,
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: spacing.md,
+    gap: spacing.xs,
+    flexDirection: "row",
+    alignItems: "center",
+    ...shadows.card,
+  },
+  moreMenuIcon: {
+    color: colors.ink,
+    fontSize: 24,
+    fontWeight: "800",
+    lineHeight: 24,
+  },
+  moreMenuText: {
+    flex: 1,
+    gap: 2,
+  },
+  moreMenuTitle: {
+    color: colors.ink,
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  moreMenuSubtitle: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "500",
+    lineHeight: 18,
   },
   bottomNav: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
+    zIndex: 50,
     flexDirection: "row",
     justifyContent: "space-around",
     alignItems: "center",
@@ -1613,6 +1963,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#d0d0d0",
     borderTopWidth: 1,
     borderTopColor: "#c3c3c3",
+    elevation: 20,
   },
   bottomNavItem: {
     minWidth: 78,
