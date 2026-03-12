@@ -45,7 +45,7 @@ type WorldOffset = {
   y: number;
 };
 
-type CharacterOffset = {
+type CharacterPosition = {
   x: number;
   y: number;
 };
@@ -55,10 +55,10 @@ const characterBanterLines = [
   "Tap the world and I will wander through the story with you.",
   "One day I will be a real ripe character.",
 ] as const;
+const characterSizePx = 78;
+const characterRadiusPx = characterSizePx / 2;
 const characterFollowDelayMs = 500;
 const characterFollowMaxSpeedPxPerSec = 320;
-const characterLagFactor = 0.35;
-const characterMaxLagPx = 96;
 
 function getObjectStyle(
   object: CompiledWorldManifest["objects"][number],
@@ -113,10 +113,10 @@ function getDistance(dx: number, dy: number) {
   return Math.max(Math.abs(dx), Math.abs(dy));
 }
 
-function clampCharacterOffset(offset: CharacterOffset) {
+function clampCharacterPosition(position: CharacterPosition, world: { width: number; height: number }) {
   return {
-    x: Math.max(-characterMaxLagPx, Math.min(characterMaxLagPx, offset.x)),
-    y: Math.max(-characterMaxLagPx, Math.min(characterMaxLagPx, offset.y)),
+    x: Math.max(characterRadiusPx, Math.min(world.width - characterRadiusPx, position.x)),
+    y: Math.max(characterRadiusPx, Math.min(world.height - characterRadiusPx, position.y)),
   };
 }
 
@@ -134,7 +134,10 @@ export function GameWorldRenderer({
   );
   const [state, setState] = useState(() => createInitialWorldState(runtimeManifest));
   const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
-  const [characterOffset, setCharacterOffset] = useState<CharacterOffset>({ x: 0, y: 0 });
+  const [characterPosition, setCharacterPosition] = useState<CharacterPosition>({
+    x: runtimeManifest.width / 2,
+    y: runtimeManifest.height / 2,
+  });
   const [ambientBeatIndex, setAmbientBeatIndex] = useState(0);
   const [ambientSequenceDone, setAmbientSequenceDone] = useState(ambientLines.length === 0);
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
@@ -144,7 +147,14 @@ export function GameWorldRenderer({
   const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
   const cameraInitializedRef = useRef(false);
   const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
-  const characterOffsetRef = useRef<CharacterOffset>({ x: 0, y: 0 });
+  const characterPositionRef = useRef<CharacterPosition>({
+    x: runtimeManifest.width / 2,
+    y: runtimeManifest.height / 2,
+  });
+  const characterTargetRef = useRef<CharacterPosition>({
+    x: runtimeManifest.width / 2,
+    y: runtimeManifest.height / 2,
+  });
   const characterFollowTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const characterFollowFrameRef = useRef<number | null>(null);
 
@@ -152,62 +162,76 @@ export function GameWorldRenderer({
     setState(createInitialWorldState(runtimeManifest));
   }, [runtimeManifest]);
 
+  const getCharacterTargetForOffset = (nextOffset: WorldOffset) =>
+    clampCharacterPosition(
+      {
+        x: (viewportRef.current.width / 2) - nextOffset.x,
+        y: (viewportRef.current.height / 2) - nextOffset.y,
+      },
+      worldBounds,
+    );
+
+  const stopCharacterFollow = () => {
+    if (characterFollowTimeoutRef.current) {
+      clearTimeout(characterFollowTimeoutRef.current);
+      characterFollowTimeoutRef.current = null;
+    }
+    if (characterFollowFrameRef.current !== null) {
+      cancelAnimationFrame(characterFollowFrameRef.current);
+      characterFollowFrameRef.current = null;
+    }
+  };
+
+  const startCharacterFollow = () => {
+    stopCharacterFollow();
+
+    characterFollowTimeoutRef.current = setTimeout(() => {
+      let previousTime = Date.now();
+
+      const tick = () => {
+        const now = Date.now();
+        const dt = (now - previousTime) / 1000;
+        previousTime = now;
+
+        const current = characterPositionRef.current;
+        const target = characterTargetRef.current;
+        const dx = target.x - current.x;
+        const dy = target.y - current.y;
+        const distance = Math.hypot(dx, dy);
+
+        if (distance <= 1) {
+          const settled = clampCharacterPosition(target, worldBounds);
+          characterPositionRef.current = settled;
+          setCharacterPosition(settled);
+          characterFollowFrameRef.current = null;
+          return;
+        }
+
+        const maxStep = characterFollowMaxSpeedPxPerSec * dt;
+        const step = Math.min(distance, maxStep);
+        const progress = step / distance;
+        const nextPosition = clampCharacterPosition(
+          {
+            x: current.x + (dx * progress),
+            y: current.y + (dy * progress),
+          },
+          worldBounds,
+        );
+
+        characterPositionRef.current = nextPosition;
+        setCharacterPosition(nextPosition);
+        characterFollowFrameRef.current = requestAnimationFrame(tick);
+      };
+
+      characterFollowFrameRef.current = requestAnimationFrame(tick);
+    }, characterFollowDelayMs);
+  };
+
   const setCameraOffset = (nextOffset: WorldOffset) => {
-    const deltaX = nextOffset.x - offsetRef.current.x;
-    const deltaY = nextOffset.y - offsetRef.current.y;
     offsetRef.current = nextOffset;
     setOffset(nextOffset);
-
-    if (deltaX !== 0 || deltaY !== 0) {
-      if (characterFollowTimeoutRef.current) {
-        clearTimeout(characterFollowTimeoutRef.current);
-        characterFollowTimeoutRef.current = null;
-      }
-      if (characterFollowFrameRef.current !== null) {
-        cancelAnimationFrame(characterFollowFrameRef.current);
-        characterFollowFrameRef.current = null;
-      }
-
-      const nextCharacterOffset = clampCharacterOffset({
-        x: characterOffsetRef.current.x + (deltaX * characterLagFactor),
-        y: characterOffsetRef.current.y + (deltaY * characterLagFactor),
-      });
-      characterOffsetRef.current = nextCharacterOffset;
-      setCharacterOffset(nextCharacterOffset);
-
-      characterFollowTimeoutRef.current = setTimeout(() => {
-        let previousTime = Date.now();
-
-        const tick = () => {
-          const now = Date.now();
-          const dt = (now - previousTime) / 1000;
-          previousTime = now;
-
-          const current = characterOffsetRef.current;
-          const distance = Math.hypot(current.x, current.y);
-          if (distance <= 1) {
-            characterOffsetRef.current = { x: 0, y: 0 };
-            setCharacterOffset({ x: 0, y: 0 });
-            characterFollowFrameRef.current = null;
-            return;
-          }
-
-          const maxStep = characterFollowMaxSpeedPxPerSec * dt;
-          const step = Math.min(distance, maxStep);
-          const scale = (distance - step) / distance;
-          const next = {
-            x: current.x * scale,
-            y: current.y * scale,
-          };
-
-          characterOffsetRef.current = next;
-          setCharacterOffset(next);
-          characterFollowFrameRef.current = requestAnimationFrame(tick);
-        };
-
-        characterFollowFrameRef.current = requestAnimationFrame(tick);
-      }, characterFollowDelayMs);
-    }
+    characterTargetRef.current = getCharacterTargetForOffset(nextOffset);
+    startCharacterFollow();
   };
 
   useEffect(() => {
@@ -217,17 +241,21 @@ export function GameWorldRenderer({
   }, [ambientLines, manifest.id]);
 
   useEffect(() => {
-    characterOffsetRef.current = { x: 0, y: 0 };
-    setCharacterOffset({ x: 0, y: 0 });
-  }, [manifest.id]);
+    const nextCharacterPosition = clampCharacterPosition(
+      {
+        x: runtimeManifest.width / 2,
+        y: runtimeManifest.height / 2,
+      },
+      worldBounds,
+    );
+    characterPositionRef.current = nextCharacterPosition;
+    characterTargetRef.current = nextCharacterPosition;
+    setCharacterPosition(nextCharacterPosition);
+    stopCharacterFollow();
+  }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
 
   useEffect(() => () => {
-    if (characterFollowTimeoutRef.current) {
-      clearTimeout(characterFollowTimeoutRef.current);
-    }
-    if (characterFollowFrameRef.current !== null) {
-      cancelAnimationFrame(characterFollowFrameRef.current);
-    }
+    stopCharacterFollow();
   }, []);
 
   useEffect(() => {
@@ -286,17 +314,16 @@ export function GameWorldRenderer({
   };
 
   const handleWorldTap = (x: number, y: number) => {
-    const characterDx = x - viewportRef.current.width / 2;
-    const characterDy = y - viewportRef.current.height / 2;
-    const characterRadius = 48;
+    const worldX = x - offsetRef.current.x;
+    const worldY = y - offsetRef.current.y;
+    const characterDx = worldX - characterPositionRef.current.x;
+    const characterDy = worldY - characterPositionRef.current.y;
 
-    if ((characterDx * characterDx) + (characterDy * characterDy) <= characterRadius * characterRadius) {
+    if ((characterDx * characterDx) + (characterDy * characterDy) <= characterRadiusPx * characterRadiusPx) {
       handleCharacterTap();
       return;
     }
 
-    const worldX = x - offsetRef.current.x;
-    const worldY = y - offsetRef.current.y;
     const tappedObject = [...visibleObjects].reverse().find((object) => {
       const position = state.positions[object.id] ?? { x: object.x, y: object.y };
       return (
@@ -409,10 +436,17 @@ export function GameWorldRenderer({
             <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
           </View>
         ))}
-      </View>
-        <View pointerEvents="none" style={styles.characterLayer}>
         {activeLine ? (
-          <View pointerEvents="none" style={styles.characterBubble}>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.characterBubble,
+              {
+                left: characterPosition.x,
+                top: characterPosition.y - characterRadiusPx - 82,
+              },
+            ]}
+          >
             <Text style={styles.messageText}>{activeLine}</Text>
           </View>
         ) : null}
@@ -420,10 +454,8 @@ export function GameWorldRenderer({
           style={[
             styles.characterAnchor,
             {
-              transform: [
-                { translateX: characterOffset.x },
-                { translateY: characterOffset.y },
-              ],
+              left: characterPosition.x - characterRadiusPx,
+              top: characterPosition.y - characterRadiusPx,
             },
           ]}
         >
@@ -441,7 +473,7 @@ export function GameWorldRenderer({
             />
           </View>
         </View>
-        </View>
+      </View>
       </View>
   );
 }
@@ -495,12 +527,8 @@ const styles = StyleSheet.create({
   world: {
     position: "relative",
   },
-  characterLayer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   characterAnchor: {
+    position: "absolute",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -530,9 +558,7 @@ const styles = StyleSheet.create({
   },
   characterBubble: {
     position: "absolute",
-    top: "50%",
-    marginTop: -136,
-    marginHorizontal: spacing.lg,
+    marginLeft: -120,
     borderRadius: radii.md,
     backgroundColor: colors.paper,
     padding: spacing.md,

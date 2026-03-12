@@ -11,7 +11,7 @@ import {
 import { useMutation, useQuery } from "convex/react";
 import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   Dimensions,
   Modal,
@@ -73,10 +73,6 @@ const questScaleOptions = [
 const questSourceOptions = [
   { value: "parent_created", label: "Parent" },
   { value: "system_generated_default", label: "System" },
-] as const;
-const rateLimitModeOptions = [
-  { value: "none", label: "No limit" },
-  { value: "limited", label: "Limit" },
 ] as const;
 const rateLimitUnitOptions = [
   { value: "day", label: "Day" },
@@ -1337,20 +1333,22 @@ function ConfigSection({
         {kind === "action" || kind === "ticket" ? (
           <>
             <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Point type</Text>
-              <SelectField
-                value={editPointTypeId}
-                options={(editable?.pointTypes ?? []).map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                }))}
-                onChange={setEditPointTypeId}
-              />
-            </View>
-
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>{kind === "action" ? "Points awarded" : "Cost"}</Text>
-              <StepperField value={editValue} onChange={setEditValue} min={1} />
+              <Text style={styles.editFieldLabel}>Point</Text>
+              <View style={styles.pointFieldRow}>
+                <View style={styles.pointFieldSelectWrap}>
+                  <SelectField
+                    value={editPointTypeId}
+                    options={(editable?.pointTypes ?? []).map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    }))}
+                    onChange={setEditPointTypeId}
+                  />
+                </View>
+                <View style={styles.pointFieldValueWrap}>
+                  <StepperField value={editValue} onChange={setEditValue} min={1} />
+                </View>
+              </View>
             </View>
           </>
         ) : null}
@@ -1359,12 +1357,10 @@ function ConfigSection({
           <>
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Rate limit</Text>
-              <SelectField
-                value={editRateLimitType === "none" ? "none" : "limited"}
-                options={[...rateLimitModeOptions]}
-                onChange={(value) =>
-                  setEditRateLimitType(value === "none" ? "none" : "rolling_window")
-                }
+              <CheckboxField
+                checked={editRateLimitType !== "none"}
+                label="Limit"
+                onChange={(checked) => setEditRateLimitType(checked ? "rolling_window" : "none")}
               />
             </View>
             {editRateLimitType !== "none" ? (
@@ -2453,35 +2449,62 @@ function SelectField({
   options: Array<{ value: string; label: string }>;
   onChange: (value: string) => void;
 }) {
+  const fieldRef = useRef<View>(null);
   const [open, setOpen] = useState(false);
+  const [menuFrame, setMenuFrame] = useState({ x: 0, y: 0, width: 0, height: 0 });
   const selectedOption = options.find((option) => option.value === value);
+  const window = Dimensions.get("window");
+  const estimatedMenuHeight = Math.min(window.height - spacing.lg * 2, options.length * 46 + 8);
+  const menuWidth = Math.min(Math.max(menuFrame.width, 160), window.width - spacing.lg * 2);
+  const menuLeft = Math.min(Math.max(spacing.lg, menuFrame.x), window.width - menuWidth - spacing.lg);
+  const menuTop =
+    menuFrame.y + menuFrame.height + 8 + estimatedMenuHeight > window.height - spacing.lg
+      ? Math.max(spacing.lg, menuFrame.y - estimatedMenuHeight - 8)
+      : menuFrame.y + menuFrame.height + 8;
+
+  function toggleMenu() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+
+    fieldRef.current?.measureInWindow((x, y, width, height) => {
+      setMenuFrame({ x, y, width, height });
+      setOpen(true);
+    });
+  }
 
   return (
-    <View style={[styles.selectField, open ? styles.selectFieldOpen : null]}>
-      <Pressable onPress={() => setOpen((current) => !current)} style={styles.selectTrigger}>
+    <View ref={fieldRef} collapsable={false} style={styles.selectField}>
+      <Pressable onPress={toggleMenu} style={styles.selectTrigger}>
         <Text style={styles.selectTriggerLabel}>{selectedOption?.label ?? "Select"}</Text>
         <Text style={styles.selectTriggerChevron}>{open ? "−" : "+"}</Text>
       </Pressable>
       {open ? (
-        <View style={styles.selectMenu}>
-          {options.map((option) => {
-            const active = option.value === value;
-            return (
-              <Pressable
-                key={option.value}
-                onPress={() => {
-                  onChange(option.value);
-                  setOpen(false);
-                }}
-                style={[styles.selectMenuItem, active ? styles.selectMenuItemActive : null]}
-              >
-                <Text style={[styles.selectMenuItemLabel, active ? styles.selectMenuItemLabelActive : null]}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Modal transparent animationType="none" visible onRequestClose={() => setOpen(false)}>
+          <View style={styles.selectOverlayRoot}>
+            <Pressable style={styles.selectOverlayBackdrop} onPress={() => setOpen(false)} />
+            <View style={[styles.selectMenu, { top: menuTop, left: menuLeft, width: menuWidth }]}>
+              {options.map((option) => {
+                const active = option.value === value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    onPress={() => {
+                      onChange(option.value);
+                      setOpen(false);
+                    }}
+                    style={[styles.selectMenuItem, active ? styles.selectMenuItemActive : null]}
+                  >
+                    <Text style={[styles.selectMenuItemLabel, active ? styles.selectMenuItemLabelActive : null]}>
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </Modal>
       ) : null}
     </View>
   );
@@ -2510,6 +2533,28 @@ function StepperField({
         <Text style={styles.stepperButtonLabel}>+</Text>
       </Pressable>
     </View>
+  );
+}
+
+function CheckboxField({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <Pressable
+      onPress={() => onChange(!checked)}
+      style={[styles.checkboxField, !checked ? styles.checkboxFieldDimmed : null]}
+    >
+      <View style={[styles.checkboxBox, checked ? styles.checkboxBoxChecked : null]}>
+        {checked ? <Text style={styles.checkboxCheck}>✓</Text> : null}
+      </View>
+      <Text style={[styles.checkboxLabel, !checked ? styles.checkboxLabelDimmed : null]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -2816,10 +2861,6 @@ const styles = StyleSheet.create({
   },
   selectField: {
     gap: spacing.sm,
-    position: "relative",
-  },
-  selectFieldOpen: {
-    zIndex: 40,
   },
   selectTrigger: {
     minHeight: 48,
@@ -2845,11 +2886,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
   },
+  selectOverlayRoot: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  selectOverlayBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
   selectMenu: {
     position: "absolute",
-    top: 56,
-    left: 0,
-    right: 0,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.line,
@@ -2879,6 +2923,60 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+  },
+  pointFieldRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+  },
+  pointFieldSelectWrap: {
+    flex: 1,
+  },
+  pointFieldValueWrap: {
+    width: 140,
+  },
+  checkboxField: {
+    minHeight: 48,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  checkboxFieldDimmed: {
+    opacity: 0.56,
+  },
+  checkboxBox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxBoxChecked: {
+    backgroundColor: colors.sky,
+    borderColor: colors.sky,
+  },
+  checkboxCheck: {
+    color: colors.ink,
+    fontSize: 14,
+    fontWeight: "800",
+    lineHeight: 14,
+  },
+  checkboxLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "600",
+  },
+  checkboxLabelDimmed: {
+    color: colors.inkSoft,
   },
   rateLimitStepperWrap: {
     flex: 1,
