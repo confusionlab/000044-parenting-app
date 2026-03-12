@@ -26,9 +26,21 @@ type ScriptBlock =
   | {
       type: "live_stat_block";
       id: string;
-      statKey: string;
-      prefix: string;
-      suffix: string;
+      parts: readonly (
+        | {
+            type: "text";
+            text: string;
+          }
+        | {
+            type: "live_value";
+            key:
+              | "child_name"
+              | "active_quest_count"
+              | "total_points_today"
+              | "featured_point_amount_today"
+              | "featured_point_type_name_today";
+          }
+      )[];
       conditions: readonly ScriptCondition[];
     }
   | {
@@ -99,26 +111,11 @@ function applyTemplate(template: string, context: CharacterContext): string {
     .replaceAll("{{unlockName}}", context.recentUnlockName ?? "a new wonder");
 }
 
-function renderLiveStatBlock(statKey: string, context: CharacterContext): string {
-  switch (statKey) {
-    case "recent_actions":
-      return String(context.recentActionNames.length);
-    case "recent_points":
-      return String(context.recentPoints);
-    case "active_quests":
-      return String(context.activeQuestCount);
-    case "unlock_count":
-      return context.recentUnlockName ? "1" : "0";
-    default:
-      return "0";
-  }
-}
-
 async function renderBlock(
   block: ScriptBlock,
   context: CharacterContext,
   llmHandler?: LlmBlockHandler,
-): Promise<string | null> {
+): Promise<PreparedMessage["lines"][number] | null> {
   if (!blockApplies(block.conditions, context)) {
     return null;
   }
@@ -131,27 +128,65 @@ async function renderBlock(
       for (const line of block.lines) {
         rolling += line.weight;
         if (seed < rolling) {
-          return line.text;
+          return {
+            id: block.id,
+            text: line.text,
+            parts: [{ type: "text", text: line.text }],
+            tone: "neutral",
+          };
         }
       }
-      return block.lines[0]?.text ?? null;
+      const text = block.lines[0]?.text;
+      return text
+        ? {
+            id: block.id,
+            text,
+            parts: [{ type: "text", text }],
+            tone: "neutral",
+          }
+        : null;
     }
-    case "template_line":
-      return applyTemplate(block.template, context);
+    case "template_line": {
+      const text = applyTemplate(block.template, context);
+      return {
+        id: block.id,
+        text,
+        parts: [{ type: "text", text }],
+        tone: "neutral",
+      };
+    }
     case "live_stat_block":
-      return `${block.prefix}${renderLiveStatBlock(block.statKey, context)}${block.suffix}`.trim();
-    case "llm_block":
+      return {
+        id: block.id,
+        text: block.parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
+        parts: [...block.parts],
+        tone: "neutral",
+      };
+    case "llm_block": {
       if (llmHandler) {
-        return llmHandler({
+        const text = await llmHandler({
           promptHint: block.promptHint,
           context,
           maxSentences: block.maxSentences,
         });
+        return {
+          id: block.id,
+          text,
+          parts: [{ type: "text", text }],
+          tone: "neutral",
+        };
       }
       if (context.latestParentNote) {
-        return `Your grown-up noticed: ${context.latestParentNote}`;
+        const text = `Your grown-up noticed: ${context.latestParentNote}`;
+        return {
+          id: block.id,
+          text,
+          parts: [{ type: "text", text }],
+          tone: "neutral",
+        };
       }
       return null;
+    }
     default:
       return null;
   }
@@ -166,8 +201,8 @@ export async function prepareCharacterMessage(params: {
   const lines: PreparedMessage["lines"] = [];
 
   for (const block of blocks) {
-    const text = await renderBlock(block, params.context, params.llmHandler);
-    if (!text) {
+    const line = await renderBlock(block, params.context, params.llmHandler);
+    if (!line) {
       continue;
     }
     const tone: PreparedMessage["lines"][number]["tone"] =
@@ -176,17 +211,15 @@ export async function prepareCharacterMessage(params: {
         : params.context.latestParentNote
           ? "encouragement"
           : "neutral";
-    lines.push({
-      id: block.id,
-      text,
-      tone,
-    });
+    lines.push({ ...line, tone });
   }
 
   if (lines.length === 0) {
+    const text = `Hi ${params.context.childName}. Your world is ready whenever you are.`;
     lines.push({
       id: "fallback",
-      text: `Hi ${params.context.childName}. Your world is ready whenever you are.`,
+      text,
+      parts: [{ type: "text", text }],
       tone: "neutral",
     });
   }

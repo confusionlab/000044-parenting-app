@@ -1,4 +1,4 @@
-import { createStableId } from "@repo/domain";
+import { createStableId, type PreparedMessage } from "@repo/domain";
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -128,7 +128,7 @@ export const getPreparedMessage = query({
     return current
       ? {
           ...current,
-          lines: JSON.parse(current.linesJson) as { id: string; text: string; tone: string }[],
+          lines: JSON.parse(current.linesJson) as PreparedMessage["lines"],
           badges: JSON.parse(current.badgesJson) as string[],
         }
       : null;

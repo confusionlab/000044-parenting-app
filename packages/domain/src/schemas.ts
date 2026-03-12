@@ -413,6 +413,23 @@ export const domainEventSchema = z.discriminatedUnion("kind", [
   characterMessageServedEventSchema,
 ]);
 
+export const preparedMessagePartSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("text"),
+    text: z.string(),
+  }),
+  z.object({
+    type: z.literal("live_value"),
+    key: z.enum([
+      "child_name",
+      "active_quest_count",
+      "total_points_today",
+      "featured_point_amount_today",
+      "featured_point_type_name_today",
+    ]),
+  }),
+]);
+
 export const preparedMessageSchema = z.object({
   messageId: z.string(),
   familyId: z.string(),
@@ -422,6 +439,7 @@ export const preparedMessageSchema = z.object({
     z.object({
       id: z.string(),
       text: z.string(),
+      parts: z.array(preparedMessagePartSchema).default([]),
       tone: z.enum(["neutral", "celebration", "encouragement"]).default("neutral"),
     }),
   ),

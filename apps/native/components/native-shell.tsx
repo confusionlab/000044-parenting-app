@@ -25,6 +25,7 @@ import {
 import { colors, radii, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
+import type { PreparedMessage } from "@repo/domain";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
@@ -41,6 +42,56 @@ function formatTimestamp(value: string) {
 
 function sumPoints(balanceMap: Record<string, number> | undefined) {
   return Object.values(balanceMap ?? {}).reduce((sum, value) => sum + value, 0);
+}
+
+type MessageRenderHome = {
+  child: { name: string };
+  activeQuests: { questDefinitionId: string }[];
+  pointTypes: { id: string; name: string }[];
+  todayPointsSummary: {
+    total: number;
+    featured: {
+      pointTypeName: string;
+      amount: number;
+    } | null;
+  };
+};
+
+function resolveMessageLine(
+  line: PreparedMessage["lines"][number],
+  home: MessageRenderHome,
+) {
+  const parts = line.parts ?? [];
+  if (!parts.length) {
+    return line.text;
+  }
+  return parts
+    .map((part) => {
+      if (part.type === "text") {
+        return part.text;
+      }
+      switch (part.key) {
+        case "child_name":
+          return home.child.name;
+        case "active_quest_count":
+          return String(home.activeQuests.length);
+        case "total_points_today":
+          return String(home.todayPointsSummary.total);
+        case "featured_point_amount_today":
+          return String(home.todayPointsSummary.featured?.amount ?? 0);
+        case "featured_point_type_name_today":
+          return home.todayPointsSummary.featured?.pointTypeName ?? "points";
+        default:
+          return "";
+      }
+    })
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getPointTypeLabel(home: MessageRenderHome, pointTypeId: string) {
+  return home.pointTypes.find((pointType) => pointType.id === pointTypeId)?.name ?? pointTypeId;
 }
 
 function textMap(entries: Array<{ slotKey: string; value: string | number | boolean | string[] }> | undefined) {
@@ -81,7 +132,11 @@ function TabRow<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.tabScrollContent}
+    >
       <View style={styles.tabRow}>
         {values.map((item) => {
           const active = item === value;
@@ -526,7 +581,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
         <HeaderBar
           title="Configure"
           subtitle="Draft first. Publish when ready."
-          action={<AppButton label="Publish draft" onPress={() => publishDraft({ familyId })} />}
+          action={<AppButton label="Apply" onPress={() => publishDraft({ familyId })} />}
         />
         <View style={styles.sectionStack}>
           <ConfigGroup
@@ -758,7 +813,7 @@ function KidModeShell({
             <View style={styles.list}>
               {home.preparedMessage.lines.map((line) => (
                 <Text key={line.id} style={styles.messageLine}>
-                  {line.text}
+                  {resolveMessageLine(line, home)}
                 </Text>
               ))}
             </View>
@@ -814,7 +869,7 @@ function KidModeShell({
             <View style={styles.sectionStack}>
               <View style={styles.badgeRow}>
                 {Object.entries(home.balances).map(([pointTypeId, value]) => (
-                  <Pill key={pointTypeId} text={`${pointTypeId}: ${value}`} />
+                  <Pill key={pointTypeId} text={`${getPointTypeLabel(home, pointTypeId)}: ${value}`} />
                 ))}
               </View>
               <Text style={styles.listSubtitle}>Recent activity</Text>
@@ -1095,15 +1150,21 @@ const styles = StyleSheet.create({
   tabRow: {
     flexDirection: "row",
     gap: spacing.sm,
+    alignItems: "center",
+  },
+  tabScrollContent: {
     paddingVertical: spacing.xs,
   },
   tabButton: {
+    height: 52,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.paperStrong,
+    alignItems: "center",
+    alignSelf: "flex-start",
+    justifyContent: "center",
   },
   tabButtonActive: {
     backgroundColor: colors.sun,

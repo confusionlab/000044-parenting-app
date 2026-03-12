@@ -1,4 +1,4 @@
-import { buildFamilyProjection } from "@repo/domain";
+import { buildFamilyProjection, getLocalDateKey, type DomainEvent } from "@repo/domain";
 import { getCompiledMaps, getCompiledWorld, unlockDefinitions } from "@repo/game-world-content";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import {
@@ -16,6 +16,77 @@ import {
   asWorldSlotValue,
 } from "./serializers";
 import { getDraftConfigVersion, getPublishedConfigVersion } from "./config";
+
+type PointSummary = {
+  pointTypeId: string;
+  pointTypeName: string;
+  amount: number;
+};
+
+function getActiveActionEvents(events: DomainEvent[]): Extract<DomainEvent, { kind: "action_logged" }>[] {
+  const voidedIds = new Set(
+    events.filter((event) => event.kind === "action_voided").map((event) => event.originalEventId),
+  );
+  return events.filter(
+    (event): event is Extract<DomainEvent, { kind: "action_logged" }> =>
+      event.kind === "action_logged" && !voidedIds.has(event.eventId),
+  );
+}
+
+function buildTodayPointsSummary(
+  events: DomainEvent[],
+  childId: string,
+  timeZone: string,
+  nowIso: string,
+): {
+  total: number;
+  byPointType: PointSummary[];
+  featured: PointSummary | null;
+} {
+  const todayKey = getLocalDateKey(nowIso, timeZone);
+  const totals = new Map<string, PointSummary>();
+
+  for (const event of getActiveActionEvents(events)) {
+    if (event.childId !== childId || event.localDate !== todayKey) {
+      continue;
+    }
+    const current = totals.get(event.snapshot.pointTypeId) ?? {
+      pointTypeId: event.snapshot.pointTypeId,
+      pointTypeName: event.snapshot.pointTypeName,
+      amount: 0,
+    };
+    current.amount += event.snapshot.pointsAwarded;
+    totals.set(current.pointTypeId, current);
+  }
+
+  for (const event of events) {
+    if (event.kind !== "points_adjusted" || event.childId !== childId || event.delta <= 0) {
+      continue;
+    }
+    if (getLocalDateKey(event.occurredAt, timeZone) !== todayKey) {
+      continue;
+    }
+    const current = totals.get(event.pointTypeId) ?? {
+      pointTypeId: event.pointTypeId,
+      pointTypeName: event.pointTypeName,
+      amount: 0,
+    };
+    current.amount += event.delta;
+    totals.set(current.pointTypeId, current);
+  }
+
+  const byPointType = [...totals.values()].sort((left, right) =>
+    right.amount === left.amount
+      ? left.pointTypeName.localeCompare(right.pointTypeName)
+      : right.amount - left.amount,
+  );
+
+  return {
+    total: byPointType.reduce((sum, entry) => sum + entry.amount, 0),
+    byPointType,
+    featured: byPointType[0] ?? null,
+  };
+}
 
 async function collectConfigRows<T>(
   ctx: QueryCtx | MutationCtx,
@@ -139,7 +210,14 @@ export async function buildKidHomeView(
   return {
     child,
     family: dashboard.family,
+    pointTypes: dashboard.pointTypes,
     balances: dashboard.projection.balancesByChild[childId] ?? {},
+    todayPointsSummary: buildTodayPointsSummary(
+      dashboard.events,
+      childId,
+      dashboard.family.timezone,
+      new Date().toISOString(),
+    ),
     unlockedIds:
       dashboard.projection.unlockedIdsByOwner[`child:${childId}`] ?? [],
     sharedUnlockedIds:

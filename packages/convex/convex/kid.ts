@@ -1,3 +1,4 @@
+import type { PreparedMessage } from "@repo/domain";
 import { query } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -27,7 +28,7 @@ export const kidHome = query({
       preparedMessage: currentMessage
         ? {
             ...currentMessage,
-            lines: JSON.parse(currentMessage.linesJson) as { id: string; text: string; tone: string }[],
+            lines: JSON.parse(currentMessage.linesJson) as PreparedMessage["lines"],
             badges: JSON.parse(currentMessage.badgesJson) as string[],
           }
         : null,

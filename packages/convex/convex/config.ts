@@ -426,7 +426,7 @@ export const publishDraft = mutation({
     const draft = await getDraftConfigVersion(ctx, args.familyId);
     const published = await getPublishedConfigVersion(ctx, args.familyId);
     if (!draft) {
-      throw new Error("No draft config exists.");
+      return { configVersionId: published?.id ?? null, applied: false };
     }
     if (published) {
       const publishedDoc = await ctx.db
@@ -453,7 +453,7 @@ export const publishDraft = mutation({
         activeConfigVersionId: draft.id,
       });
     }
-    return { configVersionId: draft.id };
+    return { configVersionId: draft.id, applied: true };
   },
 });
 

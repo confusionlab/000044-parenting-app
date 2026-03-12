@@ -168,6 +168,25 @@ export const scriptConditionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("repeat_open") }),
 ]);
 
+export const liveValueKeySchema = z.enum([
+  "child_name",
+  "active_quest_count",
+  "total_points_today",
+  "featured_point_amount_today",
+  "featured_point_type_name_today",
+]);
+
+export const scriptInlinePartSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("text"),
+    text: z.string(),
+  }),
+  z.object({
+    type: z.literal("live_value"),
+    key: liveValueKeySchema,
+  }),
+]);
+
 export const scriptBlockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("literal_pool"),
@@ -189,9 +208,7 @@ export const scriptBlockSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("live_stat_block"),
     id: z.string(),
-    statKey: z.enum(["recent_actions", "recent_points", "active_quests", "unlock_count"]),
-    prefix: z.string(),
-    suffix: z.string().default(""),
+    parts: z.array(scriptInlinePartSchema).min(1),
     conditions: z.array(scriptConditionSchema).default([{ type: "always" }]),
   }),
   z.object({

@@ -21,9 +21,13 @@
       {
         "type": "live_stat_block",
         "id": "points_summary",
-        "statKey": "recent_points",
-        "prefix": "You earned ",
-        "suffix": " points since your last big hello.",
+        "parts": [
+          { "type": "text", "text": "You earned " },
+          { "type": "live_value", "key": "featured_point_amount_today" },
+          { "type": "text", "text": " " },
+          { "type": "live_value", "key": "featured_point_type_name_today" },
+          { "type": "text", "text": " today." }
+        ],
         "conditions": [{ "type": "always" }]
       },
       {
