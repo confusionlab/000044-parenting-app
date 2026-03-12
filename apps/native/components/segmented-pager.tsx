@@ -58,18 +58,14 @@ export function SegmentedPager<T extends string>({
   const pagerRef = useRef<ScrollView>(null);
   const interactionModeRef = useRef<"idle" | "tap" | "pan">("idle");
   const [pageWidth, setPageWidth] = useState(0);
-  const [previewKey, setPreviewKey] = useState<T | null>(null);
+  const [displayedKey, setDisplayedKey] = useState<T>(activeKey);
   const activeLabelAnimation = useRef(new Animated.Value(1)).current;
-  const displayedKey = previewKey ?? activeKey;
 
   if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
     UIManager.setLayoutAnimationEnabledExperimental(true);
   }
 
   useEffect(() => {
-    if (interactionModeRef.current === "pan") {
-      return;
-    }
     const index = tabs.findIndex((tab) => tab.key === activeKey);
     if (pagerRef.current && pageWidth > 0 && index >= 0) {
       pagerRef.current.scrollTo({ x: pageWidth * index, animated: true });
@@ -77,14 +73,27 @@ export function SegmentedPager<T extends string>({
   }, [activeKey, pageWidth, tabs]);
 
   useEffect(() => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    activeLabelAnimation.setValue(0);
-    Animated.timing(activeLabelAnimation, {
-      toValue: 1,
-      duration: 180,
-      useNativeDriver: true,
-    }).start();
-  }, [displayedKey, activeLabelAnimation]);
+    if (interactionModeRef.current === "pan") {
+      return;
+    }
+    animateDisplayedKey(activeKey);
+  }, [activeKey]);
+
+  function animateDisplayedKey(nextKey: T) {
+    setDisplayedKey((currentKey) => {
+      if (currentKey === nextKey) {
+        return currentKey;
+      }
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      activeLabelAnimation.setValue(0);
+      Animated.timing(activeLabelAnimation, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }).start();
+      return nextKey;
+    });
+  }
 
   function handleLayout(event: LayoutChangeEvent) {
     const nextWidth = event.nativeEvent.layout.width;
@@ -101,7 +110,6 @@ export function SegmentedPager<T extends string>({
     const nextIndex = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
     const nextTab = tabs[nextIndex];
     interactionModeRef.current = "idle";
-    setPreviewKey(null);
     if (nextTab && nextTab.key !== activeKey) {
       onChange(nextTab.key);
     }
@@ -113,10 +121,10 @@ export function SegmentedPager<T extends string>({
     }
     const nextIndex = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
     const nextTab = tabs[nextIndex];
-    if (!nextTab || nextTab.key === previewKey) {
+    if (!nextTab || nextTab.key === displayedKey) {
       return;
     }
-    setPreviewKey(nextTab.key);
+    animateDisplayedKey(nextTab.key);
   }
 
   return (
@@ -130,7 +138,7 @@ export function SegmentedPager<T extends string>({
                 key={tab.key}
                 onPress={() => {
                   interactionModeRef.current = "tap";
-                  setPreviewKey(null);
+                  animateDisplayedKey(tab.key);
                   onChange(tab.key);
                 }}
                 style={[
@@ -184,7 +192,7 @@ export function SegmentedPager<T extends string>({
         showsHorizontalScrollIndicator={false}
         onScrollBeginDrag={() => {
           interactionModeRef.current = "pan";
-          setPreviewKey(activeKey);
+          animateDisplayedKey(activeKey);
         }}
         onScroll={handlePagerScroll}
         scrollEventThrottle={16}
