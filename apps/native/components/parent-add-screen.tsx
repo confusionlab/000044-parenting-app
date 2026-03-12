@@ -573,6 +573,7 @@ export function ParentAddScreen({
       categoryId: ticket.categoryId,
     }));
   const search = searchByPanel[activePanel];
+  const pageWidth = panelWidth > 0 ? panelWidth - spacing.lg * 2 : undefined;
 
   function scrollToPanel(panel: PanelKey) {
     setActivePanel(panel);
@@ -684,60 +685,66 @@ export function ParentAddScreen({
           contentContainerStyle={styles.pagerContent}
         >
           <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <CategoryPanel
-              panelType="actions"
-              search={searchByPanel.action}
-              categories={dashboard.categories}
-              favorites={actionFavorites}
-              openMap={openActionCategories}
-              setOpenMap={setOpenActionCategories}
-              onAddAction={(actionId) => void handleAddAction(actionId)}
-              onAddTicket={() => {}}
-              selectedChildBalanceLabelByPointType={balanceLabelByPointType}
-              actionAvailabilityById={dashboard.actionAvailabilityByChild[selectedChild.id] ?? {}}
-              ticketAvailabilityById={{}}
-            />
+            <View style={[styles.pageInner, pageWidth ? { width: pageWidth } : null]}>
+              <CategoryPanel
+                panelType="actions"
+                search={searchByPanel.action}
+                categories={dashboard.categories}
+                favorites={actionFavorites}
+                openMap={openActionCategories}
+                setOpenMap={setOpenActionCategories}
+                onAddAction={(actionId) => void handleAddAction(actionId)}
+                onAddTicket={() => {}}
+                selectedChildBalanceLabelByPointType={balanceLabelByPointType}
+                actionAvailabilityById={dashboard.actionAvailabilityByChild[selectedChild.id] ?? {}}
+                ticketAvailabilityById={{}}
+              />
+            </View>
           </View>
 
           <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <CategoryPanel
-              panelType="tickets"
-              search={searchByPanel.ticket}
-              categories={dashboard.categories}
-              favorites={ticketFavorites}
-              openMap={openTicketCategories}
-              setOpenMap={setOpenTicketCategories}
-              onAddAction={() => {}}
-              onAddTicket={(ticketId) => void handleAddTicket(ticketId)}
-              selectedChildBalanceLabelByPointType={balanceLabelByPointType}
-              actionAvailabilityById={{}}
-              ticketAvailabilityById={dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {}}
-            />
+            <View style={[styles.pageInner, pageWidth ? { width: pageWidth } : null]}>
+              <CategoryPanel
+                panelType="tickets"
+                search={searchByPanel.ticket}
+                categories={dashboard.categories}
+                favorites={ticketFavorites}
+                openMap={openTicketCategories}
+                setOpenMap={setOpenTicketCategories}
+                onAddAction={() => {}}
+                onAddTicket={(ticketId) => void handleAddTicket(ticketId)}
+                selectedChildBalanceLabelByPointType={balanceLabelByPointType}
+                actionAvailabilityById={{}}
+                ticketAvailabilityById={dashboard.ticketAvailabilityByChild[selectedChild.id] ?? {}}
+              />
+            </View>
           </View>
 
           <View style={[styles.page, panelWidth ? { width: panelWidth } : null]}>
-            <RequestsPanel
-              search={searchByPanel.requests}
-              approvals={approvals}
-              childNames={childNames}
-              busyRequestId={busyRequestId}
-              onApproveAction={(requestId) =>
-                runRequestAction(requestId, () => approveActionRequest({ familyId, requestEventId: requestId }))
-              }
-              onRejectAction={(requestId) =>
-                runRequestAction(requestId, () =>
-                  rejectActionRequest({ familyId, requestEventId: requestId, reason: "Not this time" }),
-                )
-              }
-              onApproveTicket={(requestId) =>
-                runRequestAction(requestId, () => approveTicketRequest({ familyId, requestEventId: requestId }))
-              }
-              onRejectTicket={(requestId) =>
-                runRequestAction(requestId, () =>
-                  rejectTicketRequest({ familyId, requestEventId: requestId, reason: "Try later" }),
-                )
-              }
-            />
+            <View style={[styles.pageInner, pageWidth ? { width: pageWidth } : null]}>
+              <RequestsPanel
+                search={searchByPanel.requests}
+                approvals={approvals}
+                childNames={childNames}
+                busyRequestId={busyRequestId}
+                onApproveAction={(requestId) =>
+                  runRequestAction(requestId, () => approveActionRequest({ familyId, requestEventId: requestId }))
+                }
+                onRejectAction={(requestId) =>
+                  runRequestAction(requestId, () =>
+                    rejectActionRequest({ familyId, requestEventId: requestId, reason: "Not this time" }),
+                  )
+                }
+                onApproveTicket={(requestId) =>
+                  runRequestAction(requestId, () => approveTicketRequest({ familyId, requestEventId: requestId }))
+                }
+                onRejectTicket={(requestId) =>
+                  runRequestAction(requestId, () =>
+                    rejectTicketRequest({ familyId, requestEventId: requestId, reason: "Try later" }),
+                  )
+                }
+              />
+            </View>
           </View>
         </ScrollView>
       </ScrollView>
@@ -752,6 +759,7 @@ export function ParentAddScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    position: "relative",
   },
   loadingWrap: {
     flex: 1,
@@ -769,9 +777,9 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   screenTitle: {
-    color: "#141414",
+    color: colors.ink,
     fontSize: 42,
-    fontWeight: "500",
+    fontWeight: "800",
     letterSpacing: -1.2,
   },
   childRow: {
@@ -788,29 +796,33 @@ const styles = StyleSheet.create({
   },
   childPill: {
     borderRadius: radii.pill,
-    backgroundColor: "#d6d6d6",
+    backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   childPillActive: {
-    backgroundColor: "#111111",
+    backgroundColor: colors.ink,
+    borderColor: colors.ink,
   },
   childPillLabel: {
-    color: "#2a2a2a",
+    color: colors.inkSoft,
     fontSize: typography.small.fontSize,
     fontWeight: "600",
   },
   childPillLabelActive: {
-    color: "#ffffff",
+    color: colors.paperStrong,
   },
   kidModeButton: {
     borderRadius: radii.pill,
-    backgroundColor: "#ffe4b8",
+    backgroundColor: colors.sun,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
+    ...shadows.card,
   },
   kidModeLabel: {
-    color: "#111111",
+    color: colors.ink,
     fontSize: typography.small.fontSize,
     fontWeight: "700",
   },
@@ -824,151 +836,187 @@ const styles = StyleSheet.create({
   topTab: {
     minWidth: 132,
     borderRadius: radii.pill,
-    backgroundColor: "#bebebe",
+    backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.lg,
     paddingVertical: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   topTabActive: {
-    backgroundColor: "#ff6d68",
+    backgroundColor: colors.coral,
+    borderColor: colors.coral,
+    ...shadows.card,
   },
   topTabLabel: {
-    color: "#fbfbfb",
-    fontSize: 22,
-    fontWeight: "400",
+    color: colors.inkSoft,
+    fontSize: 21,
+    fontWeight: "600",
     textAlign: "center",
   },
   topTabLabelActive: {
-    color: "#ffffff",
+    color: colors.paperStrong,
   },
   searchWrap: {
     borderRadius: 28,
-    backgroundColor: "#cdcdcd",
+    backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.lg,
     paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: colors.line,
+    ...shadows.card,
   },
   searchInput: {
-    color: "#111111",
-    fontSize: 24,
-    paddingVertical: 16,
+    color: colors.ink,
+    fontSize: 22,
+    paddingVertical: 15,
   },
   pagerContent: {
     alignItems: "flex-start",
   },
   page: {
-    paddingRight: spacing.md,
+    justifyContent: "flex-start",
+    alignItems: "flex-start",
+  },
+  pageInner: {
+    maxWidth: "100%",
   },
   panelStack: {
     gap: spacing.lg,
+    width: "100%",
   },
   sectionLabel: {
     marginBottom: spacing.sm,
-    color: "#141414",
-    fontSize: 22,
-    fontWeight: "500",
+    color: colors.ink,
+    fontSize: 20,
+    fontWeight: "700",
   },
   favoriteGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: spacing.md,
+    width: "100%",
   },
   favoriteCard: {
     width: 132,
     height: 112,
     borderRadius: 28,
-    backgroundColor: "#d1d1d1",
+    backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     justifyContent: "space-between",
+    borderWidth: 1,
+    borderColor: colors.line,
+    ...shadows.card,
   },
   favoriteCardDisabled: {
-    opacity: 0.45,
+    opacity: 0.5,
   },
   favoriteTitle: {
-    color: "#101010",
+    color: colors.ink,
     fontSize: 18,
-    fontWeight: "500",
+    fontWeight: "700",
   },
   favoriteMeta: {
-    color: "rgba(16,16,16,0.7)",
+    color: colors.inkSoft,
     fontSize: typography.small.fontSize,
     fontWeight: "600",
   },
   categoriesCard: {
-    borderRadius: 0,
-    backgroundColor: "#c8c8c8",
+    width: "100%",
+    maxWidth: "100%",
+    alignSelf: "stretch",
+    overflow: "hidden",
+    borderRadius: radii.lg,
+    backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.line,
+    ...shadows.card,
   },
   categoryGroup: {
     gap: spacing.sm,
+    width: "100%",
   },
   categoryToggle: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 6,
   },
   categoryArrow: {
-    color: "#111111",
-    fontSize: 20,
+    color: colors.coral,
+    fontSize: 18,
     fontWeight: "700",
     width: 16,
   },
   categoryTitle: {
-    color: "#111111",
+    color: colors.ink,
     fontSize: 18,
-    fontWeight: "500",
+    fontWeight: "700",
   },
   categoryContent: {
     gap: spacing.sm,
-    paddingLeft: spacing.md,
+    paddingLeft: spacing.sm,
     paddingBottom: spacing.sm,
+    width: "100%",
   },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
-    backgroundColor: "#a9a9a9",
+    gap: spacing.sm,
+    width: "100%",
+    maxWidth: "100%",
+    alignSelf: "stretch",
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
     paddingLeft: spacing.md,
     paddingRight: 14,
-    paddingVertical: 16,
+    paddingVertical: 14,
   },
   itemRowDisabled: {
-    opacity: 0.45,
+    opacity: 0.5,
   },
   itemTitle: {
     flex: 1,
-    color: "#111111",
-    fontSize: 18,
-    fontWeight: "500",
+    flexShrink: 1,
+    color: colors.ink,
+    fontSize: 17,
+    fontWeight: "600",
   },
   itemPoints: {
-    color: "#111111",
-    fontSize: 18,
-    fontWeight: "500",
+    color: colors.inkSoft,
+    fontSize: 15,
+    fontWeight: "700",
   },
   addButton: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: "#f5a24d",
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.sun,
     alignItems: "center",
     justifyContent: "center",
+    ...shadows.card,
   },
   addButtonDisabled: {
-    backgroundColor: "#d6ae80",
+    backgroundColor: "#e3d0a1",
   },
   addButtonLabel: {
-    color: "#111111",
-    fontSize: 40,
-    lineHeight: 40,
+    color: colors.ink,
+    fontSize: 34,
+    lineHeight: 34,
     fontWeight: "700",
-    marginTop: -4,
+    marginTop: -2,
   },
   requestCard: {
     gap: spacing.sm,
-    backgroundColor: "#afafaf",
+    backgroundColor: colors.paper,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
@@ -979,17 +1027,17 @@ const styles = StyleSheet.create({
   },
   requestTitle: {
     flex: 1,
-    color: "#111111",
+    color: colors.ink,
     fontSize: 18,
     fontWeight: "600",
   },
   requestMeta: {
-    color: "rgba(17,17,17,0.68)",
+    color: colors.inkSoft,
     fontSize: typography.small.fontSize,
     fontWeight: "700",
   },
   requestNote: {
-    color: "#111111",
+    color: colors.ink,
     fontSize: typography.body.fontSize,
   },
   requestActions: {
@@ -999,7 +1047,7 @@ const styles = StyleSheet.create({
   requestApproveButton: {
     flex: 1,
     borderRadius: radii.pill,
-    backgroundColor: "#ff6d68",
+    backgroundColor: colors.coral,
     paddingVertical: 12,
     alignItems: "center",
   },
@@ -1011,17 +1059,19 @@ const styles = StyleSheet.create({
   requestRejectButton: {
     flex: 1,
     borderRadius: radii.pill,
-    backgroundColor: "#efefef",
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingVertical: 12,
     alignItems: "center",
   },
   requestRejectLabel: {
-    color: "#111111",
+    color: colors.ink,
     fontSize: typography.body.fontSize,
     fontWeight: "700",
   },
   emptyText: {
-    color: "rgba(17,17,17,0.65)",
+    color: colors.inkSoft,
     fontSize: typography.body.fontSize,
     paddingVertical: spacing.sm,
   },
@@ -1036,14 +1086,16 @@ const styles = StyleSheet.create({
   summaryPillLabel: {
     minWidth: 240,
     borderRadius: radii.pill,
-    backgroundColor: "#e9e9e9",
-    color: "#141414",
-    fontSize: 20,
-    fontWeight: "500",
+    backgroundColor: colors.paperStrong,
+    color: colors.ink,
+    fontSize: 18,
+    fontWeight: "700",
     overflow: "hidden",
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
     textAlign: "center",
+    borderWidth: 1,
+    borderColor: colors.line,
     ...shadows.card,
   },
 });
