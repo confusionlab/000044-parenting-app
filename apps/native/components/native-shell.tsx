@@ -731,12 +731,54 @@ function MoreSection({
 function ConfigSection({
   familyId,
   setHasPendingChanges,
+  bottomNavHeight,
 }: {
   familyId: string;
   setHasPendingChanges: Dispatch<SetStateAction<boolean>>;
+  bottomNavHeight: number;
 }) {
   type ConfigTab = "actions" | "points" | "tickets" | "quests" | "ai" | "world";
   type CreateOption = "action" | "ticket" | "point" | "quest" | "action_category" | "ticket_category";
+  type EditTarget =
+    | {
+        kind: "point";
+        id: string;
+        name: string;
+        icon: string;
+      }
+    | {
+        kind: "action";
+        id: string;
+        name: string;
+        pointTypeId: string;
+        pointsAwarded: number;
+        categoryId: string | null;
+        tags: string[];
+        rateLimitPolicy: unknown;
+        dashboardVisibility: string;
+        sortOrder: number;
+      }
+    | {
+        kind: "ticket";
+        id: string;
+        name: string;
+        pointTypeId: string;
+        costPoints: number;
+        categoryId: string | null;
+        rateLimitPolicy: unknown;
+        sortOrder: number;
+      }
+    | {
+        kind: "quest";
+        id: string;
+        name: string;
+        scopeType: "child" | "family_shared";
+        templateType: string;
+        templateParams: unknown;
+        scale: "small" | "medium" | "large";
+        sourceType: "parent_created" | "system_generated_default";
+        preferredTheme: string | null;
+      };
   const data = useQuery(api.config.editorState, { familyId });
   const upsertPointType = useMutation(api.config.upsertPointType);
   const upsertCategory = useMutation(api.config.upsertCategory);
@@ -754,6 +796,25 @@ function ConfigSection({
   const [createOption, setCreateOption] = useState<CreateOption | null>(null);
   const [createName, setCreateName] = useState("");
   const [createPending, setCreatePending] = useState(false);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editIcon, setEditIcon] = useState("");
+  const [editPointTypeId, setEditPointTypeId] = useState("");
+  const [editCategoryId, setEditCategoryId] = useState<string>("none");
+  const [editValueText, setEditValueText] = useState("");
+  const [editTagsText, setEditTagsText] = useState("");
+  const [editRateLimitText, setEditRateLimitText] = useState("");
+  const [editDashboardVisibility, setEditDashboardVisibility] = useState("");
+  const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">("child");
+  const [editTemplateType, setEditTemplateType] = useState("");
+  const [editTemplateParamsText, setEditTemplateParamsText] = useState("");
+  const [editScale, setEditScale] = useState<"small" | "medium" | "large">("small");
+  const [editSourceType, setEditSourceType] = useState<"parent_created" | "system_generated_default">(
+    "parent_created",
+  );
+  const [editPreferredTheme, setEditPreferredTheme] = useState("");
+  const [editPending, setEditPending] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
   const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
 
   useEffect(() => {
@@ -762,7 +823,11 @@ function ConfigSection({
   }, [hasPendingChanges, setHasPendingChanges]);
 
   if (!data) {
-    return <LoadingSurface label="Loading config..." />;
+    return (
+      <View style={styles.configureSection}>
+        <LoadingSurface label="Loading config..." />
+      </View>
+    );
   }
 
   const editable = data.editable;
@@ -771,6 +836,47 @@ function ConfigSection({
   const firstTicketCategory = editable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
   const actionCategories = editable.categories.filter((item) => item.panelType === "actions");
   const ticketCategories = editable.categories.filter((item) => item.panelType === "tickets");
+
+  function normalizeOptionalText(value: string) {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+
+  function openEditModal(target: EditTarget) {
+    setEditTarget(target);
+    setEditError(null);
+    setEditName(target.name);
+
+    if (target.kind === "point") {
+      setEditIcon(target.icon);
+      return;
+    }
+
+    if (target.kind === "action") {
+      setEditPointTypeId(target.pointTypeId);
+      setEditCategoryId(target.categoryId ?? "none");
+      setEditValueText(String(target.pointsAwarded));
+      setEditTagsText(target.tags.join(", "));
+      setEditRateLimitText(JSON.stringify(target.rateLimitPolicy, null, 2));
+      setEditDashboardVisibility(target.dashboardVisibility);
+      return;
+    }
+
+    if (target.kind === "ticket") {
+      setEditPointTypeId(target.pointTypeId);
+      setEditCategoryId(target.categoryId ?? "none");
+      setEditValueText(String(target.costPoints));
+      setEditRateLimitText(JSON.stringify(target.rateLimitPolicy, null, 2));
+      return;
+    }
+
+    setEditScopeType(target.scopeType);
+    setEditTemplateType(target.templateType);
+    setEditTemplateParamsText(JSON.stringify(target.templateParams, null, 2));
+    setEditScale(target.scale);
+    setEditSourceType(target.sourceType);
+    setEditPreferredTheme(target.preferredTheme ?? "");
+  }
 
   async function handleCreateSubmit() {
     const trimmedName = createName.trim();
@@ -856,6 +962,83 @@ function ConfigSection({
     }
   }
 
+  async function handleEditSubmit() {
+    const trimmedName = editName.trim();
+    if (!editTarget || !trimmedName) {
+      return;
+    }
+
+    setEditPending(true);
+    setEditError(null);
+    try {
+      if (editTarget.kind === "point") {
+        await upsertPointType({
+          familyId,
+          id: editTarget.id,
+          name: trimmedName,
+          icon: editIcon.trim() || editTarget.icon,
+        });
+      } else if (editTarget.kind === "action") {
+        const pointsAwarded = Number(editValueText);
+        if (!Number.isFinite(pointsAwarded)) {
+          throw new Error("Points must be a number.");
+        }
+        JSON.parse(editRateLimitText);
+        await upsertAction({
+          familyId,
+          id: editTarget.id,
+          name: trimmedName,
+          pointTypeId: editPointTypeId,
+          pointsAwarded,
+          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
+          tags: editTagsText
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean),
+          rateLimitPolicyJson: editRateLimitText,
+          dashboardVisibility: editDashboardVisibility.trim() || "default",
+          sortOrder: editTarget.sortOrder,
+        });
+      } else if (editTarget.kind === "ticket") {
+        const costPoints = Number(editValueText);
+        if (!Number.isFinite(costPoints)) {
+          throw new Error("Cost must be a number.");
+        }
+        JSON.parse(editRateLimitText);
+        await upsertTicket({
+          familyId,
+          id: editTarget.id,
+          name: trimmedName,
+          pointTypeId: editPointTypeId,
+          costPoints,
+          categoryId: editCategoryId === "none" ? undefined : editCategoryId,
+          rateLimitPolicyJson: editRateLimitText,
+          sortOrder: editTarget.sortOrder,
+        });
+      } else if (editTarget.kind === "quest") {
+        JSON.parse(editTemplateParamsText);
+        await upsertQuest({
+          familyId,
+          id: editTarget.id,
+          name: trimmedName,
+          scopeType: editScopeType,
+          templateType: editTemplateType.trim() || editTarget.templateType,
+          templateParamsJson: editTemplateParamsText,
+          scale: editScale,
+          sourceType: editSourceType,
+          preferredTheme: normalizeOptionalText(editPreferredTheme),
+        });
+      }
+      setEditTarget(null);
+      setEditName("");
+      setEditError(null);
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : "Couldn't save changes.");
+    } finally {
+      setEditPending(false);
+    }
+  }
+
   const showConfigureFab =
     activeTab === "actions" || activeTab === "tickets" || activeTab === "points" || activeTab === "quests";
   const createChoices =
@@ -892,7 +1075,7 @@ function ConfigSection({
         <View style={styles.sectionStack}>
           <ConfigListGroup
             title="Action categories"
-            items={actionCategories.map((item) => ({
+          items={actionCategories.map((item) => ({
               id: item.id,
               title: item.name,
               action: () => archiveEntity({ familyId, entityType: "categories", id: item.id }),
@@ -903,6 +1086,19 @@ function ConfigSection({
             items={editable.actionDefinitions.map((item) => ({
               id: item.id,
               title: item.name,
+              onSelect: () =>
+                openEditModal({
+                  kind: "action",
+                  id: item.id,
+                  name: item.name,
+                  pointTypeId: item.pointTypeId,
+                  pointsAwarded: item.pointsAwarded,
+                  categoryId: item.categoryId,
+                  tags: item.tags,
+                  rateLimitPolicy: item.rateLimitPolicy,
+                  dashboardVisibility: item.dashboardVisibility,
+                  sortOrder: item.sortOrder,
+                }),
               action: () => archiveEntity({ familyId, entityType: "actionDefinitions", id: item.id }),
             }))}
           />
@@ -919,6 +1115,13 @@ function ConfigSection({
           items={editable.pointTypes.map((item) => ({
             id: item.id,
             title: item.name,
+            onSelect: () =>
+              openEditModal({
+                kind: "point",
+                id: item.id,
+                name: item.name,
+                icon: item.icon,
+              }),
             action: () => archiveEntity({ familyId, entityType: "pointTypes", id: item.id }),
           }))}
         />
@@ -943,6 +1146,17 @@ function ConfigSection({
             items={editable.ticketDefinitions.map((item) => ({
               id: item.id,
               title: item.name,
+              onSelect: () =>
+                openEditModal({
+                  kind: "ticket",
+                  id: item.id,
+                  name: item.name,
+                  pointTypeId: item.pointTypeId,
+                  costPoints: item.costPoints,
+                  categoryId: item.categoryId,
+                  rateLimitPolicy: item.rateLimitPolicy,
+                  sortOrder: item.sortOrder,
+                }),
               action: () => archiveEntity({ familyId, entityType: "ticketDefinitions", id: item.id }),
             }))}
           />
@@ -959,6 +1173,18 @@ function ConfigSection({
           items={editable.questDefinitions.map((item) => ({
             id: item.id,
             title: item.name,
+            onSelect: () =>
+              openEditModal({
+                kind: "quest",
+                id: item.id,
+                name: item.name,
+                scopeType: item.scopeType,
+                templateType: item.templateType,
+                templateParams: item.templateParams,
+                scale: item.scale,
+                sourceType: item.sourceType,
+                preferredTheme: item.preferredTheme,
+              }),
             action: () => archiveEntity({ familyId, entityType: "questDefinitions", id: item.id }),
           }))}
         />
@@ -1014,20 +1240,29 @@ function ConfigSection({
   ];
 
   return (
-    <View style={styles.sectionStack}>
-      <SegmentedPager
-        tabs={configTabs}
-        activeKey={activeTab}
-        onChange={setActiveTab}
-        pagerStyle={styles.configPager}
-        tabBarContainerStyle={styles.configTabsContainer}
-        tabBarContentStyle={styles.configTabsRow}
-        tabStyle={styles.configTab}
-        activeTabStyle={styles.configTabActive}
-        tabLabelStyle={styles.configTabLabel}
-        activeTabLabelStyle={styles.configTabLabelActive}
-        pageInnerStyle={styles.configPageInner}
-      />
+    <View style={styles.configureSection}>
+      <ScrollView
+        style={styles.configureScroll}
+        contentContainerStyle={[
+          styles.configureSectionContent,
+          { paddingBottom: bottomNavHeight + (showConfigureFab ? 88 : spacing.lg) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <SegmentedPager
+          tabs={configTabs}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          pagerStyle={styles.configPager}
+          tabBarContainerStyle={styles.configTabsContainer}
+          tabBarContentStyle={styles.configTabsRow}
+          tabStyle={styles.configTab}
+          activeTabStyle={styles.configTabActive}
+          tabLabelStyle={styles.configTabLabel}
+          activeTabLabelStyle={styles.configTabLabelActive}
+          pageInnerStyle={styles.configPageInner}
+        />
+      </ScrollView>
       {showConfigureFab ? (
         <>
           <Pressable
@@ -1046,13 +1281,13 @@ function ConfigSection({
               }
               setShowCreateChooser((current) => !current);
             }}
-            style={styles.configFab}
+            style={[styles.configFab, { bottom: bottomNavHeight + spacing.md }]}
           >
             <Text style={styles.configFabLabel}>+</Text>
           </Pressable>
 
           {showCreateChooser ? (
-            <View style={styles.configFabMenu}>
+            <View style={[styles.configFabMenu, { bottom: bottomNavHeight + spacing.md + 70 }]}>
               {createChoices.map((choice) => (
                 <Pressable
                   key={choice.key}
@@ -1089,6 +1324,208 @@ function ConfigSection({
                 ]}
               >
                 <Text style={styles.createModalPrimaryLabel}>{createPending ? "Creating..." : "Create"}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={editTarget !== null} transparent animationType="fade" onRequestClose={() => setEditTarget(null)}>
+        <View style={styles.modalBackdrop}>
+          <View style={styles.createModalCard}>
+            <Text style={styles.createModalTitle}>
+              {editTarget
+                ? `Edit ${editTarget.kind === "point" ? "point" : editTarget.kind}`
+                : "Edit"}
+            </Text>
+            <ScrollView
+              style={styles.editModalScroll}
+              contentContainerStyle={styles.editModalContent}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.editFieldStack}>
+                <Text style={styles.editFieldLabel}>Name</Text>
+                <LabeledInput value={editName} onChangeText={setEditName} placeholder="Name" />
+              </View>
+
+              {editTarget?.kind === "point" ? (
+                <View style={styles.editFieldStack}>
+                  <Text style={styles.editFieldLabel}>Icon</Text>
+                  <LabeledInput value={editIcon} onChangeText={setEditIcon} placeholder="Icon" />
+                </View>
+              ) : null}
+
+              {editTarget?.kind === "action" || editTarget?.kind === "ticket" ? (
+                <>
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Point type</Text>
+                    <SelectionRow
+                      value={editPointTypeId}
+                      options={editable.pointTypes.map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                      }))}
+                      onChange={setEditPointTypeId}
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>
+                      {editTarget.kind === "action" ? "Points awarded" : "Cost"}
+                    </Text>
+                    <LabeledInput
+                      value={editValueText}
+                      onChangeText={setEditValueText}
+                      placeholder={editTarget.kind === "action" ? "Points awarded" : "Cost"}
+                      keyboardType="number-pad"
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Category</Text>
+                    <SelectionRow
+                      value={editCategoryId}
+                      options={[
+                        { value: "none", label: "None" },
+                        ...(editTarget.kind === "action" ? actionCategories : ticketCategories).map((item) => ({
+                          value: item.id,
+                          label: item.name,
+                        })),
+                      ]}
+                      onChange={setEditCategoryId}
+                    />
+                  </View>
+                </>
+              ) : null}
+
+              {editTarget?.kind === "action" ? (
+                <>
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Tags</Text>
+                    <LabeledInput
+                      value={editTagsText}
+                      onChangeText={setEditTagsText}
+                      placeholder="Comma separated tags"
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Dashboard visibility</Text>
+                    <LabeledInput
+                      value={editDashboardVisibility}
+                      onChangeText={setEditDashboardVisibility}
+                      placeholder="default"
+                    />
+                  </View>
+                </>
+              ) : null}
+
+              {editTarget?.kind === "action" || editTarget?.kind === "ticket" ? (
+                <View style={styles.editFieldStack}>
+                  <Text style={styles.editFieldLabel}>Rate limit policy (JSON)</Text>
+                  <LabeledInput
+                    value={editRateLimitText}
+                    onChangeText={setEditRateLimitText}
+                    placeholder='{"type":"none"}'
+                    multiline
+                  />
+                </View>
+              ) : null}
+
+              {editTarget?.kind === "quest" ? (
+                <>
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Scope</Text>
+                    <SelectionRow
+                      value={editScopeType}
+                      options={[
+                        { value: "child", label: "Child" },
+                        { value: "family_shared", label: "Family" },
+                      ]}
+                      onChange={(value) => setEditScopeType(value as "child" | "family_shared")}
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Template type</Text>
+                    <LabeledInput
+                      value={editTemplateType}
+                      onChangeText={setEditTemplateType}
+                      placeholder="action_count"
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Template params (JSON)</Text>
+                    <LabeledInput
+                      value={editTemplateParamsText}
+                      onChangeText={setEditTemplateParamsText}
+                      placeholder="{}"
+                      multiline
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Scale</Text>
+                    <SelectionRow
+                      value={editScale}
+                      options={[
+                        { value: "small", label: "Small" },
+                        { value: "medium", label: "Medium" },
+                        { value: "large", label: "Large" },
+                      ]}
+                      onChange={(value) => setEditScale(value as "small" | "medium" | "large")}
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Source</Text>
+                    <SelectionRow
+                      value={editSourceType}
+                      options={[
+                        { value: "parent_created", label: "Parent" },
+                        { value: "system_generated_default", label: "System" },
+                      ]}
+                      onChange={(value) =>
+                        setEditSourceType(value as "parent_created" | "system_generated_default")
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.editFieldStack}>
+                    <Text style={styles.editFieldLabel}>Preferred theme</Text>
+                    <LabeledInput
+                      value={editPreferredTheme}
+                      onChangeText={setEditPreferredTheme}
+                      placeholder="Optional theme"
+                    />
+                  </View>
+                </>
+              ) : null}
+
+              {editError ? <Text style={styles.errorText}>{editError}</Text> : null}
+            </ScrollView>
+
+            <View style={styles.createModalActions}>
+              <Pressable
+                onPress={() => {
+                  setEditTarget(null);
+                  setEditName("");
+                  setEditError(null);
+                }}
+                style={styles.createModalSecondaryButton}
+              >
+                <Text style={styles.createModalSecondaryLabel}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => void handleEditSubmit()}
+                disabled={!editName.trim() || editPending}
+                style={[
+                  styles.createModalPrimaryButton,
+                  !editName.trim() || editPending ? styles.createModalPrimaryButtonDisabled : null,
+                ]}
+              >
+                <Text style={styles.createModalPrimaryLabel}>{editPending ? "Saving..." : "Save"}</Text>
               </Pressable>
             </View>
           </View>
@@ -1366,16 +1803,39 @@ function ParentShell({ familyId }: { familyId: string }) {
             parentView === "configure" ? styles.parentViewPaneActive : styles.parentViewPaneHidden,
           ]}
         >
-          <ScrollView
-            contentContainerStyle={[
-              styles.configureContent,
-              { paddingBottom: bottomNavHeight + spacing.lg },
-              hasConfigPendingChanges ? styles.contentWithStickyAction : null,
-            ]}
-          >
-            <ParentScreenHeader title="Configure" />
-            <ConfigSection familyId={familyId} setHasPendingChanges={setHasConfigPendingChanges} />
-          </ScrollView>
+          <View style={styles.configurePane}>
+            <ParentScreenHeader
+              title="Configure"
+              action={
+                hasConfigPendingChanges ? (
+                  <Pressable
+                    disabled={applyingConfigChanges}
+                    onPress={async () => {
+                      setApplyingConfigChanges(true);
+                      try {
+                        await publishDraft({ familyId });
+                      } finally {
+                        setApplyingConfigChanges(false);
+                      }
+                    }}
+                    style={[
+                      styles.configureApplyButton,
+                      applyingConfigChanges ? styles.configureApplyButtonDisabled : null,
+                    ]}
+                  >
+                    <Text style={styles.configureApplyButtonLabel}>
+                      {applyingConfigChanges ? "Applying..." : "Apply changes"}
+                    </Text>
+                  </Pressable>
+                ) : null
+              }
+            />
+            <ConfigSection
+              familyId={familyId}
+              setHasPendingChanges={setHasConfigPendingChanges}
+              bottomNavHeight={bottomNavHeight}
+            />
+          </View>
         </View>
 
         <View
@@ -1396,25 +1856,6 @@ function ParentShell({ familyId }: { familyId: string }) {
             onSignOut={signOut}
           />
         </View>
-
-        {parentView === "configure" && hasConfigPendingChanges ? (
-          <View style={[styles.stickyApplyWrap, { bottom: bottomNavHeight + spacing.sm }]}>
-            <View style={styles.stickyApplyCard}>
-              <Text style={styles.stickyApplyCaption}>Unapplied changes</Text>
-              <AppButton
-                label={applyingConfigChanges ? "Applying..." : "Apply changes"}
-                onPress={async () => {
-                  setApplyingConfigChanges(true);
-                  try {
-                    await publishDraft({ familyId });
-                  } finally {
-                    setApplyingConfigChanges(false);
-                  }
-                }}
-              />
-            </View>
-          </View>
-        ) : null}
 
         <View style={[styles.bottomNav, { paddingBottom: insets.bottom + spacing.sm }]}>
           {[
@@ -1512,7 +1953,13 @@ function ConfigListGroup({
   items,
 }: {
   title: string;
-  items: Array<{ id: string; title: string; subtitle?: string; action?: () => Promise<unknown> }>;
+  items: Array<{
+    id: string;
+    title: string;
+    subtitle?: string;
+    action?: () => Promise<unknown>;
+    onSelect?: () => void;
+  }>;
 }) {
   return (
     <Surface tone="paper">
@@ -1520,15 +1967,44 @@ function ConfigListGroup({
       <View style={styles.list}>
         {items.map((item) => (
           <View key={item.id} style={styles.listRow}>
-            <View style={{ gap: 2, flex: 1 }}>
-              <Text style={styles.listTitle}>{item.title}</Text>
-              {item.subtitle ? <Text style={styles.listSubtitle}>{item.subtitle}</Text> : null}
-            </View>
+            <Pressable
+              onPress={item.onSelect}
+              disabled={!item.onSelect}
+              style={({ pressed }) => [styles.configListItemPressable, pressed ? styles.configListItemPressed : null]}
+            >
+              <View style={{ gap: 2, flex: 1 }}>
+                <Text style={styles.listTitle}>{item.title}</Text>
+                {item.subtitle ? <Text style={styles.listSubtitle}>{item.subtitle}</Text> : null}
+              </View>
+            </Pressable>
             {item.action ? <AppButton label="Archive" tone="ghost" onPress={() => void item.action?.()} /> : null}
           </View>
         ))}
       </View>
     </Surface>
+  );
+}
+
+function SelectionRow({
+  value,
+  options,
+  onChange,
+}: {
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <View style={styles.selectionRow}>
+      {options.map((option) => (
+        <Chip
+          key={option.value}
+          label={option.label}
+          active={option.value === value}
+          onPress={() => onChange(option.value)}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -1610,15 +2086,6 @@ const styles = StyleSheet.create({
     padding: parentScreenHorizontalPadding,
     gap: spacing.md,
   },
-  configureContent: {
-    flexGrow: 1,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.lg,
-    gap: spacing.md,
-  },
-  contentWithStickyAction: {
-    paddingBottom: spacing.xl * 5,
-  },
   screenBody: {
     flex: 1,
   },
@@ -1632,6 +2099,27 @@ const styles = StyleSheet.create({
   parentViewPaneHidden: {
     opacity: 0,
     zIndex: 0,
+  },
+  configurePane: {
+    flex: 1,
+    paddingTop: spacing.lg,
+    gap: spacing.md,
+  },
+  configureApplyButton: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.ink,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  configureApplyButtonDisabled: {
+    opacity: 0.65,
+  },
+  configureApplyButtonLabel: {
+    color: colors.paperStrong,
+    fontSize: typography.small.fontSize,
+    fontWeight: "800",
   },
   sectionStack: {
     gap: spacing.md,
@@ -1723,6 +2211,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
+  configListItemPressable: {
+    flex: 1,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
+  },
+  configListItemPressed: {
+    opacity: 0.72,
+  },
   listTitle: {
     color: colors.ink,
     fontWeight: "700",
@@ -1731,6 +2227,11 @@ const styles = StyleSheet.create({
   listSubtitle: {
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
+  },
+  selectionRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    flexWrap: "wrap",
   },
   requestCard: {
     gap: spacing.sm,
@@ -1769,26 +2270,15 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: "600",
   },
-  stickyApplyWrap: {
-    position: "absolute",
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: spacing.lg,
+  configureSection: {
+    flex: 1,
   },
-  stickyApplyCard: {
-    backgroundColor: colors.paperStrong,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: spacing.md,
-    gap: spacing.sm,
-    alignItems: "center",
-    ...shadows.card,
+  configureScroll: {
+    flex: 1,
   },
-  stickyApplyCaption: {
-    color: colors.inkSoft,
-    fontSize: typography.small.fontSize,
-    fontWeight: "700",
+  configureSectionContent: {
+    flexGrow: 1,
+    gap: spacing.md,
   },
   configPager: {
     gap: spacing.md,
@@ -1813,8 +2303,7 @@ const styles = StyleSheet.create({
   },
   configFab: {
     position: "absolute",
-    left: spacing.lg,
-    bottom: spacing.lg,
+    right: spacing.lg,
     width: 58,
     height: 58,
     borderRadius: 29,
@@ -1832,10 +2321,10 @@ const styles = StyleSheet.create({
   },
   configFabMenu: {
     position: "absolute",
-    left: spacing.lg,
-    bottom: spacing.lg + 70,
+    right: spacing.lg,
     gap: spacing.sm,
     zIndex: 12,
+    alignItems: "flex-end",
   },
   configFabMenuItem: {
     borderRadius: radii.pill,
@@ -1861,6 +2350,7 @@ const styles = StyleSheet.create({
   createModalCard: {
     width: "100%",
     maxWidth: 420,
+    maxHeight: "88%",
     borderRadius: radii.lg,
     backgroundColor: colors.paperStrong,
     borderWidth: 1,
@@ -1872,6 +2362,20 @@ const styles = StyleSheet.create({
   createModalTitle: {
     color: colors.ink,
     fontSize: typography.heading.fontSize,
+    fontWeight: "700",
+  },
+  editModalScroll: {
+    maxHeight: 480,
+  },
+  editModalContent: {
+    gap: spacing.md,
+  },
+  editFieldStack: {
+    gap: spacing.xs,
+  },
+  editFieldLabel: {
+    color: colors.ink,
+    fontSize: typography.small.fontSize,
     fontWeight: "700",
   },
   createModalActions: {
