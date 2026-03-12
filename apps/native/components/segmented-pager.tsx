@@ -2,10 +2,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  Animated,
+  LayoutAnimation,
   Pressable,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
+  UIManager,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
@@ -52,14 +56,35 @@ export function SegmentedPager<T extends string>({
   activeTabLabelStyle?: StyleProp<TextStyle>;
 }) {
   const pagerRef = useRef<ScrollView>(null);
+  const interactionModeRef = useRef<"idle" | "tap" | "pan">("idle");
   const [pageWidth, setPageWidth] = useState(0);
+  const [previewKey, setPreviewKey] = useState<T | null>(null);
+  const activeLabelAnimation = useRef(new Animated.Value(1)).current;
+  const displayedKey = previewKey ?? activeKey;
+
+  if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+    UIManager.setLayoutAnimationEnabledExperimental(true);
+  }
 
   useEffect(() => {
+    if (interactionModeRef.current === "pan") {
+      return;
+    }
     const index = tabs.findIndex((tab) => tab.key === activeKey);
     if (pagerRef.current && pageWidth > 0 && index >= 0) {
       pagerRef.current.scrollTo({ x: pageWidth * index, animated: true });
     }
   }, [activeKey, pageWidth, tabs]);
+
+  useEffect(() => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    activeLabelAnimation.setValue(0);
+    Animated.timing(activeLabelAnimation, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: true,
+    }).start();
+  }, [displayedKey, activeLabelAnimation]);
 
   function handleLayout(event: LayoutChangeEvent) {
     const nextWidth = event.nativeEvent.layout.width;
@@ -75,9 +100,23 @@ export function SegmentedPager<T extends string>({
     }
     const nextIndex = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
     const nextTab = tabs[nextIndex];
+    interactionModeRef.current = "idle";
+    setPreviewKey(null);
     if (nextTab && nextTab.key !== activeKey) {
       onChange(nextTab.key);
     }
+  }
+
+  function handlePagerScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    if (pageWidth <= 0 || interactionModeRef.current !== "pan") {
+      return;
+    }
+    const nextIndex = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+    const nextTab = tabs[nextIndex];
+    if (!nextTab || nextTab.key === previewKey) {
+      return;
+    }
+    setPreviewKey(nextTab.key);
   }
 
   return (
@@ -85,11 +124,15 @@ export function SegmentedPager<T extends string>({
       <View style={tabBarContainerStyle}>
         <View style={tabBarContentStyle}>
           {tabs.map((tab) => {
-            const active = tab.key === activeKey;
+            const active = tab.key === displayedKey;
             return (
               <Pressable
                 key={tab.key}
-                onPress={() => onChange(tab.key)}
+                onPress={() => {
+                  interactionModeRef.current = "tap";
+                  setPreviewKey(null);
+                  onChange(tab.key);
+                }}
                 style={[
                   styles.tab,
                   active ? styles.activeTab : styles.inactiveTab,
@@ -102,12 +145,28 @@ export function SegmentedPager<T extends string>({
                     <Text style={[styles.tabIcon, active ? styles.activeTabIcon : null]}>{tab.icon}</Text>
                   </View>
                   {active ? (
-                    <Text
+                    <Animated.Text
                       numberOfLines={1}
-                      style={[styles.tabLabel, tabLabelStyle, styles.activeTabLabel, activeTabLabelStyle]}
+                      style={[
+                        styles.tabLabel,
+                        tabLabelStyle,
+                        styles.activeTabLabel,
+                        activeTabLabelStyle,
+                        {
+                          opacity: activeLabelAnimation,
+                          transform: [
+                            {
+                              translateX: activeLabelAnimation.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [-6, 0],
+                              }),
+                            },
+                          ],
+                        },
+                      ]}
                     >
                       {tab.label}
-                    </Text>
+                    </Animated.Text>
                   ) : null}
                 </View>
               </Pressable>
@@ -123,6 +182,12 @@ export function SegmentedPager<T extends string>({
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        onScrollBeginDrag={() => {
+          interactionModeRef.current = "pan";
+          setPreviewKey(activeKey);
+        }}
+        onScroll={handlePagerScroll}
+        scrollEventThrottle={16}
         onMomentumScrollEnd={handlePagerScrollEnd}
       >
         {tabs.map((tab) => (
