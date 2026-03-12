@@ -6,7 +6,16 @@ export const assetRefSchema = z.object({
   assetKey: z.string(),
   kind: z.enum(["shape", "image", "pattern"]).default("shape"),
   color: z.string().nullable().default(null),
+  publicUrl: z.string().url().nullable().optional(),
 });
+
+export const assetManifestEntrySchema = assetRefSchema.extend({
+  storageKey: z.string().nullable().optional(),
+  contentType: z.string().nullable().optional(),
+  uploadedAt: z.string().datetime().optional(),
+});
+
+export const assetManifestSchema = z.array(assetManifestEntrySchema);
 
 export const slotDefinitionSchema = z.object({
   key: z.string(),
@@ -323,6 +332,7 @@ export const compiledWorldManifestSchema = z.object({
 });
 
 export type AssetRef = z.infer<typeof assetRefSchema>;
+export type AssetManifestEntry = z.infer<typeof assetManifestEntrySchema>;
 export type SlotDefinition = z.infer<typeof slotDefinitionSchema>;
 export type PrefabDefinition = z.infer<typeof prefabDefinitionSchema>;
 export type LogicTrigger = z.infer<typeof logicTriggerSchema>;

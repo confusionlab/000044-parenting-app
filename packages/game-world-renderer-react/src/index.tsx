@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -24,7 +25,7 @@ import {
   type ActiveMiniGame,
   type WorldRuntimeState,
 } from "@repo/game-world-runtime";
-import { getObjectColor, getObjectLabel } from "./presentation";
+import { getObjectColor, getObjectImageUrl, getObjectLabel } from "./presentation";
 
 type GameWorldRendererProps = {
   manifest: CompiledWorldManifest;
@@ -232,6 +233,7 @@ function getObjectStyle(
     width: object.width,
     height: object.height,
     borderRadius: radii.md,
+    overflow: "hidden",
     backgroundColor: getObjectColor(object),
     borderWidth: selectedInventoryItemId ? 3 : 2,
     borderColor: dragging || selectedInventoryItemId ? colors.sun : colors.paperStrong,
@@ -298,6 +300,30 @@ function getObjectBadges(object: WorldObject) {
         return [];
     }
   });
+}
+
+function renderObjectContents(object: WorldObject, badges: string[], hint: string | null) {
+  const imageUrl = getObjectImageUrl(object);
+
+  return (
+    <>
+      {imageUrl ? <Image source={{ uri: imageUrl }} style={styles.objectImage} resizeMode="cover" /> : null}
+      {imageUrl ? <View pointerEvents="none" style={styles.objectImageWash} /> : null}
+      <View style={styles.objectChrome}>
+        <View style={styles.objectBadgeRow}>
+          {badges.map((badge) => (
+            <View key={`${object.id}-${badge}`} style={styles.objectBadge}>
+              <Text style={styles.objectBadgeText}>{badge}</Text>
+            </View>
+          ))}
+        </View>
+        <View>
+          <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
+          {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
+        </View>
+      </View>
+    </>
+  );
 }
 
 function MiniGameOverlay({
@@ -765,17 +791,7 @@ export function GameWorldRenderer({
                   isDragging,
                 )}
               >
-                <View style={styles.objectBadgeRow}>
-                  {badges.map((badge) => (
-                    <View key={`${object.id}-${badge}`} style={styles.objectBadge}>
-                      <Text style={styles.objectBadgeText}>{badge}</Text>
-                    </View>
-                  ))}
-                </View>
-                <View>
-                  <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
-                  {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
-                </View>
+                {renderObjectContents(object, badges, hint)}
               </View>
             );
           }
@@ -789,17 +805,7 @@ export function GameWorldRenderer({
                 isDragging,
               )}
             >
-              <View style={styles.objectBadgeRow}>
-                {badges.map((badge) => (
-                  <View key={`${object.id}-${badge}`} style={styles.objectBadge}>
-                    <Text style={styles.objectBadgeText}>{badge}</Text>
-                  </View>
-                ))}
-              </View>
-              <View>
-                <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
-                {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
-              </View>
+              {renderObjectContents(object, badges, hint)}
             </View>
           );
 
@@ -1139,6 +1145,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 4,
+  },
+  objectImage: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: radii.md,
+  },
+  objectImageWash: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: radii.md,
+    backgroundColor: "rgba(255,255,255,0.12)",
+  },
+  objectChrome: {
+    flex: 1,
+    justifyContent: "space-between",
   },
   objectBadge: {
     borderRadius: radii.pill,

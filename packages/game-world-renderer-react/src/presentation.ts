@@ -3,6 +3,18 @@ import type { CompiledWorldManifest } from "@repo/game-world-schema";
 
 type ManifestObject = CompiledWorldManifest["objects"][number];
 
+export function getObjectImageUrl(manifestObject: ManifestObject): string | null {
+  const sprite = manifestObject.components.find(
+    (component): component is Extract<ManifestObject["components"][number], { type: "sprite" }> =>
+      component.type === "sprite",
+  );
+  if (sprite?.asset.kind === "image" && sprite.asset.publicUrl) {
+    return sprite.asset.publicUrl;
+  }
+
+  return null;
+}
+
 export function getObjectColor(manifestObject: ManifestObject): string {
   const sprite = manifestObject.components.find(
     (component): component is Extract<ManifestObject["components"][number], { type: "sprite" }> =>

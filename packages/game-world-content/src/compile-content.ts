@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  assetRefSchema,
+  assetManifestSchema,
   compiledWorldManifestSchema,
   logicPackDefinitionSchema,
   mapDefinitionSchema,
@@ -10,6 +12,8 @@ import {
   prefabDefinitionSchema,
   scriptPackDefinitionSchema,
   type CompiledWorldManifest,
+  type AssetManifestEntry,
+  type AssetRef,
   type LogicPackDefinition,
   type LogicRule,
   type MapDefinition,
@@ -28,6 +32,7 @@ const sourceDirs = {
   logic: path.join(packageRoot, "logic"),
   worlds: path.join(packageRoot, "game-worlds"),
   character: path.join(packageRoot, "character"),
+  manifests: path.join(packageRoot, "manifests"),
   compiled: path.join(packageRoot, "compiled"),
   generated: path.join(packageRoot, "src", "generated.ts"),
 };
@@ -50,6 +55,65 @@ async function readJsoncFiles<T>(directory: string, schema: { parse: (input: unk
     }),
   );
   return contents as T[];
+}
+
+async function readAssetManifest(): Promise<AssetManifestEntry[]> {
+  const source = await fs.readFile(path.join(sourceDirs.manifests, "assets.manifest.json"), "utf8");
+  const parsed = JSON.parse(source) as unknown;
+  return assetManifestSchema.parse(parsed);
+}
+
+function createAssetLookup(entries: AssetManifestEntry[]) {
+  const lookup = new Map<string, AssetManifestEntry>();
+
+  for (const entry of entries) {
+    if (lookup.has(entry.assetKey)) {
+      throw new Error(`Duplicate asset key "${entry.assetKey}" found in assets.manifest.json.`);
+    }
+    lookup.set(entry.assetKey, entry);
+  }
+
+  return lookup;
+}
+
+function hydrateAssetRef(
+  asset: AssetRef,
+  assetLookup: Map<string, AssetManifestEntry>,
+) {
+  const manifestEntry = assetLookup.get(asset.assetKey) ?? null;
+  if (manifestEntry && manifestEntry.kind !== asset.kind) {
+    throw new Error(
+      `Asset "${asset.assetKey}" is authored as "${asset.kind}" but assets.manifest.json marks it as "${manifestEntry.kind}".`,
+    );
+  }
+
+  const hydrated = assetRefSchema.parse({
+    ...asset,
+    color: asset.color ?? manifestEntry?.color ?? null,
+    publicUrl: asset.publicUrl ?? manifestEntry?.publicUrl ?? null,
+  });
+
+  if (hydrated.kind === "image" && !hydrated.publicUrl) {
+    throw new Error(
+      `Image asset "${hydrated.assetKey}" is missing a publicUrl. Upload it to R2 or add it to assets.manifest.json.`,
+    );
+  }
+
+  return hydrated;
+}
+
+function hydratePrefab(prefab: PrefabDefinition, assetLookup: Map<string, AssetManifestEntry>): PrefabDefinition {
+  return {
+    ...prefab,
+    components: prefab.components.map((component) =>
+      component.type === "sprite"
+        ? {
+            ...component,
+            asset: hydrateAssetRef(component.asset, assetLookup),
+          }
+        : component,
+    ),
+  };
 }
 
 function createRuleLookup(logicPacks: LogicPackDefinition[]) {
@@ -304,21 +368,24 @@ export const compiledContent = ${JSON.stringify(bundle, null, 2)} as const;
 }
 
 export async function compileAuthoringGraph() {
-  const [maps, prefabs, logicPacks, worlds, scriptPacks] = await Promise.all([
+  const [maps, prefabs, logicPacks, worlds, scriptPacks, assets] = await Promise.all([
     readJsoncFiles<MapDefinition>(sourceDirs.maps, mapDefinitionSchema),
     readJsoncFiles<PrefabDefinition>(sourceDirs.prefabs, prefabDefinitionSchema),
     readJsoncFiles<LogicPackDefinition>(sourceDirs.logic, logicPackDefinitionSchema),
     readJsoncFiles<WorldDefinition>(sourceDirs.worlds, worldDefinitionSchema),
     readJsoncFiles<ScriptPackDefinition>(sourceDirs.character, scriptPackDefinitionSchema),
+    readAssetManifest(),
   ]);
 
-  const prefabMap = new Map(prefabs.map((prefab) => [prefab.id, prefab]));
+  const assetLookup = createAssetLookup(assets);
+  const hydratedPrefabs = prefabs.map((prefab) => hydratePrefab(prefab, assetLookup));
+  const prefabMap = new Map(hydratedPrefabs.map((prefab) => [prefab.id, prefab]));
   const ruleLookup = createRuleLookup(logicPacks);
   const compiledWorlds = worlds.map((world) => compileWorld(world, prefabMap, ruleLookup));
 
   const bundle: CompiledContentBundle = {
     maps,
-    prefabs,
+    prefabs: hydratedPrefabs,
     logicPacks,
     worlds: compiledWorlds,
     scriptPacks,

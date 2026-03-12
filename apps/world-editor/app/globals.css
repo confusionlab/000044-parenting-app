@@ -116,25 +116,15 @@ a {
   justify-content: flex-end;
 }
 
-.editor-status-bar {
+.editor-error-banner {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   margin: 16px 0 18px;
-  padding: 14px 18px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(21, 32, 43, 0.08);
-  backdrop-filter: blur(12px);
-}
-
-.editor-status-copy {
-  display: grid;
-  gap: 4px;
-  justify-items: end;
-  text-align: right;
-  color: var(--editor-ink-soft);
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(181, 62, 51, 0.16);
+  background: rgba(255, 245, 242, 0.94);
 }
 
 .editor-error-copy {
@@ -562,6 +552,9 @@ a {
   box-shadow: 0 18px 34px rgba(19, 34, 48, 0.14);
   cursor: grab;
   text-align: left;
+  overflow: hidden;
+  background-position: center;
+  background-size: cover;
 }
 
 .editor-scene-object[data-active="true"],
@@ -574,6 +567,7 @@ a {
 .editor-scene-object strong,
 .editor-runtime-object strong {
   font-size: 13px;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.68);
 }
 
 .editor-scene-object small,
@@ -581,6 +575,7 @@ a {
   color: var(--editor-ink-soft);
   font-size: 11px;
   font-weight: 700;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.68);
 }
 
 .editor-scene-link,
@@ -633,6 +628,43 @@ a {
   border-radius: 26px;
   border: 1px solid rgba(19, 34, 48, 0.14);
   box-shadow: 0 20px 44px rgba(19, 34, 48, 0.14);
+  position: relative;
+  overflow: hidden;
+  background-position: center;
+  background-size: cover;
+}
+
+.editor-prefab-preview-gloss {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(18, 29, 40, 0.08));
+}
+
+.editor-prefab-preview-object strong,
+.editor-prefab-preview-object small {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.7);
+}
+
+.editor-asset-preview {
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid rgba(19, 34, 48, 0.1);
+  min-height: 180px;
+  background:
+    linear-gradient(0deg, rgba(18, 29, 40, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(18, 29, 40, 0.05) 1px, transparent 1px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(245, 247, 251, 0.92));
+  background-size: 24px 24px, 24px 24px, auto;
+}
+
+.editor-asset-preview img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.74);
 }
 
 .editor-board-grid {
@@ -763,12 +795,14 @@ a {
   display: grid;
   gap: 18px;
   margin-top: 18px;
+  align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
 .editor-modal-group {
   display: grid;
   gap: 12px;
+  align-self: start;
   padding: 14px;
   border-radius: 22px;
   border: 1px solid rgba(19, 34, 48, 0.08);
@@ -823,14 +857,8 @@ a {
     position: static;
   }
 
-  .editor-status-bar,
   .editor-chrome {
     flex-direction: column;
-  }
-
-  .editor-status-copy {
-    justify-items: start;
-    text-align: left;
   }
 }
 

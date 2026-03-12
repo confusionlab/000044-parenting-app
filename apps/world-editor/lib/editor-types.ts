@@ -1,4 +1,5 @@
 import type {
+  AssetManifestEntry,
   CompiledWorldManifest,
   LogicPackDefinition,
   MapDefinition,
@@ -32,4 +33,9 @@ export type CompiledContentBundle = {
 export type ContentIndexResponse = {
   files: EditorFileEntry[];
   compiled: CompiledContentBundle;
+  assets: AssetManifestEntry[];
+};
+
+export type AssetUploadResponse = {
+  asset: AssetManifestEntry;
 };

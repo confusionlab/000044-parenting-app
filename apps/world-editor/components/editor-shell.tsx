@@ -1,9 +1,11 @@
 "use client";
 
 import { parse } from "jsonc-parser";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 
 import type {
+  AssetManifestEntry,
+  AssetRef,
   CompiledWorldManifest,
   LogicAction,
   LogicCondition,
@@ -58,6 +60,7 @@ import {
   type WorldPlacement,
 } from "../lib/editor-document";
 import type {
+  AssetUploadResponse,
   CompiledContentBundle,
   ContentIndexResponse,
   EditorFileEntry,
@@ -68,6 +71,61 @@ import type {
 const FILE_KIND_ORDER: EditorFileKind[] = ["world", "map", "prefab", "logicPack", "scriptPack"];
 
 type SelectionKey = string;
+type ScriptBlockType = (typeof scriptBlockTypeOptions)[number];
+
+const SCRIPT_BLOCK_TYPE_META: Record<
+  ScriptBlockType,
+  {
+    label: string;
+    description: string;
+  }
+> = {
+  literal_pool: {
+    label: "Line pool",
+    description: "Pick one of several authored lines. Good for gentle variation without changing the meaning.",
+  },
+  template_line: {
+    label: "Template sentence",
+    description: "One fixed sentence with placeholders like {{unlockName}} dropped into named spots.",
+  },
+  live_stat_block: {
+    label: "Dynamic sentence",
+    description: "Build one sentence from fixed text plus live values like points, quest count, or names.",
+  },
+  llm_block: {
+    label: "AI line",
+    description: "Ask the model for one short, warm line using the prompt hint below.",
+  },
+};
+
+const SCRIPT_TEMPLATE_TOKENS = ["{{childName}}", "{{activeQuestCount}}", "{{recentPoints}}", "{{unlockName}}"] as const;
+
+const EDITOR_CHROME_UTILITY_BUTTON_STYLE: CSSProperties = {
+  background: "rgba(255, 255, 255, 0.12)",
+  color: "rgba(255, 255, 255, 0.96)",
+  border: "1px solid rgba(255, 255, 255, 0.18)",
+  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
+};
+
+const EDITOR_CHROME_ACTIVE_BUTTON_STYLE: CSSProperties = {
+  background: "#F0BA62",
+  color: "#17212B",
+  border: "1px solid transparent",
+  boxShadow: "0 10px 22px rgba(240, 186, 98, 0.28)",
+};
+
+function convertScriptBlockType(block: ScriptBlock, nextType: ScriptBlockType): ScriptBlock {
+  if (block.type === nextType) {
+    return block;
+  }
+
+  const nextBlock = createScriptBlock(nextType, []);
+  return {
+    ...nextBlock,
+    id: block.id,
+    conditions: block.conditions,
+  };
+}
 
 function cn(...tokens: Array<string | false | null | undefined>) {
   return tokens.filter(Boolean).join(" ");
@@ -84,16 +142,6 @@ async function fetchJson<T>(input: string, init?: RequestInit): Promise<T> {
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
-}
-
-function formatTime(value: string | null | undefined) {
-  if (!value) {
-    return "Not compiled yet";
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
 }
 
 function parseCommaList(value: string) {
@@ -118,14 +166,61 @@ function placementSize(placement: WorldPlacement, prefab: PrefabDefinition | nul
   };
 }
 
-function prefabColor(prefab: PrefabDefinition | null) {
-  const sprite = prefab?.components.find(
-    (
-      component,
-    ): component is Extract<PrefabComponent, { type: "sprite" }> => component.type === "sprite",
+function resolveAssetColor(
+  asset: AssetRef | null | undefined,
+  assetLookup: Map<string, AssetManifestEntry>,
+  fallbackColor: string,
+) {
+  if (!asset) {
+    return fallbackColor;
+  }
+  return asset.color ?? assetLookup.get(asset.assetKey)?.color ?? fallbackColor;
+}
+
+function resolveAssetPublicUrl(
+  asset: AssetRef | null | undefined,
+  assetLookup: Map<string, AssetManifestEntry>,
+) {
+  if (!asset) {
+    return null;
+  }
+  return asset.publicUrl ?? assetLookup.get(asset.assetKey)?.publicUrl ?? null;
+}
+
+function buildAssetSurfaceStyle(
+  asset: AssetRef | null | undefined,
+  assetLookup: Map<string, AssetManifestEntry>,
+  fallbackColor: string,
+): CSSProperties {
+  const backgroundColor = resolveAssetColor(asset, assetLookup, fallbackColor);
+  const publicUrl = resolveAssetPublicUrl(asset, assetLookup);
+
+  if (!publicUrl) {
+    return { background: backgroundColor };
+  }
+
+  return {
+    backgroundColor,
+    backgroundImage: `linear-gradient(180deg, rgba(18, 29, 40, 0.08), rgba(18, 29, 40, 0.24)), url("${publicUrl}")`,
+    backgroundPosition: "center",
+    backgroundSize: "cover",
+  };
+}
+
+function getPrefabSpriteAsset(prefab: PrefabDefinition | null) {
+  return (
+    prefab?.components.find(
+      (
+        component,
+      ): component is Extract<PrefabComponent, { type: "sprite" }> => component.type === "sprite",
+    )?.asset ?? null
   );
-  if (sprite?.asset.color) {
-    return sprite.asset.color;
+}
+
+function prefabColor(prefab: PrefabDefinition | null, assetLookup: Map<string, AssetManifestEntry>) {
+  const spriteAsset = getPrefabSpriteAsset(prefab);
+  if (spriteAsset) {
+    return resolveAssetColor(spriteAsset, assetLookup, "#F5F3EA");
   }
 
   const riveActor = prefab?.components.find((component) => component.type === "rive_actor");
@@ -134,6 +229,11 @@ function prefabColor(prefab: PrefabDefinition | null) {
   }
 
   return "#F5F3EA";
+}
+
+function prefabSurfaceStyle(prefab: PrefabDefinition | null, assetLookup: Map<string, AssetManifestEntry>) {
+  const fallbackColor = prefabColor(prefab, assetLookup);
+  return buildAssetSurfaceStyle(getPrefabSpriteAsset(prefab), assetLookup, fallbackColor);
 }
 
 function placementLabel(placement: WorldPlacement, prefab: PrefabDefinition | null) {
@@ -169,15 +269,21 @@ function placementHint(placement: WorldPlacement, prefab: PrefabDefinition | nul
   return prefab?.components[0]?.type ?? "Object";
 }
 
-function objectColor(worldObject: CompiledWorldManifest["objects"][number]) {
-  const sprite = worldObject.components.find(
-    (
-      component,
-    ): component is Extract<CompiledWorldManifest["objects"][number]["components"][number], { type: "sprite" }> =>
-      component.type === "sprite",
+function getWorldObjectSpriteAsset(worldObject: CompiledWorldManifest["objects"][number]) {
+  return (
+    worldObject.components.find(
+      (
+        component,
+      ): component is Extract<CompiledWorldManifest["objects"][number]["components"][number], { type: "sprite" }> =>
+        component.type === "sprite",
+    )?.asset ?? null
   );
-  if (sprite?.asset.color) {
-    return sprite.asset.color;
+}
+
+function objectColor(worldObject: CompiledWorldManifest["objects"][number], assetLookup: Map<string, AssetManifestEntry>) {
+  const spriteAsset = getWorldObjectSpriteAsset(worldObject);
+  if (spriteAsset) {
+    return resolveAssetColor(spriteAsset, assetLookup, "#ffffff");
   }
 
   const riveActor = worldObject.components.find((component) => component.type === "rive_actor");
@@ -186,6 +292,14 @@ function objectColor(worldObject: CompiledWorldManifest["objects"][number]) {
   }
 
   return "#ffffff";
+}
+
+function objectSurfaceStyle(
+  worldObject: CompiledWorldManifest["objects"][number],
+  assetLookup: Map<string, AssetManifestEntry>,
+) {
+  const fallbackColor = objectColor(worldObject, assetLookup);
+  return buildAssetSurfaceStyle(getWorldObjectSpriteAsset(worldObject), assetLookup, fallbackColor);
 }
 
 function objectLabel(worldObject: CompiledWorldManifest["objects"][number]) {
@@ -329,13 +443,13 @@ function describeComponent(component: PrefabComponent) {
 function describeScriptBlock(block: ScriptBlock) {
   switch (block.type) {
     case "literal_pool":
-      return `${block.lines.length} lines`;
+      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.lines.length} lines`;
     case "template_line":
-      return block.template;
+      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.template}`;
     case "live_stat_block":
-      return `${block.parts.length} parts`;
+      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.parts.length} parts`;
     case "llm_block":
-      return block.promptHint;
+      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.promptHint}`;
   }
 }
 
@@ -358,10 +472,12 @@ function WorldRuntimePreview({
   world,
   previewUnlockedIds,
   previewKeyValue,
+  assetLookup,
 }: {
   world: CompiledWorldManifest | null;
   previewUnlockedIds: string[];
   previewKeyValue: string;
+  assetLookup: Map<string, AssetManifestEntry>;
 }) {
   const [state, setState] = useState<WorldRuntimeState | null>(
     world ? buildPreviewState(world, previewUnlockedIds) : null,
@@ -423,7 +539,7 @@ function WorldRuntimePreview({
                 top: `${(position.y / world.height) * 100}%`,
                 width: `${(worldObject.width / world.width) * 100}%`,
                 height: `${(worldObject.height / world.height) * 100}%`,
-                background: objectColor(worldObject),
+                ...objectSurfaceStyle(worldObject, assetLookup),
                 outline: selectedItemId ? "2px solid rgba(255, 183, 3, 0.86)" : "none",
               }}
               type="button"
@@ -869,6 +985,7 @@ function FileModal({
 function WorldSceneEditor({
   world,
   prefabLookup,
+  assetLookup,
   selectedKey,
   onSelectKey,
   zoom,
@@ -881,6 +998,7 @@ function WorldSceneEditor({
 }: {
   world: WorldDefinition;
   prefabLookup: Map<string, PrefabDefinition>;
+  assetLookup: Map<string, AssetManifestEntry>;
   selectedKey: SelectionKey;
   onSelectKey: (key: SelectionKey) => void;
   zoom: number;
@@ -1031,7 +1149,7 @@ function WorldSceneEditor({
                     top: `${placement.y}px`,
                     width: `${size.width}px`,
                     height: `${size.height}px`,
-                    background: prefabColor(prefab),
+                    ...prefabSurfaceStyle(prefab, assetLookup),
                   }}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -1535,13 +1653,24 @@ function LogicRuleEditor({
 
 function PrefabComponentEditor({
   component,
+  assetLookup,
+  onUploadSpriteAsset,
   onChange,
   onDelete,
 }: {
   component: PrefabComponent;
+  assetLookup: Map<string, AssetManifestEntry>;
+  onUploadSpriteAsset: (file: File, assetKey: string) => Promise<AssetManifestEntry>;
   onChange: (component: PrefabComponent) => void;
   onDelete: () => void;
 }) {
+  const [assetUploadPending, setAssetUploadPending] = useState(false);
+  const [assetUploadError, setAssetUploadError] = useState<string | null>(null);
+  const spritePreviewUrl =
+    component.type === "sprite" ? resolveAssetPublicUrl(component.asset, assetLookup) : null;
+  const spriteAssetEntry =
+    component.type === "sprite" ? assetLookup.get(component.asset.assetKey) ?? null : null;
+
   return (
     <div className="editor-stack">
       <div className="editor-inline-card-head">
@@ -1564,7 +1693,12 @@ function PrefabComponentEditor({
       {component.type === "sprite" ? (
         <div className="editor-stack-tight">
           <div className="editor-two-column">
-            <TextField label="Asset key" value={component.asset.assetKey} onChange={(value) => onChange({ ...component, asset: { ...component.asset, assetKey: value } })} />
+            <TextField
+              label="Asset key"
+              value={component.asset.assetKey}
+              onChange={(value) => onChange({ ...component, asset: { ...component.asset, assetKey: value } })}
+              hint={component.asset.kind === "image" ? "Matches the uploaded R2 asset key." : undefined}
+            />
             <SelectField
               label="Kind"
               value={component.asset.kind}
@@ -1576,11 +1710,76 @@ function PrefabComponentEditor({
               ]}
             />
           </div>
+          {component.asset.kind === "image" ? (
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-head">
+                <div>
+                  <div className="editor-inline-card-title">Image asset</div>
+                  <p className="editor-inline-card-copy">Upload a sprite image to R2, then this prefab will keep pointing at the asset key.</p>
+                </div>
+              </div>
+              {spritePreviewUrl ? (
+                <div className="editor-asset-preview">
+                  <img alt={component.asset.assetKey || "Sprite preview"} src={spritePreviewUrl} />
+                </div>
+              ) : (
+                <div className="editor-source-note">No uploaded image found for this asset key yet.</div>
+              )}
+              <div className="editor-two-column">
+                <Field
+                  label="Public URL"
+                  hint={spriteAssetEntry?.uploadedAt ? `Uploaded ${new Date(spriteAssetEntry.uploadedAt).toLocaleString()}.` : undefined}
+                >
+                  <input className="editor-input" readOnly value={spritePreviewUrl ?? ""} />
+                </Field>
+                <Field label="Upload to R2" hint="Choose an image file to replace or create this asset.">
+                  <input
+                    accept="image/*"
+                    className="editor-input"
+                    disabled={assetUploadPending}
+                    onChange={(event) => {
+                      const input = event.currentTarget;
+                      const file = input.files?.[0];
+                      if (!file) {
+                        return;
+                      }
+                      void (async () => {
+                        setAssetUploadPending(true);
+                        setAssetUploadError(null);
+                        try {
+                          const asset = await onUploadSpriteAsset(file, component.asset.assetKey);
+                          onChange({
+                            ...component,
+                            asset: {
+                              ...component.asset,
+                              assetKey: asset.assetKey,
+                              kind: "image",
+                            },
+                          });
+                        } catch (error) {
+                          setAssetUploadError(error instanceof Error ? error.message : "Could not upload sprite image.");
+                        } finally {
+                          setAssetUploadPending(false);
+                          input.value = "";
+                        }
+                      })();
+                    }}
+                    type="file"
+                  />
+                </Field>
+              </div>
+              {assetUploadError ? <div className="editor-error-copy">{assetUploadError}</div> : null}
+            </div>
+          ) : null}
           <div className="editor-two-column">
             <NumberField label="Width" value={component.width} onChange={(value) => onChange({ ...component, width: value })} min={1} />
             <NumberField label="Height" value={component.height} onChange={(value) => onChange({ ...component, height: value })} min={1} />
           </div>
-          <ColorField label="Color" value={component.asset.color ?? "#A2D2FF"} onChange={(value) => onChange({ ...component, asset: { ...component.asset, color: value } })} />
+          <ColorField
+            label={component.asset.kind === "image" ? "Fallback color" : "Color"}
+            value={component.asset.color ?? "#A2D2FF"}
+            onChange={(value) => onChange({ ...component, asset: { ...component.asset, color: value } })}
+          />
           <TextField label="Overlay text" value={component.text ?? ""} onChange={(value) => onChange({ ...component, text: value || null })} />
         </div>
       ) : null}
@@ -1863,8 +2062,8 @@ function ScriptBlockEditor({
     <div className="editor-stack">
       <div className="editor-inline-card-head">
         <div>
-          <div className="editor-inline-card-title">Block</div>
-          <p className="editor-inline-card-copy">{describeScriptBlock(block)}</p>
+          <div className="editor-inline-card-title">{SCRIPT_BLOCK_TYPE_META[block.type].label}</div>
+          <p className="editor-inline-card-copy">{SCRIPT_BLOCK_TYPE_META[block.type].description}</p>
         </div>
         <Button tone="ghost" onClick={onDelete}>
           Remove
@@ -1872,12 +2071,15 @@ function ScriptBlockEditor({
       </div>
 
       <div className="editor-two-column">
-        <TextField label="Block id" value={block.id} onChange={(value) => onChange({ ...block, id: value })} />
+        <TextField label="Beat id" value={block.id} onChange={(value) => onChange({ ...block, id: value })} />
         <SelectField
-          label="Block type"
+          label="Beat type"
           value={block.type}
-          onChange={(value) => onChange(createScriptBlock(value as (typeof scriptBlockTypeOptions)[number], []))}
-          options={scriptBlockTypeOptions.map((option) => ({ value: option, label: formatTitle(option) }))}
+          onChange={(value) => onChange(convertScriptBlockType(block, value as ScriptBlockType))}
+          options={scriptBlockTypeOptions.map((option) => ({
+            value: option,
+            label: SCRIPT_BLOCK_TYPE_META[option].label,
+          }))}
         />
       </div>
 
@@ -1901,7 +2103,7 @@ function ScriptBlockEditor({
             <div key={`${line.text}-${index}`} className="editor-inline-card">
               <div className="editor-two-column">
                 <TextAreaField
-                  label={`Line ${index + 1}`}
+                  label={`Option ${index + 1}`}
                   value={line.text}
                   onChange={(value) =>
                     onChange({
@@ -1944,13 +2146,33 @@ function ScriptBlockEditor({
       ) : null}
 
       {block.type === "template_line" ? (
-        <TextAreaField label="Template" value={block.template} onChange={(value) => onChange({ ...block, template: value })} rows={3} />
+        <div className="editor-stack-tight">
+          <TextAreaField
+            label="Sentence template"
+            value={block.template}
+            onChange={(value) => onChange({ ...block, template: value })}
+            rows={3}
+          />
+          <div className="editor-stack-tight">
+            <div className="editor-label">Available placeholders</div>
+            <div className="editor-chip-grid">
+              {SCRIPT_TEMPLATE_TOKENS.map((token) => (
+                <span key={token} className="editor-pill">
+                  {token}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
       ) : null}
 
       {block.type === "live_stat_block" ? (
         <div className="editor-stack-tight">
           <div className="editor-section-head">
-            <div className="editor-label">Parts</div>
+            <div>
+              <div className="editor-label">Sentence parts</div>
+              <p className="editor-inline-card-copy">Use fixed text for the stable wording, then drop live values where the runtime should fill them in.</p>
+            </div>
             <div className="editor-pill-row">
               <Button
                 tone="ghost"
@@ -1961,7 +2183,7 @@ function ScriptBlockEditor({
                   })
                 }
               >
-                Add text
+                Add fixed text
               </Button>
               <Button
                 tone="ghost"
@@ -1979,7 +2201,7 @@ function ScriptBlockEditor({
           {block.parts.map((part, index) => (
             <div key={`${part.type}-${index}`} className="editor-inline-card">
               <div className="editor-inline-card-head">
-                <div className="editor-inline-card-title">{part.type === "text" ? "Text part" : "Live value part"}</div>
+                <div className="editor-inline-card-title">{part.type === "text" ? "Fixed text" : "Live value"}</div>
                 <Button
                   tone="ghost"
                   onClick={() =>
@@ -2008,7 +2230,7 @@ function ScriptBlockEditor({
                 />
               ) : (
                 <SelectField
-                  label="Live key"
+                  label="Live value"
                   value={part.key}
                   onChange={(value) =>
                     onChange({
@@ -2065,20 +2287,26 @@ function ScriptBlockEditor({
 
 function PrefabPreview({
   prefab,
+  assetLookup,
 }: {
   prefab: PrefabDefinition;
+  assetLookup: Map<string, AssetManifestEntry>;
 }) {
+  const surfaceStyle = prefabSurfaceStyle(prefab, assetLookup);
+  const spritePreviewUrl = resolveAssetPublicUrl(getPrefabSpriteAsset(prefab), assetLookup);
+
   return (
     <div className="editor-prefab-preview">
-      <div className="editor-prefab-preview-stage" style={{ background: `linear-gradient(180deg, ${prefabColor(prefab)}22, rgba(18, 27, 38, 0.04))` }}>
+      <div className="editor-prefab-preview-stage" style={{ background: `linear-gradient(180deg, ${prefabColor(prefab, assetLookup)}22, rgba(18, 27, 38, 0.04))` }}>
         <div
           className="editor-prefab-preview-object"
           style={{
             width: `${Math.min(prefab.defaultWidth, 220)}px`,
             height: `${Math.min(prefab.defaultHeight, 220)}px`,
-            background: prefabColor(prefab),
+            ...surfaceStyle,
           }}
         >
+          {spritePreviewUrl ? <div className="editor-prefab-preview-gloss" /> : null}
           <strong>{prefab.name}</strong>
           <small>{prefab.id}</small>
         </div>
@@ -2142,11 +2370,6 @@ function selectionExists(kind: EditorFileKind, document: EditorDocument, selecti
         const occasion = selection.replace("script:occasion:", "");
         return occasion in scriptPack.blocksByOccasion;
       }
-      if (selection.startsWith("script:block:")) {
-        const [, , occasion, index] = selection.split(":");
-        const blockIndex = Number(index);
-        return occasion in scriptPack.blocksByOccasion && blockIndex < scriptPack.blocksByOccasion[occasion]!.length;
-      }
       return false;
     }
     default:
@@ -2178,9 +2401,7 @@ function getDefaultSelection(kind: EditorFileKind, document: EditorDocument): Se
       if (!firstOccasion) {
         return "script:root";
       }
-      return scriptPack.blocksByOccasion[firstOccasion]?.[0]
-        ? `script:block:${firstOccasion}:0`
-        : `script:occasion:${firstOccasion}`;
+      return `script:occasion:${firstOccasion}`;
     }
     default:
       return "world:root";
@@ -2214,14 +2435,16 @@ export function EditorShell() {
     worlds: [],
     scriptPacks: [],
   });
+  const [assets, setAssets] = useState<AssetManifestEntry[]>([]);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [currentFile, setCurrentFile] = useState<EditorFilePayload | null>(null);
   const [draftDocument, setDraftDocument] = useState<EditorDocument | null>(null);
   const [draftSource, setDraftSource] = useState("");
   const [sourceError, setSourceError] = useState<string | null>(null);
-  const [status, setStatus] = useState("Loading authoring workspace...");
+  const [, setStatus] = useState("Loading authoring workspace...");
   const [error, setError] = useState<string | null>(null);
   const [fileModalOpen, setFileModalOpen] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
   const [selectedKey, setSelectedKey] = useState<SelectionKey>("world:root");
   const [sceneZoom, setSceneZoom] = useState(0.72);
   const [mapZoom, setMapZoom] = useState(1);
@@ -2237,6 +2460,7 @@ export function EditorShell() {
         const payload = await fetchJson<ContentIndexResponse>("/api/content");
         setFiles(payload.files);
         setCompiled(payload.compiled);
+        setAssets(payload.assets);
         setSelectedPath(payload.files[0]?.relativePath ?? null);
         setStatus("Editor dock is online.");
       } catch (loadError) {
@@ -2286,6 +2510,7 @@ export function EditorShell() {
   const logicDocument = currentKind === "logicPack" ? (draftDocument as EditorDocumentByKind["logicPack"] | null) : null;
   const scriptDocument = currentKind === "scriptPack" ? (draftDocument as ScriptPackDefinition | null) : null;
 
+  const assetLookup = useMemo(() => new Map(assets.map((asset) => [asset.assetKey, asset])), [assets]);
   const prefabLookup = useMemo(() => new Map(compiled.prefabs.map((prefab) => [prefab.id, prefab])), [compiled.prefabs]);
   const compiledWorld = worldDocument ? compiled.worlds.find((item) => item.id === worldDocument.id) ?? null : null;
   const compiledMap = mapDocument ? compiled.maps.find((item) => item.id === mapDocument.id) ?? null : null;
@@ -2389,6 +2614,29 @@ export function EditorShell() {
     }
   }
 
+  async function uploadSpriteAsset(file: File, requestedAssetKey: string) {
+    const formData = new FormData();
+    formData.append("assetKey", requestedAssetKey);
+    formData.append("file", file);
+
+    const response = await fetch("/api/assets", {
+      method: "POST",
+      body: formData,
+    });
+    const payload = (await response.json()) as AssetUploadResponse & { error?: string };
+    if (!response.ok || !payload.asset) {
+      throw new Error(payload.error ?? "Could not upload sprite image.");
+    }
+
+    setAssets((current) =>
+      [...current.filter((asset) => asset.assetKey !== payload.asset.assetKey), payload.asset].sort((left, right) =>
+        left.assetKey.localeCompare(right.assetKey),
+      ),
+    );
+
+    return payload.asset;
+  }
+
   async function saveFile() {
     if (!currentFile || !currentKind) {
       return false;
@@ -2443,14 +2691,14 @@ export function EditorShell() {
 
   function attemptSelectFile(nextPath: string) {
     if (nextPath === selectedPath) {
-      setFileModalOpen(false);
+      window.requestAnimationFrame(() => setFileModalOpen(false));
       return;
     }
     if (dirty && !window.confirm("Discard unsaved changes and switch files?")) {
       return;
     }
     setSelectedPath(nextPath);
-    setFileModalOpen(false);
+    window.requestAnimationFrame(() => setFileModalOpen(false));
   }
 
   const hierarchyPanel = (() => {
@@ -2564,34 +2812,33 @@ export function EditorShell() {
 
     if (mapDocument) {
       return (
-        <Panel title="Hierarchy" subtitle="Map nodes and starting worlds.">
-          <div className="editor-list-block">
-            <button className="editor-hierarchy-button" data-active={selectedKey === "map:root"} onClick={() => setSelectedKey("map:root")} type="button">
-              <strong>{mapDocument.name}</strong>
-              <small>Map settings</small>
-            </button>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Nodes</span>
-                <Button tone="ghost" onClick={() => setPendingMapWorldId((current) => current ?? compiled.worlds[0]?.id ?? null)}>
-                  Place
-                </Button>
+        <section className="editor-panel">
+          <div className="editor-panel-body">
+            <div className="editor-list-block">
+              <button className="editor-hierarchy-button" data-active={selectedKey === "map:root"} onClick={() => setSelectedKey("map:root")} type="button">
+                <strong>{mapDocument.name}</strong>
+                <small>Map settings</small>
+              </button>
+              <div className="editor-hierarchy-group">
+                <div className="editor-group-head">
+                  <span>Nodes</span>
+                </div>
+                {mapDocument.nodes.map((node) => (
+                  <button
+                    key={node.id}
+                    className="editor-hierarchy-button"
+                    data-active={selectedKey === `map:node:${node.id}`}
+                    onClick={() => setSelectedKey(`map:node:${node.id}`)}
+                    type="button"
+                  >
+                    <strong>{node.label}</strong>
+                    <small>{node.worldId}</small>
+                  </button>
+                ))}
               </div>
-              {mapDocument.nodes.map((node) => (
-                <button
-                  key={node.id}
-                  className="editor-hierarchy-button"
-                  data-active={selectedKey === `map:node:${node.id}`}
-                  onClick={() => setSelectedKey(`map:node:${node.id}`)}
-                  type="button"
-                >
-                  <strong>{node.label}</strong>
-                  <small>{node.worldId}</small>
-                </button>
-              ))}
             </div>
           </div>
-        </Panel>
+        </section>
       );
     }
 
@@ -2707,60 +2954,45 @@ export function EditorShell() {
     if (scriptDocument) {
       const occasions = Object.entries(scriptDocument.blocksByOccasion);
       return (
-        <Panel title="Hierarchy" subtitle="Occasions and authored blocks.">
+        <Panel title="Hierarchy" subtitle="Treat each occasion like its own script file.">
           <div className="editor-list-block">
             <button className="editor-hierarchy-button" data-active={selectedKey === "script:root"} onClick={() => setSelectedKey("script:root")} type="button">
               <strong>{scriptDocument.characterId}</strong>
               <small>Script pack settings</small>
             </button>
-            {occasions.map(([occasion, blocks]) => (
-              <div key={occasion} className="editor-hierarchy-group">
-                <div className="editor-group-head">
-                  <button
-                    className="editor-hierarchy-chip"
-                    data-active={selectedKey === `script:occasion:${occasion}`}
-                    onClick={() => setSelectedKey(`script:occasion:${occasion}`)}
-                    type="button"
-                  >
-                    {occasion}
-                  </button>
-                  <Button
-                    tone="ghost"
-                    onClick={() => {
-                      const nextBlock = createScriptBlock(
-                        "template_line",
-                        blocks.map((block) => block.id),
-                      );
-                      updateScriptPack(
-                        (scriptPack) => ({
-                          ...scriptPack,
-                          blocksByOccasion: {
-                            ...scriptPack.blocksByOccasion,
-                            [occasion]: [...scriptPack.blocksByOccasion[occasion]!, nextBlock],
-                          },
-                        }),
-                        `Added block to ${occasion}.`,
-                      );
-                      setSelectedKey(`script:block:${occasion}:${blocks.length}`);
-                    }}
-                  >
-                    Add block
-                  </Button>
-                </div>
-                {blocks.map((block, index) => (
-                  <button
-                    key={`${occasion}-${block.id}-${index}`}
-                    className="editor-hierarchy-button"
-                    data-active={selectedKey === `script:block:${occasion}:${index}`}
-                    onClick={() => setSelectedKey(`script:block:${occasion}:${index}`)}
-                    type="button"
-                  >
-                    <strong>{block.id}</strong>
-                    <small>{describeScriptBlock(block)}</small>
-                  </button>
-                ))}
+            <div className="editor-hierarchy-group">
+              <div className="editor-group-head">
+                <span>Occasion files</span>
+                <Button
+                  tone="ghost"
+                  onClick={() => {
+                    const nextOccasion = makeUniqueId("occasion", Object.keys(scriptDocument.blocksByOccasion));
+                    updateScriptPack(
+                      (scriptPack) => ({
+                        ...scriptPack,
+                        blocksByOccasion: { ...scriptPack.blocksByOccasion, [nextOccasion]: [] },
+                      }),
+                      "Added occasion.",
+                    );
+                    setSelectedKey(`script:occasion:${nextOccasion}`);
+                  }}
+                >
+                  Add
+                </Button>
               </div>
-            ))}
+              {occasions.map(([occasion, blocks]) => (
+                <button
+                  key={occasion}
+                  className="editor-hierarchy-button"
+                  data-active={selectedKey === `script:occasion:${occasion}`}
+                  onClick={() => setSelectedKey(`script:occasion:${occasion}`)}
+                  type="button"
+                >
+                  <strong>{occasion}</strong>
+                  <small>{blocks.length} beats</small>
+                </button>
+              ))}
+            </div>
           </div>
         </Panel>
       );
@@ -2785,6 +3017,7 @@ export function EditorShell() {
             <WorldSceneEditor
               world={worldDocument}
               prefabLookup={prefabLookup}
+              assetLookup={assetLookup}
               selectedKey={selectedKey}
               onSelectKey={setSelectedKey}
               zoom={sceneZoom}
@@ -2850,6 +3083,7 @@ export function EditorShell() {
                 world={compiledWorld}
                 previewUnlockedIds={previewUnlockedIds}
                 previewKeyValue={previewKeyValue}
+                assetLookup={assetLookup}
               />
             </div>
           </Panel>
@@ -2903,7 +3137,7 @@ export function EditorShell() {
       return (
         <>
           <Panel title="Prefab preview" subtitle={`${prefabDocument.components.length} components wired into this object shell.`}>
-            <PrefabPreview prefab={prefabDocument} />
+            <PrefabPreview prefab={prefabDocument} assetLookup={assetLookup} />
           </Panel>
           <Panel title="Component board" subtitle="Structured pieces instead of raw JSON.">
             <div className="editor-summary-grid">
@@ -2949,25 +3183,224 @@ export function EditorShell() {
     }
 
     if (scriptDocument) {
-      return (
-        <Panel title="Dialogue board" subtitle="Occasions and blocks laid out like content cards.">
-          <div className="editor-board-grid">
-            {Object.entries(scriptDocument.blocksByOccasion).map(([occasion, blocks]) => (
-              <article key={occasion} className="editor-board-card">
-                <header>
-                  <strong>{occasion}</strong>
-                  <span>{blocks.length} blocks</span>
-                </header>
-                <div className="editor-list-block">
-                  {blocks.map((block) => (
-                    <div key={block.id} className="editor-board-row">
-                      <strong>{block.id}</strong>
-                      <small>{describeScriptBlock(block)}</small>
+      if (selectedKey === "script:root") {
+        return (
+          <Panel title="Script files" subtitle="Open one occasion file at a time and keep each block in reading order.">
+            <div className="editor-stack">
+              <div className="editor-section-head">
+                <div className="editor-inline-card-copy">Each occasion acts like its own script file. Open one to edit the beats in order.</div>
+                <Button
+                  tone="ghost"
+                  onClick={() => {
+                    const nextOccasion = makeUniqueId("occasion", Object.keys(scriptDocument.blocksByOccasion));
+                    updateScriptPack(
+                      (scriptPack) => ({
+                        ...scriptPack,
+                        blocksByOccasion: { ...scriptPack.blocksByOccasion, [nextOccasion]: [] },
+                      }),
+                      "Added occasion.",
+                    );
+                    setSelectedKey(`script:occasion:${nextOccasion}`);
+                  }}
+                >
+                  Add occasion
+                </Button>
+              </div>
+              <div className="editor-board-grid">
+                {Object.entries(scriptDocument.blocksByOccasion).map(([occasion, blocks]) => (
+                  <article key={occasion} className="editor-board-card">
+                    <header>
+                      <strong>{occasion}</strong>
+                      <span>{blocks.length} beats</span>
+                    </header>
+                    <div className="editor-inline-actions">
+                      <Button tone="ghost" onClick={() => setSelectedKey(`script:occasion:${occasion}`)}>
+                        Open occasion
+                      </Button>
                     </div>
-                  ))}
+                  </article>
+                ))}
+              </div>
+            </div>
+          </Panel>
+        );
+      }
+
+      const selectedOccasion = selectedKey.startsWith("script:occasion:")
+        ? selectedKey.replace("script:occasion:", "")
+        : Object.keys(scriptDocument.blocksByOccasion)[0] ?? null;
+
+      if (!selectedOccasion || !scriptDocument.blocksByOccasion[selectedOccasion]) {
+        return (
+          <Panel title="Occasion file" subtitle="Create an occasion to start authoring lines.">
+            <EmptyState title="No occasion yet" body="Add an occasion file from the hierarchy, then author its beats here." />
+          </Panel>
+        );
+      }
+
+      const blocks = scriptDocument.blocksByOccasion[selectedOccasion]!;
+
+      return (
+        <Panel title={`${selectedOccasion} file`} subtitle="Each block is one beat or sentence in reading order.">
+          <div className="editor-stack">
+            <div className="editor-section-head">
+              <div>
+                <div className="editor-panel-kicker">Occasion config</div>
+                <div className="editor-inline-card-copy">Keep lightweight file settings here, then author beats below.</div>
+              </div>
+              <div className="editor-inline-actions">
+                <Badge tone="sky">{blocks.length} beats</Badge>
+                <Button
+                  tone="ghost"
+                  onClick={() => {
+                    updateScriptPack((scriptPack) => {
+                      const nextBlocks = { ...scriptPack.blocksByOccasion };
+                      delete nextBlocks[selectedOccasion];
+                      return { ...scriptPack, blocksByOccasion: nextBlocks };
+                    }, "Deleted occasion.");
+                    setSelectedKey("script:root");
+                  }}
+                >
+                  Delete occasion
+                </Button>
+              </div>
+            </div>
+            <div className="editor-two-column">
+              <TextField
+                label="Occasion key"
+                value={selectedOccasion}
+                onChange={(value) =>
+                  updateScriptPack((scriptPack) => {
+                    const nextOccasionKey = value || selectedOccasion;
+                    const nextBlocks = { ...scriptPack.blocksByOccasion };
+                    const currentBlocks = nextBlocks[selectedOccasion] ?? [];
+                    delete nextBlocks[selectedOccasion];
+                    nextBlocks[nextOccasionKey] = currentBlocks;
+                    if (nextOccasionKey !== selectedOccasion) {
+                      setSelectedKey(`script:occasion:${nextOccasionKey}`);
+                    }
+                    return { ...scriptPack, blocksByOccasion: nextBlocks };
+                  })
+                }
+              />
+              <TextField
+                label="Character id"
+                value={scriptDocument.characterId}
+                onChange={(value) => updateScriptPack((scriptPack) => ({ ...scriptPack, characterId: value }))}
+              />
+            </div>
+
+            <div className="editor-stack-tight">
+              <div className="editor-label">Add beat</div>
+              <div className="editor-chip-grid">
+                {scriptBlockTypeOptions.map((blockType) => (
+                  <button
+                    key={blockType}
+                    className="editor-tag"
+                    onClick={() => {
+                      const nextBlock = createScriptBlock(blockType, blocks.map((block) => block.id));
+                      updateScriptPack(
+                        (scriptPack) => ({
+                          ...scriptPack,
+                          blocksByOccasion: {
+                            ...scriptPack.blocksByOccasion,
+                            [selectedOccasion]: [...(scriptPack.blocksByOccasion[selectedOccasion] ?? []), nextBlock],
+                          },
+                        }),
+                        `Added ${SCRIPT_BLOCK_TYPE_META[blockType].label.toLowerCase()} block.`,
+                      );
+                    }}
+                    type="button"
+                  >
+                    {SCRIPT_BLOCK_TYPE_META[blockType].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="editor-stack">
+              {blocks.map((block, index) => (
+                <div key={`${selectedOccasion}-${block.id}-${index}`} className="editor-inline-card">
+                  <div className="editor-section-head">
+                    <div>
+                      <div className="editor-panel-kicker">Beat {index + 1}</div>
+                      <div className="editor-inline-card-copy">{describeScriptBlock(block)}</div>
+                    </div>
+                    <div className="editor-inline-actions">
+                      <Button
+                        tone="ghost"
+                        onClick={() => {
+                          if (index === 0) {
+                            return;
+                          }
+                          updateScriptPack((scriptPack) => {
+                            const nextBlocks = [...(scriptPack.blocksByOccasion[selectedOccasion] ?? [])];
+                            [nextBlocks[index - 1], nextBlocks[index]] = [nextBlocks[index], nextBlocks[index - 1]];
+                            return {
+                              ...scriptPack,
+                              blocksByOccasion: {
+                                ...scriptPack.blocksByOccasion,
+                                [selectedOccasion]: nextBlocks,
+                              },
+                            };
+                          });
+                        }}
+                      >
+                        Up
+                      </Button>
+                      <Button
+                        tone="ghost"
+                        onClick={() => {
+                          if (index === blocks.length - 1) {
+                            return;
+                          }
+                          updateScriptPack((scriptPack) => {
+                            const nextBlocks = [...(scriptPack.blocksByOccasion[selectedOccasion] ?? [])];
+                            [nextBlocks[index], nextBlocks[index + 1]] = [nextBlocks[index + 1], nextBlocks[index]];
+                            return {
+                              ...scriptPack,
+                              blocksByOccasion: {
+                                ...scriptPack.blocksByOccasion,
+                                [selectedOccasion]: nextBlocks,
+                              },
+                            };
+                          });
+                        }}
+                      >
+                        Down
+                      </Button>
+                    </div>
+                  </div>
+
+                  <ScriptBlockEditor
+                    block={block}
+                    onChange={(nextBlock) =>
+                      updateScriptPack((scriptPack) => ({
+                        ...scriptPack,
+                        blocksByOccasion: {
+                          ...scriptPack.blocksByOccasion,
+                          [selectedOccasion]: scriptPack.blocksByOccasion[selectedOccasion]!.map((item, itemIndex) =>
+                            itemIndex === index ? nextBlock : item,
+                          ),
+                        },
+                      }))
+                    }
+                    onDelete={() => {
+                      updateScriptPack(
+                        (scriptPack) => ({
+                          ...scriptPack,
+                          blocksByOccasion: {
+                            ...scriptPack.blocksByOccasion,
+                            [selectedOccasion]: scriptPack.blocksByOccasion[selectedOccasion]!.filter((_, itemIndex) => itemIndex !== index),
+                          },
+                        }),
+                        "Deleted beat.",
+                      );
+                    }}
+                  />
                 </div>
-              </article>
-            ))}
+              ))}
+            </div>
           </div>
         </Panel>
       );
@@ -3425,6 +3858,8 @@ export function EditorShell() {
           <Panel title="Inspector" subtitle={`Component ${index + 1}`}>
             <PrefabComponentEditor
               component={component}
+              assetLookup={assetLookup}
+              onUploadSpriteAsset={uploadSpriteAsset}
               onChange={(nextComponent) =>
                 updatePrefab((prefab) => ({
                   ...prefab,
@@ -3573,24 +4008,9 @@ export function EditorShell() {
                 <TextField label="Pack id" value={scriptDocument.id} onChange={(value) => updateScriptPack((scriptPack) => ({ ...scriptPack, id: value }))} />
                 <TextField label="Character id" value={scriptDocument.characterId} onChange={(value) => updateScriptPack((scriptPack) => ({ ...scriptPack, characterId: value }))} />
               </div>
-              <div className="editor-section-head">
-                <div className="editor-label">Occasions</div>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const nextOccasion = makeUniqueId("occasion", Object.keys(scriptDocument.blocksByOccasion));
-                    updateScriptPack(
-                      (scriptPack) => ({
-                        ...scriptPack,
-                        blocksByOccasion: { ...scriptPack.blocksByOccasion, [nextOccasion]: [] },
-                      }),
-                      "Added occasion.",
-                    );
-                    setSelectedKey(`script:occasion:${nextOccasion}`);
-                  }}
-                >
-                  Add occasion
-                </Button>
+              <div className="editor-inline-card">
+                <div className="editor-inline-card-title">Authoring flow</div>
+                <p className="editor-inline-card-copy">Pick an occasion file from the left, edit its config at the top, then keep the beats in simple reading order.</p>
               </div>
             </div>
           </Panel>
@@ -3604,90 +4024,40 @@ export function EditorShell() {
           return null;
         }
         return (
-          <Panel title="Inspector" subtitle={`Occasion • ${occasion}`}>
+          <Panel title="Inspector" subtitle={`Occasion guide • ${occasion}`}>
             <div className="editor-stack">
-              <TextField
-                label="Occasion key"
-                value={occasion}
-                onChange={(value) =>
-                  updateScriptPack((scriptPack) => {
-                    const nextBlocks = { ...scriptPack.blocksByOccasion };
-                    const items = nextBlocks[occasion] ?? [];
-                    delete nextBlocks[occasion];
-                    nextBlocks[value] = items;
-                    return { ...scriptPack, blocksByOccasion: nextBlocks };
-                  })
-                }
-              />
-              <div className="editor-inline-actions">
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const nextBlock = createScriptBlock("template_line", blocks.map((block) => block.id));
-                    updateScriptPack((scriptPack) => ({
-                      ...scriptPack,
-                      blocksByOccasion: {
-                        ...scriptPack.blocksByOccasion,
-                        [occasion]: [...(scriptPack.blocksByOccasion[occasion] ?? []), nextBlock],
-                      },
-                    }), `Added block to ${occasion}.`);
-                    setSelectedKey(`script:block:${occasion}:${blocks.length}`);
-                  }}
-                >
-                  Add block
-                </Button>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    updateScriptPack((scriptPack) => {
-                      const nextBlocks = { ...scriptPack.blocksByOccasion };
-                      delete nextBlocks[occasion];
-                      return { ...scriptPack, blocksByOccasion: nextBlocks };
-                    }, "Deleted occasion.");
-                    setSelectedKey("script:root");
-                  }}
-                >
-                  Delete occasion
-                </Button>
+              <div className="editor-two-column">
+                <SummaryTile label="Occasion" value={occasion} />
+                <SummaryTile label="Beats" value={String(blocks.length)} />
+              </div>
+              <div className="editor-inline-card">
+                <div className="editor-inline-card-title">Template sentence vs dynamic sentence</div>
+                <p className="editor-inline-card-copy">
+                  Use a template sentence when the whole line stays authored and only named placeholders swap in.
+                  Use a dynamic sentence when you need to stitch fixed text and live runtime values together piece by piece.
+                </p>
+              </div>
+              <div className="editor-board-grid">
+                {scriptBlockTypeOptions.map((blockType) => (
+                  <article key={blockType} className="editor-board-card">
+                    <header>
+                      <strong>{SCRIPT_BLOCK_TYPE_META[blockType].label}</strong>
+                    </header>
+                    <p className="editor-inline-card-copy">{SCRIPT_BLOCK_TYPE_META[blockType].description}</p>
+                  </article>
+                ))}
+              </div>
+              <div className="editor-stack-tight">
+                <div className="editor-label">Template placeholders</div>
+                <div className="editor-chip-grid">
+                  {SCRIPT_TEMPLATE_TOKENS.map((token) => (
+                    <span key={token} className="editor-pill">
+                      {token}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("script:block:")) {
-        const [, , occasion, indexValue] = selectedKey.split(":");
-        const index = Number(indexValue);
-        const block = scriptDocument.blocksByOccasion[occasion]?.[index] ?? null;
-        if (!block) {
-          return null;
-        }
-        return (
-          <Panel title="Inspector" subtitle={`Block • ${block.id}`}>
-            <ScriptBlockEditor
-              block={block}
-              onChange={(nextBlock) =>
-                updateScriptPack((scriptPack) => ({
-                  ...scriptPack,
-                  blocksByOccasion: {
-                    ...scriptPack.blocksByOccasion,
-                    [occasion]: scriptPack.blocksByOccasion[occasion]!.map((item, itemIndex) =>
-                      itemIndex === index ? nextBlock : item,
-                    ),
-                  },
-                }))
-              }
-              onDelete={() => {
-                updateScriptPack((scriptPack) => ({
-                  ...scriptPack,
-                  blocksByOccasion: {
-                    ...scriptPack.blocksByOccasion,
-                    [occasion]: scriptPack.blocksByOccasion[occasion]!.filter((_, itemIndex) => itemIndex !== index),
-                  },
-                }), "Deleted script block.");
-                setSelectedKey(`script:occasion:${occasion}`);
-              }}
-            />
           </Panel>
         );
       }
@@ -3709,72 +4079,84 @@ export function EditorShell() {
       <header className="editor-chrome">
         <div className="editor-chrome-copy">
           <div className="editor-chrome-kicker">World Workshop</div>
-          <h1>Unity-style editing for the authored world graph</h1>
-          <p>
-            Files live in JSONC, but the surface does not have to. Pick files from a modal, drag objects in the scene,
-            and shape logic through inspectors instead of raw source.
-          </p>
         </div>
         <div className="editor-chrome-actions">
           <Button onClick={() => setFileModalOpen(true)}>Files</Button>
-          <Button tone="secondary" onClick={() => void saveFile()} disabled={!currentFile || isPending || Boolean(sourceError)}>
-            Save
+          <Button
+            tone={dirty ? "secondary" : "ghost"}
+            onClick={() => void saveFile()}
+            style={dirty ? EDITOR_CHROME_ACTIVE_BUTTON_STYLE : EDITOR_CHROME_UTILITY_BUTTON_STYLE}
+            disabled={!currentFile || isPending || Boolean(sourceError) || !dirty}
+          >
+            {dirty ? "Save" : "Saved"}
           </Button>
-          <Button tone="ghost" onClick={() => void compileContent()} disabled={!currentFile || isPending || Boolean(sourceError)}>
+          <Button
+            tone="ghost"
+            style={EDITOR_CHROME_UTILITY_BUTTON_STYLE}
+            onClick={() => void compileContent()}
+            disabled={!currentFile || isPending || Boolean(sourceError)}
+          >
             Compile
+          </Button>
+          <Button
+            tone={showDebug ? "secondary" : "ghost"}
+            style={showDebug ? EDITOR_CHROME_ACTIVE_BUTTON_STYLE : EDITOR_CHROME_UTILITY_BUTTON_STYLE}
+            onClick={() => setShowDebug((current) => !current)}
+          >
+            {showDebug ? "Hide debug" : "Debug"}
           </Button>
         </div>
       </header>
 
-      <div className="editor-status-bar">
-        <div className="editor-pill-row">
-          <Badge tone="sky">{files.length} files</Badge>
-          <Badge tone={dirty ? "sand" : "grass"}>{dirty ? "Unsaved" : "Saved"}</Badge>
-          <Badge tone="grass">Compiled {formatTime(compiled.compiledAt)}</Badge>
-          {currentFile ? <Badge tone="sky">{currentFile.file.label}</Badge> : null}
-        </div>
-        <div className="editor-status-copy">
-          <strong>{status}</strong>
+      {error || sourceError ? (
+        <div className="editor-error-banner" role="status">
           {error ? <span className="editor-error-copy">{error}</span> : null}
           {sourceError ? <span className="editor-error-copy">Source error: {sourceError}</span> : null}
         </div>
-      </div>
+      ) : null}
 
       <div className="editor-layout">
         <aside className="editor-sidebar">{hierarchyPanel}</aside>
         <main className="editor-workspace">
           {workspacePanel}
-          <Panel title="Advanced source" subtitle="The raw file is still here when you need it.">
-            <div className="editor-stack">
-              <textarea
-                className="editor-source"
-                spellCheck={false}
-                value={draftSource}
-                onChange={(event) => applySourceChange(event.currentTarget.value)}
-              />
-              <div className="editor-source-note">
-                Structured edits reserialize this file. If you hand-edit here, the save button stays disabled until the
-                source parses again.
+          {showDebug ? (
+            <Panel title="Debug source" subtitle="The raw JSONC file is still here when you need it.">
+              <div className="editor-stack">
+                <textarea
+                  className="editor-source"
+                  spellCheck={false}
+                  value={draftSource}
+                  onChange={(event) => applySourceChange(event.currentTarget.value)}
+                />
+                <div className="editor-source-note">
+                  Structured edits reserialize this file. If you hand-edit here, the save button stays disabled until the
+                  source parses again.
+                </div>
               </div>
-            </div>
-          </Panel>
+            </Panel>
+          ) : null}
         </main>
         <aside className="editor-inspector">
           {inspectorPanel}
-          <Panel title="Build snapshot" subtitle="Current compiled bundle counts.">
-            <div className="editor-summary-grid">
-              <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
-              <SummaryTile label="Maps" value={String(compiled.maps.length)} />
-              <SummaryTile label="Prefabs" value={String(compiled.prefabs.length)} />
-              <SummaryTile label="Logic packs" value={String(compiled.logicPacks.length)} />
-              <SummaryTile label="Script packs" value={String(compiled.scriptPacks.length)} />
-            </div>
-          </Panel>
-          <Panel title="Draft id" subtitle="Quick document sanity check.">
-            <pre className="editor-json-preview">
-              {debugSourcePreview ? debugSourcePreview.slice(0, 900) : "Source is not valid JSONC yet."}
-            </pre>
-          </Panel>
+          {showDebug ? (
+            <Panel title="Debug" subtitle="Raw content and compile sanity checks.">
+              <div className="editor-stack">
+                <div className="editor-summary-grid">
+                  <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
+                  <SummaryTile label="Maps" value={String(compiled.maps.length)} />
+                  <SummaryTile label="Prefabs" value={String(compiled.prefabs.length)} />
+                  <SummaryTile label="Logic packs" value={String(compiled.logicPacks.length)} />
+                  <SummaryTile label="Script packs" value={String(compiled.scriptPacks.length)} />
+                </div>
+                <div className="editor-stack-tight">
+                  <div className="editor-label">Draft preview</div>
+                  <pre className="editor-json-preview">
+                    {debugSourcePreview ? debugSourcePreview.slice(0, 900) : "Source is not valid JSONC yet."}
+                  </pre>
+                </div>
+              </div>
+            </Panel>
+          ) : null}
         </aside>
       </div>
     </div>

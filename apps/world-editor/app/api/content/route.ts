@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { readAssetManifest } from "../../../lib/assets";
 import { listEditorFiles, readCompiledBundle, readEditorFile, writeEditorFile } from "../../../lib/content-files";
 
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       files: await listEditorFiles(),
       compiled: await readCompiledBundle(),
+      assets: await readAssetManifest(),
     });
   } catch (error) {
     return NextResponse.json(

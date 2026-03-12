@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { CompiledWorldManifest } from "@repo/game-world-schema";
 
-import { getObjectColor, getObjectLabel } from "./presentation";
+import { getObjectColor, getObjectImageUrl, getObjectLabel } from "./presentation";
 
 type ManifestObject = CompiledWorldManifest["objects"][number];
 
@@ -57,5 +57,36 @@ describe("game-world renderer presentation", () => {
 
     expect(getObjectLabel(object)).toBe("Big Tree");
     expect(getObjectColor(object)).toBe("#44aa66");
+  });
+
+  it("returns the public URL for image sprites", () => {
+    const object: ManifestObject = {
+      id: "kite",
+      prefabId: "kite",
+      x: 0,
+      y: 0,
+      width: 72,
+      height: 72,
+      components: [
+        {
+          type: "sprite",
+          asset: {
+            assetKey: "kite_sprite",
+            kind: "image",
+            color: "#ddeeff",
+            publicUrl: "https://assets.example.com/sprites/kite.png",
+          },
+          width: 72,
+          height: 72,
+          text: null,
+        },
+      ],
+      states: {},
+      slotValues: {},
+      hiddenUntilUnlockId: null,
+      logicRuleIds: [],
+    };
+
+    expect(getObjectImageUrl(object)).toBe("https://assets.example.com/sprites/kite.png");
   });
 });

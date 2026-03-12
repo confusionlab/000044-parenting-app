@@ -48,7 +48,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "cloud_cart",
             "kind": "shape",
-            "color": "#D9F0FF"
+            "color": "#D9F0FF",
+            "publicUrl": null
           },
           "width": 176,
           "height": 104,
@@ -105,7 +106,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "demo_gate",
             "kind": "shape",
-            "color": "#A0C4FF"
+            "color": "#A0C4FF",
+            "publicUrl": null
           },
           "width": 150,
           "height": 220,
@@ -152,7 +154,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "fountain",
             "kind": "shape",
-            "color": "#9EE3D5"
+            "color": "#9EE3D5",
+            "publicUrl": null
           },
           "width": 180,
           "height": 160,
@@ -194,7 +197,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "key_pedestal",
             "kind": "shape",
-            "color": "#F7C59F"
+            "color": "#F7C59F",
+            "publicUrl": null
           },
           "width": 112,
           "height": 132,
@@ -227,7 +231,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "lantern",
             "kind": "shape",
-            "color": "#FFC857"
+            "color": "#FFC857",
+            "publicUrl": null
           },
           "width": 88,
           "height": 132,
@@ -272,7 +277,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "music_box",
             "kind": "shape",
-            "color": "#FFD6A5"
+            "color": "#FFD6A5",
+            "publicUrl": null
           },
           "width": 128,
           "height": 120,
@@ -310,7 +316,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "quest_board_card",
             "kind": "shape",
-            "color": "#FFE3A1"
+            "color": "#FFE3A1",
+            "publicUrl": null
           },
           "width": 152,
           "height": 180,
@@ -378,7 +385,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "secret_banner",
             "kind": "shape",
-            "color": "#CDE77F"
+            "color": "#CDE77F",
+            "publicUrl": null
           },
           "width": 178,
           "height": 128,
@@ -429,7 +437,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "unlock_statue",
             "kind": "shape",
-            "color": "#CDB4DB"
+            "color": "#CDB4DB",
+            "publicUrl": null
           },
           "width": 132,
           "height": 180,
@@ -461,7 +470,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "welcome_sign",
             "kind": "shape",
-            "color": "#FDE6A9"
+            "color": "#FDE6A9",
+            "publicUrl": null
           },
           "width": 184,
           "height": 120,
@@ -503,7 +513,8 @@ export const compiledContent = {
           "asset": {
             "assetKey": "door_arch",
             "kind": "shape",
-            "color": "#A2D2FF"
+            "color": "#A2D2FF",
+            "publicUrl": null
           },
           "width": 140,
           "height": 180,
@@ -993,7 +1004,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "welcome_sign",
                 "kind": "shape",
-                "color": "#FDE6A9"
+                "color": "#FDE6A9",
+                "publicUrl": null
               },
               "width": 184,
               "height": 120,
@@ -1031,7 +1043,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "key_pedestal",
                 "kind": "shape",
-                "color": "#F7C59F"
+                "color": "#F7C59F",
+                "publicUrl": null
               },
               "width": 112,
               "height": 132,
@@ -1067,7 +1080,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "demo_gate",
                 "kind": "shape",
-                "color": "#A0C4FF"
+                "color": "#A0C4FF",
+                "publicUrl": null
               },
               "width": 150,
               "height": 220,
@@ -1117,7 +1131,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "cloud_cart",
                 "kind": "shape",
-                "color": "#D9F0FF"
+                "color": "#D9F0FF",
+                "publicUrl": null
               },
               "width": 176,
               "height": 104,
@@ -1177,7 +1192,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "secret_banner",
                 "kind": "shape",
-                "color": "#CDE77F"
+                "color": "#CDE77F",
+                "publicUrl": null
               },
               "width": 178,
               "height": 128,
@@ -1224,7 +1240,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "music_box",
                 "kind": "shape",
-                "color": "#FFD6A5"
+                "color": "#FFD6A5",
+                "publicUrl": null
               },
               "width": 128,
               "height": 120,
@@ -1294,7 +1311,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "lantern",
                 "kind": "shape",
-                "color": "#FFC857"
+                "color": "#FFC857",
+                "publicUrl": null
               },
               "width": 88,
               "height": 132,
@@ -1336,7 +1354,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "unlock_statue",
                 "kind": "shape",
-                "color": "#CDB4DB"
+                "color": "#CDB4DB",
+                "publicUrl": null
               },
               "width": 132,
               "height": 180,
@@ -1371,7 +1390,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "door_arch",
                 "kind": "shape",
-                "color": "#A2D2FF"
+                "color": "#A2D2FF",
+                "publicUrl": null
               },
               "width": 140,
               "height": 180,
@@ -1758,7 +1778,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "quest_board_card",
                 "kind": "shape",
-                "color": "#FFE3A1"
+                "color": "#FFE3A1",
+                "publicUrl": null
               },
               "width": 152,
               "height": 180,
@@ -1796,7 +1817,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "door_arch",
                 "kind": "shape",
-                "color": "#A2D2FF"
+                "color": "#A2D2FF",
+                "publicUrl": null
               },
               "width": 140,
               "height": 180,
@@ -1836,7 +1858,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "lantern",
                 "kind": "shape",
-                "color": "#FFC857"
+                "color": "#FFC857",
+                "publicUrl": null
               },
               "width": 88,
               "height": 132,
@@ -1998,7 +2021,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "fountain",
                 "kind": "shape",
-                "color": "#9EE3D5"
+                "color": "#9EE3D5",
+                "publicUrl": null
               },
               "width": 180,
               "height": 160,
@@ -2036,7 +2060,8 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "door_arch",
                 "kind": "shape",
-                "color": "#A2D2FF"
+                "color": "#A2D2FF",
+                "publicUrl": null
               },
               "width": 140,
               "height": 180,
