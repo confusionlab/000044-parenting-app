@@ -48,6 +48,7 @@ export const logicTriggerTypeOptions = [
   "unlock_granted",
   "item_used",
   "state_changed",
+  "mini_game_completed",
 ] as const;
 export const logicConditionTypeOptions = [
   "always",
@@ -223,6 +224,8 @@ export function createLogicTrigger(type: (typeof logicTriggerTypeOptions)[number
       return logicTriggerSchema.parse({ type, targetId: "target_object", itemId: "item_id" });
     case "state_changed":
       return logicTriggerSchema.parse({ type, stateKey: "state_key", equals: "value" });
+    case "mini_game_completed":
+      return logicTriggerSchema.parse({ type, miniGameId: "mini_game" });
     default:
       return logicTriggerSchema.parse({ type: "enter_world" });
   }
@@ -279,7 +282,7 @@ export function createLogicAction(type: (typeof logicActionTypeOptions)[number])
     case "set_flag":
       return logicActionSchema.parse({ type, flagKey: "flag_key", value: true });
     case "launch_mini_game":
-      return logicActionSchema.parse({ type, miniGameId: "mini_game", label: "Mini game" });
+      return logicActionSchema.parse({ type, miniGameId: "mini_game", label: "Mini game", payload: {} });
     default:
       return logicActionSchema.parse({ type: "show_line", text: "A warm little line." });
   }

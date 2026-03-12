@@ -9,6 +9,7 @@ function createWorld(id: string, mapId: string, scopeType: "child" | "family_sha
     id,
     mapId,
     name: id,
+    contentRevision: `${id}_rev`,
     scopeType,
     width: 640,
     height: 480,

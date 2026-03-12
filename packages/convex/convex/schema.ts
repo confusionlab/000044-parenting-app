@@ -173,6 +173,19 @@ export default defineSchema({
   })
     .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"])
     .index("by_family_slot", ["familyId", "slotKey"]),
+  worldStates: defineTable({
+    id: v.string(),
+    familyId: v.string(),
+    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
+    ownerScopeId: v.string(),
+    worldId: v.string(),
+    contentRevision: v.string(),
+    stateJson: v.string(),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+  })
+    .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"])
+    .index("by_family_owner_world", ["familyId", "ownerScopeType", "ownerScopeId", "worldId"]),
   events: defineTable({
     eventId: v.string(),
     familyId: v.string(),

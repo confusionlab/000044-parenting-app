@@ -886,11 +886,42 @@ export const compiledContent = {
             {
               "type": "launch_mini_game",
               "miniGameId": "tap_stars",
-              "label": "Tap Stars"
+              "label": "Tap Stars",
+              "payload": {
+                "starCount": 4,
+                "palette": "gold"
+              }
             },
             {
               "type": "show_line",
               "text": "The music box opens a tiny star-catching game."
+            }
+          ]
+        },
+        {
+          "id": "tap_stars_reward",
+          "trigger": {
+            "type": "mini_game_completed",
+            "miniGameId": "tap_stars"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "grant_item",
+              "itemId": "star_medal",
+              "label": "Star medal"
+            },
+            {
+              "type": "play_audio",
+              "cueKey": "reward-chime"
+            },
+            {
+              "type": "show_line",
+              "text": "A star medal twirls into your bag."
             }
           ]
         },
@@ -982,6 +1013,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
+      "contentRevision": "beb619ed3296",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1630,7 +1662,11 @@ export const compiledContent = {
             {
               "type": "launch_mini_game",
               "miniGameId": "tap_stars",
-              "label": "Tap Stars"
+              "label": "Tap Stars",
+              "payload": {
+                "starCount": 4,
+                "palette": "gold"
+              }
             },
             {
               "type": "show_line",
@@ -1756,6 +1792,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
+      "contentRevision": "b65e7e42da97",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -1886,6 +1923,48 @@ export const compiledContent = {
           "logicRuleIds": [
             "lantern_toggle"
           ]
+        },
+        {
+          "id": "music_box",
+          "prefabId": "music_box",
+          "x": 560,
+          "y": 620,
+          "width": 128,
+          "height": 120,
+          "components": [
+            {
+              "type": "sprite",
+              "asset": {
+                "assetKey": "music_box",
+                "kind": "shape",
+                "color": "#FFD6A5",
+                "publicUrl": null
+              },
+              "width": 128,
+              "height": 120,
+              "text": null
+            },
+            {
+              "type": "interaction_hotspot",
+              "label": "Play tune"
+            },
+            {
+              "type": "label",
+              "text": "Star music box",
+              "tone": "highlight"
+            },
+            {
+              "type": "audio_cue",
+              "cueKey": "tiny-bells",
+              "label": "Bell tone"
+            }
+          ],
+          "states": {},
+          "slotValues": {},
+          "hiddenUntilUnlockId": null,
+          "logicRuleIds": [
+            "feature_music_box"
+          ]
         }
       ],
       "navigation": [
@@ -1991,6 +2070,37 @@ export const compiledContent = {
               "text": "The lantern wakes up with a sleepy glow."
             }
           ]
+        },
+        {
+          "id": "feature_music_box",
+          "trigger": {
+            "type": "tap",
+            "targetId": "music_box"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "play_audio",
+              "cueKey": "tiny-bells"
+            },
+            {
+              "type": "launch_mini_game",
+              "miniGameId": "tap_stars",
+              "label": "Tap Stars",
+              "payload": {
+                "starCount": 4,
+                "palette": "gold"
+              }
+            },
+            {
+              "type": "show_line",
+              "text": "The music box opens a tiny star-catching game."
+            }
+          ]
         }
       ],
       "entryMessageTag": "daily_open"
@@ -1999,6 +2109,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
+      "contentRevision": "fc5b96e78d51",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,

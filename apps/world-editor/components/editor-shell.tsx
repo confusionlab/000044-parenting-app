@@ -22,6 +22,7 @@ import {
   getVisibleObjects,
   runEnterWorldInteraction,
   runItemUseInteraction,
+  runMiniGameCompletedInteraction,
   runTapInteraction,
   runUnlockGrantedInteraction,
   type WorldRuntimeState,
@@ -358,6 +359,8 @@ function describeTrigger(trigger: LogicTrigger) {
       return `Use ${trigger.itemId} on ${trigger.targetId}`;
     case "state_changed":
       return `${trigger.stateKey} = ${trigger.equals}`;
+    case "mini_game_completed":
+      return `Mini ${trigger.miniGameId} done`;
   }
 }
 
@@ -502,7 +505,19 @@ function WorldRuntimePreview({
   }
 
   const visibleObjects = getVisibleObjects(world, state, previewUnlockedIds);
-  const miniGameDone = collectedStars.length === 3;
+  const miniGameStars = state.activeMiniGame
+    ? Array.from(
+        {
+          length:
+            typeof state.activeMiniGame.payload.starCount === "number" &&
+            Number.isFinite(state.activeMiniGame.payload.starCount)
+              ? Math.max(1, Math.min(8, Math.floor(state.activeMiniGame.payload.starCount)))
+              : 3,
+        },
+        (_, index) => `${state.activeMiniGame!.miniGameId}-${index + 1}`,
+      )
+    : ["star-1", "star-2", "star-3"];
+  const miniGameDone = collectedStars.length === miniGameStars.length;
 
   return (
     <div className="editor-runtime-stack">
@@ -512,8 +527,8 @@ function WorldRuntimePreview({
         <div className="editor-runtime-hud">
           <div className="editor-pill-row">
             <span className="editor-pill">{world.scopeType === "child" ? "Child world" : "Shared world"}</span>
-            {state.lastAnimation ? <span className="editor-pill">Anim: {state.lastAnimation}</span> : null}
-            {state.lastAudioCue ? <span className="editor-pill">Audio: {state.lastAudioCue}</span> : null}
+            {state.lastAnimation ? <span className="editor-pill">Anim: {state.lastAnimation.animationKey}</span> : null}
+            {state.lastAudioCue ? <span className="editor-pill">Audio: {state.lastAudioCue.cueKey}</span> : null}
             {selectedItemId ? <span className="editor-pill">Using: {selectedItemId}</span> : null}
           </div>
         </div>
@@ -581,9 +596,11 @@ function WorldRuntimePreview({
           <div className="editor-mini-game">
             <div className="editor-mini-game-card">
               <div className="editor-panel-kicker">{state.activeMiniGame.label}</div>
-              <div className="editor-runtime-copy">Tap all three stars to finish the smoke test.</div>
+              <div className="editor-runtime-copy">
+                Tap every star to finish the smoke test.
+              </div>
               <div className="editor-pill-row">
-                {["star-1", "star-2", "star-3"].map((starId) => (
+                {miniGameStars.map((starId) => (
                   <button
                     key={starId}
                     className="editor-tag"
@@ -600,19 +617,18 @@ function WorldRuntimePreview({
                 ))}
               </div>
               <div className="editor-runtime-copy">
-                {miniGameDone ? "Mini-game complete." : `${collectedStars.length} / 3 stars`}
+                {miniGameDone ? "Mini-game complete." : `${collectedStars.length} / ${miniGameStars.length} stars`}
               </div>
               <Button
                 tone="ghost"
                 onClick={() => {
                   setState((current) =>
                     current
-                      ? {
-                          ...closeMiniGame(current),
-                          lastLine: miniGameDone
-                            ? `${current.activeMiniGame?.label ?? "Mini-game"} complete.`
-                            : current.lastLine,
-                        }
+                      ? miniGameDone
+                        ? runMiniGameCompletedInteraction(world, current, previewUnlockedIds, {
+                            miniGameId: current.activeMiniGame?.miniGameId ?? "mini_game",
+                          }).state
+                        : closeMiniGame(current)
                       : current,
                   );
                   setCollectedStars([]);
@@ -1371,6 +1387,13 @@ function LogicTriggerEditor({
           <TextField label="State key" value={trigger.stateKey} onChange={(value) => onChange({ ...trigger, stateKey: value })} />
           <TextField label="Equals" value={trigger.equals} onChange={(value) => onChange({ ...trigger, equals: value })} />
         </div>
+      ) : null}
+      {trigger.type === "mini_game_completed" ? (
+        <TextField
+          label="Mini-game id"
+          value={trigger.miniGameId}
+          onChange={(value) => onChange({ ...trigger, miniGameId: value })}
+        />
       ) : null}
     </div>
   );
@@ -2433,6 +2456,8 @@ function createLogicTrigger(type: (typeof logicTriggerTypeOptions)[number]): Log
       return { type, targetId: "target_object", itemId: "item_id" };
     case "state_changed":
       return { type, stateKey: "state_key", equals: "value" };
+    case "mini_game_completed":
+      return { type, miniGameId: "mini_game" };
     default:
       return { type: "enter_world" };
   }

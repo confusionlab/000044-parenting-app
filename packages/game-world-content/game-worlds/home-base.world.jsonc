@@ -66,6 +66,21 @@
       "logicRuleIds": [
         "lantern_toggle"
       ]
+    },
+    {
+      "id": "music_box",
+      "prefabId": "music_box",
+      "x": 560,
+      "y": 620,
+      "width": null,
+      "height": null,
+      "slotValues": {},
+      "overrides": {
+        "label": "Star music box",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null
+      },
+      "logicRuleIds": []
     }
   ],
   "navigation": [

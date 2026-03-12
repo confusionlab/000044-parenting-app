@@ -8,14 +8,18 @@ import {
   getVisibleObjects,
   runEnterWorldInteraction,
   runItemUseInteraction,
+  runMiniGameCompletedInteraction,
   runTapInteraction,
   runUnlockGrantedInteraction,
+  serializePersistentWorldState,
+  restoreWorldRuntimeState,
 } from "./index";
 
 const manifest: CompiledWorldManifest = {
   id: "feature_playground",
   mapId: "storybook",
   name: "Feature Playground",
+  contentRevision: "test_revision",
   scopeType: "child",
   width: 1200,
   height: 900,
@@ -201,7 +205,23 @@ const manifest: CompiledWorldManifest = {
       id: "launch_game",
       trigger: { type: "tap", targetId: "music_box" },
       conditions: [{ type: "always" }],
-      actions: [{ type: "launch_mini_game", miniGameId: "tap_stars", label: "Tap Stars" }],
+      actions: [
+        {
+          type: "launch_mini_game",
+          miniGameId: "tap_stars",
+          label: "Tap Stars",
+          payload: { starCount: 3, palette: "gold" },
+        },
+      ],
+    },
+    {
+      id: "reward_game_completion",
+      trigger: { type: "mini_game_completed", miniGameId: "tap_stars" },
+      conditions: [{ type: "always" }],
+      actions: [
+        { type: "grant_item", itemId: "star_medal", label: "Star medal" },
+        { type: "show_line", text: "The star medal lands softly in your bag." },
+      ],
     },
   ],
   entryMessageTag: "daily_open",
@@ -214,6 +234,7 @@ describe("game world runtime", () => {
 
     expect(result.state.flags.entered).toBe(true);
     expect(result.state.lastLine).toBe("Welcome to the playground.");
+    expect(result.state.visitCount).toBe(1);
   });
 
   it("supports item use, state cascades, movement paths, and transient outputs", () => {
@@ -231,7 +252,7 @@ describe("game world runtime", () => {
     expect(unlockedGate.state.flags.gate_open).toBe(true);
     expect(unlockedGate.state.states.gate).toBe("open");
     expect(unlockedGate.state.positions.cloud_cart).toEqual({ x: 620, y: 260 });
-    expect(unlockedGate.state.lastAnimation).toBe("gate-open");
+    expect(unlockedGate.state.lastAnimation?.animationKey).toBe("gate-open");
     expect(unlockedGate.state.lastLine).toBe("The cloud cart floats up.");
   });
 
@@ -273,8 +294,26 @@ describe("game world runtime", () => {
   it("launches and closes mini-games", () => {
     const tapped = runTapInteraction(manifest, createInitialWorldState(manifest), "music_box", []);
 
-    expect(tapped.state.lastAudioCue).toBe("tiny-bells");
+    expect(tapped.state.lastAudioCue?.cueKey).toBe("tiny-bells");
     expect(tapped.state.activeMiniGame?.miniGameId).toBe("tap_stars");
+    expect(tapped.state.activeMiniGame?.payload).toEqual({ starCount: 3, palette: "gold" });
     expect(closeMiniGame(tapped.state).activeMiniGame).toBeNull();
+  });
+
+  it("runs mini-game completion rules and persists the durable state cleanly", () => {
+    const launched = runTapInteraction(manifest, createInitialWorldState(manifest), "music_box", []);
+    const completed = runMiniGameCompletedInteraction(manifest, launched.state, [], {
+      miniGameId: "tap_stars",
+    });
+
+    expect(completed.state.activeMiniGame).toBeNull();
+    expect(completed.state.inventory).toContainEqual({ id: "star_medal", label: "Star medal" });
+    expect(completed.state.lastLine).toBe("The star medal lands softly in your bag.");
+
+    const serialized = serializePersistentWorldState(completed.state);
+    const restored = restoreWorldRuntimeState(manifest, serialized);
+    expect(restored.inventory).toContainEqual({ id: "star_medal", label: "Star medal" });
+    expect(restored.lastLine).toBeNull();
+    expect(restored.lastAudioCue).toBeNull();
   });
 });

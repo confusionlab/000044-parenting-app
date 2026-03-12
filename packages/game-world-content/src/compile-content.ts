@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -261,7 +262,7 @@ function compileWorld(
     ]),
   ];
 
-  const compiledWorld = compiledWorldManifestSchema.parse({
+  const compiledWorldSource = {
     id: world.id,
     mapId: world.mapId,
     name: world.name,
@@ -273,6 +274,15 @@ function compileWorld(
     navigation: world.navigation,
     logicRules: resolveWorldRules(world, referencedRuleIds, externalRules),
     entryMessageTag: world.entryMessageTag,
+  };
+  const contentRevision = createHash("sha1")
+    .update(JSON.stringify(compiledWorldSource))
+    .digest("hex")
+    .slice(0, 12);
+
+  const compiledWorld = compiledWorldManifestSchema.parse({
+    ...compiledWorldSource,
+    contentRevision,
   });
 
   validateMovementTargets(compiledWorld);

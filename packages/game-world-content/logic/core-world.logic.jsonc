@@ -142,8 +142,23 @@
       "conditions": [{ "type": "always" }],
       "actions": [
         { "type": "play_audio", "cueKey": "tiny-bells" },
-        { "type": "launch_mini_game", "miniGameId": "tap_stars", "label": "Tap Stars" },
+        {
+          "type": "launch_mini_game",
+          "miniGameId": "tap_stars",
+          "label": "Tap Stars",
+          "payload": { "starCount": 4, "palette": "gold" }
+        },
         { "type": "show_line", "text": "The music box opens a tiny star-catching game." }
+      ]
+    },
+    {
+      "id": "tap_stars_reward",
+      "trigger": { "type": "mini_game_completed", "miniGameId": "tap_stars" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "grant_item", "itemId": "star_medal", "label": "Star medal" },
+        { "type": "play_audio", "cueKey": "reward-chime" },
+        { "type": "show_line", "text": "A star medal twirls into your bag." }
       ]
     },
     {

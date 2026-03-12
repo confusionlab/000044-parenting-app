@@ -9,10 +9,13 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
+import type { WorldRuntimeState } from "@repo/game-world-runtime";
 import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
+import { useKidWorldCues } from "./use-kid-world-cues";
+import { useKidWorldPersistence } from "./use-kid-world-persistence";
 
 type KidMessageRenderHome = {
   child: { name: string };
@@ -149,6 +152,7 @@ export function KidModeShell({
 }) {
   const insets = useSafeAreaInsets();
   const home = useQuery(api.kid.kidHome, { familyId, childId });
+  const saveWorldState = useMutation(api.kid.saveWorldState);
   const requestTicketPurchase = useMutation(api.events.requestTicketPurchase);
   const submitActionRequest = useMutation(api.events.submitChildActionRequest);
   const verifyParentPin = useMutation(api.families.verifyParentPin);
@@ -159,6 +163,15 @@ export function KidModeShell({
   const [kidShowMapPanel, setKidShowMapPanel] = useState(false);
   const [kidShowExitPrompt, setKidShowExitPrompt] = useState(false);
   const [kidError, setKidError] = useState<string | null>(null);
+  const [kidRuntimeState, setKidRuntimeState] = useState<WorldRuntimeState | null>(null);
+  const { getInitialPersistentState, persistWorldState } = useKidWorldPersistence({
+    familyId,
+    childId,
+    worldStates: home?.worldStates ?? [],
+    saveWorldState,
+    onSaveError: setKidError,
+  });
+  useKidWorldCues(kidRuntimeState);
 
   useEffect(() => {
     const defaultWorldId = home?.personalWorld?.id ?? home?.availableWorlds[0]?.id ?? null;
@@ -189,6 +202,7 @@ export function KidModeShell({
     null;
   const kidActiveWorldUnlockedIds =
     kidActiveWorld?.scopeType === "family_shared" ? home.sharedUnlockedIds : home.unlockedIds;
+  const kidInitialPersistentState = getInitialPersistentState(kidActiveWorld);
   const kidSlotValues = kidTextMap(
     home.worldSlotValues.filter(
       (slotValue) =>
@@ -218,7 +232,15 @@ export function KidModeShell({
               manifest={kidActiveWorld}
               unlockedIds={kidActiveWorldUnlockedIds}
               slotValues={kidSlotValues}
+              initialPersistentState={kidInitialPersistentState}
               onNavigate={(worldId) => setKidActiveWorldId(worldId)}
+              onRuntimeStateChange={setKidRuntimeState}
+              onPersistentStateChange={(state) => {
+                if (!kidActiveWorld) {
+                  return;
+                }
+                persistWorldState(kidActiveWorld, state);
+              }}
               immersive
               ambientLines={kidAmbientLines}
             />

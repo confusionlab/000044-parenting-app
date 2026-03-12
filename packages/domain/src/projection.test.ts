@@ -41,6 +41,7 @@ const pointTypes: PointType[] = [
     name: "Kindness",
     icon: "heart",
     status: "active",
+    sortOrder: 0,
   },
 ];
 
@@ -92,6 +93,7 @@ const questDefinitions: QuestDefinition[] = [
     sourceType: "parent_created",
     preferredTheme: "home",
     status: "active",
+    sortOrder: 0,
   },
 ];
 

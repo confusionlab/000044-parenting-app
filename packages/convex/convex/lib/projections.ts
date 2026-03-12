@@ -1,5 +1,10 @@
 import { buildFamilyProjection, getLocalDateKey, type DomainEvent } from "@repo/domain";
 import { getCompiledMaps, getCompiledWorld, getCompiledWorlds, unlockDefinitions } from "@repo/game-world-content";
+import {
+  createInitialWorldState,
+  serializePersistentWorldState,
+  type WorldPersistentState,
+} from "@repo/game-world-runtime";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import {
   asActionDefinition,
@@ -16,11 +21,22 @@ import {
   asWorldSlotValue,
 } from "./serializers";
 import { getDraftConfigVersion, getPublishedConfigVersion } from "./config";
+import { parseJsonSafely } from "./security";
 
 type PointSummary = {
   pointTypeId: string;
   pointTypeName: string;
   amount: number;
+};
+
+type KidWorldStateSnapshot = {
+  id: string;
+  ownerScopeType: "child" | "family_shared";
+  ownerScopeId: string;
+  worldId: string;
+  contentRevision: string;
+  state: WorldPersistentState;
+  updatedAt: string;
 };
 
 function getActiveActionEvents(events: DomainEvent[]): Extract<DomainEvent, { kind: "action_logged" }>[] {
@@ -108,6 +124,47 @@ async function collectConfigRows<T>(
       query.eq("familyId", familyId).eq("configVersionId", configVersionId),
     )
     .collect()) as unknown as T[];
+}
+
+async function collectKidWorldStates(
+  ctx: QueryCtx | MutationCtx,
+  familyId: string,
+  childId: string,
+): Promise<KidWorldStateSnapshot[]> {
+  const [childWorldStateDocs, sharedWorldStateDocs] = await Promise.all([
+    ctx.db
+      .query("worldStates")
+      .withIndex("by_family_owner", (query) =>
+        query.eq("familyId", familyId).eq("ownerScopeType", "child").eq("ownerScopeId", childId),
+      )
+      .collect(),
+    ctx.db
+      .query("worldStates")
+      .withIndex("by_family_owner", (query) =>
+        query.eq("familyId", familyId).eq("ownerScopeType", "family_shared").eq("ownerScopeId", familyId),
+      )
+      .collect(),
+  ]);
+
+  return [...childWorldStateDocs, ...sharedWorldStateDocs]
+    .map((doc) => {
+      const manifest = getCompiledWorld(doc.worldId);
+      if (!manifest) {
+        return null;
+      }
+
+      const parsed = parseJsonSafely<Partial<WorldPersistentState>>(doc.stateJson, {});
+      return {
+        id: doc.id,
+        ownerScopeType: doc.ownerScopeType,
+        ownerScopeId: doc.ownerScopeId,
+        worldId: doc.worldId,
+        contentRevision: manifest.contentRevision,
+        state: serializePersistentWorldState(createInitialWorldState(manifest, parsed)),
+        updatedAt: doc.updatedAt,
+      } satisfies KidWorldStateSnapshot;
+    })
+    .filter((value): value is KidWorldStateSnapshot => value !== null);
 }
 
 export async function loadFamilyGraph(
@@ -205,6 +262,7 @@ export async function buildKidHomeView(
   childId: string,
 ) {
   const dashboard = await buildDashboardView(ctx, familyId);
+  const worldStates = await collectKidWorldStates(ctx, familyId, childId);
   const child = dashboard.children.find((item) => item.id === childId);
   if (!child) {
     throw new Error("Child not found.");
@@ -267,6 +325,7 @@ export async function buildKidHomeView(
     availableWorlds,
     personalWorld: getCompiledWorld(personalWorldId),
     sharedWorld: getCompiledWorld(sharedWorldId),
+    worldStates,
     worldSlotValues: dashboard.worldSlotValues,
     aiProfile: dashboard.aiProfile,
     worldProfile: dashboard.worldProfile,

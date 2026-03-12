@@ -32,6 +32,7 @@ export const logicTriggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("unlock_granted"), unlockDefinitionId: z.string() }),
   z.object({ type: z.literal("item_used"), targetId: z.string(), itemId: z.string() }),
   z.object({ type: z.literal("state_changed"), stateKey: z.string(), equals: z.string() }),
+  z.object({ type: z.literal("mini_game_completed"), miniGameId: z.string() }),
 ]);
 
 export const logicConditionSchema = z.discriminatedUnion("type", [
@@ -135,6 +136,8 @@ export const prefabDefinitionSchema = z.object({
   logicRuleIds: z.array(z.string()).default([]),
 });
 
+export const miniGamePayloadValueSchema = z.union([z.string(), z.number(), z.boolean()]);
+
 export const logicActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("set_state"), stateKey: z.string(), value: z.string() }),
   z.object({ type: z.literal("toggle_state"), stateKey: z.string(), onValue: z.string(), offValue: z.string() }),
@@ -159,7 +162,12 @@ export const logicActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("play_animation"), animationKey: z.string() }),
   z.object({ type: z.literal("play_audio"), cueKey: z.string() }),
   z.object({ type: z.literal("set_flag"), flagKey: z.string(), value: z.boolean() }),
-  z.object({ type: z.literal("launch_mini_game"), miniGameId: z.string(), label: z.string() }),
+  z.object({
+    type: z.literal("launch_mini_game"),
+    miniGameId: z.string(),
+    label: z.string(),
+    payload: z.record(z.string(), miniGamePayloadValueSchema).default({}),
+  }),
 ]);
 
 export const logicRuleSchema = z.object({
@@ -321,6 +329,7 @@ export const compiledWorldManifestSchema = z.object({
   id: z.string(),
   mapId: z.string(),
   name: z.string(),
+  contentRevision: z.string(),
   scopeType: ownerScopeTypeSchema,
   width: z.number(),
   height: z.number(),

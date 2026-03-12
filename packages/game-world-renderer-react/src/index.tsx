@@ -15,23 +15,32 @@ import type { CompiledWorldManifest, MapDefinition } from "@repo/game-world-sche
 import {
   applyConfigurableSlots,
   closeMiniGame,
-  createInitialWorldState,
   getApplicableRules,
   getVisibleObjects,
+  restoreWorldRuntimeState,
   runEnterWorldInteraction,
   runItemUseInteraction,
+  runMiniGameCompletedInteraction,
   runTapInteraction,
   runUnlockGrantedInteraction,
-  type ActiveMiniGame,
+  serializePersistentWorldState,
+  type MiniGameCompletion,
+  type WorldPersistentState,
   type WorldRuntimeState,
 } from "@repo/game-world-runtime";
+import { MiniGameHost, type MiniGameRegistry } from "./mini-games";
 import { getObjectColor, getObjectImageUrl, getObjectLabel } from "./presentation";
+export type { MiniGameComponentProps, MiniGameRegistry } from "./mini-games";
 
 type GameWorldRendererProps = {
   manifest: CompiledWorldManifest;
   unlockedIds: string[];
   slotValues?: Record<string, string | boolean>;
+  initialPersistentState?: WorldPersistentState | null;
   onNavigate?: (worldId: string) => void;
+  onRuntimeStateChange?: (state: WorldRuntimeState) => void;
+  onPersistentStateChange?: (state: WorldPersistentState) => void;
+  miniGameRegistry?: MiniGameRegistry;
   immersive?: boolean;
   ambientLines?: string[];
 };
@@ -109,8 +118,9 @@ function clampCharacterPosition(position: CharacterPosition, world: { width: num
 function buildInitialWorldState(
   manifest: CompiledWorldManifest,
   unlockedIds: string[],
+  persistedState?: WorldPersistentState | null,
 ): WorldRuntimeState {
-  const initialState = createInitialWorldState(manifest);
+  const initialState = restoreWorldRuntimeState(manifest, persistedState ?? null);
   const afterEnter = runEnterWorldInteraction(manifest, initialState, unlockedIds);
   return runUnlockGrantedInteraction(manifest, afterEnter.state, unlockedIds).state;
 }
@@ -326,84 +336,15 @@ function renderObjectContents(object: WorldObject, badges: string[], hint: strin
   );
 }
 
-function MiniGameOverlay({
-  activeMiniGame,
-  accentColor,
-  onClose,
-  onComplete,
-}: {
-  activeMiniGame: ActiveMiniGame;
-  accentColor: string;
-  onClose: () => void;
-  onComplete: () => void;
-}) {
-  const [collectedIds, setCollectedIds] = useState<string[]>([]);
-  const starIds = useMemo(() => ["star-1", "star-2", "star-3"], []);
-  const complete = collectedIds.length === starIds.length;
-
-  useEffect(() => {
-    setCollectedIds([]);
-  }, [activeMiniGame.miniGameId]);
-
-  return (
-    <View style={styles.miniGameOverlay}>
-      <View style={[styles.miniGameCard, { borderColor: accentColor }]}>
-        <Text style={styles.miniGameEyebrow}>Mini-game</Text>
-        <Text style={styles.miniGameTitle}>{activeMiniGame.label}</Text>
-        <Text style={styles.miniGameCopy}>
-          Tap all three stars to finish the quick test run.
-        </Text>
-
-        <View style={styles.miniGameGrid}>
-          {starIds.map((starId) => {
-            const collected = collectedIds.includes(starId);
-            return (
-              <Pressable
-                key={starId}
-                disabled={collected}
-                onPress={() =>
-                  setCollectedIds((current) => (current.includes(starId) ? current : [...current, starId]))
-                }
-                style={[
-                  styles.miniGameStar,
-                  collected ? styles.miniGameStarDone : null,
-                  { borderColor: accentColor },
-                ]}
-              >
-                <Text style={styles.miniGameStarText}>{collected ? "Done" : "Star"}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <Text style={styles.miniGameProgress}>
-          {complete ? "All stars collected." : `${collectedIds.length} / ${starIds.length} stars`}
-        </Text>
-
-        <View style={styles.miniGameActions}>
-          <Pressable
-            onPress={() => {
-              if (complete) {
-                onComplete();
-                return;
-              }
-              onClose();
-            }}
-            style={[styles.miniGameButton, { backgroundColor: accentColor }]}
-          >
-            <Text style={styles.miniGameButtonText}>{complete ? "Back to world" : "Close"}</Text>
-          </Pressable>
-        </View>
-      </View>
-    </View>
-  );
-}
-
 export function GameWorldRenderer({
   manifest,
   unlockedIds,
   slotValues = {},
+  initialPersistentState = null,
   onNavigate,
+  onRuntimeStateChange,
+  onPersistentStateChange,
+  miniGameRegistry,
   immersive = false,
   ambientLines = [],
 }: GameWorldRendererProps) {
@@ -411,7 +352,13 @@ export function GameWorldRenderer({
     () => applyConfigurableSlots(manifest, slotValues),
     [manifest, slotValues],
   );
-  const [state, setState] = useState(() => buildInitialWorldState(runtimeManifest, unlockedIds));
+  const initialPersistentStateKey = useMemo(
+    () => JSON.stringify(initialPersistentState ?? null),
+    [initialPersistentState],
+  );
+  const [state, setState] = useState(() =>
+    buildInitialWorldState(runtimeManifest, unlockedIds, initialPersistentState),
+  );
   const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
   const [characterPosition, setCharacterPosition] = useState<CharacterPosition>({
     x: runtimeManifest.width / 2,
@@ -430,6 +377,7 @@ export function GameWorldRenderer({
   const cameraInitializedRef = useRef(false);
   const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const previousUnlockedIdsRef = useRef<string[]>(unlockedIds);
+  const previousPersistentStateKeyRef = useRef<string | null>(null);
   const characterPositionRef = useRef<CharacterPosition>({
     x: runtimeManifest.width / 2,
     y: runtimeManifest.height / 2,
@@ -444,12 +392,12 @@ export function GameWorldRenderer({
   const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
 
   useEffect(() => {
-    setState(buildInitialWorldState(runtimeManifest, unlockedIds));
+    setState(buildInitialWorldState(runtimeManifest, unlockedIds, initialPersistentState));
     previousUnlockedIdsRef.current = unlockedIds;
     setSelectedInventoryItemId(null);
     setActiveDraggedObjectId(null);
     dragStartPositionRef.current = {};
-  }, [runtimeManifest]);
+  }, [runtimeManifest, initialPersistentStateKey]);
 
   useEffect(() => {
     const previous = previousUnlockedIdsRef.current;
@@ -468,6 +416,22 @@ export function GameWorldRenderer({
       setSelectedInventoryItemId(null);
     }
   }, [selectedInventoryItemId, state.inventory]);
+
+  useEffect(() => {
+    onRuntimeStateChange?.(state);
+
+    if (!onPersistentStateChange) {
+      return;
+    }
+
+    const snapshot = serializePersistentWorldState(state);
+    const serializedSnapshot = JSON.stringify(snapshot);
+    if (previousPersistentStateKeyRef.current === serializedSnapshot) {
+      return;
+    }
+    previousPersistentStateKeyRef.current = serializedSnapshot;
+    onPersistentStateChange(snapshot);
+  }, [onPersistentStateChange, onRuntimeStateChange, state]);
 
   useEffect(() => {
     setAmbientBeatIndex(0);
@@ -598,8 +562,8 @@ export function GameWorldRenderer({
   const selectedInventoryLabel =
     state.inventory.find((item) => item.id === selectedInventoryItemId)?.label ?? selectedInventoryItemId;
   const statusChips = [
-    state.lastAnimation ? `Anim: ${state.lastAnimation}` : null,
-    state.lastAudioCue ? `Audio: ${state.lastAudioCue}` : null,
+    state.lastAnimation ? `Anim: ${state.lastAnimation.animationKey}` : null,
+    state.lastAudioCue ? `Audio: ${state.lastAudioCue.cueKey}` : null,
     selectedInventoryItemId ? `Using: ${selectedInventoryItemId}` : null,
   ].filter((value): value is string => value !== null);
 
@@ -645,6 +609,15 @@ export function GameWorldRenderer({
     }
 
     commitInteractionResult(result.state);
+  };
+
+  const handleMiniGameComplete = (completion?: MiniGameCompletion) => {
+    setState((current) =>
+      runMiniGameCompletedInteraction(runtimeManifest, current, unlockedIds, {
+        miniGameId: completion?.miniGameId ?? current.activeMiniGame?.miniGameId ?? "mini_game",
+        payload: completion?.payload,
+      }).state,
+    );
   };
 
   const handleViewportTap = (x: number, y: number) => {
@@ -967,16 +940,12 @@ export function GameWorldRenderer({
       </View>
 
       {state.activeMiniGame ? (
-        <MiniGameOverlay
-          activeMiniGame={state.activeMiniGame}
+        <MiniGameHost
+          descriptor={state.activeMiniGame}
           accentColor={runtimeManifest.background.accentColor}
+          registry={miniGameRegistry}
           onClose={() => setState((current) => closeMiniGame(current))}
-          onComplete={() =>
-            setState((current) => ({
-              ...closeMiniGame(current),
-              lastLine: `${state.activeMiniGame?.label ?? "Mini-game"} complete.`,
-            }))
-          }
+          onComplete={handleMiniGameComplete}
         />
       ) : null}
     </View>
