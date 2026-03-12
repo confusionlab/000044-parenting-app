@@ -43,6 +43,63 @@ type ShellModeState = { kind: "parent" } | { kind: "kid"; childId: string };
 const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
 const shellModeStorageKey = "native-shell-mode";
 const parentBottomNavBaseHeight = 58;
+const pointIconOptions: Array<{ value: PointType["icon"]; label: string }> = [
+  { value: "star", label: "Star" },
+  { value: "leaf", label: "Leaf" },
+  { value: "heart", label: "Heart" },
+  { value: "spark", label: "Spark" },
+  { value: "moon", label: "Moon" },
+  { value: "sun", label: "Sun" },
+  { value: "book", label: "Book" },
+];
+const rateLimitOptions: Array<{ value: ActionDefinition["rateLimitPolicy"]["type"]; label: string }> = [
+  { value: "none", label: "None" },
+  { value: "once_per_day", label: "Once a day" },
+  { value: "once_per_week", label: "Once a week" },
+  { value: "rolling_window", label: "Rolling window" },
+];
+const questScopeOptions = [
+  { value: "child", label: "Child" },
+  { value: "family_shared", label: "Family" },
+] as const;
+const questTemplateOptions: Array<{ value: QuestDefinition["templateType"]; label: string }> = [
+  { value: "action_count", label: "Action count" },
+  { value: "point_total_by_type", label: "Point total" },
+  { value: "streak_by_action", label: "Action streak" },
+  { value: "timeboxed_action_count", label: "Timed action count" },
+  { value: "timeboxed_point_total", label: "Timed point total" },
+  { value: "co_action_count", label: "Co-action count" },
+  { value: "co_streak_by_action", label: "Co-action streak" },
+];
+const questScaleOptions = [
+  { value: "small", label: "Small" },
+  { value: "medium", label: "Medium" },
+  { value: "large", label: "Large" },
+] as const;
+const questSourceOptions = [
+  { value: "parent_created", label: "Parent" },
+  { value: "system_generated_default", label: "System" },
+] as const;
+const booleanOptions = [
+  { value: "false", label: "No" },
+  { value: "true", label: "Yes" },
+] as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function coercePositiveInt(value: unknown, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+
+function coerceStringOrEmpty(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+
+function coerceNullableId(value: unknown) {
+  return typeof value === "string" && value.length > 0 ? value : "none";
+}
 
 type CatalogListRow<TItem> =
   | { kind: "bucket"; id: string; label: string }
@@ -760,7 +817,7 @@ function ConfigSection({
         kind: "point";
         id: string;
         name: string;
-        icon: string;
+        icon: PointType["icon"];
         status: "active" | "archived";
       }
     | {
@@ -790,8 +847,8 @@ function ConfigSection({
         id: string;
         name: string;
         scopeType: "child" | "family_shared";
-        templateType: string;
-        templateParams: unknown;
+        templateType: QuestDefinition["templateType"];
+        templateParams: QuestDefinition["templateParams"];
         scale: "small" | "medium" | "large";
         sourceType: "parent_created" | "system_generated_default";
         preferredTheme: string | null;
@@ -818,13 +875,20 @@ function ConfigSection({
   const [createError, setCreateError] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [editName, setEditName] = useState("");
-  const [editIcon, setEditIcon] = useState("");
+  const [editIcon, setEditIcon] = useState<PointType["icon"]>("star");
   const [editPointTypeId, setEditPointTypeId] = useState("");
-  const [editValueText, setEditValueText] = useState("");
-  const [editRateLimitText, setEditRateLimitText] = useState("");
+  const [editValue, setEditValue] = useState(10);
+  const [editRateLimitType, setEditRateLimitType] = useState<ActionDefinition["rateLimitPolicy"]["type"]>("none");
+  const [editRateLimitMaxCount, setEditRateLimitMaxCount] = useState(1);
+  const [editRateLimitWindowDays, setEditRateLimitWindowDays] = useState(1);
   const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">("child");
-  const [editTemplateType, setEditTemplateType] = useState("");
-  const [editTemplateParamsText, setEditTemplateParamsText] = useState("");
+  const [editTemplateType, setEditTemplateType] = useState<QuestDefinition["templateType"]>("action_count");
+  const [editQuestActionDefinitionId, setEditQuestActionDefinitionId] = useState("none");
+  const [editQuestPointTypeId, setEditQuestPointTypeId] = useState("none");
+  const [editQuestTargetCount, setEditQuestTargetCount] = useState(1);
+  const [editQuestStartAt, setEditQuestStartAt] = useState("");
+  const [editQuestEndAt, setEditQuestEndAt] = useState("");
+  const [editQuestRetroactive, setEditQuestRetroactive] = useState(false);
   const [editScale, setEditScale] = useState<"small" | "medium" | "large">("small");
   const [editSourceType, setEditSourceType] = useState<"parent_created" | "system_generated_default">(
     "parent_created",
@@ -840,6 +904,7 @@ function ConfigSection({
   const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
   const editable = data?.editable;
   const firstPointType = editable?.pointTypes.find((item) => item.status === "active");
+  const firstActionDefinition = editable?.actionDefinitions.find((item) => item.status === "active");
   const actionCategories = editable?.categories.filter(
     (item) => item.panelType === "actions" && item.status === "active",
   ) ?? [];
@@ -913,28 +978,91 @@ function ConfigSection({
     return trimmed.length > 0 ? trimmed : undefined;
   }
 
+  function loadRateLimitEditor(policy: ActionDefinition["rateLimitPolicy"] | TicketDefinition["rateLimitPolicy"] | unknown) {
+    if (!isRecord(policy) || typeof policy.type !== "string") {
+      setEditRateLimitType("none");
+      setEditRateLimitMaxCount(1);
+      setEditRateLimitWindowDays(1);
+      return;
+    }
+
+    if (policy.type === "rolling_window") {
+      setEditRateLimitType("rolling_window");
+      setEditRateLimitMaxCount(coercePositiveInt(policy.maxCount, 1));
+      setEditRateLimitWindowDays(coercePositiveInt(policy.windowDays, 1));
+      return;
+    }
+
+    if (policy.type === "once_per_day" || policy.type === "once_per_week") {
+      setEditRateLimitType(policy.type);
+      setEditRateLimitMaxCount(1);
+      setEditRateLimitWindowDays(1);
+      return;
+    }
+
+    setEditRateLimitType("none");
+    setEditRateLimitMaxCount(1);
+    setEditRateLimitWindowDays(1);
+  }
+
+  function buildRateLimitPolicy() {
+    if (editRateLimitType === "rolling_window") {
+      return {
+        type: "rolling_window" as const,
+        maxCount: Math.max(1, editRateLimitMaxCount),
+        windowDays: Math.max(1, editRateLimitWindowDays),
+      };
+    }
+
+    return { type: editRateLimitType } as Extract<ActionDefinition["rateLimitPolicy"], { type: typeof editRateLimitType }>;
+  }
+
+  function loadQuestTemplateParams(params: QuestDefinition["templateParams"] | unknown) {
+    if (!isRecord(params)) {
+      setEditQuestActionDefinitionId(firstActionDefinition?.id ?? "none");
+      setEditQuestPointTypeId("none");
+      setEditQuestTargetCount(Math.max(1, Number(questTarget) || 1));
+      setEditQuestStartAt("");
+      setEditQuestEndAt("");
+      setEditQuestRetroactive(false);
+      return;
+    }
+
+    setEditQuestActionDefinitionId(coerceNullableId(params.actionDefinitionId));
+    setEditQuestPointTypeId(coerceNullableId(params.pointTypeId));
+    setEditQuestTargetCount(coercePositiveInt(params.targetCount, Math.max(1, Number(questTarget) || 1)));
+    setEditQuestStartAt(coerceStringOrEmpty(params.startAt));
+    setEditQuestEndAt(coerceStringOrEmpty(params.endAt));
+    setEditQuestRetroactive(params.retroactive === true);
+  }
+
+  function buildQuestTemplateParams() {
+    return {
+      actionDefinitionId: editQuestActionDefinitionId === "none" ? null : editQuestActionDefinitionId,
+      pointTypeId: editQuestPointTypeId === "none" ? null : editQuestPointTypeId,
+      targetCount: Math.max(1, editQuestTargetCount),
+      startAt: normalizeOptionalText(editQuestStartAt) ?? null,
+      endAt: normalizeOptionalText(editQuestEndAt) ?? null,
+      retroactive: editQuestRetroactive,
+    };
+  }
+
   function resetEditorFields() {
     setEditName("");
     setEditIcon("star");
     setEditPointTypeId(firstPointType?.id ?? "");
-    setEditValueText("");
-    setEditRateLimitText(JSON.stringify({ type: "none" }, null, 2));
+    setEditValue(10);
+    loadRateLimitEditor({ type: "none" });
     setEditScopeType("child");
     setEditTemplateType("action_count");
-    setEditTemplateParamsText(
-      JSON.stringify(
-        {
-          actionDefinitionId: editable?.actionDefinitions.find((item) => item.status === "active")?.id ?? null,
-          pointTypeId: null,
-          targetCount: Number(questTarget),
-          startAt: null,
-          endAt: null,
-          retroactive: false,
-        },
-        null,
-        2,
-      ),
-    );
+    loadQuestTemplateParams({
+      actionDefinitionId: firstActionDefinition?.id ?? null,
+      pointTypeId: null,
+      targetCount: Math.max(1, Number(questTarget) || 1),
+      startAt: null,
+      endAt: null,
+      retroactive: false,
+    });
     setEditScale("small");
     setEditSourceType("parent_created");
     setEditPreferredTheme("home");
@@ -944,10 +1072,10 @@ function ConfigSection({
     resetEditorFields();
     setCreateError(null);
     if (option === "action") {
-      setEditValueText("10");
+      setEditValue(10);
     } else if (option === "ticket") {
-      setEditValueText("50");
-      setEditRateLimitText(JSON.stringify({ type: "once_per_day" }, null, 2));
+      setEditValue(50);
+      loadRateLimitEditor({ type: "once_per_day" });
     }
     setCreateOption(option);
   }
@@ -968,21 +1096,21 @@ function ConfigSection({
 
     if (target.kind === "action") {
       setEditPointTypeId(target.pointTypeId);
-      setEditValueText(String(target.pointsAwarded));
-      setEditRateLimitText(JSON.stringify(target.rateLimitPolicy, null, 2));
+      setEditValue(target.pointsAwarded);
+      loadRateLimitEditor(target.rateLimitPolicy);
       return;
     }
 
     if (target.kind === "ticket") {
       setEditPointTypeId(target.pointTypeId);
-      setEditValueText(String(target.costPoints));
-      setEditRateLimitText(JSON.stringify(target.rateLimitPolicy, null, 2));
+      setEditValue(target.costPoints);
+      loadRateLimitEditor(target.rateLimitPolicy);
       return;
     }
 
     setEditScopeType(target.scopeType);
     setEditTemplateType(target.templateType);
-    setEditTemplateParamsText(JSON.stringify(target.templateParams, null, 2));
+    loadQuestTemplateParams(target.templateParams);
     setEditScale(target.scale);
     setEditSourceType(target.sourceType);
     setEditPreferredTheme(target.preferredTheme ?? "");
@@ -1014,13 +1142,12 @@ function ConfigSection({
       } else if (createOption === "point") {
         await upsertPointType({ familyId, name: trimmedName, icon: editIcon.trim() || "star" });
       } else if (createOption === "quest") {
-        JSON.parse(editTemplateParamsText);
         await upsertQuest({
           familyId,
           name: trimmedName,
           scopeType: editScopeType,
-          templateType: editTemplateType.trim() || "action_count",
-          templateParamsJson: editTemplateParamsText,
+          templateType: editTemplateType,
+          templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
           scale: editScale,
           sourceType: editSourceType,
           preferredTheme: normalizeOptionalText(editPreferredTheme),
@@ -1029,34 +1156,24 @@ function ConfigSection({
         if (!firstPointType) {
           throw new Error("Create a point type first.");
         }
-        const pointsAwarded = Number(editValueText);
-        if (!Number.isFinite(pointsAwarded)) {
-          throw new Error("Points must be a number.");
-        }
-        JSON.parse(editRateLimitText);
         await upsertAction({
           familyId,
           name: trimmedName,
           pointTypeId: editPointTypeId || firstPointType.id,
-          pointsAwarded,
-          rateLimitPolicyJson: editRateLimitText,
+          pointsAwarded: Math.max(1, editValue),
+          rateLimitPolicyJson: JSON.stringify(buildRateLimitPolicy()),
           sortOrder: editable!.actionDefinitions.length,
         });
       } else if (createOption === "ticket") {
         if (!firstPointType) {
           throw new Error("Create a point type first.");
         }
-        const costPoints = Number(editValueText);
-        if (!Number.isFinite(costPoints)) {
-          throw new Error("Cost must be a number.");
-        }
-        JSON.parse(editRateLimitText);
         await upsertTicket({
           familyId,
           name: trimmedName,
           pointTypeId: editPointTypeId || firstPointType.id,
-          costPoints,
-          rateLimitPolicyJson: editRateLimitText,
+          costPoints: Math.max(1, editValue),
+          rateLimitPolicyJson: JSON.stringify(buildRateLimitPolicy()),
           sortOrder: editable!.ticketDefinitions.length,
         });
       }
@@ -1097,46 +1214,35 @@ function ConfigSection({
           sortOrder: editTarget.sortOrder,
         });
       } else if (editTarget.kind === "action") {
-        const pointsAwarded = Number(editValueText);
-        if (!Number.isFinite(pointsAwarded)) {
-          throw new Error("Points must be a number.");
-        }
-        JSON.parse(editRateLimitText);
         await upsertAction({
           familyId,
           id: editTarget.id,
           name: trimmedName,
           pointTypeId: editPointTypeId,
-          pointsAwarded,
+          pointsAwarded: Math.max(1, editValue),
           categoryId: editTarget.categoryId ?? undefined,
-          rateLimitPolicyJson: editRateLimitText,
+          rateLimitPolicyJson: JSON.stringify(buildRateLimitPolicy()),
           sortOrder: editTarget.sortOrder,
         });
       } else if (editTarget.kind === "ticket") {
-        const costPoints = Number(editValueText);
-        if (!Number.isFinite(costPoints)) {
-          throw new Error("Cost must be a number.");
-        }
-        JSON.parse(editRateLimitText);
         await upsertTicket({
           familyId,
           id: editTarget.id,
           name: trimmedName,
           pointTypeId: editPointTypeId,
-          costPoints,
+          costPoints: Math.max(1, editValue),
           categoryId: editTarget.categoryId ?? undefined,
-          rateLimitPolicyJson: editRateLimitText,
+          rateLimitPolicyJson: JSON.stringify(buildRateLimitPolicy()),
           sortOrder: editTarget.sortOrder,
         });
       } else if (editTarget.kind === "quest") {
-        JSON.parse(editTemplateParamsText);
         await upsertQuest({
           familyId,
           id: editTarget.id,
           name: trimmedName,
           scopeType: editScopeType,
-          templateType: editTemplateType.trim() || editTarget.templateType,
-          templateParamsJson: editTemplateParamsText,
+          templateType: editTemplateType,
+          templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
           scale: editScale,
           sourceType: editSourceType,
           preferredTheme: normalizeOptionalText(editPreferredTheme),
@@ -1181,6 +1287,14 @@ function ConfigSection({
 
   function renderEntityEditorFields(kind: CreateOption | EditTarget["kind"], mode: "create" | "edit") {
     const error = mode === "create" ? createError : editError;
+    const showsActionSelector =
+      editTemplateType === "action_count" ||
+      editTemplateType === "streak_by_action" ||
+      editTemplateType === "timeboxed_action_count" ||
+      editTemplateType === "co_action_count" ||
+      editTemplateType === "co_streak_by_action";
+    const showsPointSelector = editTemplateType === "point_total_by_type" || editTemplateType === "timeboxed_point_total";
+    const showsTimeboxFields = editTemplateType === "timeboxed_action_count" || editTemplateType === "timeboxed_point_total";
 
     return (
       <>
@@ -1192,7 +1306,11 @@ function ConfigSection({
         {kind === "point" ? (
           <View style={styles.editFieldStack}>
             <Text style={styles.editFieldLabel}>Icon</Text>
-            <LabeledInput value={editIcon} onChangeText={setEditIcon} placeholder="Icon" />
+            <SelectField
+              value={editIcon}
+              options={pointIconOptions}
+              onChange={(value) => setEditIcon(value as PointType["icon"])}
+            />
           </View>
         ) : null}
 
@@ -1200,7 +1318,7 @@ function ConfigSection({
           <>
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Point type</Text>
-              <SelectionRow
+              <SelectField
                 value={editPointTypeId}
                 options={(editable?.pointTypes ?? []).map((item) => ({
                   value: item.id,
@@ -1212,83 +1330,127 @@ function ConfigSection({
 
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>{kind === "action" ? "Points awarded" : "Cost"}</Text>
-              <LabeledInput
-                value={editValueText}
-                onChangeText={setEditValueText}
-                placeholder={kind === "action" ? "Points awarded" : "Cost"}
-                keyboardType="number-pad"
-              />
+              <StepperField value={editValue} onChange={setEditValue} min={1} />
             </View>
-
           </>
         ) : null}
 
         {kind === "action" || kind === "ticket" ? (
-          <View style={styles.editFieldStack}>
-            <Text style={styles.editFieldLabel}>Rate limit policy (JSON)</Text>
-            <LabeledInput
-              value={editRateLimitText}
-              onChangeText={setEditRateLimitText}
-              placeholder='{"type":"none"}'
-              multiline
-            />
-          </View>
+          <>
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Rate limit</Text>
+              <SelectField value={editRateLimitType} options={rateLimitOptions} onChange={(value) => setEditRateLimitType(value as ActionDefinition["rateLimitPolicy"]["type"])} />
+            </View>
+            {editRateLimitType === "rolling_window" ? (
+              <>
+                <View style={styles.editFieldStack}>
+                  <Text style={styles.editFieldLabel}>Max uses</Text>
+                  <StepperField value={editRateLimitMaxCount} onChange={setEditRateLimitMaxCount} min={1} />
+                </View>
+                <View style={styles.editFieldStack}>
+                  <Text style={styles.editFieldLabel}>Window days</Text>
+                  <StepperField value={editRateLimitWindowDays} onChange={setEditRateLimitWindowDays} min={1} />
+                </View>
+              </>
+            ) : null}
+          </>
         ) : null}
 
         {kind === "quest" ? (
           <>
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Scope</Text>
-              <SelectionRow
+              <SelectField
                 value={editScopeType}
-                options={[
-                  { value: "child", label: "Child" },
-                  { value: "family_shared", label: "Family" },
-                ]}
+                options={[...questScopeOptions]}
                 onChange={(value) => setEditScopeType(value as "child" | "family_shared")}
               />
             </View>
 
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Template type</Text>
-              <LabeledInput
+              <SelectField
                 value={editTemplateType}
-                onChangeText={setEditTemplateType}
-                placeholder="action_count"
+                options={questTemplateOptions}
+                onChange={(value) => setEditTemplateType(value as QuestDefinition["templateType"])}
               />
             </View>
 
+            {showsActionSelector ? (
+              <View style={styles.editFieldStack}>
+                <Text style={styles.editFieldLabel}>Action</Text>
+                <SelectField
+                  value={editQuestActionDefinitionId}
+                  options={[
+                    { value: "none", label: "None" },
+                    ...(editable?.actionDefinitions ?? []).map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
+                  onChange={setEditQuestActionDefinitionId}
+                />
+              </View>
+            ) : null}
+
+            {showsPointSelector ? (
+              <View style={styles.editFieldStack}>
+                <Text style={styles.editFieldLabel}>Point type</Text>
+                <SelectField
+                  value={editQuestPointTypeId}
+                  options={[
+                    { value: "none", label: "None" },
+                    ...(editable?.pointTypes ?? []).map((item) => ({
+                      value: item.id,
+                      label: item.name,
+                    })),
+                  ]}
+                  onChange={setEditQuestPointTypeId}
+                />
+              </View>
+            ) : null}
+
             <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Template params (JSON)</Text>
-              <LabeledInput
-                value={editTemplateParamsText}
-                onChangeText={setEditTemplateParamsText}
-                placeholder="{}"
-                multiline
+              <Text style={styles.editFieldLabel}>Target</Text>
+              <StepperField value={editQuestTargetCount} onChange={setEditQuestTargetCount} min={1} />
+            </View>
+
+            {showsTimeboxFields ? (
+              <>
+                <View style={styles.editFieldStack}>
+                  <Text style={styles.editFieldLabel}>Start</Text>
+                  <LabeledInput value={editQuestStartAt} onChangeText={setEditQuestStartAt} placeholder="Optional ISO date-time" />
+                </View>
+                <View style={styles.editFieldStack}>
+                  <Text style={styles.editFieldLabel}>End</Text>
+                  <LabeledInput value={editQuestEndAt} onChangeText={setEditQuestEndAt} placeholder="Optional ISO date-time" />
+                </View>
+              </>
+            ) : null}
+
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Retroactive</Text>
+              <SelectField
+                value={editQuestRetroactive ? "true" : "false"}
+                options={[...booleanOptions]}
+                onChange={(value) => setEditQuestRetroactive(value === "true")}
               />
             </View>
 
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Scale</Text>
-              <SelectionRow
+              <SelectField
                 value={editScale}
-                options={[
-                  { value: "small", label: "Small" },
-                  { value: "medium", label: "Medium" },
-                  { value: "large", label: "Large" },
-                ]}
+                options={[...questScaleOptions]}
                 onChange={(value) => setEditScale(value as "small" | "medium" | "large")}
               />
             </View>
 
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Source</Text>
-              <SelectionRow
+              <SelectField
                 value={editSourceType}
-                options={[
-                  { value: "parent_created", label: "Parent" },
-                  { value: "system_generated_default", label: "System" },
-                ]}
+                options={[...questSourceOptions]}
                 onChange={(value) => setEditSourceType(value as "parent_created" | "system_generated_default")}
               />
             </View>
@@ -2253,7 +2415,7 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
   );
 }
 
-function SelectionRow({
+function SelectField({
   value,
   options,
   onChange,
@@ -2262,16 +2424,62 @@ function SelectionRow({
   options: Array<{ value: string; label: string }>;
   onChange: (value: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const selectedOption = options.find((option) => option.value === value);
+
   return (
-    <View style={styles.selectionRow}>
-      {options.map((option) => (
-        <Chip
-          key={option.value}
-          label={option.label}
-          active={option.value === value}
-          onPress={() => onChange(option.value)}
-        />
-      ))}
+    <View style={styles.selectField}>
+      <Pressable onPress={() => setOpen((current) => !current)} style={styles.selectTrigger}>
+        <Text style={styles.selectTriggerLabel}>{selectedOption?.label ?? "Select"}</Text>
+        <Text style={styles.selectTriggerChevron}>{open ? "−" : "+"}</Text>
+      </Pressable>
+      {open ? (
+        <View style={styles.selectMenu}>
+          {options.map((option) => {
+            const active = option.value === value;
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+                style={[styles.selectMenuItem, active ? styles.selectMenuItemActive : null]}
+              >
+                <Text style={[styles.selectMenuItemLabel, active ? styles.selectMenuItemLabelActive : null]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function StepperField({
+  value,
+  onChange,
+  min = 0,
+  step = 1,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  step?: number;
+}) {
+  return (
+    <View style={styles.stepperField}>
+      <Pressable onPress={() => onChange(Math.max(min, value - step))} style={styles.stepperButton}>
+        <Text style={styles.stepperButtonLabel}>−</Text>
+      </Pressable>
+      <View style={styles.stepperValue}>
+        <Text style={styles.stepperValueLabel}>{value}</Text>
+      </View>
+      <Pressable onPress={() => onChange(value + step)} style={styles.stepperButton}>
+        <Text style={styles.stepperButtonLabel}>+</Text>
+      </Pressable>
     </View>
   );
 }
@@ -2576,6 +2784,91 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
     flexWrap: "wrap",
+  },
+  selectField: {
+    gap: spacing.sm,
+  },
+  selectTrigger: {
+    minHeight: 48,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+  },
+  selectTriggerLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "600",
+    flex: 1,
+  },
+  selectTriggerChevron: {
+    color: colors.inkSoft,
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  selectMenu: {
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    overflow: "hidden",
+  },
+  selectMenuItem: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  selectMenuItemActive: {
+    backgroundColor: colors.sky,
+  },
+  selectMenuItemLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "600",
+  },
+  selectMenuItemLabelActive: {
+    fontWeight: "700",
+  },
+  stepperField: {
+    minHeight: 48,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    flexDirection: "row",
+    alignItems: "center",
+    overflow: "hidden",
+  },
+  stepperButton: {
+    width: 52,
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.paper,
+  },
+  stepperButtonLabel: {
+    color: colors.ink,
+    fontSize: 24,
+    fontWeight: "700",
+    lineHeight: 24,
+  },
+  stepperValue: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: spacing.md,
+  },
+  stepperValueLabel: {
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
   },
   requestCard: {
     gap: spacing.sm,

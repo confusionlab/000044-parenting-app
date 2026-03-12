@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
-  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -101,6 +100,10 @@ function getInitialOffset(viewport: ViewportSize, world: { width: number; height
   );
 }
 
+function getDistance(dx: number, dy: number) {
+  return Math.max(Math.abs(dx), Math.abs(dy));
+}
+
 export function GameWorldRenderer({
   manifest,
   unlockedIds,
@@ -114,19 +117,25 @@ export function GameWorldRenderer({
     [manifest, slotValues],
   );
   const [state, setState] = useState(() => createInitialWorldState(runtimeManifest));
-  const [viewport, setViewport] = useState<ViewportSize>({ width: 0, height: 0 });
   const [offset, setOffset] = useState<WorldOffset>({ x: 0, y: 0 });
   const [ambientBeatIndex, setAmbientBeatIndex] = useState(0);
   const [ambientSequenceDone, setAmbientSequenceDone] = useState(ambientLines.length === 0);
   const [banterIndex, setBanterIndex] = useState<number | null>(null);
   const panStartRef = useRef<WorldOffset>({ x: 0, y: 0 });
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const dragDistanceRef = useRef(0);
   const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
   const cameraInitializedRef = useRef(false);
+  const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
 
   useEffect(() => {
     setState(createInitialWorldState(runtimeManifest));
   }, [runtimeManifest]);
+
+  const setCameraOffset = (nextOffset: WorldOffset) => {
+    offsetRef.current = nextOffset;
+    setOffset(nextOffset);
+  };
 
   useEffect(() => {
     setAmbientBeatIndex(0);
@@ -138,7 +147,7 @@ export function GameWorldRenderer({
     cameraInitializedRef.current = false;
     const nextViewport = viewportRef.current;
     if (nextViewport.width === 0 || nextViewport.height === 0) {
-      setOffset({ x: 0, y: 0 });
+      setCameraOffset({ x: 0, y: 0 });
       panStartRef.current = { x: 0, y: 0 };
       return;
     }
@@ -148,7 +157,7 @@ export function GameWorldRenderer({
       height: runtimeManifest.height,
     });
     cameraInitializedRef.current = true;
-    setOffset(nextOffset);
+    setCameraOffset(nextOffset);
     panStartRef.current = nextOffset;
   }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
 
@@ -189,10 +198,9 @@ export function GameWorldRenderer({
     }
   };
 
-  const handleWorldTap = (event: GestureResponderEvent) => {
-    const { locationX, locationY } = event.nativeEvent;
-    const characterDx = locationX - viewport.width / 2;
-    const characterDy = locationY - viewport.height / 2;
+  const handleWorldTap = (x: number, y: number) => {
+    const characterDx = x - viewportRef.current.width / 2;
+    const characterDy = y - viewportRef.current.height / 2;
     const characterRadius = 48;
 
     if ((characterDx * characterDx) + (characterDy * characterDy) <= characterRadius * characterRadius) {
@@ -200,8 +208,8 @@ export function GameWorldRenderer({
       return;
     }
 
-    const worldX = locationX - offset.x;
-    const worldY = locationY - offset.y;
+    const worldX = x - offsetRef.current.x;
+    const worldY = y - offsetRef.current.y;
     const tappedObject = [...visibleObjects].reverse().find((object) => {
       const position = state.positions[object.id] ?? { x: object.x, y: object.y };
       return (
@@ -220,40 +228,45 @@ export function GameWorldRenderer({
     advanceAmbientDialogue();
   };
 
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onStartShouldSetPanResponderCapture: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponderCapture: () => true,
-        onPanResponderGrant: () => {
-          dragDistanceRef.current = 0;
-          panStartRef.current = offset;
+  const handleResponderGrant = (event: GestureResponderEvent) => {
+    dragDistanceRef.current = 0;
+    panStartRef.current = offsetRef.current;
+    touchStartRef.current = {
+      x: event.nativeEvent.locationX,
+      y: event.nativeEvent.locationY,
+    };
+  };
+
+  const handleResponderMove = (event: GestureResponderEvent) => {
+    const start = touchStartRef.current;
+    if (!start) {
+      return;
+    }
+
+    const dx = event.nativeEvent.locationX - start.x;
+    const dy = event.nativeEvent.locationY - start.y;
+    dragDistanceRef.current = getDistance(dx, dy);
+    setCameraOffset(
+      clampOffset(
+        {
+          x: panStartRef.current.x + dx,
+          y: panStartRef.current.y + dy,
         },
-        onPanResponderMove: (_event, gestureState) => {
-          dragDistanceRef.current = Math.max(Math.abs(gestureState.dx), Math.abs(gestureState.dy));
-          setOffset(
-            clampOffset(
-              {
-                x: panStartRef.current.x + gestureState.dx,
-                y: panStartRef.current.y + gestureState.dy,
-              },
-              viewport,
-              worldBounds,
-            ),
-          );
-        },
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderRelease: (event) => {
-          if (dragDistanceRef.current > 6) {
-            return;
-          }
-          handleWorldTap(event);
-        },
-      }),
-    [handleWorldTap, offset, viewport, worldBounds.height, worldBounds.width],
-  );
+        viewportRef.current,
+        worldBounds,
+      ),
+    );
+  };
+
+  const handleResponderRelease = (event: GestureResponderEvent) => {
+    if (dragDistanceRef.current <= 6) {
+      handleWorldTap(event.nativeEvent.locationX, event.nativeEvent.locationY);
+    }
+
+    panStartRef.current = offsetRef.current;
+    touchStartRef.current = null;
+    dragDistanceRef.current = 0;
+  };
 
   const handleViewportLayout = (event: LayoutChangeEvent) => {
     const nextViewport = {
@@ -261,27 +274,26 @@ export function GameWorldRenderer({
       height: event.nativeEvent.layout.height,
     };
     viewportRef.current = nextViewport;
-    setViewport((current) => (
-      current.width === nextViewport.width && current.height === nextViewport.height
-        ? current
-        : nextViewport
-    ));
-    setOffset((current) => {
-      const nextOffset = !cameraInitializedRef.current
-        ? getInitialOffset(nextViewport, worldBounds)
-        : clampOffset(current, nextViewport, worldBounds);
-      cameraInitializedRef.current = true;
-      panStartRef.current = nextOffset;
-      return nextOffset;
-    });
+    const nextOffset = !cameraInitializedRef.current
+      ? getInitialOffset(nextViewport, worldBounds)
+      : clampOffset(offsetRef.current, nextViewport, worldBounds);
+    cameraInitializedRef.current = true;
+    panStartRef.current = nextOffset;
+    setCameraOffset(nextOffset);
   };
 
   return (
-    <View
-      style={[styles.shell, immersive ? styles.shellImmersive : null]}
-      onLayout={handleViewportLayout}
-      {...panResponder.panHandlers}
-    >
+      <View
+        style={[styles.shell, immersive ? styles.shellImmersive : null]}
+        onLayout={handleViewportLayout}
+        onStartShouldSetResponder={() => true}
+        onMoveShouldSetResponder={() => true}
+        onResponderGrant={handleResponderGrant}
+        onResponderMove={handleResponderMove}
+        onResponderRelease={handleResponderRelease}
+        onResponderTerminate={handleResponderRelease}
+        onResponderTerminationRequest={() => false}
+      >
       <View
         pointerEvents="box-none"
         style={[
@@ -311,7 +323,7 @@ export function GameWorldRenderer({
           </View>
         ))}
       </View>
-      <View pointerEvents="box-none" style={styles.characterLayer}>
+        <View pointerEvents="none" style={styles.characterLayer}>
         {activeLine ? (
           <View pointerEvents="none" style={styles.characterBubble}>
             <Text style={styles.messageText}>{activeLine}</Text>
@@ -332,8 +344,8 @@ export function GameWorldRenderer({
             />
           </View>
         </View>
+        </View>
       </View>
-    </View>
   );
 }
 
