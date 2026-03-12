@@ -115,6 +115,16 @@ function clampCharacterPosition(position: CharacterPosition, world: { width: num
   };
 }
 
+function serializeSlotValues(slotValues: Record<string, string | boolean>) {
+  return JSON.stringify(
+    Object.entries(slotValues).sort(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey)),
+  );
+}
+
+function getWorldSessionKey(manifest: CompiledWorldManifest, slotValuesKey: string) {
+  return `${manifest.id}:${manifest.contentRevision}:${slotValuesKey}`;
+}
+
 function buildInitialWorldState(
   manifest: CompiledWorldManifest,
   unlockedIds: string[],
@@ -348,13 +358,12 @@ export function GameWorldRenderer({
   immersive = false,
   ambientLines = [],
 }: GameWorldRendererProps) {
+  const slotValuesKey = serializeSlotValues(slotValues);
+  const ambientLinesKey = JSON.stringify(ambientLines);
+  const worldSessionKey = getWorldSessionKey(manifest, slotValuesKey);
   const runtimeManifest = useMemo(
     () => applyConfigurableSlots(manifest, slotValues),
-    [manifest, slotValues],
-  );
-  const initialPersistentStateKey = useMemo(
-    () => JSON.stringify(initialPersistentState ?? null),
-    [initialPersistentState],
+    [manifest, slotValuesKey],
   );
   const [state, setState] = useState(() =>
     buildInitialWorldState(runtimeManifest, unlockedIds, initialPersistentState),
@@ -375,6 +384,7 @@ export function GameWorldRenderer({
   const viewportRef = useRef<ViewportSize>({ width: 0, height: 0 });
   const viewportOriginRef = useRef({ x: 0, y: 0 });
   const cameraInitializedRef = useRef(false);
+  const worldSessionKeyRef = useRef(worldSessionKey);
   const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const previousUnlockedIdsRef = useRef<string[]>(unlockedIds);
   const previousPersistentStateKeyRef = useRef<string | null>(null);
@@ -392,12 +402,17 @@ export function GameWorldRenderer({
   const worldBounds = { width: runtimeManifest.width, height: runtimeManifest.height };
 
   useEffect(() => {
+    if (worldSessionKeyRef.current === worldSessionKey) {
+      return;
+    }
+
+    worldSessionKeyRef.current = worldSessionKey;
     setState(buildInitialWorldState(runtimeManifest, unlockedIds, initialPersistentState));
     previousUnlockedIdsRef.current = unlockedIds;
     setSelectedInventoryItemId(null);
     setActiveDraggedObjectId(null);
     dragStartPositionRef.current = {};
-  }, [runtimeManifest, initialPersistentStateKey]);
+  }, [initialPersistentState, runtimeManifest, unlockedIds, worldSessionKey]);
 
   useEffect(() => {
     const previous = previousUnlockedIdsRef.current;
@@ -437,7 +452,7 @@ export function GameWorldRenderer({
     setAmbientBeatIndex(0);
     setAmbientSequenceDone(ambientLines.length === 0);
     setBanterIndex(null);
-  }, [ambientLines, manifest.id]);
+  }, [ambientLines.length, ambientLinesKey, manifest.id]);
 
   const getCharacterTargetForOffset = (nextOffset: WorldOffset) =>
     clampCharacterPosition(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useMutation, useQuery } from "convex/react";
@@ -203,16 +203,24 @@ export function KidModeShell({
   const kidActiveWorldUnlockedIds =
     kidActiveWorld?.scopeType === "family_shared" ? home.sharedUnlockedIds : home.unlockedIds;
   const kidInitialPersistentState = getInitialPersistentState(kidActiveWorld);
-  const kidSlotValues = kidTextMap(
-    home.worldSlotValues.filter(
-      (slotValue) =>
-        (slotValue.ownerScopeType === "child" && slotValue.ownerScopeId === childId) ||
-        (slotValue.ownerScopeType === "family_shared" && slotValue.ownerScopeId === familyId),
-    ),
+  const kidSlotValues = useMemo(
+    () =>
+      kidTextMap(
+        home.worldSlotValues.filter(
+          (slotValue) =>
+            (slotValue.ownerScopeType === "child" && slotValue.ownerScopeId === childId) ||
+            (slotValue.ownerScopeType === "family_shared" && slotValue.ownerScopeId === familyId),
+        ),
+      ),
+    [childId, familyId, home.worldSlotValues],
   );
-  const kidAmbientLines = home.preparedMessage
-    ? home.preparedMessage.lines.map((line) => kidResolveMessageLine(line, home))
-    : [];
+  const kidAmbientLines = useMemo(
+    () =>
+      home.preparedMessage
+        ? home.preparedMessage.lines.map((line) => kidResolveMessageLine(line, home))
+        : [],
+    [home],
+  );
 
   const closeKidPanels = () => {
     setKidShowUiPanel(false);
