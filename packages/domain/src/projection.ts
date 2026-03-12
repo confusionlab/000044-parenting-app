@@ -27,6 +27,7 @@ export type ActivityEntry = {
   subtitle: string;
   kind:
     | "action"
+    | "correction"
     | "ticket_request"
     | "ticket_purchase"
     | "quest"
@@ -309,11 +310,23 @@ function deriveRecentActivity(
   openActionRequestIds: Set<string>,
   openTicketRequestIds: Set<string>,
 ): ActivityEntry[] {
+  const voidedIds = new Set(
+    events.filter((event) => event.kind === "action_voided").map((event) => event.originalEventId),
+  );
+  const actionNameById = new Map(
+    events.flatMap((event) =>
+      event.kind === "action_logged" ? [[event.eventId, event.snapshot.actionName] as const] : [],
+    ),
+  );
+
   return [...events]
     .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt))
     .flatMap((event): ActivityEntry[] => {
       switch (event.kind) {
         case "action_logged":
+          if (voidedIds.has(event.eventId)) {
+            return [];
+          }
           return [
             {
               id: event.eventId,
@@ -322,6 +335,17 @@ function deriveRecentActivity(
               title: event.snapshot.actionName,
               subtitle: `+${event.snapshot.pointsAwarded} ${event.snapshot.pointTypeName}`,
               kind: "action",
+            },
+          ];
+        case "action_voided":
+          return [
+            {
+              id: event.eventId,
+              childId: event.childId,
+              occurredAt: event.occurredAt,
+              title: actionNameById.get(event.originalEventId) ?? "Action corrected",
+              subtitle: `Voided: ${event.reason}`,
+              kind: "correction",
             },
           ];
         case "ticket_purchase_requested":

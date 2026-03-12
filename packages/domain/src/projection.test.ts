@@ -214,4 +214,43 @@ describe("buildFamilyProjection", () => {
       title: "Dessert",
     });
   });
+
+  it("shows voided actions as corrections instead of active point awards", () => {
+    const events: DomainEvent[] = [
+      ...makeEvents(),
+      {
+        kind: "action_voided",
+        eventId: "event_3",
+        familyId: family.id,
+        childId: "child_1",
+        occurredAt: "2026-03-03T17:00:00.000Z",
+        originalEventId: "event_2",
+        reason: "Parent correction",
+        actorMembershipId: "membership_1",
+      },
+    ];
+
+    const projection = buildFamilyProjection({
+      family,
+      children,
+      pointTypes,
+      actionDefinitions,
+      ticketDefinitions,
+      questDefinitions,
+      questQueueEntries: queueEntries,
+      events,
+      unlockDefinitions,
+      nowIso: "2026-03-03T18:00:00.000Z",
+    });
+
+    expect(projection.balancesByChild.child_1.pt_1).toBe(10);
+    expect(
+      projection.recentActivity.find((entry) => entry.kind === "action" && entry.id === "event_2"),
+    ).toBeUndefined();
+    expect(projection.recentActivity.find((entry) => entry.id === "event_3")).toMatchObject({
+      kind: "correction",
+      title: "Brush teeth",
+      subtitle: "Voided: Parent correction",
+    });
+  });
 });
