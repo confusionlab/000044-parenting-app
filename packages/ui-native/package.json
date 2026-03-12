@@ -18,7 +18,9 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@repo/design-tokens": "workspace:*",
+    "@repo/design-tokens": "workspace:*"
+  },
+  "peerDependencies": {
     "react": "19.2.0",
     "react-native": "0.83.2",
     "react-native-web": "^0.21.0"
