@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@clerk/clerk-expo": "^2.14.14",
+    "@react-native-community/datetimepicker": "8.6.0",
     "@repo/convex": "workspace:*",
     "@repo/design-tokens": "workspace:*",
     "@repo/domain": "workspace:*",

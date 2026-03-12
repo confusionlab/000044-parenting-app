@@ -57,7 +57,7 @@ const characterBanterLines = [
 ] as const;
 const characterSizePx = 78;
 const characterRadiusPx = characterSizePx / 2;
-const characterFollowDelayMs = 500;
+const characterFollowDelayMs = 100;
 const characterFollowMaxSpeedPxPerSec = 320;
 
 function getObjectStyle(

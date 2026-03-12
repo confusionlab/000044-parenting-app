@@ -795,10 +795,16 @@ function ConfigSection({
   familyId,
   setHasPendingChanges,
   bottomNavHeight,
+  showApplyChanges,
+  applyingConfigChanges,
+  onApplyChanges,
 }: {
   familyId: string;
   setHasPendingChanges: Dispatch<SetStateAction<boolean>>;
   bottomNavHeight: number;
+  showApplyChanges: boolean;
+  applyingConfigChanges: boolean;
+  onApplyChanges: () => Promise<void>;
 }) {
   type ConfigTab = "actions" | "points" | "tickets" | "quests" | "ai" | "world";
   type CreateOption = "action" | "ticket" | "point" | "quest" | "action_category" | "ticket_category";
@@ -1803,44 +1809,62 @@ function ConfigSection({
         activeTabLabelStyle={styles.configTabLabelActive}
         pageInnerStyle={styles.configPageInner}
       />
-      {showConfigureFab ? (
-        <>
-          <Pressable
-            onPress={() => {
-              if (activeTab === "points") {
-                openCreateEditor("point");
-                setShowCreateChooser(false);
-                return;
-              }
-              if (activeTab === "quests") {
-                openCreateEditor("quest");
-                setShowCreateChooser(false);
-                return;
-              }
-              setShowCreateChooser((current) => !current);
-            }}
-            style={[styles.configFab, { bottom: configFabBottomOffset }]}
-          >
-            <Text style={styles.configFabLabel}>+</Text>
-          </Pressable>
-
-          {showCreateChooser ? (
-            <View style={[styles.configFabMenu, { bottom: configFabBottomOffset + 70 }]}>
-              {createChoices.map((choice) => (
-                <Pressable
-                  key={choice.key}
-                  onPress={() => {
-                    openCreateEditor(choice.key);
+      {showConfigureFab || showApplyChanges ? (
+        <View style={[styles.configBottomControls, { bottom: configFabBottomOffset }]}>
+          {showApplyChanges ? (
+            <Pressable
+              disabled={applyingConfigChanges}
+              onPress={() => void onApplyChanges()}
+              style={[
+                styles.configureApplyButton,
+                applyingConfigChanges ? styles.configureApplyButtonDisabled : null,
+              ]}
+            >
+              <Text style={styles.configureApplyButtonLabel}>
+                {applyingConfigChanges ? "Applying..." : "Apply changes"}
+              </Text>
+            </Pressable>
+          ) : null}
+          {showConfigureFab ? (
+            <View style={styles.configFabAnchor}>
+              <Pressable
+                onPress={() => {
+                  if (activeTab === "points") {
+                    openCreateEditor("point");
                     setShowCreateChooser(false);
-                  }}
-                  style={styles.configFabMenuItem}
-                >
-                  <Text style={styles.configFabMenuLabel}>{choice.label}</Text>
-                </Pressable>
-              ))}
+                    return;
+                  }
+                  if (activeTab === "quests") {
+                    openCreateEditor("quest");
+                    setShowCreateChooser(false);
+                    return;
+                  }
+                  setShowCreateChooser((current) => !current);
+                }}
+                style={styles.configFab}
+              >
+                <Text style={styles.configFabLabel}>+</Text>
+              </Pressable>
+
+              {showCreateChooser ? (
+                <View style={styles.configFabMenu}>
+                  {createChoices.map((choice) => (
+                    <Pressable
+                      key={choice.key}
+                      onPress={() => {
+                        openCreateEditor(choice.key);
+                        setShowCreateChooser(false);
+                      }}
+                      style={styles.configFabMenuItem}
+                    >
+                      <Text style={styles.configFabMenuLabel}>{choice.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
             </View>
           ) : null}
-        </>
+        </View>
       ) : null}
 
       <Modal visible={createOption !== null} transparent animationType="fade" onRequestClose={() => setCreateOption(null)}>
@@ -2027,36 +2051,21 @@ function ParentShell({ familyId }: { familyId: string }) {
           ]}
         >
           <View style={styles.configurePane}>
-            <ParentScreenHeader
-              title="Configure"
-              action={
-                hasConfigPendingChanges ? (
-                  <Pressable
-                    disabled={applyingConfigChanges}
-                    onPress={async () => {
-                      setApplyingConfigChanges(true);
-                      try {
-                        await publishDraft({ familyId });
-                      } finally {
-                        setApplyingConfigChanges(false);
-                      }
-                    }}
-                    style={[
-                      styles.configureApplyButton,
-                      applyingConfigChanges ? styles.configureApplyButtonDisabled : null,
-                    ]}
-                  >
-                    <Text style={styles.configureApplyButtonLabel}>
-                      {applyingConfigChanges ? "Applying..." : "Apply changes"}
-                    </Text>
-                  </Pressable>
-                ) : null
-              }
-            />
+            <ParentScreenHeader title="Configure" />
             <ConfigSection
               familyId={familyId}
               setHasPendingChanges={setHasConfigPendingChanges}
               bottomNavHeight={bottomNavHeight}
+              showApplyChanges={hasConfigPendingChanges}
+              applyingConfigChanges={applyingConfigChanges}
+              onApplyChanges={async () => {
+                setApplyingConfigChanges(true);
+                try {
+                  await publishDraft({ familyId });
+                } finally {
+                  setApplyingConfigChanges(false);
+                }
+              }}
             />
           </View>
         </View>
@@ -2521,14 +2530,49 @@ function StepperField({
   min?: number;
   step?: number;
 }) {
+  const [draftValue, setDraftValue] = useState(String(value));
+
+  useEffect(() => {
+    setDraftValue(String(value));
+  }, [value]);
+
+  function commitDraft(nextValue: string) {
+    if (!nextValue.trim()) {
+      setDraftValue(String(Math.max(min, value)));
+      return;
+    }
+
+    const parsed = Number.parseInt(nextValue, 10);
+    if (!Number.isFinite(parsed)) {
+      setDraftValue(String(Math.max(min, value)));
+      return;
+    }
+
+    const normalized = Math.max(min, parsed);
+    setDraftValue(String(normalized));
+    if (normalized !== value) {
+      onChange(normalized);
+    }
+  }
+
   return (
     <View style={styles.stepperField}>
       <Pressable onPress={() => onChange(Math.max(min, value - step))} style={styles.stepperButton}>
         <Text style={styles.stepperButtonLabel}>−</Text>
       </Pressable>
-      <View style={styles.stepperValue}>
-        <Text style={styles.stepperValueLabel}>{value}</Text>
-      </View>
+      <TextInput
+        value={draftValue}
+        onChangeText={(text) => {
+          const digitsOnly = text.replace(/[^0-9]/g, "");
+          setDraftValue(digitsOnly);
+        }}
+        onBlur={() => commitDraft(draftValue)}
+        onSubmitEditing={() => commitDraft(draftValue)}
+        keyboardType="number-pad"
+        returnKeyType="done"
+        selectTextOnFocus
+        style={styles.stepperInput}
+      />
       <Pressable onPress={() => onChange(value + step)} style={styles.stepperButton}>
         <Text style={styles.stepperButtonLabel}>+</Text>
       </Pressable>
@@ -2998,14 +3042,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paperStrong,
     flexDirection: "row",
     alignItems: "center",
-    overflow: "hidden",
   },
   stepperButton: {
-    width: 52,
+    width: 40,
     alignSelf: "stretch",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.paper,
+    backgroundColor: "transparent",
   },
   stepperButtonLabel: {
     color: colors.ink,
@@ -3023,6 +3066,16 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: typography.body.fontSize,
     fontWeight: "700",
+  },
+  stepperInput: {
+    flex: 1,
+    minWidth: 0,
+    alignSelf: "stretch",
+    textAlign: "center",
+    color: colors.ink,
+    fontSize: typography.body.fontSize,
+    fontWeight: "700",
+    paddingHorizontal: spacing.sm,
   },
   requestCard: {
     gap: spacing.sm,
@@ -3095,17 +3148,28 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: parentScreenHorizontalPadding,
   },
-  configFab: {
+  configBottomControls: {
     position: "absolute",
+    left: parentScreenHorizontalPadding,
     right: spacing.lg,
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: spacing.sm,
+    zIndex: 12,
+  },
+  configFab: {
     width: 58,
     height: 58,
     borderRadius: 29,
     backgroundColor: colors.sun,
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 12,
     ...shadows.card,
+  },
+  configFabAnchor: {
+    position: "relative",
+    alignItems: "flex-end",
   },
   configFabLabel: {
     color: colors.ink,
@@ -3115,7 +3179,8 @@ const styles = StyleSheet.create({
   },
   configFabMenu: {
     position: "absolute",
-    right: spacing.lg,
+    right: 0,
+    bottom: 70,
     gap: spacing.sm,
     zIndex: 12,
     alignItems: "flex-end",
