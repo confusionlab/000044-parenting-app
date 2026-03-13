@@ -80,6 +80,7 @@ export const prefabComponentTypeOptions = [
   "rive_actor",
   "movement_path",
   "draggable",
+  "state_value",
   "visibility_rule",
   "unlock_binding",
   "behavior",
@@ -249,6 +250,7 @@ export function createLogicTrigger(
     case "state_changed":
       return behaviorTriggerSchema.parse({
         type,
+        targetId: null,
         stateKey: "state_key",
         equals: "value",
       });
@@ -268,6 +270,7 @@ export function createLogicCondition(
     case "state_equals":
       return logicConditionSchema.parse({
         type,
+        targetId: null,
         stateKey: "state_key",
         value: "value",
       });
@@ -294,12 +297,14 @@ export function createLogicAction(
     case "set_state":
       return logicActionSchema.parse({
         type,
+        targetId: null,
         stateKey: "state_key",
         value: "value",
       });
     case "toggle_state":
       return logicActionSchema.parse({
         type,
+        targetId: null,
         stateKey: "state_key",
         onValue: "open",
         offValue: "closed",
@@ -423,6 +428,13 @@ export function createPrefabComponent(
         axis: "both",
         snapToPath: false,
         pathObjectId: null,
+      });
+    case "state_value":
+      return prefabComponentSchema.parse({
+        id,
+        type,
+        stateKey: "state_key",
+        value: "default",
       });
     case "visibility_rule":
       return prefabComponentSchema.parse({

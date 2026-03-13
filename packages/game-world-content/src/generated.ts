@@ -93,8 +93,7 @@ export const compiledContent = {
           "pathObjectId": null
         }
       ],
-      "parameters": [],
-      "defaultStates": {}
+      "parameters": []
     },
     {
       "id": "demo_gate",
@@ -127,6 +126,12 @@ export const compiledContent = {
           "tone": "warning"
         },
         {
+          "id": "feature_gate_state",
+          "type": "state_value",
+          "stateKey": "feature_gate",
+          "value": "closed"
+        },
+        {
           "type": "behavior",
           "id": "unlock_gate",
           "trigger": {
@@ -151,6 +156,7 @@ export const compiledContent = {
             },
             {
               "type": "set_state",
+              "targetId": null,
               "stateKey": "feature_gate",
               "value": "open"
             },
@@ -184,10 +190,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": [],
-      "defaultStates": {
-        "feature_gate": "closed"
-      }
+      "parameters": []
     },
     {
       "id": "fountain",
@@ -265,8 +268,7 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "family_shared"
         }
-      ],
-      "defaultStates": {}
+      ]
     },
     {
       "id": "gate_sparkles",
@@ -332,8 +334,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": [],
-      "defaultStates": {}
+      "parameters": []
     },
     {
       "id": "key_pedestal",
@@ -389,8 +390,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": [],
-      "defaultStates": {}
+      "parameters": []
     },
     {
       "id": "lantern",
@@ -427,6 +427,12 @@ export const compiledContent = {
           "label": "Toggle light"
         },
         {
+          "id": "lantern_state",
+          "type": "state_value",
+          "stateKey": "lantern",
+          "value": "dim"
+        },
+        {
           "type": "behavior",
           "id": "toggle_lantern",
           "trigger": {
@@ -440,6 +446,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "toggle_state",
+              "targetId": null,
               "stateKey": "lantern",
               "onValue": "lit",
               "offValue": "dim"
@@ -457,10 +464,7 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ],
-      "defaultStates": {
-        "lantern": "dim"
-      }
+      ]
     },
     {
       "id": "music_box",
@@ -552,8 +556,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": [],
-      "defaultStates": {}
+      "parameters": []
     },
     {
       "id": "parameter_sticker",
@@ -708,8 +711,7 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ],
-      "defaultStates": {}
+      ]
     },
     {
       "id": "quest_board",
@@ -774,8 +776,7 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ],
-      "defaultStates": {}
+      ]
     },
     {
       "id": "river_friend",
@@ -818,8 +819,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": [],
-      "defaultStates": {}
+      "parameters": []
     },
     {
       "id": "secret_banner",
@@ -876,8 +876,7 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ],
-      "defaultStates": {}
+      ]
     },
     {
       "id": "unlock_statue",
@@ -930,8 +929,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": [],
-      "defaultStates": {}
+      "parameters": []
     },
     {
       "id": "welcome_sign",
@@ -996,8 +994,7 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ],
-      "defaultStates": {}
+      ]
     },
     {
       "id": "world_controller",
@@ -1005,8 +1002,7 @@ export const compiledContent = {
       "defaultWidth": 1,
       "defaultHeight": 1,
       "components": [],
-      "parameters": [],
-      "defaultStates": {}
+      "parameters": []
     },
     {
       "id": "world_door",
@@ -1040,6 +1036,12 @@ export const compiledContent = {
           "tone": "soft"
         },
         {
+          "id": "door_state",
+          "type": "state_value",
+          "stateKey": "door",
+          "value": "closed"
+        },
+        {
           "type": "behavior",
           "id": "toggle_door",
           "trigger": {
@@ -1053,6 +1055,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "toggle_state",
+              "targetId": null,
               "stateKey": "door",
               "onValue": "open",
               "offValue": "closed"
@@ -1064,10 +1067,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": [],
-      "defaultStates": {
-        "door": "closed"
-      }
+      "parameters": []
     }
   ],
   "worlds": [
@@ -1075,7 +1075,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "212ccb72b440",
+      "contentRevision": "fdb158ce6ae2",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1140,7 +1140,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {
             "sign_text": "Tap every object"
           }
@@ -1201,7 +1200,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         },
         {
@@ -1237,6 +1235,12 @@ export const compiledContent = {
               "tone": "warning"
             },
             {
+              "id": "feature_gate_state",
+              "type": "state_value",
+              "stateKey": "feature_gate",
+              "value": "closed"
+            },
+            {
               "type": "behavior",
               "id": "unlock_gate",
               "trigger": {
@@ -1261,6 +1265,7 @@ export const compiledContent = {
                 },
                 {
                   "type": "set_state",
+                  "targetId": "locked_gate",
                   "stateKey": "feature_gate",
                   "value": "open"
                 },
@@ -1294,9 +1299,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {
-            "feature_gate": "closed"
-          },
           "parameterValues": {}
         },
         {
@@ -1365,6 +1367,7 @@ export const compiledContent = {
               "conditions": [
                 {
                   "type": "state_equals",
+                  "targetId": "locked_gate",
                   "stateKey": "feature_gate",
                   "value": "closed"
                 }
@@ -1385,6 +1388,7 @@ export const compiledContent = {
               "conditions": [
                 {
                   "type": "state_equals",
+                  "targetId": "locked_gate",
                   "stateKey": "feature_gate",
                   "value": "open"
                 }
@@ -1397,7 +1401,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         },
         {
@@ -1469,7 +1472,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {
             "banner_text": "Flag curtain up"
           }
@@ -1566,7 +1568,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         },
         {
@@ -1612,7 +1613,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         },
         {
@@ -1652,6 +1652,12 @@ export const compiledContent = {
               "label": "Toggle light"
             },
             {
+              "id": "lantern_state",
+              "type": "state_value",
+              "stateKey": "lantern",
+              "value": "dim"
+            },
+            {
               "type": "behavior",
               "id": "toggle_lantern",
               "trigger": {
@@ -1665,6 +1671,7 @@ export const compiledContent = {
               "actions": [
                 {
                   "type": "toggle_state",
+                  "targetId": "story_lantern",
                   "stateKey": "lantern",
                   "onValue": "lit",
                   "offValue": "dim"
@@ -1697,9 +1704,6 @@ export const compiledContent = {
               "hiddenUntilUnlocked": true
             }
           ],
-          "states": {
-            "lantern": "dim"
-          },
           "parameterValues": {
             "lantern_label": "Demo glow"
           }
@@ -1770,7 +1774,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         },
         {
@@ -1869,7 +1872,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {
             "sticker_display_name": "Comet sticker",
             "sticker_art": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23DDF4FF%22%2F%3E%3Cpath%20d%3D%22M18%2078c17-3%2030-11%2043-25%209-10%2016-16%2030-25-6%2013-13%2022-24%2032-13%2012-28%2019-49%2023z%22%20fill%3D%22%237FD3FF%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2246%22%20r%3D%2220%22%20fill%3D%22%23FFA94D%22%2F%3E%3Cpath%20d%3D%22M104%2022l6%2011%2012%201-8%208%202%2012-12-6-11%206%202-12-8-8%2012-1z%22%20fill%3D%22%23FFF1C1%22%2F%3E%3C%2Fsvg%3E",
@@ -1931,7 +1933,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         },
         {
@@ -1968,6 +1969,12 @@ export const compiledContent = {
               "tone": "soft"
             },
             {
+              "id": "door_state",
+              "type": "state_value",
+              "stateKey": "door",
+              "value": "closed"
+            },
+            {
               "type": "behavior",
               "id": "toggle_door",
               "trigger": {
@@ -1981,6 +1988,7 @@ export const compiledContent = {
               "actions": [
                 {
                   "type": "toggle_state",
+                  "targetId": "back_home_path",
                   "stateKey": "door",
                   "onValue": "open",
                   "offValue": "closed"
@@ -2010,9 +2018,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {
-            "door": "closed"
-          },
           "parameterValues": {}
         },
         {
@@ -2052,6 +2057,7 @@ export const compiledContent = {
               "id": "gate_reveal",
               "trigger": {
                 "type": "state_changed",
+                "targetId": "locked_gate",
                 "stateKey": "feature_gate",
                 "equals": "open"
               },
@@ -2084,7 +2090,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         }
       ],
@@ -2164,6 +2169,7 @@ export const compiledContent = {
             },
             {
               "type": "set_state",
+              "targetId": "locked_gate",
               "stateKey": "feature_gate",
               "value": "open"
             },
@@ -2205,6 +2211,7 @@ export const compiledContent = {
           "conditions": [
             {
               "type": "state_equals",
+              "targetId": "locked_gate",
               "stateKey": "feature_gate",
               "value": "closed"
             }
@@ -2225,6 +2232,7 @@ export const compiledContent = {
           "conditions": [
             {
               "type": "state_equals",
+              "targetId": "locked_gate",
               "stateKey": "feature_gate",
               "value": "open"
             }
@@ -2349,6 +2357,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "toggle_state",
+              "targetId": "story_lantern",
               "stateKey": "lantern",
               "onValue": "lit",
               "offValue": "dim"
@@ -2446,6 +2455,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "toggle_state",
+              "targetId": "back_home_path",
               "stateKey": "door",
               "onValue": "open",
               "offValue": "closed"
@@ -2501,6 +2511,7 @@ export const compiledContent = {
           "id": "feature_controller:gate_reveal",
           "trigger": {
             "type": "state_changed",
+            "targetId": "locked_gate",
             "stateKey": "feature_gate",
             "equals": "open"
           },
@@ -2539,7 +2550,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "2fe868315fd6",
+      "contentRevision": "5095edfdaef0",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2604,7 +2615,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {
             "board_title": "Cozy quests"
           }
@@ -2643,6 +2653,12 @@ export const compiledContent = {
               "tone": "soft"
             },
             {
+              "id": "door_state",
+              "type": "state_value",
+              "stateKey": "door",
+              "value": "closed"
+            },
+            {
               "type": "behavior",
               "id": "toggle_door",
               "trigger": {
@@ -2656,6 +2672,7 @@ export const compiledContent = {
               "actions": [
                 {
                   "type": "toggle_state",
+                  "targetId": "garden_door",
                   "stateKey": "door",
                   "onValue": "open",
                   "offValue": "closed"
@@ -2675,6 +2692,7 @@ export const compiledContent = {
               "conditions": [
                 {
                   "type": "state_equals",
+                  "targetId": "garden_door",
                   "stateKey": "door",
                   "value": "open"
                 }
@@ -2687,9 +2705,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {
-            "door": "closed"
-          },
           "parameterValues": {}
         },
         {
@@ -2729,6 +2744,12 @@ export const compiledContent = {
               "label": "Toggle light"
             },
             {
+              "id": "lantern_state",
+              "type": "state_value",
+              "stateKey": "lantern",
+              "value": "dim"
+            },
+            {
               "type": "behavior",
               "id": "toggle_lantern",
               "trigger": {
@@ -2742,6 +2763,7 @@ export const compiledContent = {
               "actions": [
                 {
                   "type": "toggle_state",
+                  "targetId": "lantern_unlock",
                   "stateKey": "lantern",
                   "onValue": "lit",
                   "offValue": "dim"
@@ -2774,9 +2796,6 @@ export const compiledContent = {
               "hiddenUntilUnlocked": true
             }
           ],
-          "states": {
-            "lantern": "dim"
-          },
           "parameterValues": {
             "lantern_label": "Garden glow"
           }
@@ -2873,7 +2892,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {}
         }
       ],
@@ -2911,6 +2929,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "toggle_state",
+              "targetId": "garden_door",
               "stateKey": "door",
               "onValue": "open",
               "offValue": "closed"
@@ -2930,6 +2949,7 @@ export const compiledContent = {
           "conditions": [
             {
               "type": "state_equals",
+              "targetId": "garden_door",
               "stateKey": "door",
               "value": "open"
             }
@@ -2955,6 +2975,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "toggle_state",
+              "targetId": "lantern_unlock",
               "stateKey": "lantern",
               "onValue": "lit",
               "offValue": "dim"
@@ -3045,7 +3066,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "f7630abcb8e0",
+      "contentRevision": "3691422efded",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -3110,7 +3131,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {},
           "parameterValues": {
             "fountain_color": "#A8D8FF"
           }
@@ -3149,6 +3169,12 @@ export const compiledContent = {
               "tone": "soft"
             },
             {
+              "id": "door_state",
+              "type": "state_value",
+              "stateKey": "door",
+              "value": "closed"
+            },
+            {
               "type": "behavior",
               "id": "toggle_door",
               "trigger": {
@@ -3162,6 +3188,7 @@ export const compiledContent = {
               "actions": [
                 {
                   "type": "toggle_state",
+                  "targetId": "home_path",
                   "stateKey": "door",
                   "onValue": "open",
                   "offValue": "closed"
@@ -3191,9 +3218,6 @@ export const compiledContent = {
               ]
             }
           ],
-          "states": {
-            "door": "closed"
-          },
           "parameterValues": {}
         }
       ],
@@ -3239,6 +3263,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "toggle_state",
+              "targetId": "home_path",
               "stateKey": "door",
               "onValue": "open",
               "offValue": "closed"

@@ -2,6 +2,7 @@ import type {
   CompiledWorldManifest,
   MaterializedWorldManifest,
 } from "@repo/game-world-schema";
+import { getWorldObjectInitialStates } from "@repo/game-world-schema";
 
 import type {
   ActiveMiniGame,
@@ -9,7 +10,7 @@ import type {
   WorldRuntimeState,
 } from "./types";
 
-const WORLD_STATE_VERSION = 1 as const;
+const WORLD_STATE_VERSION = 2 as const;
 type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
 
 function uniqueStrings(values: string[]) {
@@ -19,6 +20,17 @@ function uniqueStrings(values: string[]) {
 function clonePositions(positions: Record<string, { x: number; y: number }>) {
   return Object.fromEntries(
     Object.entries(positions).map(([key, value]) => [key, { ...value }]),
+  );
+}
+
+function cloneObjectStates(
+  objectStates: WorldPersistentState["objectStates"],
+) {
+  return Object.fromEntries(
+    Object.entries(objectStates).map(([objectId, states]) => [
+      objectId,
+      { ...states },
+    ]),
   );
 }
 
@@ -43,8 +55,8 @@ function clampPosition(
 }
 
 function createBasePersistentState(manifest: RuntimeManifest): WorldPersistentState {
-  const states = Object.fromEntries(
-    manifest.objects.flatMap((object) => Object.entries(object.states)),
+  const objectStates = Object.fromEntries(
+    manifest.objects.map((object) => [object.id, getWorldObjectInitialStates(object)]),
   );
   const positions = Object.fromEntries(
     manifest.objects.map((object) => [object.id, { x: object.x, y: object.y }]),
@@ -53,7 +65,7 @@ function createBasePersistentState(manifest: RuntimeManifest): WorldPersistentSt
   return {
     version: WORLD_STATE_VERSION,
     contentRevision: manifest.contentRevision,
-    states,
+    objectStates,
     flags: {},
     revealedObjectIds: [],
     hiddenObjectIds: [],
@@ -73,6 +85,32 @@ function sanitizeStringRecord(record: unknown): Record<string, string> {
   return Object.fromEntries(
     Object.entries(record).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
   );
+}
+
+function sanitizeObjectStates(
+  manifest: RuntimeManifest,
+  objectStates: unknown,
+  fallback: WorldPersistentState["objectStates"],
+) {
+  if (!objectStates || typeof objectStates !== "object") {
+    return cloneObjectStates(fallback);
+  }
+
+  const validObjectIds = new Set(manifest.objects.map((object) => object.id));
+  const sanitized = cloneObjectStates(fallback);
+
+  for (const [objectId, value] of Object.entries(objectStates)) {
+    if (!validObjectIds.has(objectId) || !value || typeof value !== "object") {
+      continue;
+    }
+
+    sanitized[objectId] = {
+      ...(sanitized[objectId] ?? {}),
+      ...sanitizeStringRecord(value),
+    };
+  }
+
+  return sanitized;
 }
 
 function sanitizeBooleanRecord(record: unknown): Record<string, boolean> {
@@ -171,7 +209,7 @@ export function cloneState(state: WorldRuntimeState): WorldRuntimeState {
   return {
     version: state.version,
     contentRevision: state.contentRevision,
-    states: { ...state.states },
+    objectStates: cloneObjectStates(state.objectStates),
     flags: { ...state.flags },
     revealedObjectIds: [...state.revealedObjectIds],
     hiddenObjectIds: [...state.hiddenObjectIds],
@@ -199,10 +237,11 @@ export function createInitialWorldState(
   const persistent: WorldPersistentState = persistedState
     ? {
         ...base,
-        states: {
-          ...base.states,
-          ...sanitizeStringRecord(persistedState.states),
-        },
+        objectStates: sanitizeObjectStates(
+          manifest,
+          persistedState.objectStates,
+          base.objectStates,
+        ),
         flags: sanitizeBooleanRecord(persistedState.flags),
         revealedObjectIds: sanitizeObjectIdList(manifest, persistedState.revealedObjectIds),
         hiddenObjectIds: sanitizeObjectIdList(manifest, persistedState.hiddenObjectIds),
@@ -242,7 +281,7 @@ export function serializePersistentWorldState(state: WorldRuntimeState): WorldPe
   return {
     version: WORLD_STATE_VERSION,
     contentRevision: state.contentRevision,
-    states: { ...state.states },
+    objectStates: cloneObjectStates(state.objectStates),
     flags: { ...state.flags },
     revealedObjectIds: [...state.revealedObjectIds],
     hiddenObjectIds: [...state.hiddenObjectIds],

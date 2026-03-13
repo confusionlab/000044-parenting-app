@@ -146,8 +146,13 @@ describe("game world schema", () => {
             },
           ],
         },
+        {
+          id: "sticker_state",
+          type: "state_value",
+          stateKey: "mode",
+          value: "rest",
+        },
       ],
-      states: {},
       parameterValues: {
         sticker_display_name: "Comet sticker",
         sticker_snap_to_path: false,

@@ -23,6 +23,8 @@ import {
   type AssetManifestEntry,
   type AssetRef,
   type BehaviorComponent,
+  type LogicAction,
+  type LogicCondition,
   type LogicRule,
   type MapDefinition,
   type PrefabDefinition,
@@ -220,11 +222,96 @@ function compileBehaviorTrigger(
     case "state_changed":
       return {
         type: "state_changed",
+        targetId: trigger.targetId ?? objectId,
         stateKey: trigger.stateKey,
         equals: trigger.equals,
       };
     case "mini_game_completed":
       return { type: "mini_game_completed", miniGameId: trigger.miniGameId };
+  }
+}
+
+function bindStateConditionTargets(
+  objectId: string,
+  conditions: readonly LogicCondition[],
+): LogicCondition[] {
+  return conditions.map((condition) =>
+    condition.type === "state_equals"
+      ? {
+          ...condition,
+          targetId: condition.targetId ?? objectId,
+        }
+      : condition,
+  );
+}
+
+function bindStateActionTargets(
+  objectId: string,
+  actions: readonly LogicAction[],
+): LogicAction[] {
+  return actions.map((action) => {
+    switch (action.type) {
+      case "set_state":
+      case "toggle_state":
+        return {
+          ...action,
+          targetId: action.targetId ?? objectId,
+        };
+      default:
+        return action;
+    }
+  });
+}
+
+function bindObjectComponentTargets(
+  objectId: string,
+  components: readonly PrefabDefinition["components"][number][],
+): PrefabDefinition["components"] {
+  return components.map((component) => {
+    if (component.type === "behavior") {
+      return {
+        ...component,
+        trigger:
+          component.trigger.type === "state_changed"
+            ? {
+                ...component.trigger,
+                targetId: component.trigger.targetId ?? objectId,
+              }
+            : component.trigger,
+        conditions: bindStateConditionTargets(objectId, component.conditions),
+        actions: bindStateActionTargets(objectId, component.actions),
+      };
+    }
+
+    if (component.type === "visibility_rule") {
+      return {
+        ...component,
+        conditions: bindStateConditionTargets(objectId, component.conditions),
+      };
+    }
+
+    return component;
+  }) as PrefabDefinition["components"];
+}
+
+function validateObjectStateComponents(
+  worldId: string,
+  objectId: string,
+  components: readonly PrefabDefinition["components"][number][],
+) {
+  const seenStateKeys = new Set<string>();
+
+  for (const component of components) {
+    if (component.type !== "state_value") {
+      continue;
+    }
+
+    if (seenStateKeys.has(component.stateKey)) {
+      throw new Error(
+        `World "${worldId}" object "${objectId}" defines duplicate state key "${component.stateKey}".`,
+      );
+    }
+    seenStateKeys.add(component.stateKey);
   }
 }
 
@@ -251,10 +338,57 @@ function extractObjectRules(
     return {
       id: `${objectId}:${behavior.id}`,
       trigger: compileBehaviorTrigger(objectId, behavior.trigger),
-      conditions: behavior.conditions,
-      actions: behavior.actions,
+      conditions: bindStateConditionTargets(objectId, behavior.conditions),
+      actions: bindStateActionTargets(objectId, behavior.actions),
     };
   });
+}
+
+function validateStateTargets(world: CompiledWorldManifest) {
+  const objectIds = new Set(world.objects.map((object) => object.id));
+
+  function assertTargetExists(
+    targetId: string | null | undefined,
+    label: string,
+  ) {
+    if (!targetId || objectIds.has(targetId)) {
+      return;
+    }
+    throw new Error(`World "${world.id}" ${label} references missing object "${targetId}".`);
+  }
+
+  for (const object of world.objects) {
+    for (const component of object.components) {
+      if (component.type === "behavior" && component.trigger.type === "state_changed") {
+        assertTargetExists(
+          component.trigger.targetId,
+          `object "${object.id}" state_changed trigger`,
+        );
+      }
+
+      if (component.type === "behavior" || component.type === "visibility_rule") {
+        for (const condition of component.conditions) {
+          if (condition.type === "state_equals") {
+            assertTargetExists(
+              condition.targetId,
+              `object "${object.id}" state_equals condition`,
+            );
+          }
+        }
+      }
+
+      if (component.type === "behavior") {
+        for (const action of component.actions) {
+          if (action.type === "set_state" || action.type === "toggle_state") {
+            assertTargetExists(
+              action.targetId,
+              `object "${object.id}" ${action.type} action`,
+            );
+          }
+        }
+      }
+    }
+  }
 }
 
 function validateMovementTargets(world: CompiledWorldManifest) {
@@ -326,10 +460,12 @@ function compileWorld(
       );
     }
 
-    const components = mergePrefabComponents(
+    const mergedComponents = mergePrefabComponents(
       prefab.components,
       placement.components,
     );
+    validateObjectStateComponents(world.id, placement.id, mergedComponents);
+    const components = bindObjectComponentTargets(placement.id, mergedComponents);
 
     const parameterValues = applyParameterOverrides(
       buildParameterDefaults(prefab.parameters),
@@ -344,7 +480,6 @@ function compileWorld(
       width: placement.width ?? prefab.defaultWidth,
       height: placement.height ?? prefab.defaultHeight,
       components,
-      states: prefab.defaultStates,
       parameterValues,
     };
   });
@@ -376,6 +511,7 @@ function compileWorld(
   });
 
   validateMovementTargets(compiledWorld);
+  validateStateTargets(compiledWorld);
   return compiledWorld;
 }
 

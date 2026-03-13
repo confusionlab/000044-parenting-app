@@ -27,9 +27,9 @@ export type ActiveMiniGame = {
 };
 
 export type WorldPersistentState = {
-  version: 1;
+  version: 2;
   contentRevision: string;
-  states: Record<string, string>;
+  objectStates: Record<string, Record<string, string>>;
   flags: Record<string, boolean>;
   revealedObjectIds: string[];
   hiddenObjectIds: string[];

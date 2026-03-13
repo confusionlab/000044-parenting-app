@@ -32,6 +32,12 @@
       "id": "hotspot"
     },
     {
+      "type": "state_value",
+      "stateKey": "lantern",
+      "value": "dim",
+      "id": "lantern_state"
+    },
+    {
       "type": "behavior",
       "id": "toggle_lantern",
       "trigger": {
@@ -61,8 +67,5 @@
       "exposeToParents": true,
       "ownerScopeType": "child"
     }
-  ],
-  "defaultStates": {
-    "lantern": "dim"
-  }
+  ]
 }

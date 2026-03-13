@@ -177,6 +177,7 @@ export const logicTriggerSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("state_changed"),
+    targetId: z.string().nullable().default(null),
     stateKey: z.string(),
     equals: z.string(),
   }),
@@ -187,6 +188,7 @@ export const logicConditionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("always") }),
   z.object({
     type: z.literal("state_equals"),
+    targetId: z.string().nullable().default(null),
     stateKey: z.string(),
     value: z.string(),
   }),
@@ -215,6 +217,7 @@ export const behaviorTriggerSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("state_changed"),
+    targetId: z.string().nullable().default(null),
     stateKey: z.string(),
     equals: z.string(),
   }),
@@ -237,11 +240,13 @@ export const miniGamePayloadValueSchema = z.union([
 export const logicActionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("set_state"),
+    targetId: z.string().nullable().default(null),
     stateKey: z.string(),
     value: z.string(),
   }),
   z.object({
     type: z.literal("toggle_state"),
+    targetId: z.string().nullable().default(null),
     stateKey: z.string(),
     onValue: z.string(),
     offValue: z.string(),
@@ -363,6 +368,11 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
     pathObjectId: bindableNullableTextSchema,
   }),
   prefabComponentBaseSchema.extend({
+    type: z.literal("state_value"),
+    stateKey: z.string(),
+    value: z.string(),
+  }),
+  prefabComponentBaseSchema.extend({
     type: z.literal("visibility_rule"),
     mode: z
       .union([
@@ -389,7 +399,6 @@ export const prefabDefinitionSchema = z.object({
   defaultHeight: z.number().positive(),
   components: z.array(prefabComponentSchema),
   parameters: z.array(parameterDefinitionSchema).default([]),
-  defaultStates: z.record(z.string(), z.string()).default({}),
 });
 
 export const placementSchema = z.object({
@@ -523,7 +532,6 @@ export const compiledWorldObjectSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive(),
   components: z.array(prefabComponentSchema),
-  states: z.record(z.string(), z.string()).default({}),
   parameterValues: z.record(z.string(), parameterValueSchema),
 });
 
@@ -810,6 +818,21 @@ export function getWorldObjectMovementPathComponent(object: WorldObjectSource) {
     (component) => component.type === "movement_path",
   );
   return movementPath?.type === "movement_path" ? movementPath : null;
+}
+
+export function getWorldObjectInitialStates(object: WorldObjectSource) {
+  return Object.fromEntries(
+    resolveWorldObject(object).components
+      .filter(
+        (
+          component,
+        ): component is Extract<
+          MaterializedWorldObject["components"][number],
+          { type: "state_value" }
+        > => component.type === "state_value",
+      )
+      .map((component) => [component.stateKey, component.value]),
+  );
 }
 
 export function getWorldObjectNavigationLinkComponent(object: WorldObjectSource) {

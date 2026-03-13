@@ -57,6 +57,5 @@
       "defaultValue": "Try every object",
       "ownerScopeType": "child"
     }
-  ],
-  "defaultStates": {}
+  ]
 }

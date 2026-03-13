@@ -6,9 +6,9 @@ import { syncCachedWorldStates } from "./use-kid-world-persistence";
 
 function createPersistentState(contentRevision: string): WorldPersistentState {
   return {
-    version: 1,
+    version: 2,
     contentRevision,
-    states: {},
+    objectStates: {},
     flags: {},
     revealedObjectIds: [],
     hiddenObjectIds: [],

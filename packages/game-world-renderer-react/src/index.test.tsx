@@ -59,9 +59,9 @@ function createPersistentState(
   overrides: Partial<WorldPersistentState> = {},
 ): WorldPersistentState {
   return {
-    version: 1,
+    version: 2,
     contentRevision: manifest.contentRevision,
-    states: {},
+    objectStates: {},
     flags: {},
     revealedObjectIds: [],
     hiddenObjectIds: [],

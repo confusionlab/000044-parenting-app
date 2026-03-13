@@ -271,7 +271,6 @@ function getResolvedPlacementObject(
     width: placement.width ?? prefab?.defaultWidth ?? 120,
     height: placement.height ?? prefab?.defaultHeight ?? 120,
     components: mergePrefabComponents(prefab?.components ?? [], placement.components),
-    states: prefab?.defaultStates ?? {},
     parameterValues: getResolvedPrefabParameterValues(
       prefab,
       placement.parameterValues,
@@ -549,7 +548,7 @@ function describeTrigger(trigger: BehaviorTrigger) {
     case "item_used":
       return trigger.itemId ? `Use ${trigger.itemId}` : "Use any item";
     case "state_changed":
-      return `${trigger.stateKey} = ${trigger.equals}`;
+      return `${trigger.targetId ? `${trigger.targetId}.` : ""}${trigger.stateKey} = ${trigger.equals}`;
     case "mini_game_completed":
       return `Mini ${trigger.miniGameId} done`;
   }
@@ -571,6 +570,8 @@ function describeComponent(component: PrefabComponent) {
       return `${component.points.length} points`;
     case "draggable":
       return `${describeEditableValue(component.axis)} axis`;
+    case "state_value":
+      return `${component.stateKey} = ${component.value}`;
     case "visibility_rule":
       return `${describeEditableValue(component.mode)} • ${component.conditions.length} rules`;
     case "unlock_binding":
@@ -2049,17 +2050,27 @@ function LogicTriggerEditor({
         />
       ) : null}
       {trigger.type === "state_changed" ? (
-        <div className="editor-two-column">
+        <div className="editor-stack-tight">
           <TextField
-            label="State key"
-            value={trigger.stateKey}
-            onChange={(value) => onChange({ ...trigger, stateKey: value })}
+            label="Target object"
+            value={trigger.targetId ?? ""}
+            hint="Leave blank to watch this object."
+            onChange={(value) =>
+              onChange({ ...trigger, targetId: value.trim() ? value : null })
+            }
           />
-          <TextField
-            label="Equals"
-            value={trigger.equals}
-            onChange={(value) => onChange({ ...trigger, equals: value })}
-          />
+          <div className="editor-two-column">
+            <TextField
+              label="State key"
+              value={trigger.stateKey}
+              onChange={(value) => onChange({ ...trigger, stateKey: value })}
+            />
+            <TextField
+              label="Equals"
+              value={trigger.equals}
+              onChange={(value) => onChange({ ...trigger, equals: value })}
+            />
+          </div>
         </div>
       ) : null}
       {trigger.type === "mini_game_completed" ? (
@@ -2106,17 +2117,30 @@ function LogicConditionEditor({
         }))}
       />
       {condition.type === "state_equals" ? (
-        <div className="editor-two-column">
+        <div className="editor-stack-tight">
           <TextField
-            label="State key"
-            value={condition.stateKey}
-            onChange={(value) => onChange({ ...condition, stateKey: value })}
+            label="Target object"
+            value={condition.targetId ?? ""}
+            hint="Leave blank to read this object's state."
+            onChange={(value) =>
+              onChange({
+                ...condition,
+                targetId: value.trim() ? value : null,
+              })
+            }
           />
-          <TextField
-            label="Value"
-            value={condition.value}
-            onChange={(value) => onChange({ ...condition, value })}
-          />
+          <div className="editor-two-column">
+            <TextField
+              label="State key"
+              value={condition.stateKey}
+              onChange={(value) => onChange({ ...condition, stateKey: value })}
+            />
+            <TextField
+              label="Value"
+              value={condition.value}
+              onChange={(value) => onChange({ ...condition, value })}
+            />
+          </div>
         </div>
       ) : null}
       {condition.type === "unlock_granted" ? (
@@ -2193,36 +2217,56 @@ function LogicActionEditor({
         }))}
       />
       {action.type === "set_state" ? (
-        <div className="editor-two-column">
+        <div className="editor-stack-tight">
           <TextField
-            label="State key"
-            value={action.stateKey}
-            onChange={(value) => onChange({ ...action, stateKey: value })}
+            label="Target object"
+            value={action.targetId ?? ""}
+            hint="Leave blank to write to this object."
+            onChange={(value) =>
+              onChange({ ...action, targetId: value.trim() ? value : null })
+            }
           />
-          <TextField
-            label="Value"
-            value={action.value}
-            onChange={(value) => onChange({ ...action, value })}
-          />
+          <div className="editor-two-column">
+            <TextField
+              label="State key"
+              value={action.stateKey}
+              onChange={(value) => onChange({ ...action, stateKey: value })}
+            />
+            <TextField
+              label="Value"
+              value={action.value}
+              onChange={(value) => onChange({ ...action, value })}
+            />
+          </div>
         </div>
       ) : null}
       {action.type === "toggle_state" ? (
-        <div className="editor-two-column">
+        <div className="editor-stack-tight">
           <TextField
-            label="State key"
-            value={action.stateKey}
-            onChange={(value) => onChange({ ...action, stateKey: value })}
+            label="Target object"
+            value={action.targetId ?? ""}
+            hint="Leave blank to write to this object."
+            onChange={(value) =>
+              onChange({ ...action, targetId: value.trim() ? value : null })
+            }
           />
-          <TextField
-            label="On value"
-            value={action.onValue}
-            onChange={(value) => onChange({ ...action, onValue: value })}
-          />
-          <TextField
-            label="Off value"
-            value={action.offValue}
-            onChange={(value) => onChange({ ...action, offValue: value })}
-          />
+          <div className="editor-two-column">
+            <TextField
+              label="State key"
+              value={action.stateKey}
+              onChange={(value) => onChange({ ...action, stateKey: value })}
+            />
+            <TextField
+              label="On value"
+              value={action.onValue}
+              onChange={(value) => onChange({ ...action, onValue: value })}
+            />
+            <TextField
+              label="Off value"
+              value={action.offValue}
+              onChange={(value) => onChange({ ...action, offValue: value })}
+            />
+          </div>
         </div>
       ) : null}
       {action.type === "reveal_object" || action.type === "hide_object" ? (
@@ -3012,6 +3056,23 @@ function PrefabComponentEditor({
         </div>
       ) : null}
 
+      {component.type === "state_value" ? (
+        <div className="editor-two-column">
+          <TextField
+            label="State key"
+            value={component.stateKey}
+            onChange={(value) =>
+              onChange({ ...component, stateKey: value })
+            }
+          />
+          <TextField
+            label="Initial value"
+            value={component.value}
+            onChange={(value) => onChange({ ...component, value })}
+          />
+        </div>
+      ) : null}
+
       {component.type === "visibility_rule" ? (
         <div className="editor-stack-tight">
           <BindableSelectField
@@ -3559,7 +3620,7 @@ function createLogicTrigger(
     case "item_used":
       return { type, itemId: "item_id" };
     case "state_changed":
-      return { type, stateKey: "state_key", equals: "value" };
+      return { type, targetId: null, stateKey: "state_key", equals: "value" };
     case "mini_game_completed":
       return { type, miniGameId: "mini_game" };
     default:
@@ -4697,77 +4758,6 @@ export function EditorShell() {
                 }
               />
             </div>
-
-            <div className="editor-stack-tight editor-inspector-section">
-              <div className="editor-section-head editor-inspector-section-head">
-                <div>
-                  <div className="editor-label editor-inspector-section-title">Default states</div>
-                  <div className="editor-inline-card-copy">
-                    These seed the prefab before any instance logic changes it.
-                  </div>
-                </div>
-                <Button
-                  tone="ghost"
-                  onClick={() =>
-                    updatePrefab((prefab) => ({
-                      ...prefab,
-                      defaultStates: {
-                        ...prefab.defaultStates,
-                        [makeUniqueId("state", Object.keys(prefab.defaultStates))]:
-                          "closed",
-                      },
-                    }))
-                  }
-                >
-                  Add state
-                </Button>
-              </div>
-              {Object.entries(prefabDocument.defaultStates).map(([key, value]) => (
-                <div key={key} className="editor-inline-card">
-                  <div className="editor-two-column">
-                    <TextField
-                      label="Key"
-                      value={key}
-                      onChange={(nextKey) =>
-                        updatePrefab((prefab) => {
-                          const nextStates = { ...prefab.defaultStates };
-                          const currentValue = nextStates[key];
-                          delete nextStates[key];
-                          nextStates[nextKey] = currentValue ?? value;
-                          return { ...prefab, defaultStates: nextStates };
-                        })
-                      }
-                    />
-                    <TextField
-                      label="Value"
-                      value={value}
-                      onChange={(nextValue) =>
-                        updatePrefab((prefab) => ({
-                          ...prefab,
-                          defaultStates: {
-                            ...prefab.defaultStates,
-                            [key]: nextValue,
-                          },
-                        }))
-                      }
-                    />
-                  </div>
-                  <Button
-                    tone="ghost"
-                    onClick={() =>
-                      updatePrefab((prefab) => {
-                        const nextStates = { ...prefab.defaultStates };
-                        delete nextStates[key];
-                        return { ...prefab, defaultStates: nextStates };
-                      })
-                    }
-                  >
-                    Remove state
-                  </Button>
-                </div>
-              ))}
-            </div>
-
             <div className="editor-stack-tight editor-inspector-section">
               <div className="editor-section-head editor-inspector-section-head">
                 <div>
@@ -4830,7 +4820,7 @@ export function EditorShell() {
                 <div>
                   <div className="editor-label editor-inspector-section-title">Components</div>
                   <div className="editor-inline-card-copy">
-                    One long inspector list, like Unity.
+                    One long inspector list, like Unity. Add a state value component when this object owns local state.
                   </div>
                 </div>
                 <Button

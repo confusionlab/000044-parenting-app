@@ -38,7 +38,6 @@ const manifest: CompiledWorldManifest = {
       width: 120,
       height: 60,
       components: [],
-      states: {},
       parameterValues: {},
     },
     {
@@ -49,7 +48,6 @@ const manifest: CompiledWorldManifest = {
       width: 80,
       height: 80,
       components: [],
-      states: {},
       parameterValues: {},
     },
     {
@@ -59,8 +57,14 @@ const manifest: CompiledWorldManifest = {
       y: 20,
       width: 90,
       height: 120,
-      components: [],
-      states: { gate: "closed" },
+      components: [
+        {
+          id: "gate_state",
+          type: "state_value",
+          stateKey: "gate",
+          value: "closed",
+        },
+      ],
       parameterValues: {},
     },
     {
@@ -80,7 +84,6 @@ const manifest: CompiledWorldManifest = {
           ],
         },
       ],
-      states: {},
       parameterValues: {},
     },
     {
@@ -98,7 +101,6 @@ const manifest: CompiledWorldManifest = {
           conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
         },
       ],
-      states: {},
       parameterValues: {},
     },
     {
@@ -116,7 +118,6 @@ const manifest: CompiledWorldManifest = {
           hiddenUntilUnlocked: true,
         },
       ],
-      states: {},
       parameterValues: {},
     },
     {
@@ -127,7 +128,6 @@ const manifest: CompiledWorldManifest = {
       width: 90,
       height: 90,
       components: [],
-      states: {},
       parameterValues: {},
     },
   ],
@@ -167,7 +167,12 @@ const manifest: CompiledWorldManifest = {
       actions: [
         { type: "consume_item", itemId: "brass_key" },
         { type: "set_flag", flagKey: "gate_open", value: true },
-        { type: "set_state", stateKey: "gate", value: "open" },
+        {
+          type: "set_state",
+          targetId: "locked_gate",
+          stateKey: "gate",
+          value: "open",
+        },
         {
           type: "move_object",
           targetId: "cloud_cart",
@@ -190,7 +195,12 @@ const manifest: CompiledWorldManifest = {
     },
     {
       id: "gate_opened_line",
-      trigger: { type: "state_changed", stateKey: "gate", equals: "open" },
+      trigger: {
+        type: "state_changed",
+        targetId: "locked_gate",
+        stateKey: "gate",
+        equals: "open",
+      },
       conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
       actions: [{ type: "show_line", text: "The cloud cart floats up." }],
     },
@@ -263,7 +273,7 @@ describe("game world runtime", () => {
 
     expect(unlockedGate.state.inventory).toEqual([]);
     expect(unlockedGate.state.flags.gate_open).toBe(true);
-    expect(unlockedGate.state.states.gate).toBe("open");
+    expect(unlockedGate.state.objectStates.locked_gate?.gate).toBe("open");
     expect(unlockedGate.state.positions.cloud_cart).toEqual({ x: 620, y: 260 });
     expect(unlockedGate.state.lastAnimation?.animationKey).toBe("gate-open");
     expect(unlockedGate.state.lastLine).toBe("The cloud cart floats up.");
@@ -394,7 +404,6 @@ describe("game world runtime", () => {
               pathObjectId: null,
             },
           ],
-          states: {},
           parameterValues: {
             sticker_display_name: "Moon sticker",
             sticker_snap_to_path: true,

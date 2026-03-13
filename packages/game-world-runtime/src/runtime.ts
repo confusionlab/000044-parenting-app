@@ -41,7 +41,7 @@ type RuntimeTriggerEvent =
   | { type: "enter_world" }
   | { type: "unlock_granted"; unlockDefinitionId: string }
   | { type: "item_used"; targetId: string; itemId: string }
-  | { type: "state_changed"; stateKey: string; equals: string }
+  | { type: "state_changed"; targetId: string; stateKey: string; equals: string }
   | { type: "mini_game_completed"; miniGameId: string };
 
 const MAX_RUNTIME_EVENTS = 100;
@@ -70,6 +70,36 @@ function getObject(
 ): MaterializedWorldObject | undefined {
   const object = manifest.objects.find((item) => item.id === objectId);
   return object ? materializeCompiledWorldObject(object) : undefined;
+}
+
+function getObjectStateValue(
+  state: WorldRuntimeState,
+  targetId: string | null,
+  stateKey: string,
+) {
+  if (!targetId) {
+    return undefined;
+  }
+
+  return state.objectStates[targetId]?.[stateKey];
+}
+
+function setObjectStateValue(
+  state: WorldRuntimeState,
+  targetId: string | null,
+  stateKey: string,
+  value: string,
+) {
+  if (!targetId) {
+    throw new Error(`State action for "${stateKey}" is missing a target object id.`);
+  }
+
+  const previous = state.objectStates[targetId]?.[stateKey];
+  state.objectStates[targetId] = {
+    ...(state.objectStates[targetId] ?? {}),
+    [stateKey]: value,
+  };
+  return previous;
 }
 
 function resolveMovementPoint(
@@ -106,7 +136,10 @@ function conditionsPass(
       case "always":
         return true;
       case "state_equals":
-        return state.states[condition.stateKey] === condition.value;
+        return (
+          getObjectStateValue(state, condition.targetId, condition.stateKey) ===
+          condition.value
+        );
       case "unlock_granted":
         return hasUnlock(context.unlockedIds, condition.unlockDefinitionId);
       case "has_item":
@@ -139,6 +172,7 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
     case "state_changed":
       return (
         event.type === "state_changed" &&
+        event.targetId === trigger.targetId &&
         event.stateKey === trigger.stateKey &&
         event.equals === trigger.equals
       );
@@ -183,13 +217,18 @@ function applyAction(
 ): RuntimeTriggerEvent[] {
   switch (action.type) {
     case "set_state": {
-      const previous = state.states[action.stateKey];
-      state.states[action.stateKey] = action.value;
+      const previous = setObjectStateValue(
+        state,
+        action.targetId,
+        action.stateKey,
+        action.value,
+      );
       return previous === action.value
         ? []
         : [
             {
               type: "state_changed",
+              targetId: action.targetId!,
               stateKey: action.stateKey,
               equals: action.value,
             },
@@ -197,16 +236,22 @@ function applyAction(
     }
     case "toggle_state": {
       const nextValue =
-        state.states[action.stateKey] === action.onValue
+        getObjectStateValue(state, action.targetId, action.stateKey) ===
+        action.onValue
           ? action.offValue
           : action.onValue;
-      const previous = state.states[action.stateKey];
-      state.states[action.stateKey] = nextValue;
+      const previous = setObjectStateValue(
+        state,
+        action.targetId,
+        action.stateKey,
+        nextValue,
+      );
       return previous === nextValue
         ? []
         : [
             {
               type: "state_changed",
+              targetId: action.targetId!,
               stateKey: action.stateKey,
               equals: nextValue,
             },

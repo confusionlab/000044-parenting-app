@@ -67,6 +67,7 @@
           "conditions": [
             {
               "type": "state_equals",
+              "targetId": "locked_gate",
               "stateKey": "feature_gate",
               "value": "closed"
             }
@@ -87,6 +88,7 @@
           "conditions": [
             {
               "type": "state_equals",
+              "targetId": "locked_gate",
               "stateKey": "feature_gate",
               "value": "open"
             }
@@ -317,6 +319,7 @@
           "id": "gate_reveal",
           "trigger": {
             "type": "state_changed",
+            "targetId": "locked_gate",
             "stateKey": "feature_gate",
             "equals": "open"
           },

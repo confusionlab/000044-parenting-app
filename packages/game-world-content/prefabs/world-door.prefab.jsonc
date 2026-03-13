@@ -28,6 +28,12 @@
       "id": "label"
     },
     {
+      "type": "state_value",
+      "stateKey": "door",
+      "value": "closed",
+      "id": "door_state"
+    },
+    {
       "type": "behavior",
       "id": "toggle_door",
       "trigger": {
@@ -52,8 +58,5 @@
       ]
     }
   ],
-  "parameters": [],
-  "defaultStates": {
-    "door": "closed"
-  }
+  "parameters": []
 }

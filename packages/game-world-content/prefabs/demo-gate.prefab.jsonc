@@ -27,6 +27,12 @@
       "id": "label"
     },
     {
+      "type": "state_value",
+      "stateKey": "feature_gate",
+      "value": "closed",
+      "id": "feature_gate_state"
+    },
+    {
       "type": "behavior",
       "id": "unlock_gate",
       "trigger": {
@@ -84,8 +90,5 @@
       ]
     }
   ],
-  "parameters": [],
-  "defaultStates": {
-    "feature_gate": "closed"
-  }
+  "parameters": []
 }

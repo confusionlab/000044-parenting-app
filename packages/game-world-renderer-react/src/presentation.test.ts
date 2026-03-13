@@ -20,7 +20,6 @@ describe("game-world renderer presentation", () => {
       width: 48,
       height: 48,
       components: [{ id: "label", type: "label", text: "Front Door", tone: "soft" }],
-      states: {},
       parameterValues: { fallbackText: "Ignored" },
     };
 
@@ -63,7 +62,6 @@ describe("game-world renderer presentation", () => {
           tone: "soft",
         },
       ],
-      states: {},
       parameterValues: {
         displayName: "Big Tree",
         display_name: "Big Tree",
@@ -102,7 +100,6 @@ describe("game-world renderer presentation", () => {
           text: null,
         },
       ],
-      states: {},
       parameterValues: {
         kite_art: "https://assets.example.com/sprites/kite.png",
       },
@@ -122,7 +119,6 @@ describe("game-world renderer presentation", () => {
       width: 72,
       height: 72,
       components: [],
-      states: {},
       parameterValues: {
         display_name: "Ignored",
       },

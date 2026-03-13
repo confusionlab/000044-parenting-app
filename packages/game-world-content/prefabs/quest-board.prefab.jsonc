@@ -57,6 +57,5 @@
       "defaultValue": "Today's Stars",
       "ownerScopeType": "child"
     }
-  ],
-  "defaultStates": {}
+  ]
 }
