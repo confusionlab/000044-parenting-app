@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   materializeCompiledWorldObject,
-  parseJsoncDocument,
   prefabDefinitionSchema,
   worldDefinitionSchema,
 } from "./index";
+import { parseJsoncDocument } from "./jsonc";
 
 describe("game world schema", () => {
   it("parses JSONC authoring files", () => {

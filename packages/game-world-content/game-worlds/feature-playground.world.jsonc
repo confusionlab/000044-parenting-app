@@ -16,6 +16,8 @@
       "prefabId": "welcome_sign",
       "x": 140,
       "y": 500,
+      "width": null,
+      "height": null,
       "parameterValues": {
         "sign_text": "Tap every object"
       },
@@ -26,13 +28,15 @@
       "prefabId": "key_pedestal",
       "x": 420,
       "y": 560,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
+          "id": "label",
           "type": "label",
           "text": "Key pedestal",
-          "tone": "soft",
-          "id": "label"
+          "tone": "soft"
         }
       ]
     },
@@ -41,13 +45,15 @@
       "prefabId": "demo_gate",
       "x": 680,
       "y": 450,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
+          "id": "label",
           "type": "label",
           "text": "Locked gate",
-          "tone": "warning",
-          "id": "label"
+          "tone": "warning"
         }
       ]
     },
@@ -56,6 +62,8 @@
       "prefabId": "cloud_cart",
       "x": 1050,
       "y": 560,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
@@ -101,10 +109,10 @@
           ]
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Cloud cart",
-          "tone": "soft",
-          "id": "label"
+          "tone": "soft"
         }
       ]
     },
@@ -113,6 +121,8 @@
       "prefabId": "secret_banner",
       "x": 1460,
       "y": 360,
+      "width": null,
+      "height": null,
       "parameterValues": {
         "banner_text": "Flag curtain up"
       },
@@ -146,13 +156,15 @@
       "prefabId": "music_box",
       "x": 1560,
       "y": 560,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
+          "id": "label",
           "type": "label",
           "text": "Music box",
-          "tone": "highlight",
-          "id": "label"
+          "tone": "highlight"
         }
       ]
     },
@@ -161,6 +173,8 @@
       "prefabId": "river_friend",
       "x": 1730,
       "y": 510,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": []
     },
@@ -169,6 +183,8 @@
       "prefabId": "lantern",
       "x": 1930,
       "y": 500,
+      "width": null,
+      "height": null,
       "parameterValues": {
         "lantern_label": "Demo glow"
       },
@@ -193,8 +209,8 @@
           ]
         },
         {
-          "type": "visibility_rule",
           "id": "visibility",
+          "type": "visibility_rule",
           "mode": "show_when",
           "conditions": [
             {
@@ -210,15 +226,18 @@
       "prefabId": "gate_sparkles",
       "x": 860,
       "y": 320,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
+          "id": "label",
           "type": "label",
           "text": "Gate sparkles",
-          "tone": "highlight",
-          "id": "label"
+          "tone": "highlight"
         },
         {
+          "id": "visibility",
           "type": "visibility_rule",
           "mode": "show_when",
           "conditions": [
@@ -228,16 +247,17 @@
               "stateKey": "feature_gate",
               "value": "open"
             }
-          ],
-          "id": "visibility"
+          ]
         }
       ]
     },
     {
       "id": "parameter_sticker",
       "prefabId": "parameter_sticker",
-      "x": 1740,
-      "y": 760,
+      "x": 1728,
+      "y": 744,
+      "width": null,
+      "height": null,
       "parameterValues": {
         "sticker_display_name": "Comet sticker",
         "sticker_art": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23DDF4FF%22%2F%3E%3Cpath%20d%3D%22M18%2078c17-3%2030-11%2043-25%209-10%2016-16%2030-25-6%2013-13%2022-24%2032-13%2012-28%2019-49%2023z%22%20fill%3D%22%237FD3FF%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2246%22%20r%3D%2220%22%20fill%3D%22%23FFA94D%22%2F%3E%3Cpath%20d%3D%22M104%2022l6%2011%2012%201-8%208%202%2012-12-6-11%206%202-12-8-8%2012-1z%22%20fill%3D%22%23FFF1C1%22%2F%3E%3C%2Fsvg%3E",
@@ -252,13 +272,15 @@
       "prefabId": "unlock_statue",
       "x": 1260,
       "y": 500,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
+          "id": "label",
           "type": "label",
           "text": "Unlock statue",
-          "tone": "soft",
-          "id": "label"
+          "tone": "soft"
         }
       ]
     },
@@ -267,19 +289,21 @@
       "prefabId": "world_door",
       "x": 90,
       "y": 590,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
+          "id": "label",
           "type": "label",
           "text": "Back home",
-          "tone": "soft",
-          "id": "label"
+          "tone": "soft"
         },
         {
+          "id": "navigation",
           "type": "navigation_link",
           "targetWorldId": "home_base",
-          "label": "Go",
-          "id": "navigation"
+          "label": "Go"
         }
       ]
     },
@@ -288,6 +312,8 @@
       "prefabId": "world_controller",
       "x": 0,
       "y": 0,
+      "width": null,
+      "height": null,
       "parameterValues": {},
       "components": [
         {
@@ -331,9 +357,9 @@
             {
               "type": "move_object",
               "targetId": "cloud_cart",
-              "pointKey": "sky",
               "x": null,
-              "y": null
+              "y": null,
+              "pointKey": "sky"
             },
             {
               "type": "play_audio",
@@ -346,6 +372,16 @@
           ]
         }
       ]
+    },
+    {
+      "id": "lantern",
+      "prefabId": "lantern",
+      "x": 2034,
+      "y": 472,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": []
     }
   ],
   "navigation": [

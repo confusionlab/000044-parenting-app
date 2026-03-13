@@ -24,8 +24,7 @@
   },
   "dependencies": {
     "@repo/domain": "workspace:*",
-    "@repo/game-world-schema": "workspace:*",
-    "jsonc-parser": "^3.3.1"
+    "@repo/game-world-schema": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*"

@@ -1,5 +1,4 @@
 import { ownerScopeTypeSchema } from "@repo/domain";
-import { parse } from "jsonc-parser";
 import { z } from "zod";
 
 export const parameterValueTypeSchema = z.enum([
@@ -925,9 +924,4 @@ export function worldObjectHasRenderableSurface(object: WorldObjectSource): bool
     }) ||
     worldObjectSupportsItemUseInteraction(resolvedObject)
   );
-}
-
-export function parseJsoncDocument<T>(source: string, schema: z.ZodType<T>): T {
-  const parsed = parse(source);
-  return schema.parse(parsed);
 }

@@ -4,7 +4,6 @@ import {
   logicActionSchema,
   logicConditionSchema,
   mapDefinitionSchema,
-  parseJsoncDocument,
   prefabComponentSchema,
   prefabDefinitionSchema,
   scriptPackDefinitionSchema,
@@ -19,6 +18,7 @@ import {
   type ScriptPackDefinition,
   type WorldDefinition,
 } from "@repo/game-world-schema";
+import { parseJsoncDocument } from "@repo/game-world-schema/jsonc";
 
 import type { EditorFileKind } from "./editor-types";
 

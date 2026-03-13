@@ -17,7 +17,6 @@ import {
   mapDefinitionSchema,
   materializeCompiledWorldObject,
   mergePrefabComponents,
-  parseJsoncDocument,
   prefabDefinitionSchema,
   scriptPackDefinitionSchema,
   type CompiledWorldManifest,
@@ -32,6 +31,7 @@ import {
   type WorldDefinition,
   worldDefinitionSchema,
 } from "@repo/game-world-schema";
+import { parseJsoncDocument } from "@repo/game-world-schema/jsonc";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const packageRoot = path.resolve(currentDir, "..");
