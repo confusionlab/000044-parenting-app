@@ -177,10 +177,15 @@ const manifest: CompiledWorldManifest = {
       height: 120,
       components: [
         {
-          id: "unlock_binding",
-          type: "unlock_binding",
-          unlockDefinitionId: "unlock_garden_banner",
-          hiddenUntilUnlocked: true,
+          id: "visibility",
+          type: "visibility_rule",
+          mode: "show_when",
+          conditions: [
+            {
+              type: "unlock_granted",
+              unlockDefinitionId: "unlock_garden_banner",
+            },
+          ],
         },
       ],
       parameterValues: {},
@@ -248,7 +253,7 @@ const manifest: CompiledWorldManifest = {
           id: "world_intro",
           type: "behavior",
           trigger: { type: "enter_world" },
-          conditions: [{ type: "child_scope_matches", scopeType: "child" }],
+          conditions: [{ type: "scope_matches", scopeType: "child" }],
           actions: [
             {
               type: "set_state",
@@ -366,11 +371,16 @@ describe("game world runtime", () => {
           height: 80,
           components: [
             {
-              id: "go_home",
-              type: "behavior",
-              trigger: { type: "tap" },
-              conditions: [{ type: "always" }],
-              actions: [{ type: "open_world", targetWorldId: "home_base" }],
+              id: "label",
+              type: "label",
+              text: "Travel home",
+              tone: "soft",
+            },
+            {
+              id: "navigation",
+              type: "navigation_link",
+              targetWorldId: "home_base",
+              label: "Go",
             },
           ],
           parameterValues: {},

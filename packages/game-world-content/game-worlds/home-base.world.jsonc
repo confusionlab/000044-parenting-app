@@ -97,10 +97,15 @@
           ]
         },
         {
-          "type": "unlock_binding",
-          "id": "unlock_binding",
-          "unlockDefinitionId": "unlock_garden_lantern",
-          "hiddenUntilUnlocked": true
+          "type": "visibility_rule",
+          "id": "visibility",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_garden_lantern"
+            }
+          ]
         }
       ]
     },

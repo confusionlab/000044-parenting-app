@@ -54,7 +54,7 @@ export const logicConditionTypeOptions = [
   "state_equals",
   "unlock_granted",
   "has_item",
-  "child_scope_matches",
+  "scope_matches",
 ] as const;
 export const logicActionTypeOptions = [
   "set_state",
@@ -80,7 +80,6 @@ export const prefabComponentTypeOptions = [
   "draggable",
   "state_value",
   "visibility_rule",
-  "unlock_binding",
   "behavior",
 ] as const;
 export const scriptBlockTypeOptions = [
@@ -279,7 +278,7 @@ export function createLogicCondition(
       });
     case "has_item":
       return logicConditionSchema.parse({ type, itemId: "item_id" });
-    case "child_scope_matches":
+    case "scope_matches":
       return logicConditionSchema.parse({ type, scopeType: "child" });
     default:
       return logicConditionSchema.parse({ type: "always" });
@@ -432,13 +431,6 @@ export function createPrefabComponent(
         type,
         mode: "show_when",
         conditions: [createLogicCondition("always")],
-      });
-    case "unlock_binding":
-      return prefabComponentSchema.parse({
-        id,
-        type,
-        unlockDefinitionId: "unlock_id",
-        hiddenUntilUnlocked: true,
       });
     case "behavior":
       return createBehaviorComponent([]);

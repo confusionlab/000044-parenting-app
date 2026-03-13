@@ -810,7 +810,7 @@ export const compiledContent = {
           },
           "conditions": [
             {
-              "type": "child_scope_matches",
+              "type": "scope_matches",
               "scopeType": "child"
             }
           ],
@@ -907,10 +907,15 @@ export const compiledContent = {
           "tone": "soft"
         },
         {
-          "id": "unlock_binding",
-          "type": "unlock_binding",
-          "unlockDefinitionId": "unlock_demo_statue",
-          "hiddenUntilUnlocked": true
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_demo_statue"
+            }
+          ]
         },
         {
           "type": "behavior",
@@ -1078,7 +1083,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "e79b363df8a0",
+      "contentRevision": "3c60d6fd152f",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1599,7 +1604,7 @@ export const compiledContent = {
               },
               "conditions": [
                 {
-                  "type": "child_scope_matches",
+                  "type": "scope_matches",
                   "scopeType": "child"
                 }
               ],
@@ -1696,10 +1701,15 @@ export const compiledContent = {
               ]
             },
             {
-              "id": "unlock_binding",
-              "type": "unlock_binding",
-              "unlockDefinitionId": "unlock_demo_statue",
-              "hiddenUntilUnlocked": true
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_demo_statue"
+                }
+              ]
             }
           ],
           "parameterValues": {
@@ -1914,10 +1924,15 @@ export const compiledContent = {
               "tone": "soft"
             },
             {
-              "id": "unlock_binding",
-              "type": "unlock_binding",
-              "unlockDefinitionId": "unlock_demo_statue",
-              "hiddenUntilUnlocked": true
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_demo_statue"
+                }
+              ]
             },
             {
               "type": "behavior",
@@ -2004,24 +2019,6 @@ export const compiledContent = {
                   "animationKey": "door-sway"
                 }
               ]
-            },
-            {
-              "type": "behavior",
-              "id": "go_home",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "open_world",
-                  "targetWorldId": "home_base"
-                }
-              ]
             }
           ],
           "parameterValues": {}
@@ -2042,7 +2039,7 @@ export const compiledContent = {
               },
               "conditions": [
                 {
-                  "type": "child_scope_matches",
+                  "type": "scope_matches",
                   "scopeType": "child"
                 }
               ],
@@ -2108,7 +2105,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "5ab4dbe6516f",
+      "contentRevision": "b1bd1676d254",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2348,10 +2345,15 @@ export const compiledContent = {
               ]
             },
             {
-              "id": "unlock_binding",
-              "type": "unlock_binding",
-              "unlockDefinitionId": "unlock_garden_lantern",
-              "hiddenUntilUnlocked": true
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_lantern"
+                }
+              ]
             }
           ],
           "parameterValues": {
@@ -2460,7 +2462,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "0a785fde5450",
+      "contentRevision": "bb0b0aacc592",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2590,24 +2592,6 @@ export const compiledContent = {
                 {
                   "type": "play_animation",
                   "animationKey": "door-sway"
-                }
-              ]
-            },
-            {
-              "type": "behavior",
-              "id": "go_home",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "open_world",
-                  "targetWorldId": "home_base"
                 }
               ]
             }

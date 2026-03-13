@@ -809,7 +809,7 @@
           },
           "conditions": [
             {
-              "type": "child_scope_matches",
+              "type": "scope_matches",
               "scopeType": "child"
             }
           ],
@@ -906,10 +906,15 @@
           "tone": "soft"
         },
         {
-          "id": "unlock_binding",
-          "type": "unlock_binding",
-          "unlockDefinitionId": "unlock_demo_statue",
-          "hiddenUntilUnlocked": true
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_demo_statue"
+            }
+          ]
         },
         {
           "type": "behavior",
@@ -1077,7 +1082,7 @@
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "e79b363df8a0",
+      "contentRevision": "3c60d6fd152f",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1598,7 +1603,7 @@
               },
               "conditions": [
                 {
-                  "type": "child_scope_matches",
+                  "type": "scope_matches",
                   "scopeType": "child"
                 }
               ],
@@ -1695,10 +1700,15 @@
               ]
             },
             {
-              "id": "unlock_binding",
-              "type": "unlock_binding",
-              "unlockDefinitionId": "unlock_demo_statue",
-              "hiddenUntilUnlocked": true
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_demo_statue"
+                }
+              ]
             }
           ],
           "parameterValues": {
@@ -1913,10 +1923,15 @@
               "tone": "soft"
             },
             {
-              "id": "unlock_binding",
-              "type": "unlock_binding",
-              "unlockDefinitionId": "unlock_demo_statue",
-              "hiddenUntilUnlocked": true
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_demo_statue"
+                }
+              ]
             },
             {
               "type": "behavior",
@@ -2003,24 +2018,6 @@
                   "animationKey": "door-sway"
                 }
               ]
-            },
-            {
-              "type": "behavior",
-              "id": "go_home",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "open_world",
-                  "targetWorldId": "home_base"
-                }
-              ]
             }
           ],
           "parameterValues": {}
@@ -2041,7 +2038,7 @@
               },
               "conditions": [
                 {
-                  "type": "child_scope_matches",
+                  "type": "scope_matches",
                   "scopeType": "child"
                 }
               ],
@@ -2107,7 +2104,7 @@
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "5ab4dbe6516f",
+      "contentRevision": "b1bd1676d254",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2347,10 +2344,15 @@
               ]
             },
             {
-              "id": "unlock_binding",
-              "type": "unlock_binding",
-              "unlockDefinitionId": "unlock_garden_lantern",
-              "hiddenUntilUnlocked": true
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_lantern"
+                }
+              ]
             }
           ],
           "parameterValues": {
@@ -2459,7 +2461,7 @@
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "0a785fde5450",
+      "contentRevision": "bb0b0aacc592",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2589,24 +2591,6 @@
                 {
                   "type": "play_animation",
                   "animationKey": "door-sway"
-                }
-              ]
-            },
-            {
-              "type": "behavior",
-              "id": "go_home",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "open_world",
-                  "targetWorldId": "home_base"
                 }
               ]
             }

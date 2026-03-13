@@ -23,10 +23,15 @@
       "id": "label"
     },
     {
-      "type": "unlock_binding",
-      "unlockDefinitionId": "unlock_demo_statue",
-      "hiddenUntilUnlocked": true,
-      "id": "unlock_binding"
+      "type": "visibility_rule",
+      "mode": "show_when",
+      "conditions": [
+        {
+          "type": "unlock_granted",
+          "unlockDefinitionId": "unlock_demo_statue"
+        }
+      ],
+      "id": "visibility"
     },
     {
       "type": "behavior",

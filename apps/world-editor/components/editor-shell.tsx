@@ -36,7 +36,6 @@ import {
   type ScriptPackDefinition,
   type WorldDefinition,
 } from "@repo/game-world-schema";
-import { unlockDefinitions } from "@repo/game-world-content";
 import {
   closeMiniGame,
   createInitialWorldState,
@@ -580,8 +579,6 @@ function describeComponent(component: PrefabComponent) {
       return `${component.stateKey} = ${component.value}`;
     case "visibility_rule":
       return `${describeEditableValue(component.mode)} • ${component.conditions.length} rules`;
-    case "unlock_binding":
-      return describeEditableValue(component.unlockDefinitionId);
     case "behavior":
       return `${describeTrigger(component.trigger)} • ${component.actions.length} actions`;
   }
@@ -2171,7 +2168,7 @@ function LogicConditionEditor({
           onChange={(value) => onChange({ ...condition, itemId: value })}
         />
       ) : null}
-      {condition.type === "child_scope_matches" ? (
+      {condition.type === "scope_matches" ? (
         <SelectField
           label="Scope type"
           value={condition.scopeType}
@@ -3120,26 +3117,6 @@ function PrefabComponentEditor({
         </div>
       ) : null}
 
-          {component.type === "unlock_binding" ? (
-            <div className="editor-stack-tight">
-              <BindableTextField
-                label="Unlock id"
-                value={component.unlockDefinitionId}
-                onChange={(value) =>
-                  onChange({ ...component, unlockDefinitionId: value })
-                }
-                parameters={parameters}
-              />
-              <BindableToggleField
-                label="Hide until unlocked"
-                value={component.hiddenUntilUnlocked}
-                onChange={(value) =>
-                  onChange({ ...component, hiddenUntilUnlocked: value })
-                }
-                parameters={parameters}
-              />
-            </div>
-          ) : null}
         </>
       ) : null}
     </div>
@@ -4258,15 +4235,6 @@ export function EditorShell() {
       left.label.localeCompare(right.label),
     );
   }, [compiled.worlds, worldDocument]);
-  const unlockOptions = useMemo(
-    () =>
-      unlockDefinitions.map((unlock) => ({
-        value: unlock.id,
-        label: `${unlock.name} (${unlock.id})`,
-      })),
-    [],
-  );
-
   useEffect(() => {
     if (
       worldDocument &&
@@ -5006,14 +4974,6 @@ export function EditorShell() {
       const resolvedPrefabNavigationLink = resolvedPrefabComponents.find(
         (component) => component.type === "navigation_link",
       );
-      const resolvedPlacementUnlockBinding = resolvedPlacementObject.components.find(
-        (component) =>
-          component.type === "unlock_binding" && component.hiddenUntilUnlocked,
-      );
-      const resolvedPrefabUnlockBinding = resolvedPrefabComponents.find(
-        (component) =>
-          component.type === "unlock_binding" && component.hiddenUntilUnlocked,
-      );
       const baseNavigationLink =
         prefab?.components.find(
           (
@@ -5034,22 +4994,6 @@ export function EditorShell() {
               component.id === baseLabelComponent.id && component.type === "label",
           )
         : placement.components.find((component) => component.type === "label");
-      const baseUnlockBinding =
-        prefab?.components.find(
-          (
-            component,
-          ): component is Extract<PrefabDefinition["components"][number], { type: "unlock_binding" }> =>
-            component.type === "unlock_binding",
-        ) ?? null;
-      const unlockBindingOverrideComponent = baseUnlockBinding
-        ? placement.components.find(
-            (component) =>
-              component.id === baseUnlockBinding.id &&
-              component.type === "unlock_binding",
-          )
-        : placement.components.find(
-            (component) => component.type === "unlock_binding",
-          );
       const inheritedLabel = (() => {
         const baseLabel = resolvedPrefabComponents.find(
           (component) => component.type === "label",
@@ -5065,25 +5009,11 @@ export function EditorShell() {
               label:
                 baseNavigationLink
                   ? `Use prefab target (${resolvedPrefabNavigationLink?.type === "navigation_link" ? resolvedPrefabNavigationLink.targetWorldId : navigationLink.targetWorldId})`
-                  : "Clear target",
+                : "Clear target",
             },
             ...worldOptions,
           ]
         : worldOptions;
-      const resolvedUnlockId =
-        resolvedPlacementUnlockBinding?.type === "unlock_binding"
-          ? resolvedPlacementUnlockBinding.unlockDefinitionId
-          : "";
-      const hiddenUntilUnlockOptions = resolvedUnlockId &&
-        !unlockOptions.some((option) => option.value === resolvedUnlockId)
-        ? [
-            {
-              value: resolvedUnlockId,
-              label: `${resolvedUnlockId} (custom)`,
-            },
-            ...unlockOptions,
-          ]
-        : unlockOptions;
       const placementBehaviorComponents = placement.components.filter(
         (component): component is Extract<WorldPlacement["components"][number], { type: "behavior" }> =>
           component.type === "behavior",
@@ -5369,66 +5299,6 @@ export function EditorShell() {
                 options={targetWorldOptions}
               />
             ) : null}
-            <SelectField
-              label="Hidden until unlock"
-              value={
-                baseUnlockBinding
-                  ? resolvedUnlockId ===
-                    (resolvedPrefabUnlockBinding?.type === "unlock_binding"
-                      ? resolvedPrefabUnlockBinding.unlockDefinitionId
-                      : "")
-                    ? ""
-                    : resolvedUnlockId
-                  : resolvedUnlockId
-              }
-              hint="Pick an unlock to gate this instance, or inherit the prefab/default visibility."
-              onChange={(value) =>
-                updateWorld((world) => ({
-                  ...world,
-                  placements: world.placements.map((item) =>
-                    item.id === placement.id
-                      ? (() => {
-                          if (!value) {
-                            return unlockBindingOverrideComponent
-                              ? removePlacementComponentById(
-                                  item,
-                                  unlockBindingOverrideComponent.id,
-                                )
-                              : item;
-                          }
-
-                          const template =
-                            baseUnlockBinding
-                              ? baseUnlockBinding
-                              : (createPrefabComponent(
-                                  "unlock_binding",
-                                  item.components.map((component) => component.id),
-                                ) as Extract<
-                                  PrefabComponent,
-                                  { type: "unlock_binding" }
-                                >);
-                          return upsertPlacementComponent(item, {
-                            ...template,
-                            id: template.id,
-                            unlockDefinitionId: value,
-                            hiddenUntilUnlocked: true,
-                          });
-                        })()
-                      : item,
-                  ),
-                }))
-              }
-              options={[
-                {
-                  value: "",
-                  label:
-                    baseUnlockBinding
-                      ? `Use prefab unlock (${resolvedPrefabUnlockBinding?.type === "unlock_binding" ? resolvedPrefabUnlockBinding.unlockDefinitionId : "prefab"})`
-                      : "Always visible",
-                },
-                ...hiddenUntilUnlockOptions,
-              ]}
-            />
             <div className="editor-stack-tight">
               <div className="editor-section-head">
                 <div>

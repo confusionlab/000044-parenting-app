@@ -88,6 +88,10 @@ type CharacterPosition = {
   y: number;
 };
 
+type ScheduledFrame =
+  | { kind: "animation"; handle: number }
+  | { kind: "timeout"; handle: ReturnType<typeof setTimeout> };
+
 type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
 type WorldObject = MaterializedWorldObject;
 
@@ -169,6 +173,36 @@ function getWorldSessionKey(
   parameterValuesKey: string,
 ) {
   return `${manifest.id}:${manifest.contentRevision}:${parameterValuesKey}`;
+}
+
+function scheduleFrame(callback: () => void): ScheduledFrame {
+  if (typeof globalThis.requestAnimationFrame === "function") {
+    return {
+      kind: "animation",
+      handle: globalThis.requestAnimationFrame(() => callback()),
+    };
+  }
+
+  return {
+    kind: "timeout",
+    handle: setTimeout(callback, 16),
+  };
+}
+
+function cancelScheduledFrame(frame: ScheduledFrame | null) {
+  if (!frame) {
+    return;
+  }
+
+  if (
+    frame.kind === "animation" &&
+    typeof globalThis.cancelAnimationFrame === "function"
+  ) {
+    globalThis.cancelAnimationFrame(frame.handle);
+    return;
+  }
+
+  clearTimeout(frame.handle);
 }
 
 function buildInitialWorldState(
@@ -443,7 +477,7 @@ export function GameWorldRenderer({
   const characterFollowTimeoutRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
-  const characterFollowFrameRef = useRef<number | null>(null);
+  const characterFollowFrameRef = useRef<ScheduledFrame | null>(null);
   const lastNavigationTokenRef = useRef<number | null>(null);
 
   const worldBounds = {
@@ -537,10 +571,8 @@ export function GameWorldRenderer({
       clearTimeout(characterFollowTimeoutRef.current);
       characterFollowTimeoutRef.current = null;
     }
-    if (characterFollowFrameRef.current !== null) {
-      cancelAnimationFrame(characterFollowFrameRef.current);
-      characterFollowFrameRef.current = null;
-    }
+    cancelScheduledFrame(characterFollowFrameRef.current);
+    characterFollowFrameRef.current = null;
   };
 
   const startCharacterFollow = () => {
@@ -581,10 +613,10 @@ export function GameWorldRenderer({
 
         characterPositionRef.current = nextPosition;
         setCharacterPosition(nextPosition);
-        characterFollowFrameRef.current = requestAnimationFrame(tick);
+        characterFollowFrameRef.current = scheduleFrame(tick);
       };
 
-      characterFollowFrameRef.current = requestAnimationFrame(tick);
+      characterFollowFrameRef.current = scheduleFrame(tick);
     }, characterFollowDelayMs);
   };
 
@@ -596,7 +628,7 @@ export function GameWorldRenderer({
   };
 
   const measureViewportOrigin = () => {
-    requestAnimationFrame(() => {
+    scheduleFrame(() => {
       shellRef.current?.measureInWindow((pageX, pageY) => {
         viewportOriginRef.current = { x: pageX, y: pageY };
       });

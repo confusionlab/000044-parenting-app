@@ -29,24 +29,6 @@
       "parameterValues": {},
       "components": [
         {
-          "type": "behavior",
-          "id": "go_home",
-          "trigger": {
-            "type": "tap"
-          },
-          "conditions": [
-            {
-              "type": "always"
-            }
-          ],
-          "actions": [
-            {
-              "type": "open_world",
-              "targetWorldId": "home_base"
-            }
-          ]
-        },
-        {
           "type": "label",
           "text": "Back home",
           "tone": "soft",

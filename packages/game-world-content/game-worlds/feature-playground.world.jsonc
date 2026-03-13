@@ -193,10 +193,15 @@
           ]
         },
         {
-          "type": "unlock_binding",
-          "id": "unlock_binding",
-          "unlockDefinitionId": "unlock_demo_statue",
-          "hiddenUntilUnlocked": true
+          "type": "visibility_rule",
+          "id": "visibility",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_demo_statue"
+            }
+          ]
         }
       ]
     },
@@ -265,24 +270,6 @@
       "parameterValues": {},
       "components": [
         {
-          "type": "behavior",
-          "id": "go_home",
-          "trigger": {
-            "type": "tap"
-          },
-          "conditions": [
-            {
-              "type": "always"
-            }
-          ],
-          "actions": [
-            {
-              "type": "open_world",
-              "targetWorldId": "home_base"
-            }
-          ]
-        },
-        {
           "type": "label",
           "text": "Back home",
           "tone": "soft",
@@ -311,7 +298,7 @@
           },
           "conditions": [
             {
-              "type": "child_scope_matches",
+              "type": "scope_matches",
               "scopeType": "child"
             }
           ],

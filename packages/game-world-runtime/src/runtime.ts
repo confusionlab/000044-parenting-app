@@ -1,7 +1,7 @@
 import {
   getWorldObjectBehaviorComponents,
   getWorldObjectMovementPathComponent,
-  getWorldObjectUnlockBindings,
+  getWorldObjectNavigationLinkComponent,
   getWorldObjectVisibilityRules,
   materializeCompiledWorldManifest,
   materializeCompiledWorldObject,
@@ -100,9 +100,9 @@ function setObjectStateValue(
     throw new Error(`State action for "${stateKey}" is missing a target object id.`);
   }
 
-  const objectStates = getObjectRuntimeStates(state, targetId);
-  const previous = objectStates[stateKey];
-  objectStates[stateKey] = value;
+  const runtimeStates = getObjectRuntimeStates(state, targetId);
+  const previous = runtimeStates[stateKey];
+  runtimeStates[stateKey] = value;
   return previous;
 }
 
@@ -148,10 +148,20 @@ function conditionsPass(
         return hasUnlock(context.unlockedIds, condition.unlockDefinitionId);
       case "has_item":
         return hasItem(state.inventory, condition.itemId);
-      case "child_scope_matches":
+      case "scope_matches":
         return context.scopeType === condition.scopeType;
     }
   });
+}
+
+function createImplicitNavigationBehavior(targetWorldId: string): BehaviorComponent {
+  return {
+    type: "behavior",
+    id: "__navigation_link__",
+    trigger: { type: "tap" },
+    conditions: [{ type: "always" }],
+    actions: [{ type: "open_world", targetWorldId }],
+  };
 }
 
 function matchesBehaviorTrigger(
@@ -194,6 +204,30 @@ function getTriggeredBehaviors(
   manifest: RuntimeManifest,
   event: RuntimeTriggerEvent,
 ) {
+  if (event.type === "tap") {
+    const targetObject = manifest.objects.find((object) => object.id === event.targetId);
+    if (!targetObject) {
+      return [];
+    }
+
+    const explicitBehaviors = getWorldObjectBehaviorComponents(targetObject).filter(
+      (behavior) => matchesBehaviorTrigger(targetObject.id, behavior.trigger, event),
+    );
+    const navigationLink = getWorldObjectNavigationLinkComponent(targetObject);
+    const hasExplicitOpenWorldAction = explicitBehaviors.some((behavior) =>
+      behavior.actions.some((action) => action.type === "open_world"),
+    );
+
+    if (!navigationLink || hasExplicitOpenWorldAction) {
+      return explicitBehaviors;
+    }
+
+    return [
+      ...explicitBehaviors,
+      createImplicitNavigationBehavior(navigationLink.targetWorldId),
+    ];
+  }
+
   if (event.type !== "item_used") {
     return manifest.objects.flatMap((object) =>
       getWorldObjectBehaviorComponents(object)
@@ -395,14 +429,6 @@ function objectIsVisible(
   }
   if (visibilityOverride === "visible") {
     return true;
-  }
-  for (const component of getWorldObjectUnlockBindings(resolvedObject)) {
-    if (
-      component.hiddenUntilUnlocked &&
-      !hasUnlock(context.unlockedIds, component.unlockDefinitionId)
-    ) {
-      return false;
-    }
   }
 
   for (const component of getWorldObjectVisibilityRules(resolvedObject)) {

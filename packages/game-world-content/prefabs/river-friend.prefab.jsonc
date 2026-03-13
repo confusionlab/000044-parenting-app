@@ -27,7 +27,7 @@
       },
       "conditions": [
         {
-          "type": "child_scope_matches",
+          "type": "scope_matches",
           "scopeType": "child"
         }
       ],

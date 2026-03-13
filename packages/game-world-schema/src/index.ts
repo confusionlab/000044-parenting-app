@@ -177,7 +177,7 @@ export const logicConditionSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("has_item"), itemId: z.string() }),
   z.object({
-    type: z.literal("child_scope_matches"),
+    type: z.literal("scope_matches"),
     scopeType: ownerScopeTypeSchema,
   }),
 ]);
@@ -347,11 +347,6 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
       ])
       .default("show_when"),
     conditions: z.array(logicConditionSchema).min(1),
-  }),
-  prefabComponentBaseSchema.extend({
-    type: z.literal("unlock_binding"),
-    unlockDefinitionId: bindableTextSchema,
-    hiddenUntilUnlocked: bindableBooleanSchema.default(true),
   }),
   behaviorComponentSchema,
 ]);
@@ -812,19 +807,11 @@ export function getWorldObjectVisibilityRules(object: WorldObjectSource) {
   );
 }
 
-export function getWorldObjectUnlockBindings(object: WorldObjectSource) {
-  return resolveWorldObject(object).components.filter(
-    (component): component is Extract<MaterializedWorldObject["components"][number], { type: "unlock_binding" }> =>
-      component.type === "unlock_binding",
-  );
-}
-
 export function worldObjectSupportsTapInteraction(object: WorldObjectSource): boolean {
   const resolvedObject = resolveWorldObject(object);
   return (
     resolvedObject.components.some(
       (component) =>
-        component.type === "interaction_hotspot" ||
         component.type === "navigation_link" ||
         component.type === "draggable",
     ) ||
@@ -849,8 +836,15 @@ export function getWorldObjectInteractionHint(object: WorldObjectSource): string
   );
   const navigationLink = getWorldObjectNavigationLinkComponent(resolvedObject);
   const draggable = getWorldObjectDraggableComponent(resolvedObject);
+  const hasTapBehavior = getWorldObjectBehaviorComponents(resolvedObject).some(
+    (component) => component.trigger.type === "tap",
+  );
+  const hasItemUseBehavior = worldObjectSupportsItemUseInteraction(resolvedObject);
 
-  if (hotspot?.type === "interaction_hotspot") {
+  if (
+    hotspot?.type === "interaction_hotspot" &&
+    (navigationLink !== null || draggable !== null || hasTapBehavior || hasItemUseBehavior)
+  ) {
     return draggable ? `${hotspot.label} or drag` : hotspot.label;
   }
   if (navigationLink) {
@@ -881,11 +875,11 @@ export function getWorldObjectBadges(object: WorldObjectSource): string[] {
       case "draggable":
         badges.add("Drag");
         break;
-      case "unlock_binding":
-        badges.add("Unlock");
-        break;
       case "visibility_rule":
         badges.add("Visible");
+        break;
+      case "navigation_link":
+        badges.add("Link");
         break;
       default:
         break;
