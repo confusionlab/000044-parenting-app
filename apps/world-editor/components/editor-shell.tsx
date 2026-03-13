@@ -2579,10 +2579,12 @@ function PrefabComponentEditor({
 }) {
   const [assetUploadPending, setAssetUploadPending] = useState(false);
   const [assetUploadError, setAssetUploadError] = useState<string | null>(null);
+  const [isExpanded, setIsExpanded] = useState(true);
   const resolvedComponent = resolveParameterBindings(
     component,
     buildParameterDefaults(parameters),
   );
+  const componentLabel = describeComponent(component);
   const spritePreviewUrl =
     resolvedComponent.type === "sprite"
       ? resolveAssetPublicUrl(resolvedComponent.asset, assetLookup)
@@ -2597,40 +2599,49 @@ function PrefabComponentEditor({
 
   return (
     <div className="editor-stack editor-component-card" style={componentCardStyle}>
-      <div className="editor-inline-card-head">
-        <div>
-          <div className="editor-inline-card-title">Component</div>
-          <p className="editor-inline-card-copy">
-            {describeComponent(component)}
-          </p>
-        </div>
-        <Button tone="ghost" onClick={onDelete}>
-          Remove
-        </Button>
+      <div className="editor-component-card-head">
+        <button
+          type="button"
+          className="editor-component-toggle"
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded((value) => !value)}
+        >
+          <span className="editor-component-toggle-text">{componentLabel}</span>
+          <span className="editor-component-toggle-glyph" aria-hidden="true">
+            {isExpanded ? "\u2212" : "+"}
+          </span>
+        </button>
+        {isExpanded ? (
+          <Button tone="ghost" onClick={onDelete}>
+            Remove
+          </Button>
+        ) : null}
       </div>
 
-      <SelectField
-        label="Component type"
-        value={component.type}
-        onChange={(value) =>
-          onChange(
-            createPrefabComponent(
-              value as (typeof prefabComponentTypeOptions)[number],
-            ),
-          )
-        }
-        options={prefabComponentTypeOptions.map((option) => ({
-          value: option,
-          label: formatTitle(option),
-        }))}
-      />
+      {isExpanded ? (
+        <>
+          <SelectField
+            label="Component type"
+            value={component.type}
+            onChange={(value) =>
+              onChange(
+                createPrefabComponent(
+                  value as (typeof prefabComponentTypeOptions)[number],
+                ),
+              )
+            }
+            options={prefabComponentTypeOptions.map((option) => ({
+              value: option,
+              label: formatTitle(option),
+            }))}
+          />
 
-      {component.type === "behavior" ? (
-        <LogicRuleFields
-          rule={component}
-          onChange={(nextComponent) => onChange(nextComponent)}
-        />
-      ) : null}
+          {component.type === "behavior" ? (
+            <LogicRuleFields
+              rule={component}
+              onChange={(nextComponent) => onChange(nextComponent)}
+            />
+          ) : null}
 
       {component.type === "sprite" ? (
         <div className="editor-stack-tight">
@@ -3210,25 +3221,27 @@ function PrefabComponentEditor({
         </div>
       ) : null}
 
-      {component.type === "unlock_binding" ? (
-        <div className="editor-stack-tight">
-          <BindableTextField
-            label="Unlock id"
-            value={component.unlockDefinitionId}
-            onChange={(value) =>
-              onChange({ ...component, unlockDefinitionId: value })
-            }
-            parameters={parameters}
-          />
-          <BindableToggleField
-            label="Hide until unlocked"
-            value={component.hiddenUntilUnlocked}
-            onChange={(value) =>
-              onChange({ ...component, hiddenUntilUnlocked: value })
-            }
-            parameters={parameters}
-          />
-        </div>
+          {component.type === "unlock_binding" ? (
+            <div className="editor-stack-tight">
+              <BindableTextField
+                label="Unlock id"
+                value={component.unlockDefinitionId}
+                onChange={(value) =>
+                  onChange({ ...component, unlockDefinitionId: value })
+                }
+                parameters={parameters}
+              />
+              <BindableToggleField
+                label="Hide until unlocked"
+                value={component.hiddenUntilUnlocked}
+                onChange={(value) =>
+                  onChange({ ...component, hiddenUntilUnlocked: value })
+                }
+                parameters={parameters}
+              />
+            </div>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

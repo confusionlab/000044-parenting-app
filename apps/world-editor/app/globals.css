@@ -677,6 +677,42 @@ a {
   margin-top: 4px;
 }
 
+.editor-component-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-component-toggle {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--editor-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.editor-component-toggle-text {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.editor-component-toggle-glyph {
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 900;
+  color: rgba(32, 50, 67, 0.72);
+}
+
 .editor-scene-shell {
   display: flex;
   flex-direction: column;
