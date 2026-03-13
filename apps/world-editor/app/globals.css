@@ -1,4 +1,14 @@
 :root {
+  --color-ink: #203243;
+  --color-ink-soft: #61778d;
+  --color-paper: #f5efe4;
+  --color-paper-strong: #ffffff;
+  --color-line: rgba(19, 34, 48, 0.14);
+  --color-sun: #f0ba62;
+  --color-sky: #d7ecfb;
+  --color-sand: #f2dfb5;
+  --color-grass: #d8e7c7;
+  --color-danger: #cc5c4f;
   --editor-shell: #15202b;
   --editor-shell-soft: rgba(21, 32, 43, 0.78);
   --editor-shell-line: rgba(255, 255, 255, 0.08);
@@ -16,6 +26,7 @@
   --editor-radius-lg: 22px;
   --editor-radius-md: 16px;
   --editor-radius-sm: 12px;
+  --editor-splitter-size: 10px;
 }
 
 html,
@@ -58,10 +69,10 @@ a {
 .editor-app-shell {
   width: 100%;
   height: 100dvh;
-  padding: 4px 8px 8px;
+  padding: 2px 6px 6px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   overflow: hidden;
 }
 
@@ -81,7 +92,7 @@ a {
 .editor-chrome-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   justify-content: flex-end;
   flex: 0 0 auto;
 }
@@ -105,7 +116,7 @@ a {
 .editor-top-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   margin: 0;
   flex: 1 1 auto;
   min-width: 0;
@@ -116,9 +127,9 @@ a {
   border: 1px solid rgba(19, 34, 48, 0.12);
   background: rgba(255, 255, 255, 0.82);
   color: var(--editor-ink);
-  border-radius: 10px;
-  padding: 7px 10px;
-  font-size: 12px;
+  border-radius: 9px;
+  padding: 6px 9px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
   transition:
@@ -149,28 +160,37 @@ a {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) var(--editor-splitter-size) var(--editor-inspector-width, 360px);
+  gap: 0;
   align-items: stretch;
 }
 
 .editor-tab-layout > *,
-.editor-world-prefab-column > * {
+.editor-world-prefab-column > *,
+.editor-world-prefab-stack > * {
   min-height: 0;
 }
 
 .editor-world-prefab-layout {
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) var(--editor-splitter-size) var(--editor-inspector-width, 360px);
 }
 
 .editor-world-prefab-column {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  grid-template-rows: minmax(0, 4fr) minmax(0, 6fr);
+}
+
+.editor-world-prefab-stack {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  grid-template-rows: minmax(0, var(--editor-world-stage-size, calc((100% - var(--editor-splitter-size)) * 0.6))) var(--editor-splitter-size) minmax(0, var(--editor-prefab-library-size, calc((100% - var(--editor-splitter-size)) * 0.4)));
 }
 
 .editor-subtabs {
@@ -205,6 +225,22 @@ a {
   min-width: min(220px, 100%);
   padding-top: 8px;
   padding-bottom: 8px;
+}
+
+.editor-inline-select-compact {
+  min-width: 160px;
+  min-height: 30px;
+  padding: 5px 28px 5px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.editor-stage-panel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .editor-layout {
@@ -288,6 +324,7 @@ a {
   flex-wrap: wrap;
   gap: 6px;
   justify-content: flex-end;
+  align-items: center;
 }
 
 .editor-panel-head-actions-only .editor-panel-actions {
@@ -572,7 +609,7 @@ a {
 .editor-scene-shell {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
   min-height: 0;
   flex: 1 1 auto;
 }
@@ -600,9 +637,9 @@ a {
   align-items: center;
   gap: 6px;
   grid-template-columns: auto minmax(96px, 1fr) auto;
-  padding: 6px 8px;
+  padding: 5px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.74);
+  background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(19, 34, 48, 0.08);
 }
 
@@ -611,14 +648,83 @@ a {
   font-size: 11px;
 }
 
+.editor-zoom input {
+  width: 100%;
+  min-width: 0;
+}
+
+.editor-zoom-compact {
+  gap: 5px;
+  grid-template-columns: minmax(72px, 112px) auto;
+  min-height: 30px;
+  padding: 4px 8px;
+}
+
+.editor-zoom-compact strong {
+  min-width: 36px;
+  font-size: 10px;
+  text-align: right;
+}
+
+.editor-splitter {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+}
+
+.editor-splitter::before {
+  content: "";
+  position: absolute;
+  inset: 50%;
+  border-radius: 999px;
+  background: rgba(19, 34, 48, 0.14);
+  transform: translate(-50%, -50%);
+  transition:
+    background 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.editor-splitter:hover::before,
+.editor-splitter[data-active="true"]::before {
+  background: rgba(240, 186, 98, 0.92);
+  box-shadow: 0 0 0 3px rgba(240, 186, 98, 0.16);
+}
+
+.editor-splitter-vertical {
+  width: var(--editor-splitter-size);
+  height: 100%;
+  cursor: col-resize;
+}
+
+.editor-splitter-vertical::before {
+  width: 4px;
+  height: 72px;
+}
+
+.editor-splitter-horizontal {
+  width: 100%;
+  height: var(--editor-splitter-size);
+  cursor: row-resize;
+}
+
+.editor-splitter-horizontal::before {
+  width: 72px;
+  height: 4px;
+}
+
 .editor-scene-viewport {
   overflow: auto;
   min-height: 0;
   flex: 1 1 auto;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid rgba(19, 34, 48, 0.12);
   background: #e7ecf0;
-  padding: 8px;
+  padding: 6px;
 }
 
 .editor-scene-sizer {
@@ -991,7 +1097,7 @@ a {
 }
 
 .editor-prefab-library-card-preview {
-  min-height: 72px;
+  min-height: 64px;
   border-radius: 10px;
   border: 1px solid rgba(19, 34, 48, 0.12);
   background-position: center;
@@ -1007,10 +1113,10 @@ a {
 
 .editor-chrome-actions button,
 .editor-subtabs button {
-  min-height: 32px;
-  padding: 7px 10px !important;
-  border-radius: 10px !important;
-  font-size: 12px;
+  min-height: 30px;
+  padding: 6px 9px !important;
+  border-radius: 9px !important;
+  font-size: 11px;
 }
 
 .editor-json-preview {
@@ -1034,7 +1140,7 @@ a {
 
   .editor-tab-layout,
   .editor-world-prefab-layout {
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) var(--editor-splitter-size) var(--editor-inspector-width, 360px);
   }
 }
 
@@ -1058,8 +1164,12 @@ a {
     grid-template-columns: 1fr;
   }
 
-  .editor-world-prefab-column {
-    grid-template-rows: minmax(0, 4fr) minmax(0, 6fr);
+  .editor-world-prefab-stack {
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .editor-splitter {
+    display: none;
   }
 
   .editor-inspector-scroll {

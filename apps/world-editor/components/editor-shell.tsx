@@ -137,6 +137,12 @@ const EDITOR_CHROME_ACTIVE_BUTTON_STYLE: CSSProperties = {
   boxShadow: "0 10px 22px rgba(240, 186, 98, 0.28)",
 };
 
+const EDITOR_SPLITTER_SIZE = 10;
+const MIN_INSPECTOR_WIDTH = 280;
+const MAX_INSPECTOR_WIDTH = 560;
+const MIN_STAGE_RATIO = 0.35;
+const MAX_STAGE_RATIO = 0.8;
+
 function convertScriptBlockType(
   block: ScriptBlock,
   nextType: ScriptBlockType,
@@ -1221,7 +1227,6 @@ function WorldSceneEditor({
   selectedKey,
   onSelectKey,
   zoom,
-  onZoomChange,
   onMovePlacement,
   onMoveNavigation,
   onCreatePlacement,
@@ -1232,7 +1237,6 @@ function WorldSceneEditor({
   selectedKey: SelectionKey;
   onSelectKey: (key: SelectionKey) => void;
   zoom: number;
-  onZoomChange: (value: number) => void;
   onMovePlacement: (placementId: string, x: number, y: number) => void;
   onMoveNavigation: (navigationId: string, x: number, y: number) => void;
   onCreatePlacement: (prefabId: string, x: number, y: number) => void;
@@ -1333,25 +1337,6 @@ function WorldSceneEditor({
 
   return (
     <div className="editor-scene-shell">
-      <div className="editor-scene-toolbar">
-        <div className="editor-scene-actions">
-          <label className="editor-zoom">
-            <span>Zoom</span>
-            <input
-              type="range"
-              min="0.45"
-              max="1.2"
-              step="0.05"
-              value={zoom}
-              onChange={(event) =>
-                onZoomChange(Number(event.currentTarget.value))
-              }
-            />
-            <strong>{Math.round(zoom * 100)}%</strong>
-          </label>
-        </div>
-      </div>
-
       <div ref={viewportRef} className="editor-scene-viewport">
         <div
           className="editor-scene-sizer"
@@ -3546,6 +3531,8 @@ function PrefabParameterEditor({
 }
 
 export function EditorShell() {
+  const tabLayoutRef = useRef<HTMLDivElement | null>(null);
+  const worldPrefabStackRef = useRef<HTMLDivElement | null>(null);
   const [files, setFiles] = useState<EditorFileEntry[]>([]);
   const [compiled, setCompiled] = useState<CompiledContentBundle>({
     compiledAt: null,
@@ -3571,6 +3558,18 @@ export function EditorShell() {
     useState<SelectionKey>("script:root");
   const [sceneZoom, setSceneZoom] = useState(0.72);
   const [mapZoom, setMapZoom] = useState(1);
+  const [inspectorWidth, setInspectorWidth] = useState(360);
+  const [worldStageRatio, setWorldStageRatio] = useState(0.6);
+  const [columnResizeState, setColumnResizeState] = useState<null | {
+    startX: number;
+    startWidth: number;
+    containerWidth: number;
+  }>(null);
+  const [rowResizeState, setRowResizeState] = useState<null | {
+    startY: number;
+    startRatio: number;
+    availableHeight: number;
+  }>(null);
   const [previewUnlockDraft, setPreviewUnlockDraft] = useState("");
   const [previewResetSeed, setPreviewResetSeed] = useState(0);
   const [isPending, startTransition] = useTransition();
@@ -3598,6 +3597,85 @@ export function EditorShell() {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (!columnResizeState) {
+      return;
+    }
+
+    const activeResize = columnResizeState;
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    function handleMove(event: PointerEvent) {
+      const maxWidth = Math.min(
+        MAX_INSPECTOR_WIDTH,
+        Math.max(
+          MIN_INSPECTOR_WIDTH,
+          Math.round(activeResize.containerWidth * 0.52),
+        ),
+      );
+      const nextWidth = clamp(
+        Math.round(
+          activeResize.startWidth - (event.clientX - activeResize.startX),
+        ),
+        MIN_INSPECTOR_WIDTH,
+        maxWidth,
+      );
+      setInspectorWidth(nextWidth);
+    }
+
+    function handleUp() {
+      setColumnResizeState(null);
+    }
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    return () => {
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+    };
+  }, [columnResizeState]);
+
+  useEffect(() => {
+    if (!rowResizeState) {
+      return;
+    }
+
+    const activeResize = rowResizeState;
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "row-resize";
+    document.body.style.userSelect = "none";
+
+    function handleMove(event: PointerEvent) {
+      const nextRatio = clamp(
+        activeResize.startRatio +
+          (event.clientY - activeResize.startY) /
+            Math.max(1, activeResize.availableHeight),
+        MIN_STAGE_RATIO,
+        MAX_STAGE_RATIO,
+      );
+      setWorldStageRatio(nextRatio);
+    }
+
+    function handleUp() {
+      setRowResizeState(null);
+    }
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    return () => {
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+    };
+  }, [rowResizeState]);
 
   const worldFiles = useMemo(
     () => files.filter((file) => file.kind === "world"),
@@ -4123,6 +4201,77 @@ export function EditorShell() {
       </div>
     </Panel>
   ) : null;
+
+  function startInspectorResize(event: React.PointerEvent<HTMLDivElement>) {
+    if (!tabLayoutRef.current) {
+      return;
+    }
+    event.preventDefault();
+    setColumnResizeState({
+      startX: event.clientX,
+      startWidth: inspectorWidth,
+      containerWidth: tabLayoutRef.current.getBoundingClientRect().width,
+    });
+  }
+
+  function startWorldStageResize(event: React.PointerEvent<HTMLDivElement>) {
+    if (!worldPrefabStackRef.current) {
+      return;
+    }
+    event.preventDefault();
+    setRowResizeState({
+      startY: event.clientY,
+      startRatio: worldStageRatio,
+      availableHeight:
+        worldPrefabStackRef.current.getBoundingClientRect().height -
+        EDITOR_SPLITTER_SIZE,
+    });
+  }
+
+  const tabLayoutStyle = {
+    "--editor-inspector-width": `${inspectorWidth}px`,
+  } as CSSProperties;
+
+  const worldPrefabStackStyle = {
+    "--editor-world-stage-size": `calc((100% - var(--editor-splitter-size)) * ${worldStageRatio})`,
+    "--editor-prefab-library-size": `calc((100% - var(--editor-splitter-size)) * ${1 - worldStageRatio})`,
+  } as CSSProperties;
+
+  const worldStageControls =
+    worldFiles.length > 0 || worldDocument ? (
+      <div className="editor-stage-panel-controls">
+        {worldFiles.length > 0 ? (
+          <select
+            aria-label="World file"
+            className="editor-select editor-inline-select editor-inline-select-compact"
+            value={worldSlot.selectedPath ?? ""}
+            onChange={(event) => selectWorldPath(event.currentTarget.value)}
+          >
+            {worldFiles.map((file) => (
+              <option key={file.relativePath} value={file.relativePath}>
+                {file.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {worldDocument ? (
+          <label className="editor-zoom editor-zoom-compact">
+            <input
+              aria-label="World stage zoom"
+              type="range"
+              min="0.45"
+              max="1.2"
+              step="0.05"
+              value={sceneZoom}
+              onChange={(event) =>
+                setSceneZoom(Number(event.currentTarget.value))
+              }
+            />
+            <strong>{Math.round(sceneZoom * 100)}%</strong>
+          </label>
+        ) : null}
+      </div>
+    ) : null;
 
   const worldPrefabInspector = (() => {
     if (worldPrefabSelection.startsWith("prefab:")) {
@@ -5283,126 +5432,127 @@ export function EditorShell() {
   const worldPrefabWorkspace = (
     <>
       <div className="editor-world-prefab-column">
-        <Panel
-          className="editor-panel-fill"
-          actions={
-            worldFiles.length > 0 ? (
-              <label className="editor-toolbar-select">
-                <span>World</span>
-                <select
-                  className="editor-select editor-inline-select"
-                  value={worldSlot.selectedPath ?? ""}
-                  onChange={(event) => selectWorldPath(event.currentTarget.value)}
-                >
-                  {worldFiles.map((file) => (
-                    <option key={file.relativePath} value={file.relativePath}>
-                      {file.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null
-          }
+        <div
+          ref={worldPrefabStackRef}
+          className="editor-world-prefab-stack"
+          style={worldPrefabStackStyle}
         >
-          {worldDocument ? (
-            <WorldSceneEditor
-              world={worldDocument}
-              prefabLookup={prefabLookup}
-              assetLookup={assetLookup}
-              selectedKey={worldPrefabSelection}
-              onSelectKey={setWorldPrefabSelection}
-              zoom={sceneZoom}
-              onZoomChange={setSceneZoom}
-              onMovePlacement={(placementId, x, y) =>
-                updateWorld((world) => ({
-                  ...world,
-                  placements: world.placements.map((placement) =>
-                    placement.id === placementId ? { ...placement, x, y } : placement,
-                  ),
-                }))
-              }
-              onMoveNavigation={(navigationId, x, y) =>
-                updateWorld((world) => ({
-                  ...world,
-                  navigation: world.navigation.map((item) =>
-                    item.id === navigationId ? { ...item, x, y } : item,
-                  ),
-                }))
-              }
-              onCreatePlacement={(prefabId, x, y) => {
-                const prefab = prefabLookup.get(prefabId) ?? null;
-                const nextPlacement = createWorldPlacement(
-                  prefab,
-                  worldDocument.placements.map((placement) => placement.id),
-                );
-                updateWorld((world) => ({
-                  ...world,
-                  placements: [
-                    ...world.placements,
-                    {
-                      ...nextPlacement,
-                      prefabId,
-                      x,
-                      y,
-                    },
-                  ],
-                }));
-                setWorldPrefabSelection(`world:placement:${nextPlacement.id}`);
-              }}
-            />
-          ) : (
-            <EmptyState
-              title="No world file"
-              body="Open a world file to arrange the scene."
-            />
-          )}
-        </Panel>
+          <Panel className="editor-panel-fill" actions={worldStageControls}>
+            {worldDocument ? (
+              <WorldSceneEditor
+                world={worldDocument}
+                prefabLookup={prefabLookup}
+                assetLookup={assetLookup}
+                selectedKey={worldPrefabSelection}
+                onSelectKey={setWorldPrefabSelection}
+                zoom={sceneZoom}
+                onMovePlacement={(placementId, x, y) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((placement) =>
+                      placement.id === placementId
+                        ? { ...placement, x, y }
+                        : placement,
+                    ),
+                  }))
+                }
+                onMoveNavigation={(navigationId, x, y) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    navigation: world.navigation.map((item) =>
+                      item.id === navigationId ? { ...item, x, y } : item,
+                    ),
+                  }))
+                }
+                onCreatePlacement={(prefabId, x, y) => {
+                  const prefab = prefabLookup.get(prefabId) ?? null;
+                  const nextPlacement = createWorldPlacement(
+                    prefab,
+                    worldDocument.placements.map((placement) => placement.id),
+                  );
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: [
+                      ...world.placements,
+                      {
+                        ...nextPlacement,
+                        prefabId,
+                        x,
+                        y,
+                      },
+                    ],
+                  }));
+                  setWorldPrefabSelection(`world:placement:${nextPlacement.id}`);
+                }}
+              />
+            ) : (
+              <EmptyState
+                title="No world file"
+                body="Open a world file to arrange the scene."
+              />
+            )}
+          </Panel>
 
-        <Panel className="editor-panel-fill editor-panel-scroll">
-          {prefabLibrary.length > 0 ? (
-            <div className="editor-prefab-library">
-              {prefabLibrary.map((prefab) => {
-                const prefabPath = prefabPathById.get(prefab.id) ?? null;
-                return (
-                  <button
-                    key={prefab.id}
-                    className="editor-prefab-library-card"
-                    data-active={
-                      worldPrefabSelection.startsWith("prefab:") &&
-                      prefabDocument?.id === prefab.id
-                    }
-                    draggable
-                    onDragStart={(event) => {
-                      event.dataTransfer.effectAllowed = "copy";
-                      event.dataTransfer.setData("application/x-prefab-id", prefab.id);
-                    }}
-                    onClick={() => {
-                      if (!prefabPath) {
-                        setError(`Could not find the authored file for ${prefab.name}.`);
-                        return;
+          <div
+            aria-label="Resize stage and prefab library"
+            aria-orientation="horizontal"
+            className="editor-splitter editor-splitter-horizontal"
+            data-active={Boolean(rowResizeState)}
+            onPointerDown={startWorldStageResize}
+            role="separator"
+          />
+
+          <Panel className="editor-panel-fill editor-panel-scroll">
+            {prefabLibrary.length > 0 ? (
+              <div className="editor-prefab-library">
+                {prefabLibrary.map((prefab) => {
+                  const prefabPath = prefabPathById.get(prefab.id) ?? null;
+                  return (
+                    <button
+                      key={prefab.id}
+                      className="editor-prefab-library-card"
+                      data-active={
+                        worldPrefabSelection.startsWith("prefab:") &&
+                        prefabDocument?.id === prefab.id
                       }
-                      selectPrefabPath(prefabPath);
-                    }}
-                    type="button"
-                  >
-                    <div
-                      className="editor-prefab-library-card-preview"
-                      style={prefabSurfaceStyle(prefab, assetLookup)}
-                    />
-                    <strong className="editor-prefab-library-card-name">
-                      {prefab.name}
-                    </strong>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState
-              title="No prefabs yet"
-              body="Author a prefab file to populate the library."
-            />
-          )}
-        </Panel>
+                      draggable
+                      onDragStart={(event) => {
+                        event.dataTransfer.effectAllowed = "copy";
+                        event.dataTransfer.setData(
+                          "application/x-prefab-id",
+                          prefab.id,
+                        );
+                      }}
+                      onClick={() => {
+                        if (!prefabPath) {
+                          setError(
+                            `Could not find the authored file for ${prefab.name}.`,
+                          );
+                          return;
+                        }
+                        selectPrefabPath(prefabPath);
+                      }}
+                      type="button"
+                    >
+                      <div
+                        className="editor-prefab-library-card-preview"
+                        style={prefabSurfaceStyle(prefab, assetLookup)}
+                      />
+                      <strong className="editor-prefab-library-card-name">
+                        {prefab.name}
+                      </strong>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState
+                title="No prefabs yet"
+                body="Author a prefab file to populate the library."
+              />
+            )}
+          </Panel>
+        </div>
 
         {showDebug ? (
           <Panel
@@ -5445,6 +5595,15 @@ export function EditorShell() {
           </Panel>
         ) : null}
       </div>
+
+      <div
+        aria-label="Resize inspector"
+        aria-orientation="vertical"
+        className="editor-splitter editor-splitter-vertical"
+        data-active={Boolean(columnResizeState)}
+        onPointerDown={startInspectorResize}
+        role="separator"
+      />
 
       <aside className="editor-inspector editor-inspector-scroll">
         {worldPrefabInspector}
@@ -5504,6 +5663,14 @@ export function EditorShell() {
         </Panel>
         {debugSourcePanel}
       </main>
+      <div
+        aria-label="Resize inspector"
+        aria-orientation="vertical"
+        className="editor-splitter editor-splitter-vertical"
+        data-active={Boolean(columnResizeState)}
+        onPointerDown={startInspectorResize}
+        role="separator"
+      />
       <aside className="editor-inspector editor-inspector-scroll">
         {mapInspector}
         {debugMetaPanel}
@@ -5918,6 +6085,14 @@ export function EditorShell() {
         {scriptSurface === "logicPack" ? logicWorkspacePanel : scriptWorkspacePanel}
         {debugSourcePanel}
       </main>
+      <div
+        aria-label="Resize inspector"
+        aria-orientation="vertical"
+        className="editor-splitter editor-splitter-vertical"
+        data-active={Boolean(columnResizeState)}
+        onPointerDown={startInspectorResize}
+        role="separator"
+      />
       <aside className="editor-inspector editor-inspector-scroll">
         {scriptSurface === "logicPack" ? logicInspector : scriptInspector}
         {debugMetaPanel}
@@ -5973,7 +6148,12 @@ export function EditorShell() {
           </button>
         </div>
         <div className="editor-chrome-actions">
-          <Button onClick={() => setFileModalOpen(true)}>Files</Button>
+          <Button
+            onClick={() => setFileModalOpen(true)}
+            style={EDITOR_CHROME_UTILITY_BUTTON_STYLE}
+          >
+            Files
+          </Button>
           <Button
             tone={hasDirtyDocuments ? "secondary" : "ghost"}
             onClick={() => void saveAllDirtyDocuments()}
@@ -6019,10 +6199,12 @@ export function EditorShell() {
       ) : null}
 
       <div
+        ref={tabLayoutRef}
         className={cn(
           "editor-tab-layout",
           activeTab === "worldPrefab" && "editor-world-prefab-layout",
         )}
+        style={tabLayoutStyle}
       >
         {activeTab === "worldPrefab" ? worldPrefabWorkspace : null}
         {activeTab === "map" ? mapWorkspace : null}

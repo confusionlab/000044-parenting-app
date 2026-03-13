@@ -8,6 +8,14 @@
 - Do not use mock data, fake backend modes, or placeholder feature flows for core product behavior.
 - Prefer real wiring, real schemas, real runtime paths, and explicit failures when external credentials are missing.
 
+## Change Policy
+
+- Prefer clean breaks over backward compatibility while this product is pre-production.
+- Do not add compatibility shims, legacy code paths, adapters, fallbacks, or dual old/new schemas unless explicitly requested.
+- When a model, API, schema, or content structure changes, migrate the codebase and authored content fully to the new shape in the same change.
+- Remove superseded paths and update all callers, tests, and tooling to match the new state instead of preserving the old behavior.
+- Assume there are no production compatibility constraints unless the user explicitly says otherwise.
+
 ## Framework And Dependency Policy
 
 - Always use the latest stable framework/library version that is appropriate at implementation time.
