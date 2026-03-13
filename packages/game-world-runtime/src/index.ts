@@ -9,7 +9,6 @@ export {
 } from "./state";
 export {
   applyConfigurableParameters,
-  getApplicableRules,
   getVisibleObjects,
   runEnterWorldInteraction,
   runItemUseInteraction,

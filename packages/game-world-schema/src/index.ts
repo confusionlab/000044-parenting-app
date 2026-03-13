@@ -546,7 +546,6 @@ export const compiledWorldManifestSchema = z.object({
   background: worldDefinitionSchema.shape.background,
   objects: z.array(compiledWorldObjectSchema),
   navigation: z.array(worldNavigationSchema),
-  logicRules: z.array(logicRuleSchema),
   entryMessageTag: z.string(),
 });
 

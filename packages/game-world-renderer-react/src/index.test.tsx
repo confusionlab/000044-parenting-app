@@ -50,7 +50,6 @@ const baseManifest: CompiledWorldManifest = {
   },
   objects: [],
   navigation: [],
-  logicRules: [],
   entryMessageTag: "daily_open",
 };
 

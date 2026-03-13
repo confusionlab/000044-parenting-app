@@ -37,7 +37,15 @@ const manifest: CompiledWorldManifest = {
       y: 20,
       width: 120,
       height: 60,
-      components: [],
+      components: [
+        {
+          id: "welcome_line",
+          type: "behavior",
+          trigger: { type: "tap" },
+          conditions: [{ type: "always" }],
+          actions: [{ type: "show_line", text: "Tap everything to test it." }],
+        },
+      ],
       parameterValues: {},
     },
     {
@@ -47,7 +55,17 @@ const manifest: CompiledWorldManifest = {
       y: 20,
       width: 80,
       height: 80,
-      components: [],
+      components: [
+        {
+          id: "grant_key",
+          type: "behavior",
+          trigger: { type: "tap" },
+          conditions: [{ type: "always" }],
+          actions: [
+            { type: "grant_item", itemId: "brass_key", label: "Brass key" },
+          ],
+        },
+      ],
       parameterValues: {},
     },
     {
@@ -63,6 +81,43 @@ const manifest: CompiledWorldManifest = {
           type: "state_value",
           stateKey: "gate",
           value: "closed",
+        },
+        {
+          id: "unlock_gate",
+          type: "behavior",
+          trigger: {
+            type: "item_used",
+            itemId: "brass_key",
+          },
+          conditions: [{ type: "has_item", itemId: "brass_key" }],
+          actions: [
+            { type: "consume_item", itemId: "brass_key" },
+            { type: "set_flag", flagKey: "gate_open", value: true },
+            {
+              type: "set_state",
+              targetId: "locked_gate",
+              stateKey: "gate",
+              value: "open",
+            },
+            {
+              type: "move_object",
+              targetId: "cloud_cart",
+              pointKey: "sky",
+              x: null,
+              y: null,
+            },
+            { type: "play_animation", animationKey: "gate-open" },
+          ],
+        },
+        {
+          id: "wrong_item_feedback",
+          type: "behavior",
+          trigger: {
+            type: "item_used",
+            itemId: null,
+          },
+          conditions: [{ type: "always" }],
+          actions: [{ type: "show_line", text: "The key does not fit here." }],
         },
       ],
       parameterValues: {},
@@ -127,121 +182,89 @@ const manifest: CompiledWorldManifest = {
       y: 60,
       width: 90,
       height: 90,
-      components: [],
+      components: [
+        {
+          id: "play_music",
+          type: "behavior",
+          trigger: { type: "tap" },
+          conditions: [{ type: "always" }],
+          actions: [{ type: "play_audio", cueKey: "tiny-bells" }],
+        },
+        {
+          id: "launch_game",
+          type: "behavior",
+          trigger: { type: "tap" },
+          conditions: [{ type: "always" }],
+          actions: [
+            {
+              type: "launch_mini_game",
+              miniGameId: "tap_stars",
+              label: "Tap Stars",
+              payload: { starCount: 3, palette: "gold" },
+            },
+          ],
+        },
+        {
+          id: "reward_game_completion",
+          type: "behavior",
+          trigger: { type: "mini_game_completed", miniGameId: "tap_stars" },
+          conditions: [{ type: "always" }],
+          actions: [
+            { type: "grant_item", itemId: "star_medal", label: "Star medal" },
+            {
+              type: "show_line",
+              text: "The star medal lands softly in your bag.",
+            },
+          ],
+        },
+      ],
+      parameterValues: {},
+    },
+    {
+      id: "world_controller",
+      prefabId: "controller",
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      components: [
+        {
+          id: "world_intro",
+          type: "behavior",
+          trigger: { type: "enter_world" },
+          conditions: [{ type: "child_scope_matches", scopeType: "child" }],
+          actions: [
+            { type: "set_flag", flagKey: "entered", value: true },
+            { type: "show_line", text: "Welcome to the playground." },
+          ],
+        },
+        {
+          id: "gate_opened_line",
+          type: "behavior",
+          trigger: {
+            type: "state_changed",
+            targetId: "locked_gate",
+            stateKey: "gate",
+            equals: "open",
+          },
+          conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
+          actions: [{ type: "show_line", text: "The cloud cart floats up." }],
+        },
+        {
+          id: "unlock_banner_line",
+          type: "behavior",
+          trigger: {
+            type: "unlock_granted",
+            unlockDefinitionId: "unlock_garden_banner",
+          },
+          conditions: [{ type: "always" }],
+          actions: [{ type: "show_line", text: "A new unlock appears." }],
+        },
+      ],
       parameterValues: {},
     },
   ],
   navigation: [],
-  logicRules: [
-    {
-      id: "world_intro",
-      trigger: { type: "enter_world" },
-      conditions: [{ type: "child_scope_matches", scopeType: "child" }],
-      actions: [
-        { type: "set_flag", flagKey: "entered", value: true },
-        { type: "show_line", text: "Welcome to the playground." },
-      ],
-    },
-    {
-      id: "welcome_line",
-      trigger: { type: "tap", targetId: "welcome_sign" },
-      conditions: [{ type: "always" }],
-      actions: [{ type: "show_line", text: "Tap everything to test it." }],
-    },
-    {
-      id: "grant_key",
-      trigger: { type: "tap", targetId: "key_pedestal" },
-      conditions: [{ type: "always" }],
-      actions: [
-        { type: "grant_item", itemId: "brass_key", label: "Brass key" },
-      ],
-    },
-    {
-      id: "unlock_gate",
-      trigger: {
-        type: "item_used",
-        targetId: "locked_gate",
-        itemId: "brass_key",
-      },
-      conditions: [{ type: "has_item", itemId: "brass_key" }],
-      actions: [
-        { type: "consume_item", itemId: "brass_key" },
-        { type: "set_flag", flagKey: "gate_open", value: true },
-        {
-          type: "set_state",
-          targetId: "locked_gate",
-          stateKey: "gate",
-          value: "open",
-        },
-        {
-          type: "move_object",
-          targetId: "cloud_cart",
-          pointKey: "sky",
-          x: null,
-          y: null,
-        },
-        { type: "play_animation", animationKey: "gate-open" },
-      ],
-    },
-    {
-      id: "wrong_item_feedback",
-      trigger: {
-        type: "item_used",
-        targetId: "locked_gate",
-        itemId: null,
-      },
-      conditions: [{ type: "always" }],
-      actions: [{ type: "show_line", text: "The key does not fit here." }],
-    },
-    {
-      id: "gate_opened_line",
-      trigger: {
-        type: "state_changed",
-        targetId: "locked_gate",
-        stateKey: "gate",
-        equals: "open",
-      },
-      conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
-      actions: [{ type: "show_line", text: "The cloud cart floats up." }],
-    },
-    {
-      id: "unlock_banner_line",
-      trigger: {
-        type: "unlock_granted",
-        unlockDefinitionId: "unlock_garden_banner",
-      },
-      conditions: [{ type: "always" }],
-      actions: [{ type: "show_line", text: "A new unlock appears." }],
-    },
-    {
-      id: "play_music",
-      trigger: { type: "tap", targetId: "music_box" },
-      conditions: [{ type: "always" }],
-      actions: [{ type: "play_audio", cueKey: "tiny-bells" }],
-    },
-    {
-      id: "launch_game",
-      trigger: { type: "tap", targetId: "music_box" },
-      conditions: [{ type: "always" }],
-      actions: [
-        {
-          type: "launch_mini_game",
-          miniGameId: "tap_stars",
-          label: "Tap Stars",
-          payload: { starCount: 3, palette: "gold" },
-        },
-      ],
-    },
-    {
-      id: "reward_game_completion",
-      trigger: { type: "mini_game_completed", miniGameId: "tap_stars" },
-      conditions: [{ type: "always" }],
-      actions: [
-        { type: "grant_item", itemId: "star_medal", label: "Star medal" },
-        { type: "show_line", text: "The star medal lands softly in your bag." },
-      ],
-    },
-  ],
   entryMessageTag: "daily_open",
 };
 
@@ -411,7 +434,6 @@ describe("game world runtime", () => {
         },
       ],
       navigation: [],
-      logicRules: [],
       entryMessageTag: "daily_open",
     };
 

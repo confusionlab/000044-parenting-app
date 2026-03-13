@@ -9,6 +9,7 @@ import {
   assetManifestSchema,
   buildParameterDefaults,
   compiledWorldManifestSchema,
+  getWorldObjectBehaviorComponents,
   getWorldObjectDraggableComponent,
   getWorldObjectMovementPathComponent,
   getWorldObjectNavigationLinkComponent,
@@ -22,14 +23,11 @@ import {
   type CompiledWorldManifest,
   type AssetManifestEntry,
   type AssetRef,
-  type BehaviorComponent,
   type LogicAction,
   type LogicCondition,
-  type LogicRule,
   type MapDefinition,
   type PrefabDefinition,
   type ScriptPackDefinition,
-  type BehaviorTrigger,
   type ParameterDefinition,
   type WorldDefinition,
   worldDefinitionSchema,
@@ -199,38 +197,6 @@ function validateExposedParameterCatalog(prefabs: readonly PrefabDefinition[]) {
   }
 }
 
-function compileBehaviorTrigger(
-  objectId: string,
-  trigger: BehaviorTrigger,
-): LogicRule["trigger"] {
-  switch (trigger.type) {
-    case "tap":
-      return { type: "tap", targetId: objectId };
-    case "enter_world":
-      return { type: "enter_world" };
-    case "unlock_granted":
-      return {
-        type: "unlock_granted",
-        unlockDefinitionId: trigger.unlockDefinitionId,
-      };
-    case "item_used":
-      return {
-        type: "item_used",
-        targetId: objectId,
-        itemId: trigger.itemId,
-      };
-    case "state_changed":
-      return {
-        type: "state_changed",
-        targetId: trigger.targetId ?? objectId,
-        stateKey: trigger.stateKey,
-        equals: trigger.equals,
-      };
-    case "mini_game_completed":
-      return { type: "mini_game_completed", miniGameId: trigger.miniGameId };
-  }
-}
-
 function bindStateConditionTargets(
   objectId: string,
   conditions: readonly LogicCondition[],
@@ -315,35 +281,6 @@ function validateObjectStateComponents(
   }
 }
 
-function extractObjectRules(
-  worldId: string,
-  objectId: string,
-  components: Array<
-    PrefabDefinition["components"][number] | BehaviorComponent
-  >,
-): LogicRule[] {
-  const behaviors = components.filter(
-    (component): component is BehaviorComponent => component.type === "behavior",
-  );
-  const seenBehaviorIds = new Set<string>();
-
-  return behaviors.map((behavior) => {
-    if (seenBehaviorIds.has(behavior.id)) {
-      throw new Error(
-        `World "${worldId}" object "${objectId}" has duplicate behavior id "${behavior.id}".`,
-      );
-    }
-    seenBehaviorIds.add(behavior.id);
-
-    return {
-      id: `${objectId}:${behavior.id}`,
-      trigger: compileBehaviorTrigger(objectId, behavior.trigger),
-      conditions: bindStateConditionTargets(objectId, behavior.conditions),
-      actions: bindStateActionTargets(objectId, behavior.actions),
-    };
-  });
-}
-
 function validateStateTargets(world: CompiledWorldManifest) {
   const objectIds = new Set(world.objects.map((object) => object.id));
 
@@ -422,27 +359,29 @@ function validateMovementTargets(world: CompiledWorldManifest) {
     }
   }
 
-  for (const rule of world.logicRules) {
-    for (const action of rule.actions) {
-      if (action.type !== "move_object" || action.pointKey === null) {
-        continue;
-      }
+  for (const object of world.objects) {
+    for (const behavior of getWorldObjectBehaviorComponents(object)) {
+      for (const action of behavior.actions) {
+        if (action.type !== "move_object" || action.pointKey === null) {
+          continue;
+        }
 
-      const targetObject = objectLookup.get(action.targetId);
-      if (!targetObject) {
-        throw new Error(
-          `World "${world.id}" move_object action references missing object "${action.targetId}".`,
-        );
-      }
+        const targetObject = objectLookup.get(action.targetId);
+        if (!targetObject) {
+          throw new Error(
+            `World "${world.id}" object "${object.id}" move_object action references missing object "${action.targetId}".`,
+          );
+        }
 
-      const movementPath = getWorldObjectMovementPathComponent(targetObject);
-      if (
-        !movementPath ||
-        !movementPath.points.some((point) => point.key === action.pointKey)
-      ) {
-        throw new Error(
-          `World "${world.id}" move_object action references missing point "${action.pointKey}" on "${action.targetId}".`,
-        );
+        const movementPath = getWorldObjectMovementPathComponent(targetObject);
+        if (
+          !movementPath ||
+          !movementPath.points.some((point) => point.key === action.pointKey)
+        ) {
+          throw new Error(
+            `World "${world.id}" object "${object.id}" move_object action references missing point "${action.pointKey}" on "${action.targetId}".`,
+          );
+        }
       }
     }
   }
@@ -483,10 +422,6 @@ function compileWorld(
       parameterValues,
     };
   });
-  const logicRules = objects.flatMap((object) =>
-    extractObjectRules(world.id, object.id, object.components),
-  );
-
   const compiledWorldSource = {
     id: world.id,
     mapId: world.mapId,
@@ -497,7 +432,6 @@ function compileWorld(
     background: world.background,
     objects,
     navigation: world.navigation,
-    logicRules,
     entryMessageTag: world.entryMessageTag,
   };
   const contentRevision = createHash("sha1")
@@ -611,23 +545,25 @@ export function validateNavigationTargets(bundle: CompiledContentBundle) {
         );
       }
     }
-    for (const rule of world.logicRules) {
-      for (const action of rule.actions) {
-        if (
-          action.type === "open_world" &&
-          !worldIds.has(action.targetWorldId)
-        ) {
-          throw new Error(
-            `World "${world.id}" logic rule "${rule.id}" opens missing world "${action.targetWorldId}".`,
-          );
-        }
-        if (
-          action.type === "open_world" &&
-          !mapWorldIds.has(action.targetWorldId)
-        ) {
-          throw new Error(
-            `World "${world.id}" logic rule "${rule.id}" opens "${action.targetWorldId}", but that world is not present on map "${world.mapId}".`,
-          );
+    for (const object of world.objects) {
+      for (const behavior of getWorldObjectBehaviorComponents(object)) {
+        for (const action of behavior.actions) {
+          if (
+            action.type === "open_world" &&
+            !worldIds.has(action.targetWorldId)
+          ) {
+            throw new Error(
+              `World "${world.id}" object "${object.id}" behavior "${behavior.id}" opens missing world "${action.targetWorldId}".`,
+            );
+          }
+          if (
+            action.type === "open_world" &&
+            !mapWorldIds.has(action.targetWorldId)
+          ) {
+            throw new Error(
+              `World "${world.id}" object "${object.id}" behavior "${behavior.id}" opens "${action.targetWorldId}", but that world is not present on map "${world.mapId}".`,
+            );
+          }
         }
       }
     }

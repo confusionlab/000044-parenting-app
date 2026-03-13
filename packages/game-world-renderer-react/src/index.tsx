@@ -28,7 +28,6 @@ import {
 import {
   applyConfigurableParameters,
   closeMiniGame,
-  getApplicableRules,
   getVisibleObjects,
   restoreWorldRuntimeState,
   runEnterWorldInteraction,
@@ -275,13 +274,11 @@ function snapDraggedObjectPosition(
 }
 
 function objectIsInteractive(
-  manifest: RuntimeManifest,
   object: WorldObject,
 ) {
   return (
     worldObjectSupportsTapInteraction(object) ||
-    worldObjectSupportsItemUseInteraction(object) ||
-    getApplicableRules(manifest, object.id).length > 0
+    worldObjectSupportsItemUseInteraction(object)
   );
 }
 
@@ -859,12 +856,10 @@ export function GameWorldRenderer({
           const badges = getObjectBadges(object);
           const hint = getObjectHint(object);
           const draggable = getDraggableComponent(object);
-          const interactive = objectIsInteractive(runtimeManifest, object);
+          const interactive = objectIsInteractive(object);
           const appliesItemMode =
             selectedInventoryItemId !== null &&
-            getApplicableRules(runtimeManifest, object.id).some(
-              (rule) => rule.trigger.type === "item_used",
-            );
+            worldObjectSupportsItemUseInteraction(object);
           const isDragging = activeDraggedObjectId === object.id;
 
           if (!interactive) {

@@ -1,4 +1,5 @@
 import {
+  getWorldObjectBehaviorComponents,
   getWorldObjectMovementPathComponent,
   getWorldObjectUnlockBindings,
   getWorldObjectVisibilityRules,
@@ -10,10 +11,9 @@ import {
   type ParameterValue,
 } from "@repo/game-world-schema";
 import type {
+  BehaviorComponent,
   LogicAction,
   LogicCondition,
-  LogicRule,
-  LogicTrigger,
 } from "@repo/game-world-schema";
 
 import {
@@ -152,10 +152,14 @@ function conditionsPass(
   });
 }
 
-function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
+function matchesBehaviorTrigger(
+  objectId: string,
+  trigger: BehaviorComponent["trigger"],
+  event: RuntimeTriggerEvent,
+) {
   switch (trigger.type) {
     case "tap":
-      return event.type === "tap" && event.targetId === trigger.targetId;
+      return event.type === "tap" && event.targetId === objectId;
     case "enter_world":
       return event.type === "enter_world";
     case "unlock_granted":
@@ -166,13 +170,13 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
     case "item_used":
       return (
         event.type === "item_used" &&
-        event.targetId === trigger.targetId &&
+        event.targetId === objectId &&
         (trigger.itemId === null || event.itemId === trigger.itemId)
       );
     case "state_changed":
       return (
         event.type === "state_changed" &&
-        event.targetId === trigger.targetId &&
+        event.targetId === (trigger.targetId ?? objectId) &&
         event.stateKey === trigger.stateKey &&
         event.equals === trigger.equals
       );
@@ -184,30 +188,41 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
   }
 }
 
-function getTriggeredRules(
+function getTriggeredBehaviors(
   manifest: RuntimeManifest,
   event: RuntimeTriggerEvent,
 ) {
   if (event.type !== "item_used") {
-    return manifest.logicRules.filter((rule) => matchesTrigger(rule.trigger, event));
+    return manifest.objects.flatMap((object) =>
+      getWorldObjectBehaviorComponents(object)
+        .filter((behavior) =>
+          matchesBehaviorTrigger(object.id, behavior.trigger, event),
+        ),
+    );
   }
 
-  const specificRules = manifest.logicRules.filter(
-    (rule) =>
-      rule.trigger.type === "item_used" &&
-      rule.trigger.targetId === event.targetId &&
-      rule.trigger.itemId === event.itemId,
-  );
-  if (specificRules.length > 0) {
-    return specificRules;
+  const targetObject = manifest.objects.find((object) => object.id === event.targetId);
+  if (!targetObject) {
+    return [];
   }
 
-  return manifest.logicRules.filter(
-    (rule) =>
-      rule.trigger.type === "item_used" &&
-      rule.trigger.targetId === event.targetId &&
-      rule.trigger.itemId === null,
-  );
+  const behaviors = getWorldObjectBehaviorComponents(targetObject);
+  const specificBehaviors = behaviors
+    .filter(
+      (behavior) =>
+        behavior.trigger.type === "item_used" &&
+        behavior.trigger.itemId === event.itemId,
+    );
+  if (specificBehaviors.length > 0) {
+    return specificBehaviors;
+  }
+
+  return behaviors
+    .filter(
+      (behavior) =>
+        behavior.trigger.type === "item_used" &&
+        behavior.trigger.itemId === null,
+    );
 }
 
 function applyAction(
@@ -350,11 +365,11 @@ function runRulesForEvents(
       nextState.processedUnlockIds.push(event.unlockDefinitionId);
     }
 
-    for (const rule of getTriggeredRules(manifest, event)) {
-      if (!conditionsPass(rule.conditions, nextState, context)) {
+    for (const behavior of getTriggeredBehaviors(manifest, event)) {
+      if (!conditionsPass(behavior.conditions, nextState, context)) {
         continue;
       }
-      for (const action of rule.actions) {
+      for (const action of behavior.actions) {
         const followUpEvents = applyAction(action, nextState, manifest);
         appliedActions.push(action);
         queue.push(...followUpEvents);
@@ -509,16 +524,4 @@ export function runMiniGameCompletedInteraction(
     [{ type: "mini_game_completed", miniGameId: completion.miniGameId }],
     createRuntimeContext(manifest, unlockedIds),
   );
-}
-
-export function getApplicableRules(
-  manifest: RuntimeManifest,
-  objectId: string,
-): LogicRule[] {
-  return manifest.logicRules.filter((rule) => {
-    return (
-      (rule.trigger.type === "tap" && rule.trigger.targetId === objectId) ||
-      (rule.trigger.type === "item_used" && rule.trigger.targetId === objectId)
-    );
-  });
 }

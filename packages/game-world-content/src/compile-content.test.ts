@@ -24,7 +24,6 @@ function createWorld(id: string, mapId: string, scopeType: "child" | "family_sha
     },
     objects: [],
     navigation: [],
-    logicRules: [],
     entryMessageTag: "entry",
   };
 }
@@ -74,7 +73,15 @@ describe("compileAuthoringGraph", () => {
     expect(home?.objects.length).toBeGreaterThan(0);
     expect(door?.components.some((component) => component.type === "navigation_link")).toBe(true);
     expect(lantern?.components.some((component) => component.type === "behavior")).toBe(true);
-    expect(demo?.logicRules.some((rule) => rule.trigger.type === "item_used")).toBe(true);
+    expect(
+      demo?.objects
+        .find((object) => object.id === "locked_gate")
+        ?.components.some(
+          (component) =>
+            component.type === "behavior" &&
+            component.trigger.type === "item_used",
+        ),
+    ).toBe(true);
     expect(
       demo?.objects.some((object) => object.id === "feature_controller"),
     ).toBe(true);
