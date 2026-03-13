@@ -46,7 +46,6 @@ import {
   createScriptBlock,
   createScriptCondition,
   createParameterDefinition,
-  createWorldNavigation,
   createWorldPlacement,
   formatTitle,
   logicActionTypeOptions,
@@ -831,23 +830,35 @@ function Panel({
   children,
   className,
 }: {
-  title: string;
+  title?: string;
   subtitle?: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
 }) {
+  const hasHeaderCopy = Boolean(title || subtitle);
+  const hasHeader = hasHeaderCopy || Boolean(actions);
+
   return (
     <section className={cn("editor-panel", className)}>
-      <div className="editor-panel-head">
-        <div>
-          <div className="editor-panel-title">{title}</div>
-          {subtitle ? (
-            <p className="editor-panel-subtitle">{subtitle}</p>
+      {hasHeader ? (
+        <div
+          className={cn(
+            "editor-panel-head",
+            !hasHeaderCopy && Boolean(actions) && "editor-panel-head-actions-only",
+          )}
+        >
+          {hasHeaderCopy ? (
+            <div>
+              {title ? <div className="editor-panel-title">{title}</div> : null}
+              {subtitle ? (
+                <p className="editor-panel-subtitle">{subtitle}</p>
+              ) : null}
+            </div>
           ) : null}
+          {actions ? <div className="editor-panel-actions">{actions}</div> : null}
         </div>
-        {actions ? <div className="editor-panel-actions">{actions}</div> : null}
-      </div>
+      ) : null}
       <div className="editor-panel-body">{children}</div>
     </section>
   );
@@ -1211,8 +1222,6 @@ function WorldSceneEditor({
   onSelectKey,
   zoom,
   onZoomChange,
-  pendingPrefabId,
-  onPendingPrefabIdChange,
   onMovePlacement,
   onMoveNavigation,
   onCreatePlacement,
@@ -1224,13 +1233,13 @@ function WorldSceneEditor({
   onSelectKey: (key: SelectionKey) => void;
   zoom: number;
   onZoomChange: (value: number) => void;
-  pendingPrefabId: string | null;
-  onPendingPrefabIdChange: (value: string | null) => void;
   onMovePlacement: (placementId: string, x: number, y: number) => void;
   onMoveNavigation: (navigationId: string, x: number, y: number) => void;
   onCreatePlacement: (prefabId: string, x: number, y: number) => void;
 }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const panMovedRef = useRef(false);
   const [dragState, setDragState] = useState<null | {
     entity: "placement" | "navigation";
     id: string;
@@ -1238,6 +1247,13 @@ function WorldSceneEditor({
     startValue: { x: number; y: number };
     maxX: number;
     maxY: number;
+  }>(null);
+  const [panState, setPanState] = useState<null | {
+    pointerId: number;
+    startX: number;
+    startY: number;
+    scrollLeft: number;
+    scrollTop: number;
   }>(null);
 
   useEffect(() => {
@@ -1287,16 +1303,37 @@ function WorldSceneEditor({
     };
   }, [dragState, onMoveNavigation, onMovePlacement, world.height, world.width]);
 
+  function placePrefab(prefabId: string, clientX: number, clientY: number) {
+    if (!stageRef.current) {
+      return;
+    }
+    const prefab = prefabLookup.get(prefabId) ?? null;
+    const point = getStagePoint(
+      stageRef.current,
+      clientX,
+      clientY,
+      world.width,
+      world.height,
+    );
+    const size = placementSize(createWorldPlacement(prefab, []), prefab);
+    onCreatePlacement(
+      prefabId,
+      clamp(
+        point.x - Math.round(size.width / 2),
+        0,
+        Math.max(0, world.width - size.width),
+      ),
+      clamp(
+        point.y - Math.round(size.height / 2),
+        0,
+        Math.max(0, world.height - size.height),
+      ),
+    );
+  }
+
   return (
     <div className="editor-scene-shell">
       <div className="editor-scene-toolbar">
-        <div className="editor-pill-row">
-          <span className="editor-pill">
-            {world.width} x {world.height}
-          </span>
-          <span className="editor-pill">{world.placements.length} objects</span>
-          <span className="editor-pill">{world.navigation.length} links</span>
-        </div>
         <div className="editor-scene-actions">
           <label className="editor-zoom">
             <span>Zoom</span>
@@ -1315,33 +1352,7 @@ function WorldSceneEditor({
         </div>
       </div>
 
-      <div className="editor-place-strip">
-        <div className="editor-label">Place prefab</div>
-        <div className="editor-chip-grid">
-          {Array.from(prefabLookup.values()).map((prefab) => (
-            <button
-              key={prefab.id}
-              className="editor-tag"
-              data-active={pendingPrefabId === prefab.id}
-              onClick={() =>
-                onPendingPrefabIdChange(
-                  pendingPrefabId === prefab.id ? null : prefab.id,
-                )
-              }
-              type="button"
-            >
-              {prefab.name}
-            </button>
-          ))}
-        </div>
-        {pendingPrefabId ? (
-          <div className="editor-scene-note">
-            Click the stage to place a new {pendingPrefabId}.
-          </div>
-        ) : null}
-      </div>
-
-      <div className="editor-scene-viewport">
+      <div ref={viewportRef} className="editor-scene-viewport">
         <div
           className="editor-scene-sizer"
           style={{
@@ -1357,40 +1368,68 @@ function WorldSceneEditor({
               height: `${world.height}px`,
               transform: `scale(${zoom})`,
               background: world.background.groundColor,
+              cursor: panState ? "grabbing" : "grab",
             }}
-            onClick={(event) => {
-              if (!stageRef.current) {
-                return;
-              }
-              if (pendingPrefabId) {
-                const prefab = prefabLookup.get(pendingPrefabId) ?? null;
-                const point = getStagePoint(
-                  stageRef.current,
-                  event.clientX,
-                  event.clientY,
-                  world.width,
-                  world.height,
-                );
-                const size = placementSize(
-                  createWorldPlacement(prefab, []),
-                  prefab,
-                );
-                onCreatePlacement(
-                  pendingPrefabId,
-                  clamp(
-                    point.x - Math.round(size.width / 2),
-                    0,
-                    Math.max(0, world.width - size.width),
-                  ),
-                  clamp(
-                    point.y - Math.round(size.height / 2),
-                    0,
-                    Math.max(0, world.height - size.height),
-                  ),
-                );
+            onClick={() => {
+              if (panMovedRef.current) {
+                panMovedRef.current = false;
                 return;
               }
               onSelectKey("world:root");
+            }}
+            onPointerDown={(event) => {
+              if (event.target !== event.currentTarget || !viewportRef.current) {
+                return;
+              }
+              panMovedRef.current = false;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              setPanState({
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                scrollLeft: viewportRef.current.scrollLeft,
+                scrollTop: viewportRef.current.scrollTop,
+              });
+            }}
+            onPointerMove={(event) => {
+              if (
+                !panState ||
+                panState.pointerId !== event.pointerId ||
+                !viewportRef.current
+              ) {
+                return;
+              }
+              const deltaX = event.clientX - panState.startX;
+              const deltaY = event.clientY - panState.startY;
+              if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
+                panMovedRef.current = true;
+              }
+              viewportRef.current.scrollLeft = panState.scrollLeft - deltaX;
+              viewportRef.current.scrollTop = panState.scrollTop - deltaY;
+            }}
+            onPointerUp={(event) => {
+              if (panState?.pointerId !== event.pointerId) {
+                return;
+              }
+              event.currentTarget.releasePointerCapture(event.pointerId);
+              setPanState(null);
+            }}
+            onPointerCancel={() => setPanState(null)}
+            onDragOver={(event) => {
+              if (event.dataTransfer.types.includes("application/x-prefab-id")) {
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "copy";
+              }
+            }}
+            onDrop={(event) => {
+              const prefabId = event.dataTransfer.getData(
+                "application/x-prefab-id",
+              );
+              if (!prefabId) {
+                return;
+              }
+              event.preventDefault();
+              placePrefab(prefabId, event.clientX, event.clientY);
             }}
           >
             <div
@@ -3044,53 +3083,6 @@ function ScriptBlockEditor({
   );
 }
 
-function PrefabPreview({
-  prefab,
-  assetLookup,
-}: {
-  prefab: PrefabDefinition;
-  assetLookup: Map<string, AssetManifestEntry>;
-}) {
-  const surfaceStyle = prefabSurfaceStyle(prefab, assetLookup);
-  const spritePreviewUrl = resolveAssetPublicUrl(
-    getPrefabSpriteAsset(prefab),
-    assetLookup,
-  );
-
-  return (
-    <div className="editor-prefab-preview">
-      <div
-        className="editor-prefab-preview-stage"
-        style={{
-          background: `linear-gradient(180deg, ${prefabColor(prefab, assetLookup)}22, rgba(18, 27, 38, 0.04))`,
-        }}
-      >
-        <div
-          className="editor-prefab-preview-object"
-          style={{
-            width: `${Math.min(prefab.defaultWidth, 220)}px`,
-            height: `${Math.min(prefab.defaultHeight, 220)}px`,
-            ...surfaceStyle,
-          }}
-        >
-          {spritePreviewUrl ? (
-            <div className="editor-prefab-preview-gloss" />
-          ) : null}
-          <strong>{prefab.name}</strong>
-          <small>{prefab.id}</small>
-        </div>
-      </div>
-      <div className="editor-chip-grid">
-        {prefab.components.map((component, index) => (
-          <span key={`${component.type}-${index}`} className="editor-pill">
-            {component.type}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function selectionExists(
   kind: EditorFileKind,
   document: EditorDocument,
@@ -3166,43 +3158,6 @@ function selectionExists(
     }
     default:
       return true;
-  }
-}
-
-function getDefaultSelection(
-  kind: EditorFileKind,
-  document: EditorDocument,
-): SelectionKey {
-  switch (kind) {
-    case "world": {
-      const world = document as WorldDefinition;
-      return world.placements[0]
-        ? `world:placement:${world.placements[0].id}`
-        : "world:root";
-    }
-    case "map": {
-      return "map:root";
-    }
-    case "prefab": {
-      const prefab = document as PrefabDefinition;
-      return prefab.components[0] ? "prefab:component:0" : "prefab:root";
-    }
-    case "logicPack": {
-      const logicPack = document as EditorDocumentByKind["logicPack"];
-      return logicPack.rules[0]
-        ? `logic:rule:${logicPack.rules[0].id}`
-        : "logic:root";
-    }
-    case "scriptPack": {
-      const scriptPack = document as ScriptPackDefinition;
-      const firstOccasion = Object.keys(scriptPack.blocksByOccasion)[0];
-      if (!firstOccasion) {
-        return "script:root";
-      }
-      return `script:occasion:${firstOccasion}`;
-    }
-    default:
-      return "world:root";
   }
 }
 
@@ -3286,6 +3241,310 @@ function createLogicTrigger(
   }
 }
 
+type MainEditorTab = "worldPrefab" | "map" | "script";
+type ScriptSurface = "scriptPack" | "logicPack";
+
+type SaveResult = {
+  ok: boolean;
+  error?: string;
+};
+
+type EditorDocumentSlot<K extends EditorFileKind> = {
+  selectedPath: string | null;
+  setSelectedPath: (value: string | null) => void;
+  currentFile: EditorFilePayload | null;
+  draftDocument: EditorDocumentByKind[K] | null;
+  draftSource: string;
+  sourceError: string | null;
+  error: string | null;
+  isLoading: boolean;
+  dirty: boolean;
+  commitDocument: (
+    nextDocument: EditorDocumentByKind[K],
+    nextStatus?: string,
+  ) => void;
+  applySourceChange: (nextSource: string) => void;
+  save: () => Promise<SaveResult>;
+};
+
+function useEditorDocumentSlot<K extends EditorFileKind>(
+  kind: K,
+): EditorDocumentSlot<K> {
+  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [currentFile, setCurrentFile] = useState<EditorFilePayload | null>(
+    null,
+  );
+  const [draftDocument, setDraftDocument] = useState<EditorDocumentByKind[K] | null>(
+    null,
+  );
+  const [draftSource, setDraftSource] = useState("");
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!selectedPath) {
+      setCurrentFile(null);
+      setDraftDocument(null);
+      setDraftSource("");
+      setSourceError(null);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+
+    void (async () => {
+      try {
+        const payload = await fetchJson<EditorFilePayload>(
+          `/api/content?path=${encodeURIComponent(selectedPath)}`,
+        );
+        if (payload.file.kind !== kind) {
+          throw new Error(
+            `Expected a ${kind} file but received ${payload.file.kind}.`,
+          );
+        }
+        if (cancelled) {
+          return;
+        }
+
+        setCurrentFile(payload);
+        setDraftSource(payload.source);
+
+        try {
+          const parsed = parseEditorDocument(
+            kind,
+            payload.source,
+          ) as EditorDocumentByKind[K];
+          setDraftDocument(parsed);
+          setSourceError(null);
+        } catch (parseError) {
+          setDraftDocument(null);
+          setSourceError(
+            parseError instanceof Error
+              ? parseError.message
+              : "Could not parse file.",
+          );
+        }
+      } catch (loadError) {
+        if (cancelled) {
+          return;
+        }
+        setCurrentFile(null);
+        setDraftDocument(null);
+        setDraftSource("");
+        setSourceError(null);
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Could not open the file.",
+        );
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, selectedPath]);
+
+  function commitDocument(
+    nextDocument: EditorDocumentByKind[K],
+    _nextStatus?: string,
+  ) {
+    setDraftDocument(nextDocument);
+    setDraftSource(serializeEditorDocument(kind, nextDocument));
+    setSourceError(null);
+    setError(null);
+  }
+
+  function applySourceChange(nextSource: string) {
+    setDraftSource(nextSource);
+    try {
+      const parsed = parseEditorDocument(
+        kind,
+        nextSource,
+      ) as EditorDocumentByKind[K];
+      setDraftDocument(parsed);
+      setSourceError(null);
+      setError(null);
+    } catch (parseError) {
+      setSourceError(
+        parseError instanceof Error
+          ? parseError.message
+          : "Could not parse source.",
+      );
+    }
+  }
+
+  async function save() {
+    if (!currentFile || draftSource === currentFile.source) {
+      return { ok: true };
+    }
+
+    if (sourceError) {
+      setError(sourceError);
+      return { ok: false, error: sourceError };
+    }
+
+    try {
+      const payload = await fetchJson<EditorFilePayload>("/api/content", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          path: currentFile.file.relativePath,
+          source: draftSource,
+        }),
+      });
+      if (payload.file.kind !== kind) {
+        throw new Error(
+          `Expected a ${kind} file but received ${payload.file.kind}.`,
+        );
+      }
+
+      setCurrentFile(payload);
+      setDraftSource(payload.source);
+      try {
+        const parsed = parseEditorDocument(
+          kind,
+          payload.source,
+        ) as EditorDocumentByKind[K];
+        setDraftDocument(parsed);
+        setSourceError(null);
+      } catch (parseError) {
+        setDraftDocument(null);
+        setSourceError(
+          parseError instanceof Error
+            ? parseError.message
+            : "Could not parse file.",
+        );
+      }
+      setError(null);
+      return { ok: true };
+    } catch (saveError) {
+      const message =
+        saveError instanceof Error
+          ? saveError.message
+          : "Could not save the file.";
+      setError(message);
+      return { ok: false, error: message };
+    }
+  }
+
+  return {
+    selectedPath,
+    setSelectedPath,
+    currentFile,
+    draftDocument,
+    draftSource,
+    sourceError,
+    error,
+    isLoading,
+    dirty: currentFile ? draftSource !== currentFile.source : false,
+    commitDocument,
+    applySourceChange,
+    save,
+  };
+}
+
+function PrefabParameterEditor({
+  parameter,
+  onChange,
+  onDelete,
+}: {
+  parameter: ParameterDefinition;
+  onChange: (parameter: ParameterDefinition) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="editor-inline-card">
+      <div className="editor-inline-card-head">
+        <div>
+          <div className="editor-inline-card-title">{parameter.label}</div>
+          <p className="editor-inline-card-copy">
+            This field becomes editable on each world instance.
+          </p>
+        </div>
+        <Button tone="ghost" onClick={onDelete}>
+          Remove
+        </Button>
+      </div>
+      <div className="editor-two-column">
+        <TextField
+          label="Key"
+          value={parameter.key}
+          onChange={(value) => onChange({ ...parameter, key: value })}
+        />
+        <TextField
+          label="Label"
+          value={parameter.label}
+          onChange={(value) => onChange({ ...parameter, label: value })}
+        />
+      </div>
+      <SelectField
+        label="Value type"
+        value={parameter.valueType}
+        onChange={(value) =>
+          onChange({
+            ...parameter,
+            valueType: value as ParameterDefinition["valueType"],
+            defaultValue:
+              value === "toggle"
+                ? Boolean(parameter.defaultValue)
+                : String(parameter.defaultValue),
+          })
+        }
+        options={[
+          { value: "text", label: "Text" },
+          { value: "theme", label: "Theme" },
+          { value: "image", label: "Image" },
+          { value: "toggle", label: "Toggle" },
+        ]}
+      />
+      {parameter.valueType === "toggle" ? (
+        <ToggleField
+          label="Default value"
+          value={Boolean(parameter.defaultValue)}
+          onChange={(value) => onChange({ ...parameter, defaultValue: value })}
+        />
+      ) : (
+        <TextField
+          label="Default value"
+          value={String(parameter.defaultValue)}
+          onChange={(value) => onChange({ ...parameter, defaultValue: value })}
+        />
+      )}
+      <ToggleField
+        label="Expose to parents"
+        value={parameter.exposeToParents}
+        onChange={(value) => onChange({ ...parameter, exposeToParents: value })}
+      />
+      <SelectField
+        label="Owner scope"
+        value={parameter.ownerScopeType}
+        onChange={(value) =>
+          onChange({
+            ...parameter,
+            ownerScopeType: value as (typeof scopeTypeOptions)[number],
+          })
+        }
+        options={scopeTypeOptions.map((option) => ({
+          value: option,
+          label: formatTitle(option),
+        }))}
+      />
+    </div>
+  );
+}
+
 export function EditorShell() {
   const [files, setFiles] = useState<EditorFileEntry[]>([]);
   const [compiled, setCompiled] = useState<CompiledContentBundle>({
@@ -3297,26 +3556,30 @@ export function EditorShell() {
     scriptPacks: [],
   });
   const [assets, setAssets] = useState<AssetManifestEntry[]>([]);
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [currentFile, setCurrentFile] = useState<EditorFilePayload | null>(
-    null,
-  );
-  const [draftDocument, setDraftDocument] = useState<EditorDocument | null>(
-    null,
-  );
-  const [draftSource, setDraftSource] = useState("");
-  const [sourceError, setSourceError] = useState<string | null>(null);
-  const [, setStatus] = useState("Loading authoring workspace...");
-  const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<MainEditorTab>("worldPrefab");
+  const [scriptSurface, setScriptSurface] =
+    useState<ScriptSurface>("scriptPack");
   const [fileModalOpen, setFileModalOpen] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
-  const [selectedKey, setSelectedKey] = useState<SelectionKey>("world:root");
+  const [error, setError] = useState<string | null>(null);
+  const [worldPrefabSelection, setWorldPrefabSelection] =
+    useState<SelectionKey>("world:root");
+  const [mapSelection, setMapSelection] = useState<SelectionKey>("map:root");
+  const [logicSelection, setLogicSelection] =
+    useState<SelectionKey>("logic:root");
+  const [scriptSelection, setScriptSelection] =
+    useState<SelectionKey>("script:root");
   const [sceneZoom, setSceneZoom] = useState(0.72);
   const [mapZoom, setMapZoom] = useState(1);
-  const [pendingPrefabId, setPendingPrefabId] = useState<string | null>(null);
   const [previewUnlockDraft, setPreviewUnlockDraft] = useState("");
   const [previewResetSeed, setPreviewResetSeed] = useState(0);
   const [isPending, startTransition] = useTransition();
+
+  const worldSlot = useEditorDocumentSlot("world");
+  const prefabSlot = useEditorDocumentSlot("prefab");
+  const mapSlot = useEditorDocumentSlot("map");
+  const logicSlot = useEditorDocumentSlot("logicPack");
+  const scriptSlot = useEditorDocumentSlot("scriptPack");
 
   useEffect(() => {
     void (async () => {
@@ -3325,8 +3588,7 @@ export function EditorShell() {
         setFiles(payload.files);
         setCompiled(payload.compiled);
         setAssets(payload.assets);
-        setSelectedPath(payload.files[0]?.relativePath ?? null);
-        setStatus("Editor dock is online.");
+        setError(null);
       } catch (loadError) {
         setError(
           loadError instanceof Error
@@ -3337,89 +3599,103 @@ export function EditorShell() {
     })();
   }, []);
 
-  useEffect(() => {
-    if (!selectedPath) {
-      return;
-    }
-
-    void (async () => {
-      try {
-        const payload = await fetchJson<EditorFilePayload>(
-          `/api/content?path=${encodeURIComponent(selectedPath)}`,
-        );
-        setCurrentFile(payload);
-        setDraftSource(payload.source);
-        try {
-          const parsed = parseEditorDocument(payload.file.kind, payload.source);
-          setDraftDocument(parsed);
-          setSelectedKey(getDefaultSelection(payload.file.kind, parsed));
-          setPendingPrefabId(null);
-          setSourceError(null);
-          setStatus(`Opened ${payload.file.label}.`);
-        } catch (parseError) {
-          setDraftDocument(null);
-          setSelectedKey("world:root");
-          setSourceError(
-            parseError instanceof Error
-              ? parseError.message
-              : "Could not parse file.",
-          );
-          setStatus(`Opened ${payload.file.label} with source errors.`);
-        }
-      } catch (loadError) {
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "Could not open the file.",
-        );
-      }
-    })();
-  }, [selectedPath]);
-
-  const currentKind = currentFile?.file.kind;
-  const deferredSource = useDeferredValue(draftSource);
-  const dirty = currentFile ? draftSource !== currentFile.source : false;
-  const previewUnlockedIds = useMemo(
-    () => parseCommaList(previewUnlockDraft),
-    [previewUnlockDraft],
+  const worldFiles = useMemo(
+    () => files.filter((file) => file.kind === "world"),
+    [files],
+  );
+  const prefabFiles = useMemo(
+    () => files.filter((file) => file.kind === "prefab"),
+    [files],
+  );
+  const mapFiles = useMemo(
+    () => files.filter((file) => file.kind === "map"),
+    [files],
+  );
+  const logicFiles = useMemo(
+    () => files.filter((file) => file.kind === "logicPack"),
+    [files],
+  );
+  const scriptFiles = useMemo(
+    () => files.filter((file) => file.kind === "scriptPack"),
+    [files],
   );
 
-  const worldDocument =
-    currentKind === "world" ? (draftDocument as WorldDefinition | null) : null;
-  const mapDocument =
-    currentKind === "map" ? (draftDocument as MapDefinition | null) : null;
-  const prefabDocument =
-    currentKind === "prefab"
-      ? (draftDocument as PrefabDefinition | null)
-      : null;
-  const logicDocument =
-    currentKind === "logicPack"
-      ? (draftDocument as EditorDocumentByKind["logicPack"] | null)
-      : null;
-  const scriptDocument =
-    currentKind === "scriptPack"
-      ? (draftDocument as ScriptPackDefinition | null)
-      : null;
+  useEffect(() => {
+    if (!worldSlot.selectedPath && worldFiles[0]) {
+      worldSlot.setSelectedPath(worldFiles[0].relativePath);
+    }
+    if (!prefabSlot.selectedPath && prefabFiles[0]) {
+      prefabSlot.setSelectedPath(prefabFiles[0].relativePath);
+    }
+    if (!mapSlot.selectedPath && mapFiles[0]) {
+      mapSlot.setSelectedPath(mapFiles[0].relativePath);
+    }
+    if (!logicSlot.selectedPath && logicFiles[0]) {
+      logicSlot.setSelectedPath(logicFiles[0].relativePath);
+    }
+    if (!scriptSlot.selectedPath && scriptFiles[0]) {
+      scriptSlot.setSelectedPath(scriptFiles[0].relativePath);
+    }
+    if (scriptFiles.length === 0 && logicFiles.length > 0) {
+      setScriptSurface("logicPack");
+    }
+  }, [
+    logicFiles,
+    logicSlot,
+    mapFiles,
+    mapSlot,
+    prefabFiles,
+    prefabSlot,
+    scriptFiles,
+    scriptSlot,
+    worldFiles,
+    worldSlot,
+  ]);
+
+  const worldDocument = worldSlot.draftDocument;
+  const prefabDocument = prefabSlot.draftDocument;
+  const mapDocument = mapSlot.draftDocument;
+  const logicDocument = logicSlot.draftDocument;
+  const scriptDocument = scriptSlot.draftDocument;
 
   const assetLookup = useMemo(
     () => new Map(assets.map((asset) => [asset.assetKey, asset])),
     [assets],
   );
-  const prefabLookup = useMemo(
-    () => new Map(compiled.prefabs.map((prefab) => [prefab.id, prefab])),
-    [compiled.prefabs],
+  const prefabLookup = useMemo(() => {
+    const lookup = new Map(compiled.prefabs.map((prefab) => [prefab.id, prefab]));
+    if (prefabDocument) {
+      lookup.set(prefabDocument.id, prefabDocument);
+    }
+    return lookup;
+  }, [compiled.prefabs, prefabDocument]);
+  const prefabLibrary = useMemo(
+    () =>
+      Array.from(prefabLookup.values()).sort((left, right) =>
+        left.name.localeCompare(right.name),
+      ),
+    [prefabLookup],
   );
+  const prefabPathById = useMemo(() => {
+    const lookup = new Map<string, string>();
+    for (const file of prefabFiles) {
+      const basename = file.relativePath.replace(/^prefabs\//, "");
+      const prefabId = basename.replace(/\.prefab\.jsonc$/, "");
+      lookup.set(prefabId, file.relativePath);
+    }
+    if (prefabDocument && prefabSlot.selectedPath) {
+      lookup.set(prefabDocument.id, prefabSlot.selectedPath);
+    }
+    return lookup;
+  }, [prefabDocument, prefabFiles, prefabSlot.selectedPath]);
   const compiledWorld = worldDocument
     ? (compiled.worlds.find((item) => item.id === worldDocument.id) ?? null)
     : null;
+  const previewUnlockedIds = useMemo(
+    () => parseCommaList(previewUnlockDraft),
+    [previewUnlockDraft],
+  );
   const previewKeyValue = `${compiledWorld?.id ?? "none"}:${previewUnlockDraft}:${previewResetSeed}`;
-  const debugSourcePreview = useMemo(() => {
-    try {
-      return JSON.stringify(parse(deferredSource), null, 2);
-    } catch {
-      return null;
-    }
-  }, [deferredSource]);
   const availableRuleIds = useMemo(
     () =>
       [
@@ -3427,28 +3703,74 @@ export function EditorShell() {
           ...compiled.logicPacks.flatMap((pack) =>
             pack.rules.map((rule) => rule.id),
           ),
+          ...(logicDocument?.rules.map((rule) => rule.id) ?? []),
           ...(worldDocument?.logicRules.map((rule) => rule.id) ?? []),
         ]),
       ].sort(),
-    [compiled.logicPacks, worldDocument],
+    [compiled.logicPacks, logicDocument, worldDocument],
   );
-  const worldOptions = useMemo(
-    () =>
-      compiled.worlds.map((world) => ({ value: world.id, label: world.name })),
-    [compiled.worlds],
-  );
+  const worldOptions = useMemo(() => {
+    const lookup = new Map(
+      compiled.worlds.map((world) => [world.id, { value: world.id, label: world.name }]),
+    );
+    if (worldDocument) {
+      lookup.set(worldDocument.id, {
+        value: worldDocument.id,
+        label: worldDocument.name,
+      });
+    }
+    return Array.from(lookup.values()).sort((left, right) =>
+      left.label.localeCompare(right.label),
+    );
+  }, [compiled.worlds, worldDocument]);
 
   useEffect(() => {
-    if (!currentKind || !draftDocument) {
-      return;
+    if (
+      worldDocument &&
+      worldPrefabSelection.startsWith("world:") &&
+      !selectionExists("world", worldDocument, worldPrefabSelection)
+    ) {
+      setWorldPrefabSelection("world:root");
     }
-    if (!selectionExists(currentKind, draftDocument, selectedKey)) {
-      setSelectedKey(getDefaultSelection(currentKind, draftDocument));
-    }
-  }, [currentKind, draftDocument, selectedKey]);
+  }, [worldDocument, worldPrefabSelection]);
 
   useEffect(() => {
-    if (currentKind !== "map" || !mapDocument) {
+    if (worldPrefabSelection.startsWith("prefab:") && !prefabSlot.isLoading) {
+      if (!prefabDocument) {
+        setWorldPrefabSelection(worldDocument ? "world:root" : "prefab:root");
+      }
+    }
+  }, [prefabDocument, prefabSlot.isLoading, worldDocument, worldPrefabSelection]);
+
+  useEffect(() => {
+    if (
+      mapDocument &&
+      !selectionExists("map", mapDocument, mapSelection)
+    ) {
+      setMapSelection("map:root");
+    }
+  }, [mapDocument, mapSelection]);
+
+  useEffect(() => {
+    if (
+      logicDocument &&
+      !selectionExists("logicPack", logicDocument, logicSelection)
+    ) {
+      setLogicSelection("logic:root");
+    }
+  }, [logicDocument, logicSelection]);
+
+  useEffect(() => {
+    if (
+      scriptDocument &&
+      !selectionExists("scriptPack", scriptDocument, scriptSelection)
+    ) {
+      setScriptSelection("script:root");
+    }
+  }, [scriptDocument, scriptSelection]);
+
+  useEffect(() => {
+    if (!mapDocument) {
       return;
     }
     const normalizedMap = syncMapNodesToWorlds(mapDocument, compiled.worlds);
@@ -3458,21 +3780,8 @@ export function EditorShell() {
     ) {
       return;
     }
-    commitDocument("map", normalizedMap, "Synced map worlds.");
-  }, [currentKind, currentFile?.file.relativePath, compiled.compiledAt]);
-
-  function commitDocument<K extends EditorFileKind>(
-    kind: K,
-    nextDocument: EditorDocumentByKind[K],
-    nextStatus?: string,
-  ) {
-    setDraftDocument(nextDocument);
-    setDraftSource(serializeEditorDocument(kind, nextDocument));
-    setSourceError(null);
-    if (nextStatus) {
-      setStatus(nextStatus);
-    }
-  }
+    mapSlot.commitDocument(normalizedMap, "Synced map worlds.");
+  }, [compiled.compiledAt, compiled.worlds, mapDocument, mapSlot]);
 
   function updateWorld(
     updater: (world: WorldDefinition) => WorldDefinition,
@@ -3481,17 +3790,7 @@ export function EditorShell() {
     if (!worldDocument) {
       return;
     }
-    commitDocument("world", updater(worldDocument), nextStatus);
-  }
-
-  function updateMap(
-    updater: (map: MapDefinition) => MapDefinition,
-    nextStatus?: string,
-  ) {
-    if (!mapDocument) {
-      return;
-    }
-    commitDocument("map", updater(mapDocument), nextStatus);
+    worldSlot.commitDocument(updater(worldDocument), nextStatus);
   }
 
   function updatePrefab(
@@ -3501,7 +3800,17 @@ export function EditorShell() {
     if (!prefabDocument) {
       return;
     }
-    commitDocument("prefab", updater(prefabDocument), nextStatus);
+    prefabSlot.commitDocument(updater(prefabDocument), nextStatus);
+  }
+
+  function updateMap(
+    updater: (map: MapDefinition) => MapDefinition,
+    nextStatus?: string,
+  ) {
+    if (!mapDocument) {
+      return;
+    }
+    mapSlot.commitDocument(updater(mapDocument), nextStatus);
   }
 
   function updateLogicPack(
@@ -3513,7 +3822,7 @@ export function EditorShell() {
     if (!logicDocument) {
       return;
     }
-    commitDocument("logicPack", updater(logicDocument), nextStatus);
+    logicSlot.commitDocument(updater(logicDocument), nextStatus);
   }
 
   function updateScriptPack(
@@ -3523,7 +3832,7 @@ export function EditorShell() {
     if (!scriptDocument) {
       return;
     }
-    commitDocument("scriptPack", updater(scriptDocument), nextStatus);
+    scriptSlot.commitDocument(updater(scriptDocument), nextStatus);
   }
 
   function toggleRuleId(
@@ -3538,22 +3847,123 @@ export function EditorShell() {
     );
   }
 
-  function applySourceChange(nextSource: string) {
-    setDraftSource(nextSource);
-    if (!currentKind) {
+  function confirmSlotSwitch(label: string, dirty: boolean) {
+    if (!dirty) {
+      return true;
+    }
+    return window.confirm(`Discard unsaved changes in ${label}?`);
+  }
+
+  function selectWorldPath(nextPath: string) {
+    if (nextPath === worldSlot.selectedPath) {
       return;
     }
-    try {
-      const parsed = parseEditorDocument(currentKind, nextSource);
-      setDraftDocument(parsed);
-      setSourceError(null);
-    } catch (parseError) {
-      setSourceError(
-        parseError instanceof Error
-          ? parseError.message
-          : "Could not parse source.",
-      );
+    if (
+      !confirmSlotSwitch(worldSlot.currentFile?.file.label ?? "this world", worldSlot.dirty)
+    ) {
+      return;
     }
+    worldSlot.setSelectedPath(nextPath);
+    setWorldPrefabSelection("world:root");
+    setActiveTab("worldPrefab");
+  }
+
+  function selectPrefabPath(nextPath: string) {
+    if (nextPath === prefabSlot.selectedPath) {
+      setWorldPrefabSelection("prefab:root");
+      setActiveTab("worldPrefab");
+      return;
+    }
+    if (
+      !confirmSlotSwitch(
+        prefabSlot.currentFile?.file.label ?? "this prefab",
+        prefabSlot.dirty,
+      )
+    ) {
+      return;
+    }
+    prefabSlot.setSelectedPath(nextPath);
+    setWorldPrefabSelection("prefab:root");
+    setActiveTab("worldPrefab");
+  }
+
+  function selectMapPath(nextPath: string) {
+    if (nextPath === mapSlot.selectedPath) {
+      return;
+    }
+    if (
+      !confirmSlotSwitch(mapSlot.currentFile?.file.label ?? "this map", mapSlot.dirty)
+    ) {
+      return;
+    }
+    mapSlot.setSelectedPath(nextPath);
+    setMapSelection("map:root");
+    setActiveTab("map");
+  }
+
+  function selectLogicPath(nextPath: string) {
+    if (nextPath === logicSlot.selectedPath) {
+      setScriptSurface("logicPack");
+      setActiveTab("script");
+      return;
+    }
+    if (
+      !confirmSlotSwitch(
+        logicSlot.currentFile?.file.label ?? "this logic pack",
+        logicSlot.dirty,
+      )
+    ) {
+      return;
+    }
+    logicSlot.setSelectedPath(nextPath);
+    setLogicSelection("logic:root");
+    setScriptSurface("logicPack");
+    setActiveTab("script");
+  }
+
+  function selectScriptPath(nextPath: string) {
+    if (nextPath === scriptSlot.selectedPath) {
+      setScriptSurface("scriptPack");
+      setActiveTab("script");
+      return;
+    }
+    if (
+      !confirmSlotSwitch(
+        scriptSlot.currentFile?.file.label ?? "this script pack",
+        scriptSlot.dirty,
+      )
+    ) {
+      return;
+    }
+    scriptSlot.setSelectedPath(nextPath);
+    setScriptSelection("script:root");
+    setScriptSurface("scriptPack");
+    setActiveTab("script");
+  }
+
+  function attemptSelectFile(nextPath: string) {
+    const file = files.find((entry) => entry.relativePath === nextPath);
+    if (!file) {
+      return;
+    }
+    switch (file.kind) {
+      case "world":
+        selectWorldPath(nextPath);
+        break;
+      case "prefab":
+        selectPrefabPath(nextPath);
+        break;
+      case "map":
+        selectMapPath(nextPath);
+        break;
+      case "logicPack":
+        selectLogicPath(nextPath);
+        break;
+      case "scriptPack":
+        selectScriptPath(nextPath);
+        break;
+    }
+    window.requestAnimationFrame(() => setFileModalOpen(false));
   }
 
   async function uploadSpriteAsset(file: File, requestedAssetKey: string) {
@@ -3582,471 +3992,991 @@ export function EditorShell() {
     return payload.asset;
   }
 
-  async function saveFile() {
-    if (!currentFile || !currentKind) {
-      return false;
-    }
+  const allSlots = [worldSlot, prefabSlot, mapSlot, logicSlot, scriptSlot] as const;
+  const hasDirtyDocuments = allSlots.some((slot) => slot.dirty);
+  const hasBlockingDirtySourceError = allSlots.some(
+    (slot) => slot.dirty && Boolean(slot.sourceError),
+  );
+
+  async function saveAllDirtyDocuments() {
     setError(null);
-    if (sourceError) {
-      setError(sourceError);
-      return false;
-    }
-    const payload = await fetchJson<EditorFilePayload>("/api/content", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        path: currentFile.file.relativePath,
-        source: draftSource,
-      }),
-    });
-    startTransition(() => {
-      setCurrentFile(payload);
-      setDraftSource(payload.source);
-      try {
-        const parsed = parseEditorDocument(payload.file.kind, payload.source);
-        setDraftDocument(parsed);
-        setSourceError(null);
-      } catch (parseError) {
-        setSourceError(
-          parseError instanceof Error
-            ? parseError.message
-            : "Could not parse file.",
-        );
+    for (const slot of allSlots) {
+      if (!slot.dirty) {
+        continue;
       }
-      setStatus(`Saved ${payload.file.label}.`);
-    });
+      const result = await slot.save();
+      if (!result.ok) {
+        setError(result.error ?? "Could not save the current document.");
+        return false;
+      }
+    }
     return true;
   }
 
   async function compileContent() {
     setError(null);
-    if (dirty) {
-      const saved = await saveFile();
-      if (!saved) {
-        return;
+    const saved = await saveAllDirtyDocuments();
+    if (!saved) {
+      return;
+    }
+    try {
+      const payload = await fetchJson<{ compiled: CompiledContentBundle }>(
+        "/api/compile",
+        {
+          method: "POST",
+        },
+      );
+      startTransition(() => {
+        setCompiled(payload.compiled);
+        setPreviewResetSeed((current) => current + 1);
+      });
+    } catch (compileError) {
+      setError(
+        compileError instanceof Error
+          ? compileError.message
+          : "Could not compile content.",
+      );
+    }
+  }
+
+  const activeSourceSlot =
+    activeTab === "worldPrefab"
+      ? worldPrefabSelection.startsWith("prefab:")
+        ? prefabSlot
+        : worldSlot
+      : activeTab === "map"
+        ? mapSlot
+        : scriptSurface === "logicPack"
+          ? logicSlot
+          : scriptSlot;
+  const deferredSource = useDeferredValue(activeSourceSlot.draftSource);
+  const debugSourcePreview = useMemo(() => {
+    try {
+      return JSON.stringify(parse(deferredSource), null, 2);
+    } catch {
+      return null;
+    }
+  }, [deferredSource]);
+  const errorMessages = [
+    error,
+    ...allSlots.map((slot) => slot.error),
+    ...allSlots
+      .filter((slot) => slot.dirty && slot.sourceError)
+      .map((slot) => `Source error: ${slot.sourceError}`),
+  ].filter((message, index, array): message is string =>
+    Boolean(message) && array.indexOf(message) === index,
+  );
+
+  const debugSourcePanel = showDebug ? (
+    <Panel
+      title="Debug source"
+      subtitle="The raw JSONC stays editable when you need to drop to source."
+    >
+      {activeSourceSlot.currentFile ? (
+        <div className="editor-stack">
+          <textarea
+            className="editor-source"
+            spellCheck={false}
+            value={activeSourceSlot.draftSource}
+            onChange={(event) =>
+              activeSourceSlot.applySourceChange(event.currentTarget.value)
+            }
+          />
+          <div className="editor-source-note">
+            Structured edits reserialize this file. Save stays blocked until the
+            source parses again.
+          </div>
+        </div>
+      ) : (
+        <EmptyState
+          title="No file open"
+          body="Choose a world, map, prefab, or script file first."
+        />
+      )}
+    </Panel>
+  ) : null;
+
+  const debugMetaPanel = showDebug ? (
+    <Panel title="Debug" subtitle="Compile counts and a raw preview.">
+      <div className="editor-stack">
+        <div className="editor-summary-grid">
+          <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
+          <SummaryTile label="Maps" value={String(compiled.maps.length)} />
+          <SummaryTile label="Prefabs" value={String(compiled.prefabs.length)} />
+          <SummaryTile
+            label="Logic packs"
+            value={String(compiled.logicPacks.length)}
+          />
+          <SummaryTile
+            label="Script packs"
+            value={String(compiled.scriptPacks.length)}
+          />
+        </div>
+        <div className="editor-stack-tight">
+          <div className="editor-label">Draft preview</div>
+          <pre className="editor-json-preview">
+            {debugSourcePreview
+              ? debugSourcePreview.slice(0, 900)
+              : "Source is not valid JSONC yet."}
+          </pre>
+        </div>
+      </div>
+    </Panel>
+  ) : null;
+
+  const worldPrefabInspector = (() => {
+    if (worldPrefabSelection.startsWith("prefab:")) {
+      if (!prefabDocument) {
+        return (
+          <Panel
+            title="Inspector"
+            subtitle={prefabSlot.isLoading ? "Loading prefab" : "Prefab"}
+          >
+            <EmptyState
+              title={prefabSlot.isLoading ? "Loading prefab" : "No prefab selected"}
+              body="Pick a prefab from the library to edit its shell, instance fields, and components."
+            />
+          </Panel>
+        );
       }
-    }
-    const payload = await fetchJson<{ compiled: CompiledContentBundle }>(
-      "/api/compile",
-      {
-        method: "POST",
-      },
-    );
-    startTransition(() => {
-      setCompiled(payload.compiled);
-      setPreviewResetSeed((current) => current + 1);
-      setStatus("Compiled authoring graph.");
-    });
-  }
 
-  function attemptSelectFile(nextPath: string) {
-    if (nextPath === selectedPath) {
-      window.requestAnimationFrame(() => setFileModalOpen(false));
-      return;
-    }
-    if (dirty && !window.confirm("Discard unsaved changes and switch files?")) {
-      return;
-    }
-    setSelectedPath(nextPath);
-    window.requestAnimationFrame(() => setFileModalOpen(false));
-  }
-
-  const hierarchyPanel = (() => {
-    if (!currentKind || !draftDocument) {
       return (
-        <Panel
-          title="Hierarchy"
-          subtitle="Load a file to inspect its structure."
-        >
+        <Panel title="Inspector">
+          <div className="editor-stack">
+            <div className="editor-two-column">
+              <TextField
+                label="Prefab id"
+                value={prefabDocument.id}
+                onChange={(value) =>
+                  updatePrefab((prefab) => ({ ...prefab, id: value }))
+                }
+              />
+              <TextField
+                label="Name"
+                value={prefabDocument.name}
+                onChange={(value) =>
+                  updatePrefab((prefab) => ({ ...prefab, name: value }))
+                }
+              />
+            </div>
+            <div className="editor-two-column">
+              <NumberField
+                label="Default width"
+                value={prefabDocument.defaultWidth}
+                min={1}
+                onChange={(value) =>
+                  updatePrefab((prefab) => ({ ...prefab, defaultWidth: value }))
+                }
+              />
+              <NumberField
+                label="Default height"
+                value={prefabDocument.defaultHeight}
+                min={1}
+                onChange={(value) =>
+                  updatePrefab((prefab) => ({ ...prefab, defaultHeight: value }))
+                }
+              />
+            </div>
+            <TagToggleGroup
+              label="Linked logic rules"
+              options={availableRuleIds}
+              values={prefabDocument.logicRuleIds}
+              onToggle={(value) =>
+                toggleRuleId(value, prefabDocument.logicRuleIds, (logicRuleIds) =>
+                  updatePrefab((prefab) => ({ ...prefab, logicRuleIds })),
+                )
+              }
+            />
+
+            <div className="editor-stack-tight">
+              <div className="editor-section-head">
+                <div>
+                  <div className="editor-label">Default states</div>
+                  <div className="editor-inline-card-copy">
+                    These seed the prefab before any instance logic changes it.
+                  </div>
+                </div>
+                <Button
+                  tone="ghost"
+                  onClick={() =>
+                    updatePrefab((prefab) => ({
+                      ...prefab,
+                      defaultStates: {
+                        ...prefab.defaultStates,
+                        [makeUniqueId("state", Object.keys(prefab.defaultStates))]:
+                          "closed",
+                      },
+                    }))
+                  }
+                >
+                  Add state
+                </Button>
+              </div>
+              {Object.entries(prefabDocument.defaultStates).map(([key, value]) => (
+                <div key={key} className="editor-inline-card">
+                  <div className="editor-two-column">
+                    <TextField
+                      label="Key"
+                      value={key}
+                      onChange={(nextKey) =>
+                        updatePrefab((prefab) => {
+                          const nextStates = { ...prefab.defaultStates };
+                          const currentValue = nextStates[key];
+                          delete nextStates[key];
+                          nextStates[nextKey] = currentValue ?? value;
+                          return { ...prefab, defaultStates: nextStates };
+                        })
+                      }
+                    />
+                    <TextField
+                      label="Value"
+                      value={value}
+                      onChange={(nextValue) =>
+                        updatePrefab((prefab) => ({
+                          ...prefab,
+                          defaultStates: {
+                            ...prefab.defaultStates,
+                            [key]: nextValue,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                  <Button
+                    tone="ghost"
+                    onClick={() =>
+                      updatePrefab((prefab) => {
+                        const nextStates = { ...prefab.defaultStates };
+                        delete nextStates[key];
+                        return { ...prefab, defaultStates: nextStates };
+                      })
+                    }
+                  >
+                    Remove state
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <div className="editor-stack-tight">
+              <div className="editor-section-head">
+                <div>
+                  <div className="editor-label">Instance fields</div>
+                  <div className="editor-inline-card-copy">
+                    These are the per-instance values you can tweak after placing a prefab.
+                  </div>
+                </div>
+                <Button
+                  tone="ghost"
+                  onClick={() => {
+                    const nextParameter = createParameterDefinition(
+                      prefabDocument.parameters.map((parameter) => parameter.key),
+                    );
+                    updatePrefab((prefab) => ({
+                      ...prefab,
+                      parameters: [...prefab.parameters, nextParameter],
+                    }));
+                  }}
+                >
+                  Add field
+                </Button>
+              </div>
+              {prefabDocument.parameters.length === 0 ? (
+                <div className="editor-inline-card">
+                  <div className="editor-inline-card-title">No instance fields yet</div>
+                  <p className="editor-inline-card-copy">
+                    Add a field when a placed object needs its own text, theme,
+                    image, color, or toggle value.
+                  </p>
+                </div>
+              ) : (
+                prefabDocument.parameters.map((parameter, index) => (
+                  <PrefabParameterEditor
+                    key={`${parameter.key}-${index}`}
+                    parameter={parameter}
+                    onChange={(nextParameter) =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        parameters: prefab.parameters.map((item, itemIndex) =>
+                          itemIndex === index ? nextParameter : item,
+                        ),
+                      }))
+                    }
+                    onDelete={() =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        parameters: prefab.parameters.filter(
+                          (_, itemIndex) => itemIndex !== index,
+                        ),
+                      }))
+                    }
+                  />
+                ))
+              )}
+            </div>
+
+            <div className="editor-stack-tight">
+              <div className="editor-section-head">
+                <div>
+                  <div className="editor-label">Components</div>
+                  <div className="editor-inline-card-copy">
+                    One long inspector list, like Unity.
+                  </div>
+                </div>
+                <Button
+                  tone="ghost"
+                  onClick={() =>
+                    updatePrefab((prefab) => ({
+                      ...prefab,
+                      components: [
+                        ...prefab.components,
+                        createPrefabComponent("sprite"),
+                      ],
+                    }))
+                  }
+                >
+                  Add component
+                </Button>
+              </div>
+              {prefabDocument.components.length === 0 ? (
+                <div className="editor-inline-card">
+                  <div className="editor-inline-card-title">No components yet</div>
+                  <p className="editor-inline-card-copy">
+                    Start with a sprite, then add labels, hotspots, bindings, or rules.
+                  </p>
+                </div>
+              ) : (
+                prefabDocument.components.map((component, index) => (
+                  <PrefabComponentEditor
+                    key={`${component.type}-${index}`}
+                    component={component}
+                    assetLookup={assetLookup}
+                    onUploadSpriteAsset={uploadSpriteAsset}
+                    onChange={(nextComponent) =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        components: prefab.components.map((item, itemIndex) =>
+                          itemIndex === index ? nextComponent : item,
+                        ),
+                      }))
+                    }
+                    onDelete={() =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        components: prefab.components.filter(
+                          (_, itemIndex) => itemIndex !== index,
+                        ),
+                      }))
+                    }
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </Panel>
+      );
+    }
+
+    if (!worldDocument) {
+      return (
+        <Panel title="Inspector" subtitle="World">
           <EmptyState
-            title="Nothing loaded"
-            body="Pick a file to begin editing."
+            title="No world selected"
+            body="Choose a world file to edit the stage and instance data."
           />
         </Panel>
       );
     }
 
-    if (worldDocument) {
+    if (worldPrefabSelection === "world:root") {
       return (
-        <Panel
-          title="Hierarchy"
-          subtitle="Scene objects and links."
-          actions={
-            <div className="editor-pill-row">
-              <Badge tone="sand">
-                {worldDocument.placements.length} objects
-              </Badge>
-              <Badge tone="sky">{worldDocument.navigation.length} links</Badge>
+        <Panel title="Inspector" subtitle={`World • ${worldDocument.name}`}>
+          <div className="editor-stack">
+            <div className="editor-two-column">
+              <TextField
+                label="World id"
+                value={worldDocument.id}
+                onChange={(value) =>
+                  updateWorld((world) => ({ ...world, id: value }))
+                }
+              />
+              <TextField
+                label="Map id"
+                value={worldDocument.mapId}
+                onChange={(value) =>
+                  updateWorld((world) => ({ ...world, mapId: value }))
+                }
+              />
             </div>
-          }
-        >
-          <div className="editor-list-block">
-            <button
-              className="editor-hierarchy-button"
-              data-active={selectedKey === "world:root"}
-              onClick={() => setSelectedKey("world:root")}
-              type="button"
-            >
-              <strong>{worldDocument.name}</strong>
-              <small>World settings</small>
-            </button>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Objects</span>
-                <Button
-                  tone="ghost"
-                  onClick={() =>
-                    setPendingPrefabId(
-                      (current) => current ?? compiled.prefabs[0]?.id ?? null,
-                    )
-                  }
-                >
-                  Place
-                </Button>
-              </div>
-              {worldDocument.placements.map((placement) => (
-                <button
-                  key={placement.id}
-                  className="editor-hierarchy-button"
-                  data-active={
-                    selectedKey === `world:placement:${placement.id}`
-                  }
-                  onClick={() =>
-                    setSelectedKey(`world:placement:${placement.id}`)
-                  }
-                  type="button"
-                >
-                  <strong>{placement.overrides.label ?? placement.id}</strong>
-                  <small>{placement.prefabId}</small>
-                </button>
-              ))}
+            <div className="editor-two-column">
+              <TextField
+                label="Name"
+                value={worldDocument.name}
+                onChange={(value) =>
+                  updateWorld((world) => ({ ...world, name: value }))
+                }
+              />
+              <SelectField
+                label="Scope type"
+                value={worldDocument.scopeType}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    scopeType: value as (typeof scopeTypeOptions)[number],
+                  }))
+                }
+                options={scopeTypeOptions.map((option) => ({
+                  value: option,
+                  label: formatTitle(option),
+                }))}
+              />
             </div>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Navigation</span>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const targetWorldId =
-                      compiled.worlds.find(
-                        (world) => world.id !== worldDocument.id,
-                      )?.id ?? null;
-                    const nextItem = createWorldNavigation(
-                      worldDocument.navigation.map((item) => item.id),
-                      targetWorldId,
-                    );
-                    updateWorld(
-                      (world) => ({
-                        ...world,
-                        navigation: [...world.navigation, nextItem],
-                      }),
-                      "Added navigation link.",
-                    );
-                    setSelectedKey(`world:navigation:${nextItem.id}`);
-                  }}
-                >
-                  Add
-                </Button>
-              </div>
-              {worldDocument.navigation.map((item) => (
-                <button
-                  key={item.id}
-                  className="editor-hierarchy-button"
-                  data-active={selectedKey === `world:navigation:${item.id}`}
-                  onClick={() => setSelectedKey(`world:navigation:${item.id}`)}
-                  type="button"
-                >
-                  <strong>{item.label}</strong>
-                  <small>{item.targetWorldId}</small>
-                </button>
-              ))}
+            <div className="editor-two-column">
+              <NumberField
+                label="Width"
+                value={worldDocument.width}
+                min={240}
+                onChange={(value) =>
+                  updateWorld((world) => ({ ...world, width: value }))
+                }
+              />
+              <NumberField
+                label="Height"
+                value={worldDocument.height}
+                min={240}
+                onChange={(value) =>
+                  updateWorld((world) => ({ ...world, height: value }))
+                }
+              />
             </div>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Inline rules</span>
+            <TextField
+              label="Entry message tag"
+              value={worldDocument.entryMessageTag}
+              onChange={(value) =>
+                updateWorld((world) => ({ ...world, entryMessageTag: value }))
+              }
+            />
+            <div className="editor-two-column">
+              <ColorField
+                label="Sky"
+                value={worldDocument.background.skyColor}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    background: { ...world.background, skyColor: value },
+                  }))
+                }
+              />
+              <ColorField
+                label="Ground"
+                value={worldDocument.background.groundColor}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    background: { ...world.background, groundColor: value },
+                  }))
+                }
+              />
+              <ColorField
+                label="Accent"
+                value={worldDocument.background.accentColor}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    background: { ...world.background, accentColor: value },
+                  }))
+                }
+              />
+            </div>
+            <TagToggleGroup
+              label="Linked logic rules"
+              options={availableRuleIds}
+              values={worldDocument.logicRuleIds}
+              onToggle={(value) =>
+                toggleRuleId(value, worldDocument.logicRuleIds, (logicRuleIds) =>
+                  updateWorld((world) => ({ ...world, logicRuleIds })),
+                )
+              }
+            />
+
+            <div className="editor-stack-tight">
+              <div className="editor-section-head">
+                <div>
+                  <div className="editor-label">Inline rules</div>
+                  <div className="editor-inline-card-copy">
+                    Scene-level rules stay editable here without a hierarchy panel.
+                  </div>
+                </div>
                 <Button
                   tone="ghost"
                   onClick={() => {
                     const nextRule = createLogicRule(
                       worldDocument.logicRules.map((rule) => rule.id),
                     );
-                    updateWorld(
-                      (world) => ({
-                        ...world,
-                        logicRules: [...world.logicRules, nextRule],
-                      }),
-                      "Added inline world rule.",
-                    );
-                    setSelectedKey(`world:rule:${nextRule.id}`);
+                    updateWorld((world) => ({
+                      ...world,
+                      logicRules: [...world.logicRules, nextRule],
+                    }));
+                    setWorldPrefabSelection(`world:rule:${nextRule.id}`);
                   }}
                 >
-                  Add
+                  Add rule
                 </Button>
               </div>
-              {worldDocument.logicRules.map((rule) => (
-                <button
-                  key={rule.id}
-                  className="editor-hierarchy-button"
-                  data-active={selectedKey === `world:rule:${rule.id}`}
-                  onClick={() => setSelectedKey(`world:rule:${rule.id}`)}
-                  type="button"
-                >
-                  <strong>{rule.id}</strong>
-                  <small>{describeTrigger(rule.trigger)}</small>
-                </button>
-              ))}
-            </div>
-          </div>
-        </Panel>
-      );
-    }
-
-    if (mapDocument) {
-      return (
-        <section className="editor-panel">
-          <div className="editor-panel-body">
-            <div className="editor-list-block">
-              <button
-                className="editor-hierarchy-button"
-                data-active={selectedKey === "map:root"}
-                onClick={() => setSelectedKey("map:root")}
-                type="button"
-              >
-                <strong>{mapDocument.name}</strong>
-                <small>Map settings</small>
-              </button>
-              <div className="editor-hierarchy-group">
-                <div className="editor-group-head">
-                  <span>Nodes</span>
+              {worldDocument.logicRules.length === 0 ? (
+                <div className="editor-inline-card">
+                  <div className="editor-inline-card-title">No inline rules yet</div>
+                  <p className="editor-inline-card-copy">
+                    Use the Script tab for reusable logic packs, or add a local rule here for world-specific behavior.
+                  </p>
                 </div>
-                {mapDocument.nodes.map((node) => (
+              ) : (
+                worldDocument.logicRules.map((rule) => (
                   <button
-                    key={node.id}
-                    className="editor-hierarchy-button"
-                    data-active={selectedKey === `map:node:${node.id}`}
-                    onClick={() => setSelectedKey(`map:node:${node.id}`)}
+                    key={rule.id}
+                    className="editor-board-card editor-board-card-button"
+                    data-active={worldPrefabSelection === `world:rule:${rule.id}`}
+                    onClick={() => setWorldPrefabSelection(`world:rule:${rule.id}`)}
                     type="button"
                   >
-                    <strong>{node.label}</strong>
-                    <small>{node.worldId}</small>
+                    <header>
+                      <strong>{rule.id}</strong>
+                      <span>{describeTrigger(rule.trigger)}</span>
+                    </header>
+                    <div className="editor-chip-grid">
+                      {rule.actions.map((action, index) => (
+                        <span key={`${action.type}-${index}`} className="editor-tag">
+                          {describeAction(action)}
+                        </span>
+                      ))}
+                    </div>
                   </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      );
-    }
-
-    if (prefabDocument) {
-      return (
-        <Panel
-          title="Hierarchy"
-          subtitle="Prefab shell, components, and config fields."
-        >
-          <div className="editor-list-block">
-            <button
-              className="editor-hierarchy-button"
-              data-active={selectedKey === "prefab:root"}
-              onClick={() => setSelectedKey("prefab:root")}
-              type="button"
-            >
-              <strong>{prefabDocument.name}</strong>
-              <small>Prefab settings</small>
-            </button>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Components</span>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    updatePrefab(
-                      (prefab) => ({
-                        ...prefab,
-                        components: [
-                          ...prefab.components,
-                          createPrefabComponent("sprite"),
-                        ],
-                      }),
-                      "Added prefab component.",
-                    );
-                    setSelectedKey(
-                      `prefab:component:${prefabDocument.components.length}`,
-                    );
-                  }}
-                >
-                  Add
-                </Button>
-              </div>
-              {prefabDocument.components.map((component, index) => (
-                <button
-                  key={`${component.type}-${index}`}
-                  className="editor-hierarchy-button"
-                  data-active={selectedKey === `prefab:component:${index}`}
-                  onClick={() => setSelectedKey(`prefab:component:${index}`)}
-                  type="button"
-                >
-                  <strong>{formatTitle(component.type)}</strong>
-                  <small>{describeComponent(component)}</small>
-                </button>
-              ))}
-            </div>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Config fields</span>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const nextParameter = createParameterDefinition(
-                      prefabDocument.parameters.map(
-                        (parameter) => parameter.key,
-                      ),
-                    );
-                    updatePrefab(
-                      (prefab) => ({
-                        ...prefab,
-                        parameters: [...prefab.parameters, nextParameter],
-                      }),
-                      "Added config field.",
-                    );
-                    setSelectedKey(
-                      `prefab:parameter:${prefabDocument.parameters.length}`,
-                    );
-                  }}
-                >
-                  Add
-                </Button>
-              </div>
-              {prefabDocument.parameters.map((parameter, index) => (
-                <button
-                  key={parameter.key}
-                  className="editor-hierarchy-button"
-                  data-active={selectedKey === `prefab:parameter:${index}`}
-                  onClick={() => setSelectedKey(`prefab:parameter:${index}`)}
-                  type="button"
-                >
-                  <strong>{parameter.label}</strong>
-                  <small>{parameter.key}</small>
-                </button>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </Panel>
       );
     }
 
-    if (logicDocument) {
+    if (worldPrefabSelection.startsWith("world:placement:")) {
+      const placementId = worldPrefabSelection.replace("world:placement:", "");
+      const placement =
+        worldDocument.placements.find((item) => item.id === placementId) ?? null;
+      if (!placement) {
+        return null;
+      }
+      const prefab = prefabLookup.get(placement.prefabId) ?? null;
+      const parameters = prefab?.parameters ?? [];
+      const prefabPath = prefab ? prefabPathById.get(prefab.id) ?? null : null;
+
       return (
-        <Panel title="Hierarchy" subtitle="Logic rules in this pack.">
-          <div className="editor-list-block">
-            <button
-              className="editor-hierarchy-button"
-              data-active={selectedKey === "logic:root"}
-              onClick={() => setSelectedKey("logic:root")}
-              type="button"
-            >
-              <strong>{logicDocument.name}</strong>
-              <small>Pack settings</small>
-            </button>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Rules</span>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const nextRule = createLogicRule(
-                      logicDocument.rules.map((rule) => rule.id),
-                    );
-                    updateLogicPack(
-                      (logicPack) => ({
-                        ...logicPack,
-                        rules: [...logicPack.rules, nextRule],
-                      }),
-                      "Added logic rule.",
-                    );
-                    setSelectedKey(`logic:rule:${nextRule.id}`);
-                  }}
-                >
-                  Add
-                </Button>
+        <Panel title="Inspector" subtitle={`Instance • ${placement.id}`}>
+          <div className="editor-stack">
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-head">
+                <div>
+                  <div className="editor-inline-card-title">
+                    {prefab?.name ?? placement.prefabId}
+                  </div>
+                  <p className="editor-inline-card-copy">
+                    This inspector edits the placed instance. Prefab defaults live in the library.
+                  </p>
+                </div>
+                {prefabPath ? (
+                  <Button tone="ghost" onClick={() => selectPrefabPath(prefabPath)}>
+                    Open prefab
+                  </Button>
+                ) : null}
               </div>
-              {logicDocument.rules.map((rule) => (
-                <button
-                  key={rule.id}
-                  className="editor-hierarchy-button"
-                  data-active={selectedKey === `logic:rule:${rule.id}`}
-                  onClick={() => setSelectedKey(`logic:rule:${rule.id}`)}
-                  type="button"
-                >
-                  <strong>{rule.id}</strong>
-                  <small>{describeTrigger(rule.trigger)}</small>
-                </button>
-              ))}
+            </div>
+
+            <div className="editor-inline-actions">
+              <Button
+                tone="ghost"
+                onClick={() => {
+                  const duplicateId = makeUniqueId(
+                    placement.id,
+                    worldDocument.placements.map((item) => item.id),
+                  );
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: [
+                      ...world.placements,
+                      {
+                        ...placement,
+                        id: duplicateId,
+                        x: placement.x + 40,
+                        y: placement.y + 40,
+                      },
+                    ],
+                  }));
+                  setWorldPrefabSelection(`world:placement:${duplicateId}`);
+                }}
+              >
+                Duplicate
+              </Button>
+              <Button
+                tone="ghost"
+                onClick={() => {
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.filter(
+                      (item) => item.id !== placement.id,
+                    ),
+                  }));
+                  setWorldPrefabSelection("world:root");
+                }}
+              >
+                Delete
+              </Button>
+            </div>
+
+            <div className="editor-two-column">
+              <TextField
+                label="Object id"
+                value={placement.id}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id ? { ...item, id: value } : item,
+                    ),
+                  }))
+                }
+              />
+              <SelectField
+                label="Prefab"
+                value={placement.prefabId}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id ? { ...item, prefabId: value } : item,
+                    ),
+                  }))
+                }
+                options={prefabLibrary.map((prefabItem) => ({
+                  value: prefabItem.id,
+                  label: prefabItem.name,
+                }))}
+              />
+            </div>
+            <div className="editor-two-column">
+              <NumberField
+                label="X"
+                value={placement.x}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id ? { ...item, x: value } : item,
+                    ),
+                  }))
+                }
+              />
+              <NumberField
+                label="Y"
+                value={placement.y}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id ? { ...item, y: value } : item,
+                    ),
+                  }))
+                }
+              />
+            </div>
+            <div className="editor-two-column">
+              <NullableNumberField
+                label="Width override"
+                value={placement.width}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id ? { ...item, width: value } : item,
+                    ),
+                  }))
+                }
+              />
+              <NullableNumberField
+                label="Height override"
+                value={placement.height}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id ? { ...item, height: value } : item,
+                    ),
+                  }))
+                }
+              />
+            </div>
+            <TextField
+              label="Label override"
+              value={placement.overrides.label ?? ""}
+              onChange={(value) =>
+                updateWorld((world) => ({
+                  ...world,
+                  placements: world.placements.map((item) =>
+                    item.id === placement.id
+                      ? {
+                          ...item,
+                          overrides: {
+                            ...item.overrides,
+                            label: value || null,
+                          },
+                        }
+                      : item,
+                  ),
+                }))
+              }
+            />
+            <TextField
+              label="Target world override"
+              value={placement.overrides.targetWorldId ?? ""}
+              onChange={(value) =>
+                updateWorld((world) => ({
+                  ...world,
+                  placements: world.placements.map((item) =>
+                    item.id === placement.id
+                      ? {
+                          ...item,
+                          overrides: {
+                            ...item.overrides,
+                            targetWorldId: value || null,
+                          },
+                        }
+                      : item,
+                  ),
+                }))
+              }
+            />
+            <TextField
+              label="Hidden until unlock"
+              value={placement.overrides.hiddenUntilUnlockId ?? ""}
+              onChange={(value) =>
+                updateWorld((world) => ({
+                  ...world,
+                  placements: world.placements.map((item) =>
+                    item.id === placement.id
+                      ? {
+                          ...item,
+                          overrides: {
+                            ...item.overrides,
+                            hiddenUntilUnlockId: value || null,
+                          },
+                        }
+                      : item,
+                  ),
+                }))
+              }
+            />
+            <TagToggleGroup
+              label="Linked logic rules"
+              options={availableRuleIds}
+              values={placement.logicRuleIds}
+              onToggle={(value) =>
+                toggleRuleId(value, placement.logicRuleIds, (logicRuleIds) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id ? { ...item, logicRuleIds } : item,
+                    ),
+                  })),
+                )
+              }
+            />
+
+            {parameters.length > 0 ? (
+              <div className="editor-stack-tight">
+                <div className="editor-label">Instance fields</div>
+                {parameters.map((parameter) =>
+                  typeof parameter.defaultValue === "boolean" ? (
+                    <ToggleField
+                      key={parameter.key}
+                      label={parameter.label}
+                      value={Boolean(
+                        placement.parameterValues[parameter.key] ??
+                          parameter.defaultValue,
+                      )}
+                      onChange={(value) =>
+                        updateWorld((world) => ({
+                          ...world,
+                          placements: world.placements.map((item) =>
+                            item.id === placement.id
+                              ? {
+                                  ...item,
+                                  parameterValues: {
+                                    ...item.parameterValues,
+                                    [parameter.key]: value,
+                                  },
+                                }
+                              : item,
+                          ),
+                        }))
+                      }
+                    />
+                  ) : (
+                    <TextField
+                      key={parameter.key}
+                      label={parameter.label}
+                      value={String(
+                        placement.parameterValues[parameter.key] ??
+                          parameter.defaultValue,
+                      )}
+                      onChange={(value) =>
+                        updateWorld((world) => ({
+                          ...world,
+                          placements: world.placements.map((item) =>
+                            item.id === placement.id
+                              ? {
+                                  ...item,
+                                  parameterValues: {
+                                    ...item.parameterValues,
+                                    [parameter.key]: value,
+                                  },
+                                }
+                              : item,
+                          ),
+                        }))
+                      }
+                    />
+                  ),
+                )}
+              </div>
+            ) : null}
+          </div>
+        </Panel>
+      );
+    }
+
+    if (worldPrefabSelection.startsWith("world:navigation:")) {
+      const navigationId = worldPrefabSelection.replace("world:navigation:", "");
+      const navigation =
+        worldDocument.navigation.find((item) => item.id === navigationId) ?? null;
+      if (!navigation) {
+        return null;
+      }
+      return (
+        <Panel title="Inspector" subtitle={`Navigation • ${navigation.id}`}>
+          <div className="editor-stack">
+            <div className="editor-inline-actions">
+              <Button
+                tone="ghost"
+                onClick={() => {
+                  updateWorld((world) => ({
+                    ...world,
+                    navigation: world.navigation.filter(
+                      (item) => item.id !== navigation.id,
+                    ),
+                  }));
+                  setWorldPrefabSelection("world:root");
+                }}
+              >
+                Delete
+              </Button>
+            </div>
+            <div className="editor-two-column">
+              <TextField
+                label="Link id"
+                value={navigation.id}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    navigation: world.navigation.map((item) =>
+                      item.id === navigation.id ? { ...item, id: value } : item,
+                    ),
+                  }))
+                }
+              />
+              <TextField
+                label="Label"
+                value={navigation.label}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    navigation: world.navigation.map((item) =>
+                      item.id === navigation.id ? { ...item, label: value } : item,
+                    ),
+                  }))
+                }
+              />
+            </div>
+            <SelectField
+              label="Target world"
+              value={navigation.targetWorldId}
+              onChange={(value) =>
+                updateWorld((world) => ({
+                  ...world,
+                  navigation: world.navigation.map((item) =>
+                    item.id === navigation.id
+                      ? { ...item, targetWorldId: value }
+                      : item,
+                  ),
+                }))
+              }
+              options={worldOptions}
+            />
+            <div className="editor-two-column">
+              <NumberField
+                label="X"
+                value={navigation.x}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    navigation: world.navigation.map((item) =>
+                      item.id === navigation.id ? { ...item, x: value } : item,
+                    ),
+                  }))
+                }
+              />
+              <NumberField
+                label="Y"
+                value={navigation.y}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    navigation: world.navigation.map((item) =>
+                      item.id === navigation.id ? { ...item, y: value } : item,
+                    ),
+                  }))
+                }
+              />
             </div>
           </div>
         </Panel>
       );
     }
 
-    if (scriptDocument) {
-      const occasions = Object.entries(scriptDocument.blocksByOccasion);
+    if (worldPrefabSelection.startsWith("world:rule:")) {
+      const ruleId = worldPrefabSelection.replace("world:rule:", "");
+      const rule = worldDocument.logicRules.find((item) => item.id === ruleId) ?? null;
+      if (!rule) {
+        return null;
+      }
       return (
-        <Panel
-          title="Hierarchy"
-          subtitle="Treat each occasion like its own script file."
-        >
-          <div className="editor-list-block">
-            <button
-              className="editor-hierarchy-button"
-              data-active={selectedKey === "script:root"}
-              onClick={() => setSelectedKey("script:root")}
-              type="button"
-            >
-              <strong>{scriptDocument.characterId}</strong>
-              <small>Script pack settings</small>
-            </button>
-            <div className="editor-hierarchy-group">
-              <div className="editor-group-head">
-                <span>Occasion files</span>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const nextOccasion = makeUniqueId(
-                      "occasion",
-                      Object.keys(scriptDocument.blocksByOccasion),
-                    );
-                    updateScriptPack(
-                      (scriptPack) => ({
-                        ...scriptPack,
-                        blocksByOccasion: {
-                          ...scriptPack.blocksByOccasion,
-                          [nextOccasion]: [],
-                        },
-                      }),
-                      "Added occasion.",
-                    );
-                    setSelectedKey(`script:occasion:${nextOccasion}`);
-                  }}
-                >
-                  Add
-                </Button>
-              </div>
-              {occasions.map(([occasion, blocks]) => (
-                <button
-                  key={occasion}
-                  className="editor-hierarchy-button"
-                  data-active={selectedKey === `script:occasion:${occasion}`}
-                  onClick={() => setSelectedKey(`script:occasion:${occasion}`)}
-                  type="button"
-                >
-                  <strong>{occasion}</strong>
-                  <small>{blocks.length} beats</small>
-                </button>
-              ))}
-            </div>
-          </div>
+        <Panel title="Inspector" subtitle={`Inline rule • ${rule.id}`}>
+          <LogicRuleEditor
+            rule={rule}
+            onChange={(nextRule) =>
+              updateWorld((world) => ({
+                ...world,
+                logicRules: world.logicRules.map((item) =>
+                  item.id === rule.id ? nextRule : item,
+                ),
+              }))
+            }
+            onDelete={() => {
+              updateWorld((world) => ({
+                ...world,
+                logicRules: world.logicRules.filter((item) => item.id !== rule.id),
+              }));
+              setWorldPrefabSelection("world:root");
+            }}
+          />
         </Panel>
       );
     }
@@ -4054,41 +4984,340 @@ export function EditorShell() {
     return null;
   })();
 
-  const showHierarchyPanel = currentKind !== "map";
-
-  const workspacePanel = (() => {
-    if (!currentKind || !draftDocument) {
+  const mapInspector = (() => {
+    if (!mapDocument) {
       return (
-        <Panel title="Workspace" subtitle="Pick a file to begin.">
+        <Panel title="Inspector" subtitle="Map">
           <EmptyState
-            title="No document"
-            body="Use the Files button to open a map, world, prefab, logic pack, or script pack."
+            title="No map selected"
+            body="Choose a map file to edit node layout and start worlds."
           />
         </Panel>
       );
     }
 
-    if (worldDocument) {
+    if (mapSelection === "map:root") {
       return (
-        <>
-          <Panel title="Scene" subtitle="Drag objects directly on the stage.">
+        <Panel title="Inspector" subtitle={`Map • ${mapDocument.name}`}>
+          <div className="editor-stack">
+            <div className="editor-two-column">
+              <TextField
+                label="Map id"
+                value={mapDocument.id}
+                onChange={(value) => updateMap((map) => ({ ...map, id: value }))}
+              />
+              <TextField
+                label="Name"
+                value={mapDocument.name}
+                onChange={(value) =>
+                  updateMap((map) => ({ ...map, name: value }))
+                }
+              />
+            </div>
+            <div className="editor-two-column">
+              <SelectField
+                label="Child starts in"
+                value={mapDocument.initialWorldByScope.child}
+                onChange={(value) =>
+                  updateMap((map) => ({
+                    ...map,
+                    initialWorldByScope: {
+                      ...map.initialWorldByScope,
+                      child: value,
+                    },
+                  }))
+                }
+                options={worldOptions}
+              />
+              <SelectField
+                label="Shared starts in"
+                value={mapDocument.initialWorldByScope.family_shared}
+                onChange={(value) =>
+                  updateMap((map) => ({
+                    ...map,
+                    initialWorldByScope: {
+                      ...map.initialWorldByScope,
+                      family_shared: value,
+                    },
+                  }))
+                }
+                options={worldOptions}
+              />
+            </div>
+          </div>
+        </Panel>
+      );
+    }
+
+    const nodeId = mapSelection.replace("map:node:", "");
+    const node = mapDocument.nodes.find((item) => item.id === nodeId) ?? null;
+    if (!node) {
+      return null;
+    }
+    const nodeWorld = compiled.worlds.find((item) => item.id === node.worldId) ?? null;
+    return (
+      <Panel title="Inspector" subtitle={`Node • ${nodeWorld?.name ?? node.label}`}>
+        <div className="editor-stack">
+          <div className="editor-two-column">
+            <Field label="World">
+              <div className="editor-input editor-readonly-value">
+                {nodeWorld?.name ?? node.label}
+              </div>
+            </Field>
+            <Field label="World id">
+              <div className="editor-input editor-readonly-value">{node.worldId}</div>
+            </Field>
+          </div>
+          <div className="editor-two-column">
+            <TextField
+              label="Label"
+              value={node.label}
+              onChange={(value) =>
+                updateMap((map) => ({
+                  ...map,
+                  nodes: map.nodes.map((item) =>
+                    item.id === node.id ? { ...item, label: value } : item,
+                  ),
+                }))
+              }
+            />
+            <Field label="Scope type">
+              <div className="editor-input editor-readonly-value">
+                {formatTitle(nodeWorld?.scopeType ?? node.scopeType)}
+              </div>
+            </Field>
+          </div>
+          <div className="editor-two-column">
+            <NumberField
+              label="X"
+              value={node.x}
+              onChange={(value) =>
+                updateMap((map) => ({
+                  ...map,
+                  nodes: map.nodes.map((item) =>
+                    item.id === node.id ? { ...item, x: value } : item,
+                  ),
+                }))
+              }
+            />
+            <NumberField
+              label="Y"
+              value={node.y}
+              onChange={(value) =>
+                updateMap((map) => ({
+                  ...map,
+                  nodes: map.nodes.map((item) =>
+                    item.id === node.id ? { ...item, y: value } : item,
+                  ),
+                }))
+              }
+            />
+          </div>
+        </div>
+      </Panel>
+    );
+  })();
+
+  const logicInspector = (() => {
+    if (!logicDocument) {
+      return (
+        <Panel title="Inspector" subtitle="Logic pack">
+          <EmptyState
+            title="No logic pack selected"
+            body="Choose a logic pack from the Script tab."
+          />
+        </Panel>
+      );
+    }
+
+    if (logicSelection === "logic:root") {
+      return (
+        <Panel title="Inspector" subtitle={`Logic pack • ${logicDocument.name}`}>
+          <div className="editor-stack">
+            <div className="editor-two-column">
+              <TextField
+                label="Pack id"
+                value={logicDocument.id}
+                onChange={(value) =>
+                  updateLogicPack((logicPack) => ({ ...logicPack, id: value }))
+                }
+              />
+              <TextField
+                label="Name"
+                value={logicDocument.name}
+                onChange={(value) =>
+                  updateLogicPack((logicPack) => ({ ...logicPack, name: value }))
+                }
+              />
+            </div>
+          </div>
+        </Panel>
+      );
+    }
+
+    const ruleId = logicSelection.replace("logic:rule:", "");
+    const rule = logicDocument.rules.find((item) => item.id === ruleId) ?? null;
+    if (!rule) {
+      return null;
+    }
+    return (
+      <Panel title="Inspector" subtitle={`Rule • ${rule.id}`}>
+        <LogicRuleEditor
+          rule={rule}
+          onChange={(nextRule) =>
+            updateLogicPack((logicPack) => ({
+              ...logicPack,
+              rules: logicPack.rules.map((item) =>
+                item.id === rule.id ? nextRule : item,
+              ),
+            }))
+          }
+          onDelete={() => {
+            updateLogicPack((logicPack) => ({
+              ...logicPack,
+              rules: logicPack.rules.filter((item) => item.id !== rule.id),
+            }));
+            setLogicSelection("logic:root");
+          }}
+        />
+      </Panel>
+    );
+  })();
+
+  const scriptInspector = (() => {
+    if (!scriptDocument) {
+      return (
+        <Panel title="Inspector" subtitle="Script pack">
+          <EmptyState
+            title="No script pack selected"
+            body="Choose a script pack from the Script tab."
+          />
+        </Panel>
+      );
+    }
+
+    if (scriptSelection === "script:root") {
+      return (
+        <Panel title="Inspector" subtitle={`Script pack • ${scriptDocument.characterId}`}>
+          <div className="editor-stack">
+            <div className="editor-two-column">
+              <TextField
+                label="Pack id"
+                value={scriptDocument.id}
+                onChange={(value) =>
+                  updateScriptPack((scriptPack) => ({ ...scriptPack, id: value }))
+                }
+              />
+              <TextField
+                label="Character id"
+                value={scriptDocument.characterId}
+                onChange={(value) =>
+                  updateScriptPack((scriptPack) => ({
+                    ...scriptPack,
+                    characterId: value,
+                  }))
+                }
+              />
+            </div>
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-title">Authoring flow</div>
+              <p className="editor-inline-card-copy">
+                Open one occasion at a time, keep beats in reading order, and
+                use the inspector for quick guidance while you author.
+              </p>
+            </div>
+          </div>
+        </Panel>
+      );
+    }
+
+    const occasion = scriptSelection.replace("script:occasion:", "");
+    const blocks = scriptDocument.blocksByOccasion[occasion] ?? null;
+    if (!blocks) {
+      return null;
+    }
+    return (
+      <Panel title="Inspector" subtitle={`Occasion guide • ${occasion}`}>
+        <div className="editor-stack">
+          <div className="editor-two-column">
+            <SummaryTile label="Occasion" value={occasion} />
+            <SummaryTile label="Beats" value={String(blocks.length)} />
+          </div>
+          <div className="editor-inline-card">
+            <div className="editor-inline-card-title">
+              Template sentence vs dynamic sentence
+            </div>
+            <p className="editor-inline-card-copy">
+              Use a template sentence when the full line stays authored and only
+              named placeholders swap in. Use a dynamic sentence when you need to
+              stitch authored text and live runtime values together.
+            </p>
+          </div>
+          <div className="editor-board-grid">
+            {scriptBlockTypeOptions.map((blockType) => (
+              <article key={blockType} className="editor-board-card">
+                <header>
+                  <strong>{SCRIPT_BLOCK_TYPE_META[blockType].label}</strong>
+                </header>
+                <p className="editor-inline-card-copy">
+                  {SCRIPT_BLOCK_TYPE_META[blockType].description}
+                </p>
+              </article>
+            ))}
+          </div>
+          <div className="editor-stack-tight">
+            <div className="editor-label">Template placeholders</div>
+            <div className="editor-chip-grid">
+              {SCRIPT_TEMPLATE_TOKENS.map((token) => (
+                <span key={token} className="editor-pill">
+                  {token}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Panel>
+    );
+  })();
+
+  const worldPrefabWorkspace = (
+    <>
+      <div className="editor-world-prefab-column">
+        <Panel
+          className="editor-panel-fill"
+          actions={
+            worldFiles.length > 0 ? (
+              <label className="editor-toolbar-select">
+                <span>World</span>
+                <select
+                  className="editor-select editor-inline-select"
+                  value={worldSlot.selectedPath ?? ""}
+                  onChange={(event) => selectWorldPath(event.currentTarget.value)}
+                >
+                  {worldFiles.map((file) => (
+                    <option key={file.relativePath} value={file.relativePath}>
+                      {file.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null
+          }
+        >
+          {worldDocument ? (
             <WorldSceneEditor
               world={worldDocument}
               prefabLookup={prefabLookup}
               assetLookup={assetLookup}
-              selectedKey={selectedKey}
-              onSelectKey={setSelectedKey}
+              selectedKey={worldPrefabSelection}
+              onSelectKey={setWorldPrefabSelection}
               zoom={sceneZoom}
               onZoomChange={setSceneZoom}
-              pendingPrefabId={pendingPrefabId}
-              onPendingPrefabIdChange={setPendingPrefabId}
               onMovePlacement={(placementId, x, y) =>
                 updateWorld((world) => ({
                   ...world,
                   placements: world.placements.map((placement) =>
-                    placement.id === placementId
-                      ? { ...placement, x, y }
-                      : placement,
+                    placement.id === placementId ? { ...placement, x, y } : placement,
                   ),
                 }))
               }
@@ -4106,26 +5335,76 @@ export function EditorShell() {
                   prefab,
                   worldDocument.placements.map((placement) => placement.id),
                 );
-                updateWorld(
-                  (world) => ({
-                    ...world,
-                    placements: [
-                      ...world.placements,
-                      {
-                        ...nextPlacement,
-                        prefabId,
-                        x,
-                        y,
-                      },
-                    ],
-                  }),
-                  `Placed ${prefab?.name ?? prefabId}.`,
-                );
-                setSelectedKey(`world:placement:${nextPlacement.id}`);
+                updateWorld((world) => ({
+                  ...world,
+                  placements: [
+                    ...world.placements,
+                    {
+                      ...nextPlacement,
+                      prefabId,
+                      x,
+                      y,
+                    },
+                  ],
+                }));
+                setWorldPrefabSelection(`world:placement:${nextPlacement.id}`);
               }}
             />
-          </Panel>
+          ) : (
+            <EmptyState
+              title="No world file"
+              body="Open a world file to arrange the scene."
+            />
+          )}
+        </Panel>
 
+        <Panel className="editor-panel-fill editor-panel-scroll">
+          {prefabLibrary.length > 0 ? (
+            <div className="editor-prefab-library">
+              {prefabLibrary.map((prefab) => {
+                const prefabPath = prefabPathById.get(prefab.id) ?? null;
+                return (
+                  <button
+                    key={prefab.id}
+                    className="editor-prefab-library-card"
+                    data-active={
+                      worldPrefabSelection.startsWith("prefab:") &&
+                      prefabDocument?.id === prefab.id
+                    }
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = "copy";
+                      event.dataTransfer.setData("application/x-prefab-id", prefab.id);
+                    }}
+                    onClick={() => {
+                      if (!prefabPath) {
+                        setError(`Could not find the authored file for ${prefab.name}.`);
+                        return;
+                      }
+                      selectPrefabPath(prefabPath);
+                    }}
+                    type="button"
+                  >
+                    <div
+                      className="editor-prefab-library-card-preview"
+                      style={prefabSurfaceStyle(prefab, assetLookup)}
+                    />
+                    <strong className="editor-prefab-library-card-name">
+                      {prefab.name}
+                    </strong>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              title="No prefabs yet"
+              body="Author a prefab file to populate the library."
+            />
+          )}
+        </Panel>
+
+        {showDebug ? (
           <Panel
             title="Compiled runtime"
             subtitle={
@@ -4146,17 +5425,11 @@ export function EditorShell() {
                   <div className="editor-pill-row">
                     <Button
                       tone="ghost"
-                      onClick={() =>
-                        setPreviewResetSeed((current) => current + 1)
-                      }
+                      onClick={() => setPreviewResetSeed((current) => current + 1)}
                     >
                       Reset preview
                     </Button>
-                    <Button
-                      tone="ghost"
-                      onClick={() => void compileContent()}
-                      disabled={isPending}
-                    >
+                    <Button tone="ghost" onClick={() => void compileContent()}>
                       Recompile
                     </Button>
                   </div>
@@ -4170,399 +5443,210 @@ export function EditorShell() {
               />
             </div>
           </Panel>
-        </>
-      );
-    }
+        ) : null}
+      </div>
 
-    if (mapDocument) {
-      return (
+      <aside className="editor-inspector editor-inspector-scroll">
+        {worldPrefabInspector}
+        {debugMetaPanel}
+      </aside>
+    </>
+  );
+
+  const mapWorkspace = (
+    <>
+      <main className="editor-workspace">
         <Panel
           title="Map canvas"
-          subtitle="Drag nodes to lay out the world graph."
+          subtitle="Map stays its own tab."
+          className="editor-panel-fill"
+          actions={
+            mapFiles.length > 0 ? (
+              <label className="editor-toolbar-select">
+                <span>Map</span>
+                <select
+                  className="editor-select editor-inline-select"
+                  value={mapSlot.selectedPath ?? ""}
+                  onChange={(event) => selectMapPath(event.currentTarget.value)}
+                >
+                  {mapFiles.map((file) => (
+                    <option key={file.relativePath} value={file.relativePath}>
+                      {file.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null
+          }
         >
-          <MapSceneEditor
-            map={mapDocument}
-            selectedKey={selectedKey}
-            onSelectKey={setSelectedKey}
-            zoom={mapZoom}
-            onZoomChange={setMapZoom}
-            onMoveNode={(nodeId, x, y) =>
-              updateMap((map) => ({
-                ...map,
-                nodes: map.nodes.map((node) =>
-                  node.id === nodeId ? { ...node, x, y } : node,
-                ),
-              }))
-            }
+          {mapDocument ? (
+            <MapSceneEditor
+              map={mapDocument}
+              selectedKey={mapSelection}
+              onSelectKey={setMapSelection}
+              zoom={mapZoom}
+              onZoomChange={setMapZoom}
+              onMoveNode={(nodeId, x, y) =>
+                updateMap((map) => ({
+                  ...map,
+                  nodes: map.nodes.map((node) =>
+                    node.id === nodeId ? { ...node, x, y } : node,
+                  ),
+                }))
+              }
+            />
+          ) : (
+            <EmptyState
+              title="No map file"
+              body="Open a map file to arrange world nodes."
+            />
+          )}
+        </Panel>
+        {debugSourcePanel}
+      </main>
+      <aside className="editor-inspector editor-inspector-scroll">
+        {mapInspector}
+        {debugMetaPanel}
+      </aside>
+    </>
+  );
+
+  const logicWorkspacePanel = logicDocument ? (
+    <Panel
+      title="Logic board"
+      subtitle="Logic Pack lives in the Script tab for now."
+      className="editor-panel-fill editor-panel-scroll"
+    >
+      <div className="editor-stack">
+        <div className="editor-section-head">
+          <div className="editor-inline-card-copy">
+            Rules stay structured, but selection now happens from the board instead of a hierarchy.
+          </div>
+          <Button
+            tone="ghost"
+            onClick={() => {
+              const nextRule = createLogicRule(
+                logicDocument.rules.map((rule) => rule.id),
+              );
+              updateLogicPack((logicPack) => ({
+                ...logicPack,
+                rules: [...logicPack.rules, nextRule],
+              }));
+              setLogicSelection(`logic:rule:${nextRule.id}`);
+            }}
+          >
+            Add rule
+          </Button>
+        </div>
+        <div className="editor-board-grid">
+          {logicDocument.rules.map((rule) => (
+            <button
+              key={rule.id}
+              className="editor-board-card editor-board-card-button"
+              data-active={logicSelection === `logic:rule:${rule.id}`}
+              onClick={() => setLogicSelection(`logic:rule:${rule.id}`)}
+              type="button"
+            >
+              <header>
+                <strong>{rule.id}</strong>
+                <span>{describeTrigger(rule.trigger)}</span>
+              </header>
+              <div className="editor-chip-grid">
+                {rule.conditions.map((condition, index) => (
+                  <span key={`${condition.type}-${index}`} className="editor-pill">
+                    {describeCondition(condition)}
+                  </span>
+                ))}
+              </div>
+              <div className="editor-chip-grid">
+                {rule.actions.map((action, index) => (
+                  <span key={`${action.type}-${index}`} className="editor-tag">
+                    {describeAction(action)}
+                  </span>
+                ))}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Panel>
+  ) : (
+    <Panel
+      title="Logic board"
+      subtitle="Logic Pack lives in the Script tab for now."
+      className="editor-panel-fill editor-panel-scroll"
+    >
+      <EmptyState
+        title="No logic pack file"
+        body="Choose a logic pack to edit reusable rules."
+      />
+    </Panel>
+  );
+
+  const scriptWorkspacePanel = (() => {
+    if (!scriptDocument) {
+      return (
+        <Panel
+          title="Script board"
+          subtitle="Script packs and logic packs share this tab."
+          className="editor-panel-fill editor-panel-scroll"
+        >
+          <EmptyState
+            title="No script pack file"
+            body="Choose a script pack to edit authored beats."
           />
         </Panel>
       );
     }
 
-    if (prefabDocument) {
-      return (
-        <>
-          <Panel
-            title="Prefab preview"
-            subtitle={`${prefabDocument.components.length} components wired into this object shell.`}
-          >
-            <PrefabPreview prefab={prefabDocument} assetLookup={assetLookup} />
-          </Panel>
-          <Panel
-            title="Component board"
-            subtitle="Structured pieces instead of raw JSON."
-          >
-            <div className="editor-summary-grid">
-              <SummaryTile
-                label="Default size"
-                value={`${prefabDocument.defaultWidth} x ${prefabDocument.defaultHeight}`}
-              />
-              <SummaryTile
-                label="Components"
-                value={String(prefabDocument.components.length)}
-              />
-              <SummaryTile
-                label="Config fields"
-                value={String(prefabDocument.parameters.length)}
-              />
-              <SummaryTile
-                label="Linked rules"
-                value={String(prefabDocument.logicRuleIds.length)}
-              />
-            </div>
-          </Panel>
-        </>
-      );
-    }
-
-    if (logicDocument) {
+    if (scriptSelection === "script:root") {
       return (
         <Panel
-          title="Logic graph"
-          subtitle="Rules, triggers, conditions, and actions all stay structured."
-        >
-          <div className="editor-board-grid">
-            {logicDocument.rules.map((rule) => (
-              <article key={rule.id} className="editor-board-card">
-                <header>
-                  <strong>{rule.id}</strong>
-                  <span>{describeTrigger(rule.trigger)}</span>
-                </header>
-                <div className="editor-chip-grid">
-                  {rule.conditions.map((condition, index) => (
-                    <span
-                      key={`${condition.type}-${index}`}
-                      className="editor-pill"
-                    >
-                      {describeCondition(condition)}
-                    </span>
-                  ))}
-                </div>
-                <div className="editor-chip-grid">
-                  {rule.actions.map((action, index) => (
-                    <span
-                      key={`${action.type}-${index}`}
-                      className="editor-tag"
-                    >
-                      {describeAction(action)}
-                    </span>
-                  ))}
-                </div>
-              </article>
-            ))}
-          </div>
-        </Panel>
-      );
-    }
-
-    if (scriptDocument) {
-      if (selectedKey === "script:root") {
-        return (
-          <Panel
-            title="Script files"
-            subtitle="Open one occasion file at a time and keep each block in reading order."
-          >
-            <div className="editor-stack">
-              <div className="editor-section-head">
-                <div className="editor-inline-card-copy">
-                  Each occasion acts like its own script file. Open one to edit
-                  the beats in order.
-                </div>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const nextOccasion = makeUniqueId(
-                      "occasion",
-                      Object.keys(scriptDocument.blocksByOccasion),
-                    );
-                    updateScriptPack(
-                      (scriptPack) => ({
-                        ...scriptPack,
-                        blocksByOccasion: {
-                          ...scriptPack.blocksByOccasion,
-                          [nextOccasion]: [],
-                        },
-                      }),
-                      "Added occasion.",
-                    );
-                    setSelectedKey(`script:occasion:${nextOccasion}`);
-                  }}
-                >
-                  Add occasion
-                </Button>
-              </div>
-              <div className="editor-board-grid">
-                {Object.entries(scriptDocument.blocksByOccasion).map(
-                  ([occasion, blocks]) => (
-                    <article key={occasion} className="editor-board-card">
-                      <header>
-                        <strong>{occasion}</strong>
-                        <span>{blocks.length} beats</span>
-                      </header>
-                      <div className="editor-inline-actions">
-                        <Button
-                          tone="ghost"
-                          onClick={() =>
-                            setSelectedKey(`script:occasion:${occasion}`)
-                          }
-                        >
-                          Open occasion
-                        </Button>
-                      </div>
-                    </article>
-                  ),
-                )}
-              </div>
-            </div>
-          </Panel>
-        );
-      }
-
-      const selectedOccasion = selectedKey.startsWith("script:occasion:")
-        ? selectedKey.replace("script:occasion:", "")
-        : (Object.keys(scriptDocument.blocksByOccasion)[0] ?? null);
-
-      if (
-        !selectedOccasion ||
-        !scriptDocument.blocksByOccasion[selectedOccasion]
-      ) {
-        return (
-          <Panel
-            title="Occasion file"
-            subtitle="Create an occasion to start authoring lines."
-          >
-            <EmptyState
-              title="No occasion yet"
-              body="Add an occasion file from the hierarchy, then author its beats here."
-            />
-          </Panel>
-        );
-      }
-
-      const blocks = scriptDocument.blocksByOccasion[selectedOccasion]!;
-
-      return (
-        <Panel
-          title={`${selectedOccasion} file`}
-          subtitle="Each block is one beat or sentence in reading order."
+          title="Script files"
+          subtitle="Open one occasion file at a time."
+          className="editor-panel-fill editor-panel-scroll"
         >
           <div className="editor-stack">
             <div className="editor-section-head">
-              <div>
-                <div className="editor-panel-kicker">Occasion config</div>
-                <div className="editor-inline-card-copy">
-                  Keep lightweight file settings here, then author beats below.
-                </div>
+              <div className="editor-inline-card-copy">
+                Each occasion acts like its own script file. Open one to edit the beats in order.
               </div>
-              <div className="editor-inline-actions">
-                <Badge tone="sky">{blocks.length} beats</Badge>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    updateScriptPack((scriptPack) => {
-                      const nextBlocks = { ...scriptPack.blocksByOccasion };
-                      delete nextBlocks[selectedOccasion];
-                      return { ...scriptPack, blocksByOccasion: nextBlocks };
-                    }, "Deleted occasion.");
-                    setSelectedKey("script:root");
-                  }}
-                >
-                  Delete occasion
-                </Button>
-              </div>
-            </div>
-            <div className="editor-two-column">
-              <TextField
-                label="Occasion key"
-                value={selectedOccasion}
-                onChange={(value) =>
-                  updateScriptPack((scriptPack) => {
-                    const nextOccasionKey = value || selectedOccasion;
-                    const nextBlocks = { ...scriptPack.blocksByOccasion };
-                    const currentBlocks = nextBlocks[selectedOccasion] ?? [];
-                    delete nextBlocks[selectedOccasion];
-                    nextBlocks[nextOccasionKey] = currentBlocks;
-                    if (nextOccasionKey !== selectedOccasion) {
-                      setSelectedKey(`script:occasion:${nextOccasionKey}`);
-                    }
-                    return { ...scriptPack, blocksByOccasion: nextBlocks };
-                  })
-                }
-              />
-              <TextField
-                label="Character id"
-                value={scriptDocument.characterId}
-                onChange={(value) =>
+              <Button
+                tone="ghost"
+                onClick={() => {
+                  const nextOccasion = makeUniqueId(
+                    "occasion",
+                    Object.keys(scriptDocument.blocksByOccasion),
+                  );
                   updateScriptPack((scriptPack) => ({
                     ...scriptPack,
-                    characterId: value,
-                  }))
-                }
-              />
+                    blocksByOccasion: {
+                      ...scriptPack.blocksByOccasion,
+                      [nextOccasion]: [],
+                    },
+                  }));
+                  setScriptSelection(`script:occasion:${nextOccasion}`);
+                }}
+              >
+                Add occasion
+              </Button>
             </div>
-
-            <div className="editor-stack-tight">
-              <div className="editor-label">Add beat</div>
-              <div className="editor-chip-grid">
-                {scriptBlockTypeOptions.map((blockType) => (
-                  <button
-                    key={blockType}
-                    className="editor-tag"
-                    onClick={() => {
-                      const nextBlock = createScriptBlock(
-                        blockType,
-                        blocks.map((block) => block.id),
-                      );
-                      updateScriptPack(
-                        (scriptPack) => ({
-                          ...scriptPack,
-                          blocksByOccasion: {
-                            ...scriptPack.blocksByOccasion,
-                            [selectedOccasion]: [
-                              ...(scriptPack.blocksByOccasion[
-                                selectedOccasion
-                              ] ?? []),
-                              nextBlock,
-                            ],
-                          },
-                        }),
-                        `Added ${SCRIPT_BLOCK_TYPE_META[blockType].label.toLowerCase()} block.`,
-                      );
-                    }}
-                    type="button"
-                  >
-                    {SCRIPT_BLOCK_TYPE_META[blockType].label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="editor-stack">
-              {blocks.map((block, index) => (
-                <div
-                  key={`${selectedOccasion}-${block.id}-${index}`}
-                  className="editor-inline-card"
-                >
-                  <div className="editor-section-head">
-                    <div>
-                      <div className="editor-panel-kicker">
-                        Beat {index + 1}
-                      </div>
-                      <div className="editor-inline-card-copy">
-                        {describeScriptBlock(block)}
-                      </div>
-                    </div>
-                    <div className="editor-inline-actions">
-                      <Button
-                        tone="ghost"
-                        onClick={() => {
-                          if (index === 0) {
-                            return;
-                          }
-                          updateScriptPack((scriptPack) => {
-                            const nextBlocks = [
-                              ...(scriptPack.blocksByOccasion[
-                                selectedOccasion
-                              ] ?? []),
-                            ];
-                            [nextBlocks[index - 1], nextBlocks[index]] = [
-                              nextBlocks[index],
-                              nextBlocks[index - 1],
-                            ];
-                            return {
-                              ...scriptPack,
-                              blocksByOccasion: {
-                                ...scriptPack.blocksByOccasion,
-                                [selectedOccasion]: nextBlocks,
-                              },
-                            };
-                          });
-                        }}
-                      >
-                        Up
-                      </Button>
-                      <Button
-                        tone="ghost"
-                        onClick={() => {
-                          if (index === blocks.length - 1) {
-                            return;
-                          }
-                          updateScriptPack((scriptPack) => {
-                            const nextBlocks = [
-                              ...(scriptPack.blocksByOccasion[
-                                selectedOccasion
-                              ] ?? []),
-                            ];
-                            [nextBlocks[index], nextBlocks[index + 1]] = [
-                              nextBlocks[index + 1],
-                              nextBlocks[index],
-                            ];
-                            return {
-                              ...scriptPack,
-                              blocksByOccasion: {
-                                ...scriptPack.blocksByOccasion,
-                                [selectedOccasion]: nextBlocks,
-                              },
-                            };
-                          });
-                        }}
-                      >
-                        Down
-                      </Button>
-                    </div>
+            <div className="editor-board-grid">
+              {Object.entries(scriptDocument.blocksByOccasion).map(([occasion, blocks]) => (
+                <article key={occasion} className="editor-board-card">
+                  <header>
+                    <strong>{occasion}</strong>
+                    <span>{blocks.length} beats</span>
+                  </header>
+                  <div className="editor-inline-actions">
+                    <Button
+                      tone="ghost"
+                      onClick={() => setScriptSelection(`script:occasion:${occasion}`)}
+                    >
+                      Open occasion
+                    </Button>
                   </div>
-
-                  <ScriptBlockEditor
-                    block={block}
-                    onChange={(nextBlock) =>
-                      updateScriptPack((scriptPack) => ({
-                        ...scriptPack,
-                        blocksByOccasion: {
-                          ...scriptPack.blocksByOccasion,
-                          [selectedOccasion]: scriptPack.blocksByOccasion[
-                            selectedOccasion
-                          ]!.map((item, itemIndex) =>
-                            itemIndex === index ? nextBlock : item,
-                          ),
-                        },
-                      }))
-                    }
-                    onDelete={() => {
-                      updateScriptPack(
-                        (scriptPack) => ({
-                          ...scriptPack,
-                          blocksByOccasion: {
-                            ...scriptPack.blocksByOccasion,
-                            [selectedOccasion]: scriptPack.blocksByOccasion[
-                              selectedOccasion
-                            ]!.filter((_, itemIndex) => itemIndex !== index),
-                          },
-                        }),
-                        "Deleted beat.",
-                      );
-                    }}
-                  />
-                </div>
+                </article>
               ))}
             </div>
           </div>
@@ -4570,1236 +5654,343 @@ export function EditorShell() {
       );
     }
 
-    return null;
-  })();
+    const selectedOccasion = scriptSelection.replace("script:occasion:", "");
+    const blocks = scriptDocument.blocksByOccasion[selectedOccasion] ?? null;
 
-  const inspectorPanel = (() => {
-    if (!currentKind || !draftDocument) {
+    if (!blocks) {
       return (
-        <Panel title="Inspector" subtitle="Details for the current selection.">
+        <Panel
+          title="Occasion file"
+          subtitle="Create an occasion to start authoring lines."
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <EmptyState
-            title="No selection"
-            body="Open a file and choose an item from the hierarchy."
+            title="No occasion yet"
+            body="Add an occasion file, then author beats here."
           />
         </Panel>
       );
     }
 
-    if (worldDocument) {
-      if (selectedKey === "world:root") {
-        return (
-          <Panel title="Inspector" subtitle="World settings">
-            <div className="editor-stack">
-              <div className="editor-two-column">
-                <TextField
-                  label="World id"
-                  value={worldDocument.id}
-                  onChange={(value) =>
-                    updateWorld((world) => ({ ...world, id: value }))
-                  }
-                />
-                <TextField
-                  label="Map id"
-                  value={worldDocument.mapId}
-                  onChange={(value) =>
-                    updateWorld((world) => ({ ...world, mapId: value }))
-                  }
-                />
-              </div>
-              <div className="editor-two-column">
-                <TextField
-                  label="Name"
-                  value={worldDocument.name}
-                  onChange={(value) =>
-                    updateWorld((world) => ({ ...world, name: value }))
-                  }
-                />
-                <SelectField
-                  label="Scope type"
-                  value={worldDocument.scopeType}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      scopeType: value as (typeof scopeTypeOptions)[number],
-                    }))
-                  }
-                  options={scopeTypeOptions.map((option) => ({
-                    value: option,
-                    label: formatTitle(option),
-                  }))}
-                />
-              </div>
-              <div className="editor-two-column">
-                <NumberField
-                  label="Width"
-                  value={worldDocument.width}
-                  min={240}
-                  onChange={(value) =>
-                    updateWorld((world) => ({ ...world, width: value }))
-                  }
-                />
-                <NumberField
-                  label="Height"
-                  value={worldDocument.height}
-                  min={240}
-                  onChange={(value) =>
-                    updateWorld((world) => ({ ...world, height: value }))
-                  }
-                />
-              </div>
-              <TextField
-                label="Entry message tag"
-                value={worldDocument.entryMessageTag}
-                onChange={(value) =>
-                  updateWorld((world) => ({ ...world, entryMessageTag: value }))
-                }
-              />
-              <div className="editor-two-column">
-                <ColorField
-                  label="Sky"
-                  value={worldDocument.background.skyColor}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      background: { ...world.background, skyColor: value },
-                    }))
-                  }
-                />
-                <ColorField
-                  label="Ground"
-                  value={worldDocument.background.groundColor}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      background: { ...world.background, groundColor: value },
-                    }))
-                  }
-                />
-                <ColorField
-                  label="Accent"
-                  value={worldDocument.background.accentColor}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      background: { ...world.background, accentColor: value },
-                    }))
-                  }
-                />
-              </div>
-              <TagToggleGroup
-                label="Linked logic rules"
-                options={availableRuleIds}
-                values={worldDocument.logicRuleIds}
-                onToggle={(value) =>
-                  toggleRuleId(
-                    value,
-                    worldDocument.logicRuleIds,
-                    (logicRuleIds) =>
-                      updateWorld((world) => ({ ...world, logicRuleIds })),
-                  )
-                }
-              />
-            </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("world:placement:")) {
-        const placementId = selectedKey.replace("world:placement:", "");
-        const placement =
-          worldDocument.placements.find((item) => item.id === placementId) ??
-          null;
-        if (!placement) {
-          return null;
-        }
-        const prefab = prefabLookup.get(placement.prefabId) ?? null;
-        const parameters = prefab?.parameters ?? [];
-        return (
-          <Panel title="Inspector" subtitle={`Placement • ${placement.id}`}>
-            <div className="editor-stack">
-              <div className="editor-inline-actions">
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const duplicateId = makeUniqueId(
-                      placement.id,
-                      worldDocument.placements.map((item) => item.id),
-                    );
-                    updateWorld(
-                      (world) => ({
-                        ...world,
-                        placements: [
-                          ...world.placements,
-                          {
-                            ...placement,
-                            id: duplicateId,
-                            x: placement.x + 40,
-                            y: placement.y + 40,
-                          },
-                        ],
-                      }),
-                      "Duplicated object.",
-                    );
-                    setSelectedKey(`world:placement:${duplicateId}`);
-                  }}
-                >
-                  Duplicate
-                </Button>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    updateWorld(
-                      (world) => ({
-                        ...world,
-                        placements: world.placements.filter(
-                          (item) => item.id !== placement.id,
-                        ),
-                      }),
-                      "Deleted object.",
-                    );
-                    setSelectedKey("world:root");
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-              <div className="editor-two-column">
-                <TextField
-                  label="Object id"
-                  value={placement.id}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      placements: world.placements.map((item) =>
-                        item.id === placement.id
-                          ? { ...item, id: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-                <SelectField
-                  label="Prefab"
-                  value={placement.prefabId}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      placements: world.placements.map((item) =>
-                        item.id === placement.id
-                          ? { ...item, prefabId: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                  options={compiled.prefabs.map((prefabItem) => ({
-                    value: prefabItem.id,
-                    label: prefabItem.name,
-                  }))}
-                />
-              </div>
-              <div className="editor-two-column">
-                <NumberField
-                  label="X"
-                  value={placement.x}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      placements: world.placements.map((item) =>
-                        item.id === placement.id ? { ...item, x: value } : item,
-                      ),
-                    }))
-                  }
-                />
-                <NumberField
-                  label="Y"
-                  value={placement.y}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      placements: world.placements.map((item) =>
-                        item.id === placement.id ? { ...item, y: value } : item,
-                      ),
-                    }))
-                  }
-                />
-              </div>
-              <div className="editor-two-column">
-                <NullableNumberField
-                  label="Width override"
-                  value={placement.width}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      placements: world.placements.map((item) =>
-                        item.id === placement.id
-                          ? { ...item, width: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-                <NullableNumberField
-                  label="Height override"
-                  value={placement.height}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      placements: world.placements.map((item) =>
-                        item.id === placement.id
-                          ? { ...item, height: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-              </div>
-              <TextField
-                label="Label override"
-                value={placement.overrides.label ?? ""}
-                onChange={(value) =>
-                  updateWorld((world) => ({
-                    ...world,
-                    placements: world.placements.map((item) =>
-                      item.id === placement.id
-                        ? {
-                            ...item,
-                            overrides: {
-                              ...item.overrides,
-                              label: value || null,
-                            },
-                          }
-                        : item,
-                    ),
-                  }))
-                }
-              />
-              <TextField
-                label="Target world override"
-                value={placement.overrides.targetWorldId ?? ""}
-                onChange={(value) =>
-                  updateWorld((world) => ({
-                    ...world,
-                    placements: world.placements.map((item) =>
-                      item.id === placement.id
-                        ? {
-                            ...item,
-                            overrides: {
-                              ...item.overrides,
-                              targetWorldId: value || null,
-                            },
-                          }
-                        : item,
-                    ),
-                  }))
-                }
-              />
-              <TextField
-                label="Hidden until unlock"
-                value={placement.overrides.hiddenUntilUnlockId ?? ""}
-                onChange={(value) =>
-                  updateWorld((world) => ({
-                    ...world,
-                    placements: world.placements.map((item) =>
-                      item.id === placement.id
-                        ? {
-                            ...item,
-                            overrides: {
-                              ...item.overrides,
-                              hiddenUntilUnlockId: value || null,
-                            },
-                          }
-                        : item,
-                    ),
-                  }))
-                }
-              />
-              <TagToggleGroup
-                label="Linked logic rules"
-                options={availableRuleIds}
-                values={placement.logicRuleIds}
-                onToggle={(value) =>
-                  toggleRuleId(value, placement.logicRuleIds, (logicRuleIds) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      placements: world.placements.map((item) =>
-                        item.id === placement.id
-                          ? { ...item, logicRuleIds }
-                          : item,
-                      ),
-                    })),
-                  )
-                }
-              />
-              {parameters.length > 0 ? (
-                <div className="editor-stack-tight">
-                  <div className="editor-label">Config values</div>
-                  {parameters.map((parameter) =>
-                    typeof parameter.defaultValue === "boolean" ? (
-                      <ToggleField
-                        key={parameter.key}
-                        label={parameter.label}
-                        value={Boolean(
-                          placement.parameterValues[parameter.key] ??
-                          parameter.defaultValue,
-                        )}
-                        onChange={(value) =>
-                          updateWorld((world) => ({
-                            ...world,
-                            placements: world.placements.map((item) =>
-                              item.id === placement.id
-                                ? {
-                                    ...item,
-                                    parameterValues: {
-                                      ...item.parameterValues,
-                                      [parameter.key]: value,
-                                    },
-                                  }
-                                : item,
-                            ),
-                          }))
-                        }
-                      />
-                    ) : (
-                      <TextField
-                        key={parameter.key}
-                        label={parameter.label}
-                        value={String(
-                          placement.parameterValues[parameter.key] ??
-                            parameter.defaultValue,
-                        )}
-                        onChange={(value) =>
-                          updateWorld((world) => ({
-                            ...world,
-                            placements: world.placements.map((item) =>
-                              item.id === placement.id
-                                ? {
-                                    ...item,
-                                    parameterValues: {
-                                      ...item.parameterValues,
-                                      [parameter.key]: value,
-                                    },
-                                  }
-                                : item,
-                            ),
-                          }))
-                        }
-                      />
-                    ),
-                  )}
-                </div>
-              ) : null}
-            </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("world:navigation:")) {
-        const navigationId = selectedKey.replace("world:navigation:", "");
-        const navigation =
-          worldDocument.navigation.find((item) => item.id === navigationId) ??
-          null;
-        if (!navigation) {
-          return null;
-        }
-        return (
-          <Panel title="Inspector" subtitle={`Navigation • ${navigation.id}`}>
-            <div className="editor-stack">
-              <div className="editor-inline-actions">
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    updateWorld(
-                      (world) => ({
-                        ...world,
-                        navigation: world.navigation.filter(
-                          (item) => item.id !== navigation.id,
-                        ),
-                      }),
-                      "Deleted navigation link.",
-                    );
-                    setSelectedKey("world:root");
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-              <div className="editor-two-column">
-                <TextField
-                  label="Link id"
-                  value={navigation.id}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      navigation: world.navigation.map((item) =>
-                        item.id === navigation.id
-                          ? { ...item, id: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-                <TextField
-                  label="Label"
-                  value={navigation.label}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      navigation: world.navigation.map((item) =>
-                        item.id === navigation.id
-                          ? { ...item, label: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-              </div>
-              <SelectField
-                label="Target world"
-                value={navigation.targetWorldId}
-                onChange={(value) =>
-                  updateWorld((world) => ({
-                    ...world,
-                    navigation: world.navigation.map((item) =>
-                      item.id === navigation.id
-                        ? { ...item, targetWorldId: value }
-                        : item,
-                    ),
-                  }))
-                }
-                options={worldOptions}
-              />
-              <div className="editor-two-column">
-                <NumberField
-                  label="X"
-                  value={navigation.x}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      navigation: world.navigation.map((item) =>
-                        item.id === navigation.id
-                          ? { ...item, x: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-                <NumberField
-                  label="Y"
-                  value={navigation.y}
-                  onChange={(value) =>
-                    updateWorld((world) => ({
-                      ...world,
-                      navigation: world.navigation.map((item) =>
-                        item.id === navigation.id
-                          ? { ...item, y: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
+    return (
+      <Panel
+        title={`${selectedOccasion} file`}
+        subtitle="Each block is one beat or sentence in reading order."
+        className="editor-panel-fill editor-panel-scroll"
+      >
+        <div className="editor-stack">
+          <div className="editor-section-head">
+            <div>
+              <div className="editor-panel-kicker">Occasion config</div>
+              <div className="editor-inline-card-copy">
+                Keep lightweight file settings here, then author beats below.
               </div>
             </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("world:rule:")) {
-        const ruleId = selectedKey.replace("world:rule:", "");
-        const rule =
-          worldDocument.logicRules.find((item) => item.id === ruleId) ?? null;
-        if (!rule) {
-          return null;
-        }
-        return (
-          <Panel title="Inspector" subtitle={`Inline rule • ${rule.id}`}>
-            <LogicRuleEditor
-              rule={rule}
-              onChange={(nextRule) =>
-                updateWorld((world) => ({
-                  ...world,
-                  logicRules: world.logicRules.map((item) =>
-                    item.id === rule.id ? nextRule : item,
-                  ),
-                }))
-              }
-              onDelete={() => {
-                updateWorld(
-                  (world) => ({
-                    ...world,
-                    logicRules: world.logicRules.filter(
-                      (item) => item.id !== rule.id,
-                    ),
-                  }),
-                  "Deleted inline world rule.",
-                );
-                setSelectedKey("world:root");
-              }}
-            />
-          </Panel>
-        );
-      }
-    }
-
-    if (mapDocument) {
-      if (selectedKey === "map:root") {
-        return (
-          <Panel title="Inspector" subtitle="Map settings">
-            <div className="editor-stack">
-              <div className="editor-two-column">
-                <TextField
-                  label="Map id"
-                  value={mapDocument.id}
-                  onChange={(value) =>
-                    updateMap((map) => ({ ...map, id: value }))
-                  }
-                />
-                <TextField
-                  label="Name"
-                  value={mapDocument.name}
-                  onChange={(value) =>
-                    updateMap((map) => ({ ...map, name: value }))
-                  }
-                />
-              </div>
-              <div className="editor-two-column">
-                <SelectField
-                  label="Child starts in"
-                  value={mapDocument.initialWorldByScope.child}
-                  onChange={(value) =>
-                    updateMap((map) => ({
-                      ...map,
-                      initialWorldByScope: {
-                        ...map.initialWorldByScope,
-                        child: value,
-                      },
-                    }))
-                  }
-                  options={worldOptions}
-                />
-                <SelectField
-                  label="Shared starts in"
-                  value={mapDocument.initialWorldByScope.family_shared}
-                  onChange={(value) =>
-                    updateMap((map) => ({
-                      ...map,
-                      initialWorldByScope: {
-                        ...map.initialWorldByScope,
-                        family_shared: value,
-                      },
-                    }))
-                  }
-                  options={worldOptions}
-                />
-              </div>
-            </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("map:node:")) {
-        const nodeId = selectedKey.replace("map:node:", "");
-        const node =
-          mapDocument.nodes.find((item) => item.id === nodeId) ?? null;
-        if (!node) {
-          return null;
-        }
-        const nodeWorld =
-          compiled.worlds.find((item) => item.id === node.worldId) ?? null;
-        return (
-          <Panel
-            title="Inspector"
-            subtitle={`Node • ${nodeWorld?.name ?? node.label}`}
-          >
-            <div className="editor-stack">
-              <div className="editor-inline-actions">
-                <Button tone="ghost" onClick={() => setSelectedKey("map:root")}>
-                  Back to map settings
-                </Button>
-              </div>
-              <div className="editor-two-column">
-                <Field label="World">
-                  <div className="editor-input editor-readonly-value">
-                    {nodeWorld?.name ?? node.label}
-                  </div>
-                </Field>
-                <Field label="World id">
-                  <div className="editor-input editor-readonly-value">
-                    {node.worldId}
-                  </div>
-                </Field>
-              </div>
-              <div className="editor-two-column">
-                <TextField
-                  label="Label"
-                  value={node.label}
-                  onChange={(value) =>
-                    updateMap((map) => ({
-                      ...map,
-                      nodes: map.nodes.map((item) =>
-                        item.id === node.id ? { ...item, label: value } : item,
-                      ),
-                    }))
-                  }
-                />
-                <Field label="Scope type">
-                  <div className="editor-input editor-readonly-value">
-                    {formatTitle(nodeWorld?.scopeType ?? node.scopeType)}
-                  </div>
-                </Field>
-              </div>
-              <div className="editor-two-column">
-                <NumberField
-                  label="X"
-                  value={node.x}
-                  onChange={(value) =>
-                    updateMap((map) => ({
-                      ...map,
-                      nodes: map.nodes.map((item) =>
-                        item.id === node.id ? { ...item, x: value } : item,
-                      ),
-                    }))
-                  }
-                />
-                <NumberField
-                  label="Y"
-                  value={node.y}
-                  onChange={(value) =>
-                    updateMap((map) => ({
-                      ...map,
-                      nodes: map.nodes.map((item) =>
-                        item.id === node.id ? { ...item, y: value } : item,
-                      ),
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </Panel>
-        );
-      }
-    }
-
-    if (prefabDocument) {
-      if (selectedKey === "prefab:root") {
-        return (
-          <Panel title="Inspector" subtitle="Prefab settings">
-            <div className="editor-stack">
-              <div className="editor-two-column">
-                <TextField
-                  label="Prefab id"
-                  value={prefabDocument.id}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({ ...prefab, id: value }))
-                  }
-                />
-                <TextField
-                  label="Name"
-                  value={prefabDocument.name}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({ ...prefab, name: value }))
-                  }
-                />
-              </div>
-              <div className="editor-two-column">
-                <NumberField
-                  label="Default width"
-                  value={prefabDocument.defaultWidth}
-                  min={1}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({
-                      ...prefab,
-                      defaultWidth: value,
-                    }))
-                  }
-                />
-                <NumberField
-                  label="Default height"
-                  value={prefabDocument.defaultHeight}
-                  min={1}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({
-                      ...prefab,
-                      defaultHeight: value,
-                    }))
-                  }
-                />
-              </div>
-              <TagToggleGroup
-                label="Linked logic rules"
-                options={availableRuleIds}
-                values={prefabDocument.logicRuleIds}
-                onToggle={(value) =>
-                  toggleRuleId(
-                    value,
-                    prefabDocument.logicRuleIds,
-                    (logicRuleIds) =>
-                      updatePrefab((prefab) => ({ ...prefab, logicRuleIds })),
-                  )
-                }
-              />
-              <div className="editor-stack-tight">
-                <div className="editor-section-head">
-                  <div className="editor-label">Default states</div>
-                  <Button
-                    tone="ghost"
-                    onClick={() =>
-                      updatePrefab((prefab) => ({
-                        ...prefab,
-                        defaultStates: {
-                          ...prefab.defaultStates,
-                          [makeUniqueId(
-                            "state",
-                            Object.keys(prefab.defaultStates),
-                          )]: "closed",
-                        },
-                      }))
-                    }
-                  >
-                    Add state
-                  </Button>
-                </div>
-                {Object.entries(prefabDocument.defaultStates).map(
-                  ([key, value]) => (
-                    <div key={key} className="editor-inline-card">
-                      <div className="editor-two-column">
-                        <TextField
-                          label="Key"
-                          value={key}
-                          onChange={(nextKey) =>
-                            updatePrefab((prefab) => {
-                              const nextStates = { ...prefab.defaultStates };
-                              const currentValue = nextStates[key];
-                              delete nextStates[key];
-                              nextStates[nextKey] = currentValue ?? value;
-                              return { ...prefab, defaultStates: nextStates };
-                            })
-                          }
-                        />
-                        <TextField
-                          label="Value"
-                          value={value}
-                          onChange={(nextValue) =>
-                            updatePrefab((prefab) => ({
-                              ...prefab,
-                              defaultStates: {
-                                ...prefab.defaultStates,
-                                [key]: nextValue,
-                              },
-                            }))
-                          }
-                        />
-                      </div>
-                      <Button
-                        tone="ghost"
-                        onClick={() =>
-                          updatePrefab((prefab) => {
-                            const nextStates = { ...prefab.defaultStates };
-                            delete nextStates[key];
-                            return { ...prefab, defaultStates: nextStates };
-                          })
-                        }
-                      >
-                        Remove state
-                      </Button>
-                    </div>
-                  ),
-                )}
-              </div>
-            </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("prefab:component:")) {
-        const index = Number(selectedKey.replace("prefab:component:", ""));
-        const component = prefabDocument.components[index] ?? null;
-        if (!component) {
-          return null;
-        }
-        return (
-          <Panel title="Inspector" subtitle={`Component ${index + 1}`}>
-            <PrefabComponentEditor
-              component={component}
-              assetLookup={assetLookup}
-              onUploadSpriteAsset={uploadSpriteAsset}
-              onChange={(nextComponent) =>
-                updatePrefab((prefab) => ({
-                  ...prefab,
-                  components: prefab.components.map((item, itemIndex) =>
-                    itemIndex === index ? nextComponent : item,
-                  ),
-                }))
-              }
-              onDelete={() => {
-                updatePrefab(
-                  (prefab) => ({
-                    ...prefab,
-                    components: prefab.components.filter(
-                      (_, itemIndex) => itemIndex !== index,
-                    ),
-                  }),
-                  "Removed component.",
-                );
-                setSelectedKey("prefab:root");
-              }}
-            />
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("prefab:parameter:")) {
-        const index = Number(selectedKey.replace("prefab:parameter:", ""));
-        const parameter = prefabDocument.parameters[index] ?? null;
-        if (!parameter) {
-          return null;
-        }
-        return (
-          <Panel title="Inspector" subtitle={`Config field • ${parameter.key}`}>
-            <div className="editor-stack">
-              <div className="editor-inline-actions">
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    updatePrefab(
-                      (prefab) => ({
-                        ...prefab,
-                        parameters: prefab.parameters.filter(
-                          (_, itemIndex) => itemIndex !== index,
-                        ),
-                      }),
-                      "Deleted config field.",
-                    );
-                    setSelectedKey("prefab:root");
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-              <div className="editor-two-column">
-                <TextField
-                  label="Key"
-                  value={parameter.key}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({
-                      ...prefab,
-                      parameters: prefab.parameters.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, key: value } : item,
-                      ),
-                    }))
-                  }
-                />
-                <TextField
-                  label="Label"
-                  value={parameter.label}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({
-                      ...prefab,
-                      parameters: prefab.parameters.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, label: value } : item,
-                      ),
-                    }))
-                  }
-                />
-              </div>
-              <SelectField
-                label="Value type"
-                value={parameter.valueType}
-                onChange={(value) => {
-                  updatePrefab((prefab) => ({
-                    ...prefab,
-                    parameters: prefab.parameters.map((item, itemIndex) =>
-                      itemIndex === index
-                        ? {
-                            ...item,
-                            valueType:
-                              value as ParameterDefinition["valueType"],
-                            defaultValue:
-                              value === "toggle"
-                                ? false
-                                : String(item.defaultValue),
-                          }
-                        : item,
-                    ),
-                  }));
+            <div className="editor-inline-actions">
+              <Badge tone="sky">{blocks.length} beats</Badge>
+              <Button
+                tone="ghost"
+                onClick={() => {
+                  updateScriptPack((scriptPack) => {
+                    const nextBlocks = { ...scriptPack.blocksByOccasion };
+                    delete nextBlocks[selectedOccasion];
+                    return { ...scriptPack, blocksByOccasion: nextBlocks };
+                  });
+                  setScriptSelection("script:root");
                 }}
-                options={[
-                  { value: "text", label: "Text" },
-                  { value: "theme", label: "Theme" },
-                  { value: "image", label: "Image" },
-                  { value: "toggle", label: "Toggle" },
-                ]}
-              />
-              {parameter.valueType === "toggle" ? (
-                <ToggleField
-                  label="Default value"
-                  value={Boolean(parameter.defaultValue)}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({
-                      ...prefab,
-                      parameters: prefab.parameters.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, defaultValue: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-              ) : (
-                <TextField
-                  label="Default value"
-                  value={String(parameter.defaultValue)}
-                  onChange={(value) =>
-                    updatePrefab((prefab) => ({
-                      ...prefab,
-                      parameters: prefab.parameters.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, defaultValue: value }
-                          : item,
-                      ),
-                    }))
-                  }
-                />
-              )}
-              <ToggleField
-                label="Expose to parents"
-                value={parameter.exposeToParents}
-                onChange={(value) =>
-                  updatePrefab((prefab) => ({
-                    ...prefab,
-                    parameters: prefab.parameters.map((item, itemIndex) =>
-                      itemIndex === index
-                        ? { ...item, exposeToParents: value }
-                        : item,
-                    ),
-                  }))
-                }
-              />
-              <SelectField
-                label="Owner scope"
-                value={parameter.ownerScopeType}
-                onChange={(value) =>
-                  updatePrefab((prefab) => ({
-                    ...prefab,
-                    parameters: prefab.parameters.map((item, itemIndex) =>
-                      itemIndex === index
-                        ? {
-                            ...item,
-                            ownerScopeType:
-                              value as (typeof scopeTypeOptions)[number],
-                          }
-                        : item,
-                    ),
-                  }))
-                }
-                options={scopeTypeOptions.map((option) => ({
-                  value: option,
-                  label: formatTitle(option),
-                }))}
-              />
+              >
+                Delete occasion
+              </Button>
             </div>
-          </Panel>
-        );
-      }
-    }
-
-    if (logicDocument) {
-      if (selectedKey === "logic:root") {
-        return (
-          <Panel title="Inspector" subtitle="Logic pack settings">
-            <div className="editor-stack">
-              <div className="editor-two-column">
-                <TextField
-                  label="Pack id"
-                  value={logicDocument.id}
-                  onChange={(value) =>
-                    updateLogicPack((logicPack) => ({
-                      ...logicPack,
-                      id: value,
-                    }))
+          </div>
+          <div className="editor-two-column">
+            <TextField
+              label="Occasion key"
+              value={selectedOccasion}
+              onChange={(value) =>
+                updateScriptPack((scriptPack) => {
+                  const nextOccasionKey = value || selectedOccasion;
+                  const nextBlocks = { ...scriptPack.blocksByOccasion };
+                  const currentBlocks = nextBlocks[selectedOccasion] ?? [];
+                  delete nextBlocks[selectedOccasion];
+                  nextBlocks[nextOccasionKey] = currentBlocks;
+                  if (nextOccasionKey !== selectedOccasion) {
+                    setScriptSelection(`script:occasion:${nextOccasionKey}`);
                   }
-                />
-                <TextField
-                  label="Name"
-                  value={logicDocument.name}
-                  onChange={(value) =>
-                    updateLogicPack((logicPack) => ({
-                      ...logicPack,
-                      name: value,
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("logic:rule:")) {
-        const ruleId = selectedKey.replace("logic:rule:", "");
-        const rule =
-          logicDocument.rules.find((item) => item.id === ruleId) ?? null;
-        if (!rule) {
-          return null;
-        }
-        return (
-          <Panel title="Inspector" subtitle={`Rule • ${rule.id}`}>
-            <LogicRuleEditor
-              rule={rule}
-              onChange={(nextRule) =>
-                updateLogicPack((logicPack) => ({
-                  ...logicPack,
-                  rules: logicPack.rules.map((item) =>
-                    item.id === rule.id ? nextRule : item,
-                  ),
+                  return { ...scriptPack, blocksByOccasion: nextBlocks };
+                })
+              }
+            />
+            <TextField
+              label="Character id"
+              value={scriptDocument.characterId}
+              onChange={(value) =>
+                updateScriptPack((scriptPack) => ({
+                  ...scriptPack,
+                  characterId: value,
                 }))
               }
-              onDelete={() => {
-                updateLogicPack(
-                  (logicPack) => ({
-                    ...logicPack,
-                    rules: logicPack.rules.filter(
-                      (item) => item.id !== rule.id,
-                    ),
-                  }),
-                  "Deleted logic rule.",
-                );
-                setSelectedKey("logic:root");
-              }}
             />
-          </Panel>
-        );
-      }
-    }
+          </div>
 
-    if (scriptDocument) {
-      if (selectedKey === "script:root") {
-        return (
-          <Panel title="Inspector" subtitle="Script pack settings">
-            <div className="editor-stack">
-              <div className="editor-two-column">
-                <TextField
-                  label="Pack id"
-                  value={scriptDocument.id}
-                  onChange={(value) =>
+          <div className="editor-stack-tight">
+            <div className="editor-label">Add beat</div>
+            <div className="editor-chip-grid">
+              {scriptBlockTypeOptions.map((blockType) => (
+                <button
+                  key={blockType}
+                  className="editor-tag"
+                  onClick={() => {
+                    const nextBlock = createScriptBlock(
+                      blockType,
+                      blocks.map((block) => block.id),
+                    );
                     updateScriptPack((scriptPack) => ({
                       ...scriptPack,
-                      id: value,
+                      blocksByOccasion: {
+                        ...scriptPack.blocksByOccasion,
+                        [selectedOccasion]: [
+                          ...(scriptPack.blocksByOccasion[selectedOccasion] ?? []),
+                          nextBlock,
+                        ],
+                      },
+                    }));
+                  }}
+                  type="button"
+                >
+                  {SCRIPT_BLOCK_TYPE_META[blockType].label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="editor-stack">
+            {blocks.map((block, index) => (
+              <div
+                key={`${selectedOccasion}-${block.id}-${index}`}
+                className="editor-inline-card"
+              >
+                <div className="editor-section-head">
+                  <div>
+                    <div className="editor-panel-kicker">Beat {index + 1}</div>
+                    <div className="editor-inline-card-copy">
+                      {describeScriptBlock(block)}
+                    </div>
+                  </div>
+                  <div className="editor-inline-actions">
+                    <Button
+                      tone="ghost"
+                      onClick={() => {
+                        if (index === 0) {
+                          return;
+                        }
+                        updateScriptPack((scriptPack) => {
+                          const nextBlocks = [
+                            ...(scriptPack.blocksByOccasion[selectedOccasion] ?? []),
+                          ];
+                          [nextBlocks[index - 1], nextBlocks[index]] = [
+                            nextBlocks[index],
+                            nextBlocks[index - 1],
+                          ];
+                          return {
+                            ...scriptPack,
+                            blocksByOccasion: {
+                              ...scriptPack.blocksByOccasion,
+                              [selectedOccasion]: nextBlocks,
+                            },
+                          };
+                        });
+                      }}
+                    >
+                      Up
+                    </Button>
+                    <Button
+                      tone="ghost"
+                      onClick={() => {
+                        if (index === blocks.length - 1) {
+                          return;
+                        }
+                        updateScriptPack((scriptPack) => {
+                          const nextBlocks = [
+                            ...(scriptPack.blocksByOccasion[selectedOccasion] ?? []),
+                          ];
+                          [nextBlocks[index], nextBlocks[index + 1]] = [
+                            nextBlocks[index + 1],
+                            nextBlocks[index],
+                          ];
+                          return {
+                            ...scriptPack,
+                            blocksByOccasion: {
+                              ...scriptPack.blocksByOccasion,
+                              [selectedOccasion]: nextBlocks,
+                            },
+                          };
+                        });
+                      }}
+                    >
+                      Down
+                    </Button>
+                  </div>
+                </div>
+
+                <ScriptBlockEditor
+                  block={block}
+                  onChange={(nextBlock) =>
+                    updateScriptPack((scriptPack) => ({
+                      ...scriptPack,
+                      blocksByOccasion: {
+                        ...scriptPack.blocksByOccasion,
+                        [selectedOccasion]: scriptPack.blocksByOccasion[
+                          selectedOccasion
+                        ]!.map((item, itemIndex) =>
+                          itemIndex === index ? nextBlock : item,
+                        ),
+                      },
+                    }))
+                  }
+                  onDelete={() =>
+                    updateScriptPack((scriptPack) => ({
+                      ...scriptPack,
+                      blocksByOccasion: {
+                        ...scriptPack.blocksByOccasion,
+                        [selectedOccasion]: scriptPack.blocksByOccasion[
+                          selectedOccasion
+                        ]!.filter((_, itemIndex) => itemIndex !== index),
+                      },
                     }))
                   }
                 />
-                <TextField
-                  label="Character id"
-                  value={scriptDocument.characterId}
-                  onChange={(value) =>
-                    updateScriptPack((scriptPack) => ({
-                      ...scriptPack,
-                      characterId: value,
-                    }))
-                  }
-                />
               </div>
-              <div className="editor-inline-card">
-                <div className="editor-inline-card-title">Authoring flow</div>
-                <p className="editor-inline-card-copy">
-                  Pick an occasion file from the left, edit its config at the
-                  top, then keep the beats in simple reading order.
-                </p>
-              </div>
-            </div>
-          </Panel>
-        );
-      }
-
-      if (selectedKey.startsWith("script:occasion:")) {
-        const occasion = selectedKey.replace("script:occasion:", "");
-        const blocks = scriptDocument.blocksByOccasion[occasion] ?? null;
-        if (!blocks) {
-          return null;
-        }
-        return (
-          <Panel title="Inspector" subtitle={`Occasion guide • ${occasion}`}>
-            <div className="editor-stack">
-              <div className="editor-two-column">
-                <SummaryTile label="Occasion" value={occasion} />
-                <SummaryTile label="Beats" value={String(blocks.length)} />
-              </div>
-              <div className="editor-inline-card">
-                <div className="editor-inline-card-title">
-                  Template sentence vs dynamic sentence
-                </div>
-                <p className="editor-inline-card-copy">
-                  Use a template sentence when the whole line stays authored and
-                  only named placeholders swap in. Use a dynamic sentence when
-                  you need to stitch fixed text and live runtime values together
-                  piece by piece.
-                </p>
-              </div>
-              <div className="editor-board-grid">
-                {scriptBlockTypeOptions.map((blockType) => (
-                  <article key={blockType} className="editor-board-card">
-                    <header>
-                      <strong>{SCRIPT_BLOCK_TYPE_META[blockType].label}</strong>
-                    </header>
-                    <p className="editor-inline-card-copy">
-                      {SCRIPT_BLOCK_TYPE_META[blockType].description}
-                    </p>
-                  </article>
-                ))}
-              </div>
-              <div className="editor-stack-tight">
-                <div className="editor-label">Template placeholders</div>
-                <div className="editor-chip-grid">
-                  {SCRIPT_TEMPLATE_TOKENS.map((token) => (
-                    <span key={token} className="editor-pill">
-                      {token}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </Panel>
-        );
-      }
-    }
-
-    return null;
+            ))}
+          </div>
+        </div>
+      </Panel>
+    );
   })();
+
+  const scriptWorkspace = (
+    <>
+      <main className="editor-workspace">
+        <div className="editor-subtabs">
+          <div className="editor-subtab-buttons">
+            <button
+              className="editor-tab-button"
+              data-active={scriptSurface === "scriptPack"}
+              disabled={scriptFiles.length === 0}
+              onClick={() => setScriptSurface("scriptPack")}
+              type="button"
+            >
+              Script Pack
+            </button>
+            <button
+              className="editor-tab-button"
+              data-active={scriptSurface === "logicPack"}
+              disabled={logicFiles.length === 0}
+              onClick={() => setScriptSurface("logicPack")}
+              type="button"
+            >
+              Logic Pack
+            </button>
+          </div>
+          <label className="editor-toolbar-select">
+            <span>{scriptSurface === "logicPack" ? "Logic" : "Script"}</span>
+            <select
+              className="editor-select editor-inline-select"
+              value={
+                scriptSurface === "logicPack"
+                  ? logicSlot.selectedPath ?? ""
+                  : scriptSlot.selectedPath ?? ""
+              }
+              onChange={(event) =>
+                scriptSurface === "logicPack"
+                  ? selectLogicPath(event.currentTarget.value)
+                  : selectScriptPath(event.currentTarget.value)
+              }
+            >
+              {(scriptSurface === "logicPack" ? logicFiles : scriptFiles).map((file) => (
+                <option key={file.relativePath} value={file.relativePath}>
+                  {file.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {scriptSurface === "logicPack" ? logicWorkspacePanel : scriptWorkspacePanel}
+        {debugSourcePanel}
+      </main>
+      <aside className="editor-inspector editor-inspector-scroll">
+        {scriptSurface === "logicPack" ? logicInspector : scriptInspector}
+        {debugMetaPanel}
+      </aside>
+    </>
+  );
 
   return (
     <div className="editor-app-shell">
       <FileModal
         open={fileModalOpen}
         files={files}
-        selectedPath={selectedPath}
+        selectedPath={
+          activeTab === "worldPrefab"
+            ? worldPrefabSelection.startsWith("prefab:")
+              ? prefabSlot.selectedPath
+              : worldSlot.selectedPath
+            : activeTab === "map"
+              ? mapSlot.selectedPath
+              : scriptSurface === "logicPack"
+                ? logicSlot.selectedPath
+                : scriptSlot.selectedPath
+        }
         onClose={() => setFileModalOpen(false)}
         onSelect={attemptSelectFile}
       />
 
       <header className="editor-chrome">
-        <div className="editor-chrome-copy">
-          <div className="editor-chrome-kicker">World Workshop</div>
+        <div className="editor-top-tabs">
+          <button
+            className="editor-tab-button"
+            data-active={activeTab === "worldPrefab"}
+            onClick={() => setActiveTab("worldPrefab")}
+            type="button"
+          >
+            World / Prefab
+          </button>
+          <button
+            className="editor-tab-button"
+            data-active={activeTab === "map"}
+            onClick={() => setActiveTab("map")}
+            type="button"
+          >
+            Map
+          </button>
+          <button
+            className="editor-tab-button"
+            data-active={activeTab === "script"}
+            onClick={() => setActiveTab("script")}
+            type="button"
+          >
+            Script
+          </button>
         </div>
         <div className="editor-chrome-actions">
           <Button onClick={() => setFileModalOpen(true)}>Files</Button>
           <Button
-            tone={dirty ? "secondary" : "ghost"}
-            onClick={() => void saveFile()}
+            tone={hasDirtyDocuments ? "secondary" : "ghost"}
+            onClick={() => void saveAllDirtyDocuments()}
             style={
-              dirty
+              hasDirtyDocuments
                 ? EDITOR_CHROME_ACTIVE_BUTTON_STYLE
                 : EDITOR_CHROME_UTILITY_BUTTON_STYLE
             }
-            disabled={
-              !currentFile || isPending || Boolean(sourceError) || !dirty
-            }
+            disabled={isPending || hasBlockingDirtySourceError || !hasDirtyDocuments}
           >
-            {dirty ? "Save" : "Saved"}
+            {hasDirtyDocuments ? "Save all" : "Saved"}
           </Button>
           <Button
             tone="ghost"
             style={EDITOR_CHROME_UTILITY_BUTTON_STYLE}
             onClick={() => void compileContent()}
-            disabled={!currentFile || isPending || Boolean(sourceError)}
+            disabled={isPending || hasBlockingDirtySourceError}
           >
             Compile
           </Button>
@@ -5817,92 +6008,25 @@ export function EditorShell() {
         </div>
       </header>
 
-      {error || sourceError ? (
+      {errorMessages.length > 0 ? (
         <div className="editor-error-banner" role="status">
-          {error ? <span className="editor-error-copy">{error}</span> : null}
-          {sourceError ? (
-            <span className="editor-error-copy">
-              Source error: {sourceError}
+          {errorMessages.map((message) => (
+            <span key={message} className="editor-error-copy">
+              {message}
             </span>
-          ) : null}
+          ))}
         </div>
       ) : null}
 
       <div
         className={cn(
-          "editor-layout",
-          !showHierarchyPanel && "editor-layout-no-sidebar",
+          "editor-tab-layout",
+          activeTab === "worldPrefab" && "editor-world-prefab-layout",
         )}
       >
-        {showHierarchyPanel ? (
-          <aside className="editor-sidebar">{hierarchyPanel}</aside>
-        ) : null}
-        <main className="editor-workspace">
-          {workspacePanel}
-          {showDebug ? (
-            <Panel
-              title="Debug source"
-              subtitle="The raw JSONC file is still here when you need it."
-            >
-              <div className="editor-stack">
-                <textarea
-                  className="editor-source"
-                  spellCheck={false}
-                  value={draftSource}
-                  onChange={(event) =>
-                    applySourceChange(event.currentTarget.value)
-                  }
-                />
-                <div className="editor-source-note">
-                  Structured edits reserialize this file. If you hand-edit here,
-                  the save button stays disabled until the source parses again.
-                </div>
-              </div>
-            </Panel>
-          ) : null}
-        </main>
-        <aside className="editor-inspector">
-          {inspectorPanel}
-          {showDebug ? (
-            <Panel
-              title="Debug"
-              subtitle="Raw content and compile sanity checks."
-            >
-              <div className="editor-stack">
-                <div className="editor-summary-grid">
-                  <SummaryTile
-                    label="Worlds"
-                    value={String(compiled.worlds.length)}
-                  />
-                  <SummaryTile
-                    label="Maps"
-                    value={String(compiled.maps.length)}
-                  />
-                  <SummaryTile
-                    label="Prefabs"
-                    value={String(compiled.prefabs.length)}
-                  />
-                  <SummaryTile
-                    label="Logic packs"
-                    value={String(compiled.logicPacks.length)}
-                  />
-                  <SummaryTile
-                    label="Script packs"
-                    value={String(compiled.scriptPacks.length)}
-                  />
-                </div>
-                <div className="editor-stack-tight">
-                  <div className="editor-label">Draft preview</div>
-                  <pre className="editor-json-preview">
-                    {debugSourcePreview
-                      ? debugSourcePreview.slice(0, 900)
-                      : "Source is not valid JSONC yet."}
-                  </pre>
-                </div>
-              </div>
-            </Panel>
-          ) : null}
-        </aside>
+        {activeTab === "worldPrefab" ? worldPrefabWorkspace : null}
+        {activeTab === "map" ? mapWorkspace : null}
+        {activeTab === "script" ? scriptWorkspace : null}
       </div>
     </div>
   );
