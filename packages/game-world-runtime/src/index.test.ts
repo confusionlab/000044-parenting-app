@@ -578,4 +578,37 @@ describe("game world runtime", () => {
     });
     expect(restored.effects).toEqual([]);
   });
+
+  it("resets stale persisted state when the content revision changes", () => {
+    const stalePersistedState = {
+      version: 3 as const,
+      contentRevision: "older_revision",
+      objects: {
+        welcome_sign: {
+          states: {},
+          position: { x: 999, y: 777 },
+          visibility: "hidden" as const,
+          tapCount: 4,
+        },
+      },
+      inventory: [{ id: "old_key", label: "Old key" }],
+      visitCount: 9,
+      lastEnteredAt: "2026-03-12T00:00:00.000Z",
+    };
+
+    const restored = restoreWorldRuntimeState(manifest, stalePersistedState);
+
+    expect(restored.contentRevision).toBe(manifest.contentRevision);
+    expect(restored.inventory).toEqual([]);
+    expect(restored.visitCount).toBe(0);
+    expect(restored.lastEnteredAt).toBeNull();
+    expect(restored.objects.welcome_sign).toMatchObject({
+      position: { x: 10, y: 20 },
+      visibility: "default",
+      tapCount: 0,
+    });
+    expect(getVisibleObjects(manifest, restored, []).map((object) => object.id)).toContain(
+      "welcome_sign",
+    );
+  });
 });

@@ -857,16 +857,6 @@ export const compiledContent = {
             "valueType": "text"
           },
           "tone": "highlight"
-        },
-        {
-          "id": "visibility",
-          "type": "visibility_rule",
-          "mode": "hide_when",
-          "conditions": [
-            {
-              "type": "always"
-            }
-          ]
         }
       ],
       "parameters": [
@@ -1083,7 +1073,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "38c3155cbb6e",
+      "contentRevision": "bdb0b63b4c81",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1409,7 +1399,7 @@ export const compiledContent = {
         {
           "id": "secret_banner",
           "prefabId": "secret_banner",
-          "x": 1460,
+          "x": 1469,
           "y": 360,
           "width": 178,
           "height": 128,
@@ -1441,16 +1431,6 @@ export const compiledContent = {
                 "valueType": "text"
               },
               "tone": "highlight"
-            },
-            {
-              "id": "visibility",
-              "type": "visibility_rule",
-              "mode": "hide_when",
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ]
             },
             {
               "type": "behavior",
@@ -1577,7 +1557,7 @@ export const compiledContent = {
           "id": "river_friend",
           "prefabId": "river_friend",
           "x": 1730,
-          "y": 510,
+          "y": 509,
           "width": 132,
           "height": 148,
           "components": [
@@ -1614,55 +1594,10 @@ export const compiledContent = {
                   "text": "The river friend wiggles like a Rive actor even in fallback mode."
                 }
               ]
-            }
-          ],
-          "parameterValues": {}
-        },
-        {
-          "id": "story_lantern",
-          "prefabId": "lantern",
-          "x": 2037,
-          "y": 596,
-          "width": 88,
-          "height": 132,
-          "components": [
-            {
-              "id": "sprite",
-              "type": "sprite",
-              "asset": {
-                "assetKey": "lantern",
-                "kind": "image",
-                "color": "#FFC857",
-                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
-              },
-              "width": 110,
-              "height": 132,
-              "text": null
-            },
-            {
-              "id": "label",
-              "type": "label",
-              "text": {
-                "kind": "parameter",
-                "key": "lantern_label",
-                "valueType": "text"
-              },
-              "tone": "highlight"
-            },
-            {
-              "id": "hotspot",
-              "type": "interaction_hotspot",
-              "label": "Toggle light"
-            },
-            {
-              "id": "lantern_state",
-              "type": "state_value",
-              "stateKey": "lantern",
-              "value": "dim"
             },
             {
               "type": "behavior",
-              "id": "toggle_lantern",
+              "id": "new_behavior",
               "trigger": {
                 "type": "tap"
               },
@@ -1673,48 +1608,13 @@ export const compiledContent = {
               ],
               "actions": [
                 {
-                  "type": "toggle_state",
-                  "targetId": "story_lantern",
-                  "stateKey": "lantern",
-                  "onValue": "lit",
-                  "offValue": "dim"
-                }
-              ]
-            },
-            {
-              "type": "behavior",
-              "id": "story_lantern_line",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "unlock_granted",
-                  "unlockDefinitionId": "unlock_demo_statue"
-                }
-              ],
-              "actions": [
-                {
                   "type": "show_line",
-                  "text": "The feature lantern only wakes up after the demo unlock."
-                }
-              ]
-            },
-            {
-              "id": "visibility",
-              "type": "visibility_rule",
-              "mode": "show_when",
-              "conditions": [
-                {
-                  "type": "unlock_granted",
-                  "unlockDefinitionId": "unlock_demo_statue"
+                  "text": "A warm little line."
                 }
               ]
             }
           ],
-          "parameterValues": {
-            "lantern_label": "Demo glow"
-          }
+          "parameterValues": {}
         },
         {
           "id": "gate_sparkles",
@@ -2160,8 +2060,8 @@ export const compiledContent = {
         {
           "id": "lantern_2",
           "prefabId": "lantern",
-          "x": 1843,
-          "y": 434,
+          "x": 1842,
+          "y": 433,
           "width": 88,
           "height": 132,
           "components": [

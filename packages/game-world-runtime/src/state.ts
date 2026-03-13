@@ -89,6 +89,16 @@ function createBasePersistentState(manifest: RuntimeManifest): WorldPersistentSt
   };
 }
 
+function canReusePersistedState(
+  manifest: RuntimeManifest,
+  persistedState: Partial<WorldPersistentState> | null | undefined,
+) {
+  return (
+    persistedState?.version === WORLD_STATE_VERSION &&
+    persistedState.contentRevision === manifest.contentRevision
+  );
+}
+
 function sanitizeStringRecord(record: unknown): Record<string, string> {
   if (!record || typeof record !== "object") {
     return {};
@@ -236,25 +246,28 @@ export function createInitialWorldState(
   persistedState?: Partial<WorldPersistentState> | null,
 ): WorldRuntimeState {
   const base = createBasePersistentState(manifest);
+  const reusablePersistedState = canReusePersistedState(manifest, persistedState)
+    ? persistedState
+    : null;
 
-  const persistent: WorldPersistentState = persistedState
+  const persistent: WorldPersistentState = reusablePersistedState
     ? {
         ...base,
         objects: sanitizeObjectPersistentStates(
           manifest,
-          persistedState.objects,
+          reusablePersistedState.objects,
           base.objects,
         ),
-        inventory: sanitizeInventory(persistedState.inventory),
+        inventory: sanitizeInventory(reusablePersistedState.inventory),
         visitCount:
-          typeof persistedState.visitCount === "number" &&
-          Number.isFinite(persistedState.visitCount) &&
-          persistedState.visitCount >= 0
-            ? Math.floor(persistedState.visitCount)
+          typeof reusablePersistedState.visitCount === "number" &&
+          Number.isFinite(reusablePersistedState.visitCount) &&
+          reusablePersistedState.visitCount >= 0
+            ? Math.floor(reusablePersistedState.visitCount)
             : 0,
         lastEnteredAt:
-          typeof persistedState.lastEnteredAt === "string"
-            ? persistedState.lastEnteredAt
+          typeof reusablePersistedState.lastEnteredAt === "string"
+            ? reusablePersistedState.lastEnteredAt
             : null,
       }
     : base;

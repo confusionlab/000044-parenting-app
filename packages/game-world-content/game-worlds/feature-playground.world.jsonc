@@ -119,7 +119,7 @@
     {
       "id": "secret_banner",
       "prefabId": "secret_banner",
-      "x": 1460,
+      "x": 1469,
       "y": 360,
       "width": null,
       "height": null,
@@ -172,31 +172,26 @@
       "id": "river_friend",
       "prefabId": "river_friend",
       "x": 1730,
-      "y": 510,
+      "y": 509,
       "width": null,
       "height": null,
       "parameterValues": {},
-      "components": []
-    },
-    {
-      "id": "story_lantern",
-      "prefabId": "lantern",
-      "x": 1993,
-      "y": 488,
-      "width": null,
-      "height": null,
-      "parameterValues": {
-        "lantern_label": "Demo glow"
-      },
       "components": [
         {
-          "id": "visibility",
-          "type": "visibility_rule",
-          "mode": "show_when",
+          "type": "behavior",
+          "id": "new_behavior",
+          "trigger": {
+            "type": "tap"
+          },
           "conditions": [
             {
-              "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_demo_statue"
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "A warm little line."
             }
           ]
         }
@@ -367,8 +362,8 @@
     {
       "id": "lantern_2",
       "prefabId": "lantern",
-      "x": 1843,
-      "y": 434,
+      "x": 1842,
+      "y": 433,
       "width": null,
       "height": null,
       "parameterValues": {},

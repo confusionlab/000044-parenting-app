@@ -42,8 +42,8 @@ describe("compileAuthoringGraph", () => {
     const compiled = await compileAuthoringGraph();
     const home = compiled.worlds.find((world) => world.id === "home_base");
     const door = home?.objects.find((object) => object.id === "garden_door");
-    const lantern = home?.objects.find((object) => object.id === "lantern_unlock");
     const demo = compiled.worlds.find((world) => world.id === "feature_playground");
+    const lantern = demo?.objects.find((object) => object.id === "lantern");
     const sparkles = demo?.objects.find((object) => object.id === "gate_sparkles");
     const parameterSticker = demo?.objects.find(
       (object) => object.id === "parameter_sticker",
@@ -69,6 +69,7 @@ describe("compileAuthoringGraph", () => {
           sharedGarden.objects.find((object) => object.id === "main_fountain")!,
         )
       : null;
+    const secretBanner = demo?.objects.find((object) => object.id === "secret_banner");
 
     expect(home?.objects.length).toBeGreaterThan(0);
     expect(door?.components.some((component) => component.type === "navigation_link")).toBe(true);
@@ -143,6 +144,11 @@ describe("compileAuthoringGraph", () => {
       fountainSprite?.type === "sprite" ? fountainSprite.asset.color : null,
     ).toBe("#A8D8FF");
     expect(demo?.objects.find((object) => object.id === "cloud_cart")?.components.some((component) => component.type === "draggable")).toBe(true);
+    expect(
+      secretBanner?.components.some(
+        (component) => component.type === "visibility_rule",
+      ),
+    ).toBe(false);
     expect(compiled.scriptPacks[0]?.characterId).toBe("spark");
   });
 
