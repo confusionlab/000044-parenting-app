@@ -19,8 +19,14 @@ import type {
 import {
   cloneState,
   closeMiniGame,
-  nextPresentationToken,
+  getObjectRuntimeStates,
+  getObjectRuntimeVisibility,
+  incrementObjectTapCount,
+  nextEffectToken,
+  pushRuntimeEffect,
   resetTransientWorldState,
+  setObjectRuntimePosition,
+  setObjectRuntimeVisibility,
 } from "./state";
 import type {
   LogicResult,
@@ -81,7 +87,7 @@ function getObjectStateValue(
     return undefined;
   }
 
-  return state.objectStates[targetId]?.[stateKey];
+  return getObjectRuntimeStates(state, targetId)[stateKey];
 }
 
 function setObjectStateValue(
@@ -94,11 +100,9 @@ function setObjectStateValue(
     throw new Error(`State action for "${stateKey}" is missing a target object id.`);
   }
 
-  const previous = state.objectStates[targetId]?.[stateKey];
-  state.objectStates[targetId] = {
-    ...(state.objectStates[targetId] ?? {}),
-    [stateKey]: value,
-  };
+  const objectStates = getObjectRuntimeStates(state, targetId);
+  const previous = objectStates[stateKey];
+  objectStates[stateKey] = value;
   return previous;
 }
 
@@ -144,8 +148,6 @@ function conditionsPass(
         return hasUnlock(context.unlockedIds, condition.unlockDefinitionId);
       case "has_item":
         return hasItem(state.inventory, condition.itemId);
-      case "flag_enabled":
-        return state.flags[condition.flagKey] === true;
       case "child_scope_matches":
         return context.scopeType === condition.scopeType;
     }
@@ -273,31 +275,27 @@ function applyAction(
           ];
     }
     case "reveal_object":
-      state.hiddenObjectIds = state.hiddenObjectIds.filter(
-        (id) => id !== action.targetId,
-      );
-      if (!state.revealedObjectIds.includes(action.targetId)) {
-        state.revealedObjectIds.push(action.targetId);
-      }
+      setObjectRuntimeVisibility(state, action.targetId, "visible");
       return [];
     case "hide_object":
-      state.revealedObjectIds = state.revealedObjectIds.filter(
-        (id) => id !== action.targetId,
-      );
-      if (!state.hiddenObjectIds.includes(action.targetId)) {
-        state.hiddenObjectIds.push(action.targetId);
-      }
+      setObjectRuntimeVisibility(state, action.targetId, "hidden");
       return [];
     case "move_object": {
       const destination =
         action.pointKey !== null
           ? resolveMovementPoint(manifest, action.targetId, action.pointKey)
           : { x: action.x!, y: action.y! };
-      state.positions[action.targetId] = { x: destination.x, y: destination.y };
+      setObjectRuntimePosition(state, action.targetId, {
+        x: destination.x,
+        y: destination.y,
+      });
       return [];
     }
     case "open_world":
-      state.navigationTargetWorldId = action.targetWorldId;
+      pushRuntimeEffect(state, {
+        type: "navigation",
+        targetWorldId: action.targetWorldId,
+      });
       return [];
     case "grant_item":
       if (!hasItem(state.inventory, action.itemId)) {
@@ -310,29 +308,29 @@ function applyAction(
       );
       return [];
     case "show_line":
-      state.lastLine = action.text;
+      pushRuntimeEffect(state, {
+        type: "line",
+        text: action.text,
+      });
       return [];
     case "play_animation":
-      state.lastAnimation = {
+      pushRuntimeEffect(state, {
+        type: "animation",
         animationKey: action.animationKey,
-        token: nextPresentationToken(state),
-      };
+      });
       return [];
     case "play_audio":
-      state.lastAudioCue = {
+      pushRuntimeEffect(state, {
+        type: "audio",
         cueKey: action.cueKey,
-        token: nextPresentationToken(state),
-      };
-      return [];
-    case "set_flag":
-      state.flags[action.flagKey] = action.value;
+      });
       return [];
     case "launch_mini_game":
       state.activeMiniGame = {
         miniGameId: action.miniGameId,
         label: action.label,
         payload: action.payload,
-        token: nextPresentationToken(state),
+        token: nextEffectToken(state),
       };
       return [];
   }
@@ -390,11 +388,12 @@ function objectIsVisible(
   context: RuntimeContext,
 ) {
   const resolvedObject = materializeCompiledWorldObject(object);
+  const visibilityOverride = getObjectRuntimeVisibility(state, object.id);
 
-  if (state.hiddenObjectIds.includes(object.id)) {
+  if (visibilityOverride === "hidden") {
     return false;
   }
-  if (state.revealedObjectIds.includes(object.id)) {
+  if (visibilityOverride === "visible") {
     return true;
   }
   for (const component of getWorldObjectUnlockBindings(resolvedObject)) {
@@ -444,8 +443,7 @@ export function runTapInteraction(
   unlockedIds: string[],
 ): LogicResult {
   const preparedState = prepareStateForInteraction(state);
-  preparedState.objectTapCounts[objectId] =
-    (preparedState.objectTapCounts[objectId] ?? 0) + 1;
+  incrementObjectTapCount(preparedState, objectId);
   return runRulesForEvents(
     manifest,
     preparedState,

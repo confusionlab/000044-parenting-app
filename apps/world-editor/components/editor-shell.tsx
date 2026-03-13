@@ -40,6 +40,11 @@ import { unlockDefinitions } from "@repo/game-world-content";
 import {
   closeMiniGame,
   createInitialWorldState,
+  getLatestAnimationEffect,
+  getLatestAudioEffect,
+  getLatestLineEffect,
+  getLatestNavigationEffect,
+  getObjectRuntimePosition,
   getVisibleObjects,
   runEnterWorldInteraction,
   runItemUseInteraction,
@@ -52,8 +57,9 @@ import { Badge, Button } from "@repo/ui-web";
 
 import {
   createLogicAction,
+  createBehaviorComponent,
+  createBehaviorTrigger,
   createLogicCondition,
-  createLogicRule,
   createMapNode,
   createPrefabComponent,
   createScriptBlock,
@@ -653,6 +659,10 @@ function WorldRuntimePreview({
 
   const visibleObjects = getVisibleObjects(world, state, previewUnlockedIds);
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
+  const latestLineEffect = getLatestLineEffect(state);
+  const latestAnimationEffect = getLatestAnimationEffect(state);
+  const latestAudioEffect = getLatestAudioEffect(state);
+  const latestNavigationEffect = getLatestNavigationEffect(state);
   const miniGameStars = state.activeMiniGame
     ? Array.from(
         {
@@ -689,14 +699,19 @@ function WorldRuntimePreview({
             <span className="editor-pill">
               {world.scopeType === "child" ? "Child world" : "Shared world"}
             </span>
-            {state.lastAnimation ? (
+            {latestAnimationEffect ? (
               <span className="editor-pill">
-                Anim: {state.lastAnimation.animationKey}
+                Anim: {latestAnimationEffect.animationKey}
               </span>
             ) : null}
-            {state.lastAudioCue ? (
+            {latestAudioEffect ? (
               <span className="editor-pill">
-                Audio: {state.lastAudioCue.cueKey}
+                Audio: {latestAudioEffect.cueKey}
+              </span>
+            ) : null}
+            {latestNavigationEffect ? (
+              <span className="editor-pill">
+                Nav: {latestNavigationEffect.targetWorldId}
               </span>
             ) : null}
             {selectedItemId ? (
@@ -706,10 +721,7 @@ function WorldRuntimePreview({
         </div>
 
         {renderedObjects.map((worldObject) => {
-          const position = state.positions[worldObject.id] ?? {
-            x: worldObject.x,
-            y: worldObject.y,
-          };
+          const position = getObjectRuntimePosition(state, worldObject.id);
           const hint = objectHint(worldObject);
           return (
             <button
@@ -784,7 +796,7 @@ function WorldRuntimePreview({
           <div className="editor-runtime-panel">
             <div className="editor-panel-kicker">Runtime line</div>
             <div className="editor-runtime-copy">
-              {state.lastLine ?? "Tap an object to see its output."}
+              {latestLineEffect?.text ?? "Tap an object to see its output."}
             </div>
           </div>
         </div>
@@ -2015,7 +2027,7 @@ function LogicTriggerEditor({
         value={trigger.type}
         onChange={(value) =>
           onChange(
-            createLogicTrigger(
+            createBehaviorTrigger(
               value as (typeof logicTriggerTypeOptions)[number],
             ),
           )
@@ -2157,13 +2169,6 @@ function LogicConditionEditor({
           label="Item id"
           value={condition.itemId}
           onChange={(value) => onChange({ ...condition, itemId: value })}
-        />
-      ) : null}
-      {condition.type === "flag_enabled" ? (
-        <TextField
-          label="Flag key"
-          value={condition.flagKey}
-          onChange={(value) => onChange({ ...condition, flagKey: value })}
         />
       ) : null}
       {condition.type === "child_scope_matches" ? (
@@ -2354,20 +2359,6 @@ function LogicActionEditor({
           onChange={(value) => onChange({ ...action, cueKey: value })}
         />
       ) : null}
-      {action.type === "set_flag" ? (
-        <div className="editor-two-column">
-          <TextField
-            label="Flag key"
-            value={action.flagKey}
-            onChange={(value) => onChange({ ...action, flagKey: value })}
-          />
-          <ToggleField
-            label="Enabled"
-            value={action.value}
-            onChange={(value) => onChange({ ...action, value })}
-          />
-        </div>
-      ) : null}
       {action.type === "launch_mini_game" ? (
         <div className="editor-two-column">
           <TextField
@@ -2386,7 +2377,7 @@ function LogicActionEditor({
   );
 }
 
-function LogicRuleFields({
+function BehaviorFields({
   rule,
   onChange,
 }: {
@@ -2500,7 +2491,7 @@ function LogicRuleFields({
   );
 }
 
-function LogicRuleEditor({
+function BehaviorEditor({
   rule,
   onChange,
   onDelete,
@@ -2522,7 +2513,7 @@ function LogicRuleEditor({
           Delete
         </Button>
       </div>
-      <LogicRuleFields rule={rule} onChange={onChange} />
+      <BehaviorFields rule={rule} onChange={onChange} />
     </div>
   );
 }
@@ -2606,7 +2597,7 @@ function PrefabComponentEditor({
           />
 
           {component.type === "behavior" ? (
-            <LogicRuleFields
+            <BehaviorFields
               rule={component}
               onChange={(nextComponent) => onChange(nextComponent)}
             />
@@ -3605,27 +3596,6 @@ function syncMapNodesToWorlds(
     ...map,
     nodes: nextNodes,
   };
-}
-
-function createLogicTrigger(
-  type: (typeof logicTriggerTypeOptions)[number],
-): BehaviorTrigger {
-  switch (type) {
-    case "tap":
-      return { type };
-    case "enter_world":
-      return { type };
-    case "unlock_granted":
-      return { type, unlockDefinitionId: "unlock_id" };
-    case "item_used":
-      return { type, itemId: "item_id" };
-    case "state_changed":
-      return { type, targetId: null, stateKey: "state_key", equals: "value" };
-    case "mini_game_completed":
-      return { type, miniGameId: "mini_game" };
-    default:
-      return { type: "enter_world" };
-  }
 }
 
 type MainEditorTab = "worldPrefab" | "map" | "script";
@@ -5471,7 +5441,7 @@ export function EditorShell() {
                 <Button
                   tone="ghost"
                   onClick={() => {
-                    const nextBehavior = createLogicRule(
+                    const nextBehavior = createBehaviorComponent(
                       placement.components.map((component) => component.id),
                     );
                     updateWorld((world) => ({
@@ -5506,7 +5476,7 @@ export function EditorShell() {
                     key={`${component.id}-${componentIndex}`}
                     className="editor-inline-card"
                   >
-                    <LogicRuleEditor
+                    <BehaviorEditor
                       rule={component}
                       onChange={(nextComponent) =>
                         updateWorld((world) => ({

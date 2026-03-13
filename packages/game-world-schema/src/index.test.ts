@@ -51,7 +51,7 @@ describe("game world schema", () => {
                 "type": "behavior",
                 "id": "enter",
                 "trigger": { "type": "enter_world" },
-                "actions": [{ "type": "set_flag", "flagKey": "entered", "value": true }]
+                "actions": [{ "type": "set_state", "stateKey": "mood", "value": "entered" }]
               }
             ]
           }
@@ -64,7 +64,7 @@ describe("game world schema", () => {
     const behavior = world.placements[0]?.components.find(
       (component) => component.type === "behavior",
     );
-    expect(behavior?.actions[0]?.type).toBe("set_flag");
+    expect(behavior?.actions[0]?.type).toBe("set_state");
   });
 
   it("parses draggable prefab components", () => {

@@ -9,16 +9,6 @@ export type WorldInventoryItem = {
   label: string;
 };
 
-export type WorldAudioCue = {
-  cueKey: string;
-  token: number;
-};
-
-export type WorldAnimationCue = {
-  animationKey: string;
-  token: number;
-};
-
 export type ActiveMiniGame = {
   miniGameId: string;
   label: string;
@@ -26,27 +16,64 @@ export type ActiveMiniGame = {
   token: number;
 };
 
+export type WorldLineEffect = {
+  type: "line";
+  text: string;
+  token: number;
+};
+
+export type WorldAudioEffect = {
+  type: "audio";
+  cueKey: string;
+  token: number;
+};
+
+export type WorldAnimationEffect = {
+  type: "animation";
+  animationKey: string;
+  token: number;
+};
+
+export type WorldNavigationEffect = {
+  type: "navigation";
+  targetWorldId: string;
+  token: number;
+};
+
+export type WorldRuntimeEffect =
+  | WorldLineEffect
+  | WorldAudioEffect
+  | WorldAnimationEffect
+  | WorldNavigationEffect;
+
+export type WorldRuntimeEffectInput =
+  | Omit<WorldLineEffect, "token">
+  | Omit<WorldAudioEffect, "token">
+  | Omit<WorldAnimationEffect, "token">
+  | Omit<WorldNavigationEffect, "token">;
+
+export type WorldObjectVisibilityOverride = "default" | "visible" | "hidden";
+
+export type WorldObjectPersistentState = {
+  states: Record<string, string>;
+  position: { x: number; y: number };
+  visibility: WorldObjectVisibilityOverride;
+  tapCount: number;
+};
+
 export type WorldPersistentState = {
-  version: 2;
+  version: 3;
   contentRevision: string;
-  objectStates: Record<string, Record<string, string>>;
-  flags: Record<string, boolean>;
-  revealedObjectIds: string[];
-  hiddenObjectIds: string[];
-  positions: Record<string, { x: number; y: number }>;
+  objects: Record<string, WorldObjectPersistentState>;
   inventory: WorldInventoryItem[];
   visitCount: number;
   lastEnteredAt: string | null;
-  objectTapCounts: Record<string, number>;
 };
 
 export type WorldRuntimeState = WorldPersistentState & {
   processedUnlockIds: string[];
-  presentationSequence: number;
-  lastLine: string | null;
-  lastAnimation: WorldAnimationCue | null;
-  lastAudioCue: WorldAudioCue | null;
-  navigationTargetWorldId: string | null;
+  effectSequence: number;
+  effects: WorldRuntimeEffect[];
   activeMiniGame: ActiveMiniGame | null;
 };
 

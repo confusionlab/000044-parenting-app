@@ -51,11 +51,6 @@
           "itemId": "brass_key"
         },
         {
-          "type": "set_flag",
-          "flagKey": "gate_open",
-          "value": true
-        },
-        {
           "type": "set_state",
           "stateKey": "feature_gate",
           "value": "open"

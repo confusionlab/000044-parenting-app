@@ -58,17 +58,22 @@ function createPersistentState(
   overrides: Partial<WorldPersistentState> = {},
 ): WorldPersistentState {
   return {
-    version: 2,
+    version: 3,
     contentRevision: manifest.contentRevision,
-    objectStates: {},
-    flags: {},
-    revealedObjectIds: [],
-    hiddenObjectIds: [],
-    positions: {},
+    objects: Object.fromEntries(
+      manifest.objects.map((object) => [
+        object.id,
+        {
+          states: {},
+          position: { x: object.x, y: object.y },
+          visibility: "default",
+          tapCount: 0,
+        },
+      ]),
+    ),
     inventory: [],
     visitCount: 3,
     lastEnteredAt: "2026-03-13T00:00:00.000Z",
-    objectTapCounts: {},
     ...overrides,
   };
 }

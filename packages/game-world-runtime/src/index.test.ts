@@ -6,6 +6,10 @@ import {
   applyConfigurableParameters,
   closeMiniGame,
   createInitialWorldState,
+  getLatestAnimationEffect,
+  getLatestAudioEffect,
+  getLatestLineEffect,
+  getLatestNavigationEffect,
   getVisibleObjects,
   runEnterWorldInteraction,
   runItemUseInteraction,
@@ -92,7 +96,6 @@ const manifest: CompiledWorldManifest = {
           conditions: [{ type: "has_item", itemId: "brass_key" }],
           actions: [
             { type: "consume_item", itemId: "brass_key" },
-            { type: "set_flag", flagKey: "gate_open", value: true },
             {
               type: "set_state",
               targetId: "locked_gate",
@@ -153,7 +156,14 @@ const manifest: CompiledWorldManifest = {
           id: "visibility",
           type: "visibility_rule",
           mode: "show_when",
-          conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
+          conditions: [
+            {
+              type: "state_equals",
+              targetId: "locked_gate",
+              stateKey: "gate",
+              value: "open",
+            },
+          ],
         },
       ],
       parameterValues: {},
@@ -229,12 +239,23 @@ const manifest: CompiledWorldManifest = {
       height: 1,
       components: [
         {
+          id: "entered_state",
+          type: "state_value",
+          stateKey: "entered",
+          value: "false",
+        },
+        {
           id: "world_intro",
           type: "behavior",
           trigger: { type: "enter_world" },
           conditions: [{ type: "child_scope_matches", scopeType: "child" }],
           actions: [
-            { type: "set_flag", flagKey: "entered", value: true },
+            {
+              type: "set_state",
+              targetId: "world_controller",
+              stateKey: "entered",
+              value: "true",
+            },
             { type: "show_line", text: "Welcome to the playground." },
           ],
         },
@@ -247,7 +268,7 @@ const manifest: CompiledWorldManifest = {
             stateKey: "gate",
             equals: "open",
           },
-          conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
+          conditions: [{ type: "always" }],
           actions: [{ type: "show_line", text: "The cloud cart floats up." }],
         },
         {
@@ -273,8 +294,10 @@ describe("game world runtime", () => {
     const initialState = createInitialWorldState(manifest);
     const result = runEnterWorldInteraction(manifest, initialState, []);
 
-    expect(result.state.flags.entered).toBe(true);
-    expect(result.state.lastLine).toBe("Welcome to the playground.");
+    expect(result.state.objects.world_controller?.states.entered).toBe("true");
+    expect(getLatestLineEffect(result.state)?.text).toBe(
+      "Welcome to the playground.",
+    );
     expect(result.state.visitCount).toBe(1);
   });
 
@@ -295,11 +318,17 @@ describe("game world runtime", () => {
     );
 
     expect(unlockedGate.state.inventory).toEqual([]);
-    expect(unlockedGate.state.flags.gate_open).toBe(true);
-    expect(unlockedGate.state.objectStates.locked_gate?.gate).toBe("open");
-    expect(unlockedGate.state.positions.cloud_cart).toEqual({ x: 620, y: 260 });
-    expect(unlockedGate.state.lastAnimation?.animationKey).toBe("gate-open");
-    expect(unlockedGate.state.lastLine).toBe("The cloud cart floats up.");
+    expect(unlockedGate.state.objects.locked_gate?.states.gate).toBe("open");
+    expect(unlockedGate.state.objects.cloud_cart?.position).toEqual({
+      x: 620,
+      y: 260,
+    });
+    expect(getLatestAnimationEffect(unlockedGate.state)?.animationKey).toBe(
+      "gate-open",
+    );
+    expect(getLatestLineEffect(unlockedGate.state)?.text).toBe(
+      "The cloud cart floats up.",
+    );
   });
 
   it("falls back to item-gate feedback for the wrong item", () => {
@@ -318,7 +347,50 @@ describe("game world runtime", () => {
       [],
     );
 
-    expect(wrongItem.state.lastLine).toBe("The key does not fit here.");
+    expect(getLatestLineEffect(wrongItem.state)?.text).toBe(
+      "The key does not fit here.",
+    );
+  });
+
+  it("emits navigation as a runtime effect instead of a special state slot", () => {
+    const navigatingManifest: CompiledWorldManifest = {
+      ...manifest,
+      objects: [
+        ...manifest.objects,
+        {
+          id: "travel_pad",
+          prefabId: "travel",
+          x: 1080,
+          y: 40,
+          width: 80,
+          height: 80,
+          components: [
+            {
+              id: "go_home",
+              type: "behavior",
+              trigger: { type: "tap" },
+              conditions: [{ type: "always" }],
+              actions: [{ type: "open_world", targetWorldId: "home_base" }],
+            },
+          ],
+          parameterValues: {},
+        },
+      ],
+    };
+
+    const tapped = runTapInteraction(
+      navigatingManifest,
+      createInitialWorldState(navigatingManifest),
+      "travel_pad",
+      [],
+    );
+
+    expect(getLatestNavigationEffect(tapped.state)?.targetWorldId).toBe(
+      "home_base",
+    );
+    expect(serializePersistentWorldState(tapped.state)).not.toHaveProperty(
+      "effects",
+    );
   });
 
   it("shows visibility-rule and unlock-bound objects only when their conditions pass", () => {
@@ -352,7 +424,9 @@ describe("game world runtime", () => {
     const unlocked = runUnlockGrantedInteraction(manifest, initialState, [
       "unlock_garden_banner",
     ]);
-    expect(unlocked.state.lastLine).toBe("A new unlock appears.");
+    expect(getLatestLineEffect(unlocked.state)?.text).toBe(
+      "A new unlock appears.",
+    );
 
     const repeated = runUnlockGrantedInteraction(manifest, unlocked.state, [
       "unlock_garden_banner",
@@ -366,7 +440,9 @@ describe("game world runtime", () => {
     const nextSession = runUnlockGrantedInteraction(manifest, restored, [
       "unlock_garden_banner",
     ]);
-    expect(nextSession.state.lastLine).toBe("A new unlock appears.");
+    expect(getLatestLineEffect(nextSession.state)?.text).toBe(
+      "A new unlock appears.",
+    );
   });
 
   it("launches and closes mini-games", () => {
@@ -377,7 +453,7 @@ describe("game world runtime", () => {
       [],
     );
 
-    expect(tapped.state.lastAudioCue?.cueKey).toBe("tiny-bells");
+    expect(getLatestAudioEffect(tapped.state)?.cueKey).toBe("tiny-bells");
     expect(tapped.state.activeMiniGame?.miniGameId).toBe("tap_stars");
     expect(tapped.state.activeMiniGame?.payload).toEqual({
       starCount: 3,
@@ -480,7 +556,7 @@ describe("game world runtime", () => {
       id: "star_medal",
       label: "Star medal",
     });
-    expect(completed.state.lastLine).toBe(
+    expect(getLatestLineEffect(completed.state)?.text).toBe(
       "The star medal lands softly in your bag.",
     );
 
@@ -490,7 +566,6 @@ describe("game world runtime", () => {
       id: "star_medal",
       label: "Star medal",
     });
-    expect(restored.lastLine).toBeNull();
-    expect(restored.lastAudioCue).toBeNull();
+    expect(restored.effects).toEqual([]);
   });
 });

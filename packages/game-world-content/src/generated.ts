@@ -150,11 +150,6 @@ export const compiledContent = {
               "itemId": "brass_key"
             },
             {
-              "type": "set_flag",
-              "flagKey": "gate_open",
-              "value": true
-            },
-            {
               "type": "set_state",
               "targetId": null,
               "stateKey": "feature_gate",
@@ -301,13 +296,21 @@ export const compiledContent = {
           "tone": "highlight"
         },
         {
+          "id": "sparkle_state",
+          "type": "state_value",
+          "stateKey": "sparkle_visibility",
+          "value": "hidden"
+        },
+        {
           "id": "visibility",
           "type": "visibility_rule",
           "mode": "show_when",
           "conditions": [
             {
-              "type": "flag_enabled",
-              "flagKey": "gate_open"
+              "type": "state_equals",
+              "targetId": null,
+              "stateKey": "sparkle_visibility",
+              "value": "shown"
             }
           ]
         },
@@ -1075,7 +1078,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "59826292b859",
+      "contentRevision": "e79b363df8a0",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1257,11 +1260,6 @@ export const compiledContent = {
                 {
                   "type": "consume_item",
                   "itemId": "brass_key"
-                },
-                {
-                  "type": "set_flag",
-                  "flagKey": "gate_open",
-                  "value": true
                 },
                 {
                   "type": "set_state",
@@ -1741,13 +1739,21 @@ export const compiledContent = {
               "tone": "highlight"
             },
             {
+              "id": "sparkle_state",
+              "type": "state_value",
+              "stateKey": "sparkle_visibility",
+              "value": "hidden"
+            },
+            {
               "id": "visibility",
               "type": "visibility_rule",
               "mode": "show_when",
               "conditions": [
                 {
-                  "type": "flag_enabled",
-                  "flagKey": "gate_open"
+                  "type": "state_equals",
+                  "targetId": "locked_gate",
+                  "stateKey": "feature_gate",
+                  "value": "open"
                 }
               ]
             },
@@ -2042,11 +2048,6 @@ export const compiledContent = {
               ],
               "actions": [
                 {
-                  "type": "set_flag",
-                  "flagKey": "feature_entered",
-                  "value": true
-                },
-                {
                   "type": "show_line",
                   "text": "Feature Lab is live. Tap, use, unlock, and wander."
                 }
@@ -2063,8 +2064,7 @@ export const compiledContent = {
               },
               "conditions": [
                 {
-                  "type": "flag_enabled",
-                  "flagKey": "gate_open"
+                  "type": "always"
                 }
               ],
               "actions": [

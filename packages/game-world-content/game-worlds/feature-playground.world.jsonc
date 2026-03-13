@@ -212,6 +212,19 @@
           "text": "Gate sparkles",
           "tone": "highlight",
           "id": "label"
+        },
+        {
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "state_equals",
+              "targetId": "locked_gate",
+              "stateKey": "feature_gate",
+              "value": "open"
+            }
+          ],
+          "id": "visibility"
         }
       ]
     },
@@ -304,11 +317,6 @@
           ],
           "actions": [
             {
-              "type": "set_flag",
-              "flagKey": "feature_entered",
-              "value": true
-            },
-            {
               "type": "show_line",
               "text": "Feature Lab is live. Tap, use, unlock, and wander."
             }
@@ -325,8 +333,7 @@
           },
           "conditions": [
             {
-              "type": "flag_enabled",
-              "flagKey": "gate_open"
+              "type": "always"
             }
           ],
           "actions": [

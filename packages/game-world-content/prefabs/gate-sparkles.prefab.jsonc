@@ -27,12 +27,20 @@
       "id": "label"
     },
     {
+      "type": "state_value",
+      "stateKey": "sparkle_visibility",
+      "value": "hidden",
+      "id": "sparkle_state"
+    },
+    {
       "type": "visibility_rule",
       "mode": "show_when",
       "conditions": [
         {
-          "type": "flag_enabled",
-          "flagKey": "gate_open"
+          "type": "state_equals",
+          "targetId": null,
+          "stateKey": "sparkle_visibility",
+          "value": "shown"
         }
       ],
       "id": "visibility"

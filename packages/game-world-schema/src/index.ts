@@ -163,27 +163,6 @@ export const parameterDefinitionSchema = z
     }
   });
 
-export const logicTriggerSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("tap"), targetId: z.string() }),
-  z.object({ type: z.literal("enter_world") }),
-  z.object({
-    type: z.literal("unlock_granted"),
-    unlockDefinitionId: z.string(),
-  }),
-  z.object({
-    type: z.literal("item_used"),
-    targetId: z.string(),
-    itemId: z.string().nullable().default(null),
-  }),
-  z.object({
-    type: z.literal("state_changed"),
-    targetId: z.string().nullable().default(null),
-    stateKey: z.string(),
-    equals: z.string(),
-  }),
-  z.object({ type: z.literal("mini_game_completed"), miniGameId: z.string() }),
-]);
-
 export const logicConditionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("always") }),
   z.object({
@@ -197,7 +176,6 @@ export const logicConditionSchema = z.discriminatedUnion("type", [
     unlockDefinitionId: z.string(),
   }),
   z.object({ type: z.literal("has_item"), itemId: z.string() }),
-  z.object({ type: z.literal("flag_enabled"), flagKey: z.string() }),
   z.object({
     type: z.literal("child_scope_matches"),
     scopeType: ownerScopeTypeSchema,
@@ -277,24 +255,12 @@ export const logicActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("play_animation"), animationKey: z.string() }),
   z.object({ type: z.literal("play_audio"), cueKey: z.string() }),
   z.object({
-    type: z.literal("set_flag"),
-    flagKey: z.string(),
-    value: z.boolean(),
-  }),
-  z.object({
     type: z.literal("launch_mini_game"),
     miniGameId: z.string(),
     label: z.string(),
     payload: z.record(z.string(), miniGamePayloadValueSchema).default({}),
   }),
 ]);
-
-export const logicRuleSchema = z.object({
-  id: z.string(),
-  trigger: logicTriggerSchema,
-  conditions: z.array(logicConditionSchema).default([{ type: "always" }]),
-  actions: z.array(logicActionSchema),
-});
 
 export const behaviorComponentSchema = z.object({
   type: z.literal("behavior"),
@@ -556,10 +522,8 @@ export type ParameterBinding = z.infer<typeof parameterBindingSchema>;
 export type ParameterOption = z.infer<typeof parameterOptionSchema>;
 export type ParameterDefinition = z.infer<typeof parameterDefinitionSchema>;
 export type PrefabDefinition = z.infer<typeof prefabDefinitionSchema>;
-export type LogicTrigger = z.infer<typeof logicTriggerSchema>;
 export type BehaviorTrigger = z.infer<typeof behaviorTriggerSchema>;
 export type LogicCondition = z.infer<typeof logicConditionSchema>;
-export type LogicRule = z.infer<typeof logicRuleSchema>;
 export type LogicAction = z.infer<typeof logicActionSchema>;
 export type BehaviorComponent = z.infer<typeof behaviorComponentSchema>;
 export type WorldDefinition = z.infer<typeof worldDefinitionSchema>;

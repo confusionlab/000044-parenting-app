@@ -2,7 +2,11 @@ import { useEffect, useRef } from "react";
 import * as Haptics from "expo-haptics";
 import { NativeModules } from "react-native";
 
-import type { WorldRuntimeState } from "@repo/game-world-runtime";
+import {
+  getLatestAnimationEffect,
+  getLatestAudioEffect,
+  type WorldRuntimeState,
+} from "@repo/game-world-runtime";
 
 const audioCueSources = {
   "tiny-bells": require("../../assets/audio/tiny-bells.wav"),
@@ -114,7 +118,7 @@ export function useKidWorldCues(runtimeState: WorldRuntimeState | null) {
   }, []);
 
   useEffect(() => {
-    const cue = runtimeState?.lastAudioCue;
+    const cue = runtimeState ? getLatestAudioEffect(runtimeState) : null;
     if (!cue || cue.token === lastAudioTokenRef.current) {
       return;
     }
@@ -134,15 +138,15 @@ export function useKidWorldCues(runtimeState: WorldRuntimeState | null) {
     void player.seekTo(0).catch(() => {}).finally(() => {
       player.play();
     });
-  }, [runtimeState?.lastAudioCue]);
+  }, [runtimeState]);
 
   useEffect(() => {
-    const cue = runtimeState?.lastAnimation;
+    const cue = runtimeState ? getLatestAnimationEffect(runtimeState) : null;
     if (!cue || cue.token === lastAnimationTokenRef.current) {
       return;
     }
 
     lastAnimationTokenRef.current = cue.token;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, [runtimeState?.lastAnimation]);
+  }, [runtimeState]);
 }

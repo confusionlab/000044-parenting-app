@@ -54,7 +54,6 @@ export const logicConditionTypeOptions = [
   "state_equals",
   "unlock_granted",
   "has_item",
-  "flag_enabled",
   "child_scope_matches",
 ] as const;
 export const logicActionTypeOptions = [
@@ -69,7 +68,6 @@ export const logicActionTypeOptions = [
   "show_line",
   "play_animation",
   "play_audio",
-  "set_flag",
   "launch_mini_game",
 ] as const;
 export const prefabComponentTypeOptions = [
@@ -229,7 +227,7 @@ export function createMapNode(
   };
 }
 
-export function createLogicTrigger(
+export function createBehaviorTrigger(
   type: (typeof logicTriggerTypeOptions)[number],
 ): BehaviorTrigger {
   switch (type) {
@@ -281,8 +279,6 @@ export function createLogicCondition(
       });
     case "has_item":
       return logicConditionSchema.parse({ type, itemId: "item_id" });
-    case "flag_enabled":
-      return logicConditionSchema.parse({ type, flagKey: "flag_key" });
     case "child_scope_matches":
       return logicConditionSchema.parse({ type, scopeType: "child" });
     default:
@@ -337,12 +333,6 @@ export function createLogicAction(
       return logicActionSchema.parse({ type, animationKey: "animation_key" });
     case "play_audio":
       return logicActionSchema.parse({ type, cueKey: "audio_key" });
-    case "set_flag":
-      return logicActionSchema.parse({
-        type,
-        flagKey: "flag_key",
-        value: true,
-      });
     case "launch_mini_game":
       return logicActionSchema.parse({
         type,
@@ -358,11 +348,11 @@ export function createLogicAction(
   }
 }
 
-export function createLogicRule(existingIds: string[]): BehaviorComponent {
+export function createBehaviorComponent(existingIds: string[]): BehaviorComponent {
   return behaviorComponentSchema.parse({
     type: "behavior",
     id: makeUniqueId("new_behavior", existingIds),
-    trigger: createLogicTrigger("tap"),
+    trigger: createBehaviorTrigger("tap"),
     conditions: [createLogicCondition("always")],
     actions: [createLogicAction("show_line")],
   });
@@ -451,7 +441,7 @@ export function createPrefabComponent(
         hiddenUntilUnlocked: true,
       });
     case "behavior":
-      return createLogicRule([]);
+      return createBehaviorComponent([]);
     default:
       return prefabComponentSchema.parse({
         id,

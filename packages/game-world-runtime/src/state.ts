@@ -6,32 +6,41 @@ import { getWorldObjectInitialStates } from "@repo/game-world-schema";
 
 import type {
   ActiveMiniGame,
+  WorldObjectPersistentState,
+  WorldObjectVisibilityOverride,
   WorldPersistentState,
+  WorldRuntimeEffect,
+  WorldRuntimeEffectInput,
   WorldRuntimeState,
 } from "./types";
 
-const WORLD_STATE_VERSION = 2 as const;
+const WORLD_STATE_VERSION = 3 as const;
 type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
 
-function uniqueStrings(values: string[]) {
-  return [...new Set(values)];
+function cloneObjectStateRecord(
+  objectState: WorldObjectPersistentState,
+): WorldObjectPersistentState {
+  return {
+    states: { ...objectState.states },
+    position: { ...objectState.position },
+    visibility: objectState.visibility,
+    tapCount: objectState.tapCount,
+  };
 }
 
-function clonePositions(positions: Record<string, { x: number; y: number }>) {
-  return Object.fromEntries(
-    Object.entries(positions).map(([key, value]) => [key, { ...value }]),
-  );
-}
-
-function cloneObjectStates(
-  objectStates: WorldPersistentState["objectStates"],
+function cloneObjectPersistentStates(
+  objects: WorldPersistentState["objects"],
 ) {
   return Object.fromEntries(
-    Object.entries(objectStates).map(([objectId, states]) => [
+    Object.entries(objects).map(([objectId, objectState]) => [
       objectId,
-      { ...states },
+      cloneObjectStateRecord(objectState),
     ]),
   );
+}
+
+function cloneEffects(effects: WorldRuntimeState["effects"]) {
+  return effects.map((effect) => ({ ...effect }));
 }
 
 function cloneInventory(items: WorldPersistentState["inventory"]) {
@@ -54,26 +63,29 @@ function clampPosition(
   };
 }
 
+function createObjectPersistentState(
+  object: RuntimeManifest["objects"][number],
+): WorldObjectPersistentState {
+  return {
+    states: getWorldObjectInitialStates(object),
+    position: { x: object.x, y: object.y },
+    visibility: "default",
+    tapCount: 0,
+  };
+}
+
 function createBasePersistentState(manifest: RuntimeManifest): WorldPersistentState {
-  const objectStates = Object.fromEntries(
-    manifest.objects.map((object) => [object.id, getWorldObjectInitialStates(object)]),
-  );
-  const positions = Object.fromEntries(
-    manifest.objects.map((object) => [object.id, { x: object.x, y: object.y }]),
+  const objects = Object.fromEntries(
+    manifest.objects.map((object) => [object.id, createObjectPersistentState(object)]),
   );
 
   return {
     version: WORLD_STATE_VERSION,
     contentRevision: manifest.contentRevision,
-    objectStates,
-    flags: {},
-    revealedObjectIds: [],
-    hiddenObjectIds: [],
-    positions,
+    objects,
     inventory: [],
     visitCount: 0,
     lastEnteredAt: null,
-    objectTapCounts: {},
   };
 }
 
@@ -83,92 +95,81 @@ function sanitizeStringRecord(record: unknown): Record<string, string> {
   }
 
   return Object.fromEntries(
-    Object.entries(record).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+    Object.entries(record).filter(
+      (entry): entry is [string, string] => typeof entry[1] === "string",
+    ),
   );
 }
 
-function sanitizeObjectStates(
+function isVisibilityOverride(value: unknown): value is WorldObjectVisibilityOverride {
+  return value === "default" || value === "visible" || value === "hidden";
+}
+
+function sanitizeObjectPersistentStates(
   manifest: RuntimeManifest,
-  objectStates: unknown,
-  fallback: WorldPersistentState["objectStates"],
+  objects: unknown,
+  fallback: WorldPersistentState["objects"],
 ) {
-  if (!objectStates || typeof objectStates !== "object") {
-    return cloneObjectStates(fallback);
+  if (!objects || typeof objects !== "object") {
+    return cloneObjectPersistentStates(fallback);
   }
 
   const validObjectIds = new Set(manifest.objects.map((object) => object.id));
-  const sanitized = cloneObjectStates(fallback);
+  const sanitized = cloneObjectPersistentStates(fallback);
 
-  for (const [objectId, value] of Object.entries(objectStates)) {
+  for (const [objectId, value] of Object.entries(objects)) {
     if (!validObjectIds.has(objectId) || !value || typeof value !== "object") {
       continue;
     }
 
+    const baseObject = sanitized[objectId];
+    const nextStates =
+      "states" in value
+        ? sanitizeStringRecord(value.states)
+        : {};
+    const rawVisibility = "visibility" in value ? value.visibility : undefined;
+    const nextVisibility = isVisibilityOverride(rawVisibility)
+      ? rawVisibility
+      : baseObject.visibility;
+    const rawPosition = "position" in value ? value.position : undefined;
+    const rawX =
+      rawPosition &&
+      typeof rawPosition === "object" &&
+      "x" in rawPosition &&
+      typeof rawPosition.x === "number"
+        ? rawPosition.x
+        : null;
+    const rawY =
+      rawPosition &&
+      typeof rawPosition === "object" &&
+      "y" in rawPosition &&
+      typeof rawPosition.y === "number"
+        ? rawPosition.y
+        : null;
+    const nextPosition =
+      rawX === null || rawY === null
+        ? baseObject.position
+        : (clampPosition(manifest, objectId, { x: rawX, y: rawY }) ??
+            baseObject.position);
+    const rawTapCount = "tapCount" in value ? value.tapCount : undefined;
+    const nextTapCount =
+      typeof rawTapCount === "number" &&
+      Number.isFinite(rawTapCount) &&
+      rawTapCount >= 0
+        ? Math.floor(rawTapCount)
+        : baseObject.tapCount;
+
     sanitized[objectId] = {
-      ...(sanitized[objectId] ?? {}),
-      ...sanitizeStringRecord(value),
+      states: {
+        ...baseObject.states,
+        ...nextStates,
+      },
+      position: nextPosition,
+      visibility: nextVisibility,
+      tapCount: nextTapCount,
     };
   }
 
-  return sanitized;
-}
-
-function sanitizeBooleanRecord(record: unknown): Record<string, boolean> {
-  if (!record || typeof record !== "object") {
-    return {};
-  }
-
-  return Object.fromEntries(
-    Object.entries(record).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean"),
-  );
-}
-
-function sanitizeTapCountRecord(
-  manifest: RuntimeManifest,
-  record: unknown,
-): Record<string, number> {
-  if (!record || typeof record !== "object") {
-    return {};
-  }
-
-  const validObjectIds = new Set(manifest.objects.map((object) => object.id));
-  return Object.fromEntries(
-    Object.entries(record)
-      .filter(
-        (entry): entry is [string, number] =>
-          validObjectIds.has(entry[0]) &&
-          typeof entry[1] === "number" &&
-          Number.isFinite(entry[1]) &&
-          entry[1] > 0,
-      )
-      .map(([key, value]) => [key, Math.floor(value)]),
-  );
-}
-
-function sanitizePositions(
-  manifest: RuntimeManifest,
-  positions: unknown,
-  fallback: Record<string, { x: number; y: number }>,
-) {
-  if (!positions || typeof positions !== "object") {
-    return fallback;
-  }
-
-  const sanitized = { ...fallback };
-  for (const [objectId, value] of Object.entries(positions)) {
-    if (!value || typeof value !== "object") {
-      continue;
-    }
-    const x = "x" in value && typeof value.x === "number" ? value.x : null;
-    const y = "y" in value && typeof value.y === "number" ? value.y : null;
-    if (x === null || y === null) {
-      continue;
-    }
-    const clamped = clampPosition(manifest, objectId, { x, y });
-    if (clamped) {
-      sanitized[objectId] = clamped;
-    }
-  }
   return sanitized;
 }
 
@@ -193,37 +194,28 @@ function sanitizeInventory(items: unknown) {
   return [...deduped.values()];
 }
 
-function sanitizeObjectIdList(
-  manifest: RuntimeManifest,
-  values: unknown,
+function ensureObjectPersistentState(
+  state: WorldRuntimeState,
+  objectId: string,
 ) {
-  if (!Array.isArray(values)) {
-    return [];
+  const objectState = state.objects[objectId];
+  if (!objectState) {
+    throw new Error(`Runtime state is missing object "${objectId}".`);
   }
-
-  const validObjectIds = new Set(manifest.objects.map((object) => object.id));
-  return uniqueStrings(values.filter((value): value is string => typeof value === "string" && validObjectIds.has(value)));
+  return objectState;
 }
 
 export function cloneState(state: WorldRuntimeState): WorldRuntimeState {
   return {
     version: state.version,
     contentRevision: state.contentRevision,
-    objectStates: cloneObjectStates(state.objectStates),
-    flags: { ...state.flags },
-    revealedObjectIds: [...state.revealedObjectIds],
-    hiddenObjectIds: [...state.hiddenObjectIds],
+    objects: cloneObjectPersistentStates(state.objects),
     processedUnlockIds: [...state.processedUnlockIds],
-    positions: clonePositions(state.positions),
     inventory: cloneInventory(state.inventory),
     visitCount: state.visitCount,
     lastEnteredAt: state.lastEnteredAt,
-    objectTapCounts: { ...state.objectTapCounts },
-    presentationSequence: state.presentationSequence,
-    lastLine: state.lastLine,
-    lastAnimation: state.lastAnimation ? { ...state.lastAnimation } : null,
-    lastAudioCue: state.lastAudioCue ? { ...state.lastAudioCue } : null,
-    navigationTargetWorldId: state.navigationTargetWorldId,
+    effectSequence: state.effectSequence,
+    effects: cloneEffects(state.effects),
     activeMiniGame: state.activeMiniGame ? { ...state.activeMiniGame } : null,
   };
 }
@@ -237,23 +229,22 @@ export function createInitialWorldState(
   const persistent: WorldPersistentState = persistedState
     ? {
         ...base,
-        objectStates: sanitizeObjectStates(
+        objects: sanitizeObjectPersistentStates(
           manifest,
-          persistedState.objectStates,
-          base.objectStates,
+          persistedState.objects,
+          base.objects,
         ),
-        flags: sanitizeBooleanRecord(persistedState.flags),
-        revealedObjectIds: sanitizeObjectIdList(manifest, persistedState.revealedObjectIds),
-        hiddenObjectIds: sanitizeObjectIdList(manifest, persistedState.hiddenObjectIds),
-        positions: sanitizePositions(manifest, persistedState.positions, base.positions),
         inventory: sanitizeInventory(persistedState.inventory),
         visitCount:
-          typeof persistedState.visitCount === "number" && Number.isFinite(persistedState.visitCount) && persistedState.visitCount >= 0
+          typeof persistedState.visitCount === "number" &&
+          Number.isFinite(persistedState.visitCount) &&
+          persistedState.visitCount >= 0
             ? Math.floor(persistedState.visitCount)
             : 0,
         lastEnteredAt:
-          typeof persistedState.lastEnteredAt === "string" ? persistedState.lastEnteredAt : null,
-        objectTapCounts: sanitizeTapCountRecord(manifest, persistedState.objectTapCounts),
+          typeof persistedState.lastEnteredAt === "string"
+            ? persistedState.lastEnteredAt
+            : null,
       }
     : base;
 
@@ -261,11 +252,8 @@ export function createInitialWorldState(
     ...persistent,
     contentRevision: manifest.contentRevision,
     processedUnlockIds: [],
-    presentationSequence: 0,
-    lastLine: null,
-    lastAnimation: null,
-    lastAudioCue: null,
-    navigationTargetWorldId: null,
+    effectSequence: 0,
+    effects: [],
     activeMiniGame: null,
   };
 }
@@ -281,21 +269,81 @@ export function serializePersistentWorldState(state: WorldRuntimeState): WorldPe
   return {
     version: WORLD_STATE_VERSION,
     contentRevision: state.contentRevision,
-    objectStates: cloneObjectStates(state.objectStates),
-    flags: { ...state.flags },
-    revealedObjectIds: [...state.revealedObjectIds],
-    hiddenObjectIds: [...state.hiddenObjectIds],
-    positions: clonePositions(state.positions),
+    objects: cloneObjectPersistentStates(state.objects),
     inventory: cloneInventory(state.inventory),
     visitCount: state.visitCount,
     lastEnteredAt: state.lastEnteredAt,
-    objectTapCounts: { ...state.objectTapCounts },
   };
 }
 
-export function nextPresentationToken(state: WorldRuntimeState) {
-  state.presentationSequence += 1;
-  return state.presentationSequence;
+export function getObjectRuntimeState(
+  state: WorldRuntimeState,
+  objectId: string,
+) {
+  return ensureObjectPersistentState(state, objectId);
+}
+
+export function getObjectRuntimeStates(
+  state: WorldRuntimeState,
+  objectId: string,
+) {
+  return ensureObjectPersistentState(state, objectId).states;
+}
+
+export function getObjectRuntimePosition(
+  state: WorldRuntimeState,
+  objectId: string,
+) {
+  return ensureObjectPersistentState(state, objectId).position;
+}
+
+export function getObjectRuntimeVisibility(
+  state: WorldRuntimeState,
+  objectId: string,
+) {
+  return ensureObjectPersistentState(state, objectId).visibility;
+}
+
+export function setObjectRuntimeVisibility(
+  state: WorldRuntimeState,
+  objectId: string,
+  visibility: WorldObjectVisibilityOverride,
+) {
+  ensureObjectPersistentState(state, objectId).visibility = visibility;
+}
+
+export function incrementObjectTapCount(
+  state: WorldRuntimeState,
+  objectId: string,
+) {
+  const objectState = ensureObjectPersistentState(state, objectId);
+  objectState.tapCount += 1;
+  return objectState.tapCount;
+}
+
+export function setObjectRuntimePosition(
+  state: WorldRuntimeState,
+  objectId: string,
+  position: { x: number; y: number },
+) {
+  ensureObjectPersistentState(state, objectId).position = { ...position };
+}
+
+export function nextEffectToken(state: WorldRuntimeState) {
+  state.effectSequence += 1;
+  return state.effectSequence;
+}
+
+export function pushRuntimeEffect(
+  state: WorldRuntimeState,
+  effect: WorldRuntimeEffectInput,
+) {
+  const nextEffect = {
+    ...effect,
+    token: nextEffectToken(state),
+  } as WorldRuntimeEffect;
+  state.effects.push(nextEffect);
+  return nextEffect;
 }
 
 export function closeMiniGame(state: WorldRuntimeState): WorldRuntimeState {
@@ -308,10 +356,7 @@ export function closeMiniGame(state: WorldRuntimeState): WorldRuntimeState {
 export function resetTransientWorldState(state: WorldRuntimeState): WorldRuntimeState {
   return {
     ...state,
-    lastLine: null,
-    lastAnimation: null,
-    lastAudioCue: null,
-    navigationTargetWorldId: null,
+    effects: [],
   };
 }
 
@@ -323,4 +368,34 @@ export function attachMiniGame(
     ...state,
     activeMiniGame: miniGame,
   };
+}
+
+export function getLatestRuntimeEffect<TType extends WorldRuntimeEffect["type"]>(
+  state: WorldRuntimeState,
+  type: TType,
+) {
+  for (let index = state.effects.length - 1; index >= 0; index -= 1) {
+    const effect = state.effects[index];
+    if (effect?.type === type) {
+      return effect as Extract<WorldRuntimeEffect, { type: TType }>;
+    }
+  }
+
+  return null;
+}
+
+export function getLatestLineEffect(state: WorldRuntimeState) {
+  return getLatestRuntimeEffect(state, "line");
+}
+
+export function getLatestAnimationEffect(state: WorldRuntimeState) {
+  return getLatestRuntimeEffect(state, "animation");
+}
+
+export function getLatestAudioEffect(state: WorldRuntimeState) {
+  return getLatestRuntimeEffect(state, "audio");
+}
+
+export function getLatestNavigationEffect(state: WorldRuntimeState) {
+  return getLatestRuntimeEffect(state, "navigation");
 }

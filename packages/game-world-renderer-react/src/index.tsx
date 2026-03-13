@@ -28,6 +28,11 @@ import {
 import {
   applyConfigurableParameters,
   closeMiniGame,
+  getLatestAnimationEffect,
+  getLatestAudioEffect,
+  getLatestLineEffect,
+  getLatestNavigationEffect,
+  getObjectRuntimePosition,
   getVisibleObjects,
   restoreWorldRuntimeState,
   runEnterWorldInteraction,
@@ -36,6 +41,7 @@ import {
   runTapInteraction,
   runUnlockGrantedInteraction,
   serializePersistentWorldState,
+  setObjectRuntimePosition,
   type MiniGameCompletion,
   type WorldPersistentState,
   type WorldRuntimeState,
@@ -184,7 +190,7 @@ function buildInitialWorldState(
 }
 
 function getObjectPosition(object: WorldObject, state: WorldRuntimeState) {
-  return state.positions[object.id] ?? { x: object.x, y: object.y };
+  return getObjectRuntimePosition(state, object.id);
 }
 
 function getDraggableComponent(object: WorldObject) {
@@ -438,6 +444,7 @@ export function GameWorldRenderer({
     typeof setTimeout
   > | null>(null);
   const characterFollowFrameRef = useRef<number | null>(null);
+  const lastNavigationTokenRef = useRef<number | null>(null);
 
   const worldBounds = {
     width: runtimeManifest.width,
@@ -641,23 +648,27 @@ export function GameWorldRenderer({
     unlockedIds,
   ).map((object) => materializeCompiledWorldObject(object));
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
+  const latestLineEffect = getLatestLineEffect(state);
+  const latestAnimationEffect = getLatestAnimationEffect(state);
+  const latestAudioEffect = getLatestAudioEffect(state);
+  const latestNavigationEffect = getLatestNavigationEffect(state);
   const activeAmbientLine = !ambientSequenceDone
     ? (ambientLines[ambientBeatIndex] ?? null)
     : null;
   const activeBanterLine =
     banterIndex === null ? null : (characterBanterLines[banterIndex] ?? null);
-  const activeLine = state.lastLine ?? activeAmbientLine ?? activeBanterLine;
+  const activeLine = latestLineEffect?.text ?? activeAmbientLine ?? activeBanterLine;
   const selectedInventoryLabel =
     state.inventory.find((item) => item.id === selectedInventoryItemId)
       ?.label ?? selectedInventoryItemId;
   const statusChips = [
-    state.lastAnimation ? `Anim: ${state.lastAnimation.animationKey}` : null,
-    state.lastAudioCue ? `Audio: ${state.lastAudioCue.cueKey}` : null,
+    latestAnimationEffect ? `Anim: ${latestAnimationEffect.animationKey}` : null,
+    latestAudioEffect ? `Audio: ${latestAudioEffect.cueKey}` : null,
     selectedInventoryItemId ? `Using: ${selectedInventoryItemId}` : null,
   ].filter((value): value is string => value !== null);
 
   const advanceAmbientDialogue = () => {
-    if (state.lastLine || ambientSequenceDone) {
+    if (latestLineEffect || ambientSequenceDone) {
       return;
     }
 
@@ -685,10 +696,19 @@ export function GameWorldRenderer({
 
   const commitInteractionResult = (nextState: WorldRuntimeState) => {
     setState(nextState);
-    if (nextState.navigationTargetWorldId) {
-      onNavigate?.(nextState.navigationTargetWorldId);
-    }
   };
+
+  useEffect(() => {
+    if (!latestNavigationEffect) {
+      return;
+    }
+    if (latestNavigationEffect.token === lastNavigationTokenRef.current) {
+      return;
+    }
+
+    lastNavigationTokenRef.current = latestNavigationEffect.token;
+    onNavigate?.(latestNavigationEffect.targetWorldId);
+  }, [latestNavigationEffect, onNavigate]);
 
   const handleObjectTap = (objectId: string) => {
     const result = selectedInventoryItemId
@@ -757,13 +777,19 @@ export function GameWorldRenderer({
     object: WorldObject,
     nextPosition: { x: number; y: number },
   ) => {
-    setState((current) => ({
-      ...current,
-      positions: {
-        ...current.positions,
-        [object.id]: nextPosition,
-      },
-    }));
+    setState((current) => {
+      const nextState = {
+        ...current,
+        objects: {
+          ...current.objects,
+          [object.id]: {
+            ...current.objects[object.id],
+          },
+        },
+      };
+      setObjectRuntimePosition(nextState, object.id, nextPosition);
+      return nextState;
+    });
   };
 
   const finishWorldPan = () => {
