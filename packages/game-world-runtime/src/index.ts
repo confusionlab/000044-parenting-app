@@ -8,7 +8,7 @@ export {
   serializePersistentWorldState,
 } from "./state";
 export {
-  applyConfigurableSlots,
+  applyConfigurableParameters,
   getApplicableRules,
   getVisibleObjects,
   runEnterWorldInteraction,

@@ -1,12 +1,29 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useMutation, useQuery } from "convex/react";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
-import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
+import {
+  colors,
+  radii,
+  shadows,
+  spacing,
+  typography,
+} from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
 import type { WorldRuntimeState } from "@repo/game-world-runtime";
@@ -59,7 +76,10 @@ function kidFormatPointsBreakdownToday(home: KidMessageRenderHome) {
   return kidFormatList(entries);
 }
 
-function kidResolveMessageLine(line: PreparedMessage["lines"][number], home: KidMessageRenderHome) {
+function kidResolveMessageLine(
+  line: PreparedMessage["lines"][number],
+  home: KidMessageRenderHome,
+) {
   const parts = line.parts ?? [];
   if (!parts.length) {
     return line.text;
@@ -92,16 +112,27 @@ function kidResolveMessageLine(line: PreparedMessage["lines"][number], home: Kid
 }
 
 function kidGetPointTypeLabel(home: KidMessageRenderHome, pointTypeId: string) {
-  return home.pointTypes.find((pointType) => pointType.id === pointTypeId)?.name ?? pointTypeId;
+  return (
+    home.pointTypes.find((pointType) => pointType.id === pointTypeId)?.name ??
+    pointTypeId
+  );
 }
 
-function kidTextMap(entries: Array<{ slotKey: string; value: string | number | boolean | string[] }> | undefined) {
+function kidParameterTextMap(
+  entries:
+    | Array<{
+        parameterKey: string;
+        value: string | number | boolean | string[];
+      }>
+    | undefined,
+) {
   return Object.fromEntries(
     (entries ?? [])
-      .filter((entry): entry is { slotKey: string; value: string | boolean } =>
-        typeof entry.value === "string" || typeof entry.value === "boolean",
+      .filter(
+        (entry): entry is { parameterKey: string; value: string | boolean } =>
+          typeof entry.value === "string" || typeof entry.value === "boolean",
       )
-      .map((entry) => [entry.slotKey, entry.value]),
+      .map((entry) => [entry.parameterKey, entry.value]),
   );
 }
 
@@ -163,18 +194,21 @@ export function KidModeShell({
   const [kidShowMapPanel, setKidShowMapPanel] = useState(false);
   const [kidShowExitPrompt, setKidShowExitPrompt] = useState(false);
   const [kidError, setKidError] = useState<string | null>(null);
-  const [kidRuntimeState, setKidRuntimeState] = useState<WorldRuntimeState | null>(null);
-  const { getInitialPersistentState, persistWorldState } = useKidWorldPersistence({
-    familyId,
-    childId,
-    worldStates: home?.worldStates ?? [],
-    saveWorldState,
-    onSaveError: setKidError,
-  });
+  const [kidRuntimeState, setKidRuntimeState] =
+    useState<WorldRuntimeState | null>(null);
+  const { getInitialPersistentState, persistWorldState } =
+    useKidWorldPersistence({
+      familyId,
+      childId,
+      worldStates: home?.worldStates ?? [],
+      saveWorldState,
+      onSaveError: setKidError,
+    });
   useKidWorldCues(kidRuntimeState);
 
   useEffect(() => {
-    const defaultWorldId = home?.personalWorld?.id ?? home?.availableWorlds[0]?.id ?? null;
+    const defaultWorldId =
+      home?.personalWorld?.id ?? home?.availableWorlds[0]?.id ?? null;
     if (defaultWorldId) {
       setKidActiveWorldId((current) => current ?? defaultWorldId);
     }
@@ -184,10 +218,15 @@ export function KidModeShell({
     if (!home?.availableWorlds?.length) {
       return;
     }
-    if (!kidActiveWorldId || home.availableWorlds.some((world) => world.id === kidActiveWorldId)) {
+    if (
+      !kidActiveWorldId ||
+      home.availableWorlds.some((world) => world.id === kidActiveWorldId)
+    ) {
       return;
     }
-    setKidActiveWorldId(home.personalWorld?.id ?? home.availableWorlds[0]?.id ?? null);
+    setKidActiveWorldId(
+      home.personalWorld?.id ?? home.availableWorlds[0]?.id ?? null,
+    );
   }, [home?.availableWorlds, home?.personalWorld?.id, kidActiveWorldId]);
 
   if (!home) {
@@ -201,23 +240,29 @@ export function KidModeShell({
     home.availableWorlds[0] ??
     null;
   const kidActiveWorldUnlockedIds =
-    kidActiveWorld?.scopeType === "family_shared" ? home.sharedUnlockedIds : home.unlockedIds;
+    kidActiveWorld?.scopeType === "family_shared"
+      ? home.sharedUnlockedIds
+      : home.unlockedIds;
   const kidInitialPersistentState = getInitialPersistentState(kidActiveWorld);
-  const kidSlotValues = useMemo(
+  const kidParameterValues = useMemo(
     () =>
-      kidTextMap(
-        home.worldSlotValues.filter(
-          (slotValue) =>
-            (slotValue.ownerScopeType === "child" && slotValue.ownerScopeId === childId) ||
-            (slotValue.ownerScopeType === "family_shared" && slotValue.ownerScopeId === familyId),
+      kidParameterTextMap(
+        home.worldParameterValues.filter(
+          (parameterValue) =>
+            (parameterValue.ownerScopeType === "child" &&
+              parameterValue.ownerScopeId === childId) ||
+            (parameterValue.ownerScopeType === "family_shared" &&
+              parameterValue.ownerScopeId === familyId),
         ),
       ),
-    [childId, familyId, home.worldSlotValues],
+    [childId, familyId, home.worldParameterValues],
   );
   const kidAmbientLines = useMemo(
     () =>
       home.preparedMessage
-        ? home.preparedMessage.lines.map((line) => kidResolveMessageLine(line, home))
+        ? home.preparedMessage.lines.map((line) =>
+            kidResolveMessageLine(line, home),
+          )
         : [],
     [home],
   );
@@ -231,7 +276,10 @@ export function KidModeShell({
   };
 
   return (
-    <SafeAreaView style={styles.kidSafeArea} edges={["top", "bottom", "left", "right"]}>
+    <SafeAreaView
+      style={styles.kidSafeArea}
+      edges={["top", "bottom", "left", "right"]}
+    >
       <StatusBar style="light" />
       <View style={styles.kidModeScreen}>
         <View style={styles.kidWorldLayer}>
@@ -239,7 +287,7 @@ export function KidModeShell({
             <GameWorldRenderer
               manifest={kidActiveWorld}
               unlockedIds={kidActiveWorldUnlockedIds}
-              slotValues={kidSlotValues}
+              parameterValues={kidParameterValues}
               initialPersistentState={kidInitialPersistentState}
               onNavigate={(worldId) => setKidActiveWorldId(worldId)}
               onRuntimeStateChange={setKidRuntimeState}
@@ -299,9 +347,17 @@ export function KidModeShell({
           </Pressable>
         </View>
 
-        <Modal visible={kidShowUiPanel} transparent animationType="fade" onRequestClose={closeKidPanels}>
+        <Modal
+          visible={kidShowUiPanel}
+          transparent
+          animationType="fade"
+          onRequestClose={closeKidPanels}
+        >
           <View style={styles.kidModalRoot}>
-            <Pressable style={styles.kidModalBackdrop} onPress={closeKidPanels} />
+            <Pressable
+              style={styles.kidModalBackdrop}
+              onPress={closeKidPanels}
+            />
             <View
               pointerEvents="box-none"
               style={[
@@ -314,11 +370,16 @@ export function KidModeShell({
             >
               <View style={styles.kidFullscreenPanel}>
                 <View style={styles.kidFullscreenHeader}>
-                  <Pressable onPress={closeKidPanels} style={styles.kidHeaderButton}>
+                  <Pressable
+                    onPress={closeKidPanels}
+                    style={styles.kidHeaderButton}
+                  >
                     <Text style={styles.kidHeaderButtonLabel}>Close</Text>
                   </Pressable>
                   <View style={styles.kidFullscreenHeaderText}>
-                    <Text style={styles.kidHeaderEyebrow}>{home.child.avatarEmoji} {home.child.name}</Text>
+                    <Text style={styles.kidHeaderEyebrow}>
+                      {home.child.avatarEmoji} {home.child.name}
+                    </Text>
                     <Text style={styles.kidFullscreenTitle}>Kid UI</Text>
                   </View>
                   <Pressable
@@ -334,23 +395,33 @@ export function KidModeShell({
                 </View>
 
                 <View style={styles.kidFullscreenBody}>
-                  <ScrollView contentContainerStyle={styles.kidFullscreenContent}>
+                  <ScrollView
+                    contentContainerStyle={styles.kidFullscreenContent}
+                  >
                     {kidShowExitPrompt ? (
                       <Surface tone="sand">
-                        <SectionHeading title="Parent exit" caption="Leave kid mode or switch children." />
+                        <SectionHeading
+                          title="Parent exit"
+                          caption="Leave kid mode or switch children."
+                        />
                         <KidLabeledInput
                           value={kidExitPin}
                           onChangeText={setKidExitPin}
                           placeholder="PIN"
                           secureTextEntry
                         />
-                        {kidError ? <Text style={styles.kidErrorText}>{kidError}</Text> : null}
+                        {kidError ? (
+                          <Text style={styles.kidErrorText}>{kidError}</Text>
+                        ) : null}
                         <View style={styles.kidActionRow}>
                           <AppButton
                             label="Unlock"
                             onPress={() => {
                               void (async () => {
-                                const ok = await verifyParentPin({ familyId, pin: kidExitPin });
+                                const ok = await verifyParentPin({
+                                  familyId,
+                                  pin: kidExitPin,
+                                });
                                 if (!ok) {
                                   setKidError("PIN did not match.");
                                   return;
@@ -375,17 +446,38 @@ export function KidModeShell({
 
                     {kidPanel === "actions" ? (
                       <Surface tone="grass">
-                        <SectionHeading title="Actions" caption="Ask for credit on real-life wins." />
+                        <SectionHeading
+                          title="Actions"
+                          caption="Ask for credit on real-life wins."
+                        />
                         <View style={styles.kidCardGrid}>
                           {home.availableActions.map((action) => (
-                            <Surface key={action.id} tone={action.availability.allowed ? "paper" : "sand"}>
-                              <SectionHeading title={action.name} caption={`+${action.pointsAwarded} pts`} />
+                            <Surface
+                              key={action.id}
+                              tone={
+                                action.availability.allowed ? "paper" : "sand"
+                              }
+                            >
+                              <SectionHeading
+                                title={action.name}
+                                caption={`+${action.pointsAwarded} pts`}
+                              />
                               <Text style={styles.kidListSubtitle}>
-                                {action.availability.allowed ? "Ask for credit" : "Wait until the limit resets"}
+                                {action.availability.allowed
+                                  ? "Ask for credit"
+                                  : "Wait until the limit resets"}
                               </Text>
                               <AppButton
-                                label={action.availability.allowed ? "Ask parent" : "Wait"}
-                                tone={action.availability.allowed ? "secondary" : "ghost"}
+                                label={
+                                  action.availability.allowed
+                                    ? "Ask parent"
+                                    : "Wait"
+                                }
+                                tone={
+                                  action.availability.allowed
+                                    ? "secondary"
+                                    : "ghost"
+                                }
                                 onPress={() =>
                                   submitActionRequest({
                                     familyId,
@@ -402,14 +494,24 @@ export function KidModeShell({
 
                     {kidPanel === "points" ? (
                       <Surface tone="paper">
-                        <SectionHeading title="Points" caption="Balances and recent wins." />
+                        <SectionHeading
+                          title="Points"
+                          caption="Balances and recent wins."
+                        />
                         <View style={styles.kidSectionStack}>
                           <View style={styles.kidBadgeRow}>
-                            {Object.entries(home.balances).map(([pointTypeId, value]) => (
-                              <Pill key={pointTypeId} text={`${kidGetPointTypeLabel(home, pointTypeId)}: ${value}`} />
-                            ))}
+                            {Object.entries(home.balances).map(
+                              ([pointTypeId, value]) => (
+                                <Pill
+                                  key={pointTypeId}
+                                  text={`${kidGetPointTypeLabel(home, pointTypeId)}: ${value}`}
+                                />
+                              ),
+                            )}
                           </View>
-                          <Text style={styles.kidListSubtitle}>Recent activity</Text>
+                          <Text style={styles.kidListSubtitle}>
+                            Recent activity
+                          </Text>
                           <View style={styles.kidBadgeRow}>
                             {home.recentActivity.map((entry) => (
                               <Pill key={entry.id} text={entry.title} />
@@ -418,10 +520,16 @@ export function KidModeShell({
                           {home.preparedMessage ? (
                             <View style={styles.kidMessageBlock}>
                               <Text style={styles.kidListSubtitle}>
-                                Spark says hi • {kidFormatTimestamp(home.preparedMessage.generatedAt)}
+                                Spark says hi •{" "}
+                                {kidFormatTimestamp(
+                                  home.preparedMessage.generatedAt,
+                                )}
                               </Text>
                               {home.preparedMessage.lines.map((line) => (
-                                <Text key={line.id} style={styles.kidMessageLine}>
+                                <Text
+                                  key={line.id}
+                                  style={styles.kidMessageLine}
+                                >
                                   {kidResolveMessageLine(line, home)}
                                 </Text>
                               ))}
@@ -433,7 +541,10 @@ export function KidModeShell({
 
                     {kidPanel === "quests" ? (
                       <Surface tone="paper">
-                        <SectionHeading title="Quests" caption="Current adventures in progress." />
+                        <SectionHeading
+                          title="Quests"
+                          caption="Current adventures in progress."
+                        />
                         <View style={styles.kidList}>
                           {home.activeQuests.map((quest) => (
                             <View
@@ -441,8 +552,12 @@ export function KidModeShell({
                               style={styles.kidListRow}
                             >
                               <View style={styles.kidListMeta}>
-                                <Text style={styles.kidListTitle}>{quest.questName}</Text>
-                                <Text style={styles.kidListSubtitle}>{quest.progressLabel}</Text>
+                                <Text style={styles.kidListTitle}>
+                                  {quest.questName}
+                                </Text>
+                                <Text style={styles.kidListSubtitle}>
+                                  {quest.progressLabel}
+                                </Text>
                               </View>
                               <Pill text={quest.scale} />
                             </View>
@@ -453,18 +568,37 @@ export function KidModeShell({
 
                     {kidPanel === "tickets" ? (
                       <Surface tone="paper">
-                        <SectionHeading title="Tickets" caption="Things you can ask for with points." />
+                        <SectionHeading
+                          title="Tickets"
+                          caption="Things you can ask for with points."
+                        />
                         <View style={styles.kidCardGrid}>
                           {home.ticketCatalog.map((ticket) => (
-                            <Surface key={ticket.id} tone={ticket.affordable ? "sand" : "paper"}>
-                              <SectionHeading title={ticket.name} caption={`${ticket.costPoints} pts`} />
+                            <Surface
+                              key={ticket.id}
+                              tone={ticket.affordable ? "sand" : "paper"}
+                            >
+                              <SectionHeading
+                                title={ticket.name}
+                                caption={`${ticket.costPoints} pts`}
+                              />
                               <Text style={styles.kidListSubtitle}>
-                                {ticket.affordable ? "Can ask now" : "Not enough points yet"}
+                                {ticket.affordable
+                                  ? "Can ask now"
+                                  : "Not enough points yet"}
                               </Text>
                               <AppButton
-                                label={ticket.affordable ? "Ask parent" : "Locked"}
+                                label={
+                                  ticket.affordable ? "Ask parent" : "Locked"
+                                }
                                 tone={ticket.affordable ? "secondary" : "ghost"}
-                                onPress={() => requestTicketPurchase({ familyId, childId, ticketDefinitionId: ticket.id })}
+                                onPress={() =>
+                                  requestTicketPurchase({
+                                    familyId,
+                                    childId,
+                                    ticketDefinitionId: ticket.id,
+                                  })
+                                }
                               />
                             </Surface>
                           ))}
@@ -480,9 +614,17 @@ export function KidModeShell({
           </View>
         </Modal>
 
-        <Modal visible={kidShowMapPanel} transparent animationType="fade" onRequestClose={closeKidPanels}>
+        <Modal
+          visible={kidShowMapPanel}
+          transparent
+          animationType="fade"
+          onRequestClose={closeKidPanels}
+        >
           <View style={styles.kidModalRoot}>
-            <Pressable style={styles.kidModalBackdrop} onPress={closeKidPanels} />
+            <Pressable
+              style={styles.kidModalBackdrop}
+              onPress={closeKidPanels}
+            />
             <View
               pointerEvents="box-none"
               style={[
@@ -495,11 +637,16 @@ export function KidModeShell({
             >
               <View style={styles.kidFullscreenPanel}>
                 <View style={styles.kidFullscreenHeader}>
-                  <Pressable onPress={closeKidPanels} style={styles.kidHeaderButton}>
+                  <Pressable
+                    onPress={closeKidPanels}
+                    style={styles.kidHeaderButton}
+                  >
                     <Text style={styles.kidHeaderButtonLabel}>Close</Text>
                   </Pressable>
                   <View style={styles.kidFullscreenHeaderText}>
-                    <Text style={styles.kidHeaderEyebrow}>{home.child.avatarEmoji} {home.child.name}</Text>
+                    <Text style={styles.kidHeaderEyebrow}>
+                      {home.child.avatarEmoji} {home.child.name}
+                    </Text>
                     <Text style={styles.kidFullscreenTitle}>Map</Text>
                   </View>
                   <View style={styles.kidHeaderSpacer} />
@@ -509,7 +656,11 @@ export function KidModeShell({
                   <Surface tone="sky">
                     <SectionHeading
                       title="World map"
-                      caption={kidActiveWorld ? `${kidActiveWorld.name} is active now.` : "Choose a world."}
+                      caption={
+                        kidActiveWorld
+                          ? `${kidActiveWorld.name} is active now.`
+                          : "Choose a world."
+                      }
                     />
                     {home.worldMap && kidActiveWorld ? (
                       <WorldMap
@@ -521,7 +672,9 @@ export function KidModeShell({
                         }}
                       />
                     ) : (
-                      <Text style={styles.kidListSubtitle}>No map is ready yet.</Text>
+                      <Text style={styles.kidListSubtitle}>
+                        No map is ready yet.
+                      </Text>
                     )}
                   </Surface>
                 </ScrollView>

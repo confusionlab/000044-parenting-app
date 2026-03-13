@@ -2,7 +2,11 @@ import { createStableId } from "@repo/domain";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
-import { ensureDraftConfigVersion, getDraftConfigVersion, getPublishedConfigVersion } from "./lib/config";
+import {
+  ensureDraftConfigVersion,
+  getDraftConfigVersion,
+  getPublishedConfigVersion,
+} from "./lib/config";
 import { requireFamilyMembership } from "./lib/auth";
 import { loadFamilyGraph } from "./lib/projections";
 
@@ -56,9 +60,16 @@ export const upsertPointType = mutation({
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("pt");
     const existing = args.id
-      ? await getVersionedDoc(ctx, "pointTypes", args.familyId, draft.id, args.id)
+      ? await getVersionedDoc(
+          ctx,
+          "pointTypes",
+          args.familyId,
+          draft.id,
+          args.id,
+        )
       : null;
-    const existingSortOrder = (existing as { sortOrder?: number } | null)?.sortOrder ?? 0;
+    const existingSortOrder =
+      (existing as { sortOrder?: number } | null)?.sortOrder ?? 0;
     if (existing) {
       await ctx.db.patch(existing._id, {
         name: args.name,
@@ -100,7 +111,13 @@ export const upsertCategory = mutation({
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("cat");
     const existing = args.id
-      ? await getVersionedDoc(ctx, "categories", args.familyId, draft.id, args.id)
+      ? await getVersionedDoc(
+          ctx,
+          "categories",
+          args.familyId,
+          draft.id,
+          args.id,
+        )
       : null;
     if (existing) {
       await ctx.db.patch(existing._id, {
@@ -141,7 +158,13 @@ export const upsertActionDefinition = mutation({
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("action");
     const existing = args.id
-      ? await getVersionedDoc(ctx, "actionDefinitions", args.familyId, draft.id, args.id)
+      ? await getVersionedDoc(
+          ctx,
+          "actionDefinitions",
+          args.familyId,
+          draft.id,
+          args.id,
+        )
       : null;
     if (existing) {
       await ctx.db.patch(existing._id, {
@@ -186,7 +209,13 @@ export const upsertTicketDefinition = mutation({
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("ticket");
     const existing = args.id
-      ? await getVersionedDoc(ctx, "ticketDefinitions", args.familyId, draft.id, args.id)
+      ? await getVersionedDoc(
+          ctx,
+          "ticketDefinitions",
+          args.familyId,
+          draft.id,
+          args.id,
+        )
       : null;
     if (existing) {
       await ctx.db.patch(existing._id, {
@@ -224,7 +253,10 @@ export const upsertQuestDefinition = mutation({
     templateType: v.string(),
     templateParamsJson: v.string(),
     scale: v.union(v.literal("small"), v.literal("medium"), v.literal("large")),
-    sourceType: v.union(v.literal("parent_created"), v.literal("system_generated_default")),
+    sourceType: v.union(
+      v.literal("parent_created"),
+      v.literal("system_generated_default"),
+    ),
     preferredTheme: v.optional(v.string()),
     sortOrder: v.optional(v.number()),
   },
@@ -233,9 +265,16 @@ export const upsertQuestDefinition = mutation({
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("quest");
     const existing = args.id
-      ? await getVersionedDoc(ctx, "questDefinitions", args.familyId, draft.id, args.id)
+      ? await getVersionedDoc(
+          ctx,
+          "questDefinitions",
+          args.familyId,
+          draft.id,
+          args.id,
+        )
       : null;
-    const existingSortOrder = (existing as { sortOrder?: number } | null)?.sortOrder ?? 0;
+    const existingSortOrder =
+      (existing as { sortOrder?: number } | null)?.sortOrder ?? 0;
     if (existing) {
       await ctx.db.patch(existing._id, {
         name: args.name,
@@ -295,14 +334,21 @@ export const reorderConfigEntities = mutation({
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
 
     for (const entry of args.entries) {
-      const existing = await getVersionedDoc(ctx, args.entityType, args.familyId, draft.id, entry.id);
+      const existing = await getVersionedDoc(
+        ctx,
+        args.entityType,
+        args.familyId,
+        draft.id,
+        entry.id,
+      );
       if (!existing) {
         continue;
       }
 
       await ctx.db.patch(existing._id, {
         sortOrder: entry.sortOrder,
-        ...(args.entityType === "actionDefinitions" || args.entityType === "ticketDefinitions"
+        ...(args.entityType === "actionDefinitions" ||
+        args.entityType === "ticketDefinitions"
           ? { categoryId: entry.categoryId }
           : {}),
       });
@@ -320,14 +366,24 @@ export const upsertQuestQueueEntry = mutation({
     ownerScopeId: v.string(),
     questDefinitionId: v.string(),
     position: v.number(),
-    state: v.union(v.literal("queued"), v.literal("active"), v.literal("completed")),
+    state: v.union(
+      v.literal("queued"),
+      v.literal("active"),
+      v.literal("completed"),
+    ),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("queue");
     const existing = args.id
-      ? await getVersionedDoc(ctx, "questQueueEntries", args.familyId, draft.id, args.id)
+      ? await getVersionedDoc(
+          ctx,
+          "questQueueEntries",
+          args.familyId,
+          draft.id,
+          args.id,
+        )
       : null;
     if (existing) {
       await ctx.db.patch(existing._id, {
@@ -347,7 +403,8 @@ export const upsertQuestQueueEntry = mutation({
         questDefinitionId: args.questDefinitionId,
         position: args.position,
         activationRule: "queue_order",
-        activatedAt: args.state === "active" ? new Date().toISOString() : undefined,
+        activatedAt:
+          args.state === "active" ? new Date().toISOString() : undefined,
         state: args.state,
       });
     }
@@ -435,23 +492,28 @@ export const saveWorldProfile = mutation({
   },
 });
 
-export const setWorldSlotValue = mutation({
+export const setWorldParameterValue = mutation({
   args: {
     familyId: v.string(),
     ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
     ownerScopeId: v.string(),
-    slotKey: v.string(),
+    parameterKey: v.string(),
     value: v.union(v.string(), v.number(), v.boolean(), v.array(v.string())),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
     const existing = await ctx.db
-      .query("worldSlotValues")
+      .query("worldParameterValues")
       .withIndex("by_family_owner", (query) =>
-        query.eq("familyId", args.familyId).eq("ownerScopeType", args.ownerScopeType).eq("ownerScopeId", args.ownerScopeId),
+        query
+          .eq("familyId", args.familyId)
+          .eq("ownerScopeType", args.ownerScopeType)
+          .eq("ownerScopeId", args.ownerScopeId),
       )
       .collect();
-    const match = existing.find((row) => row.slotKey === args.slotKey);
+    const match = existing.find(
+      (row) => row.parameterKey === args.parameterKey,
+    );
     if (match) {
       await ctx.db.patch(match._id, {
         value: args.value,
@@ -459,13 +521,13 @@ export const setWorldSlotValue = mutation({
       });
       return { id: match.id };
     }
-    const id = createStableId("slot");
-    await ctx.db.insert("worldSlotValues", {
+    const id = createStableId("world_parameter");
+    await ctx.db.insert("worldParameterValues", {
       id,
       familyId: args.familyId,
       ownerScopeType: args.ownerScopeType,
       ownerScopeId: args.ownerScopeId,
-      slotKey: args.slotKey,
+      parameterKey: args.parameterKey,
       value: args.value,
       updatedAt: new Date().toISOString(),
     });
@@ -503,7 +565,10 @@ export const publishDraft = mutation({
         publishedAt: new Date().toISOString(),
       });
     }
-    const family = await ctx.db.query("families").withIndex("by_domain_id", (query) => query.eq("id", args.familyId)).unique();
+    const family = await ctx.db
+      .query("families")
+      .withIndex("by_domain_id", (query) => query.eq("id", args.familyId))
+      .unique();
     if (family) {
       await ctx.db.patch(family._id, {
         activeConfigVersionId: draft.id,
@@ -528,7 +593,13 @@ export const archiveConfigEntity = mutation({
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
-    const existing = await getVersionedDoc(ctx, args.entityType, args.familyId, draft.id, args.id);
+    const existing = await getVersionedDoc(
+      ctx,
+      args.entityType,
+      args.familyId,
+      draft.id,
+      args.id,
+    );
     if (!existing) {
       throw new Error("Entity not found in draft config.");
     }
@@ -555,7 +626,13 @@ export const setConfigEntityStatus = mutation({
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
-    const existing = await getVersionedDoc(ctx, args.entityType, args.familyId, draft.id, args.id);
+    const existing = await getVersionedDoc(
+      ctx,
+      args.entityType,
+      args.familyId,
+      draft.id,
+      args.id,
+    );
     if (!existing) {
       throw new Error("Entity not found in draft config.");
     }

@@ -251,16 +251,16 @@ The deeper panels are:
 - Actions should be easy to add, edit, remove, search, and reorder.
 - Actions should be easy to organize into categories and optional subcategories.
 - Each action defines:
-    - name
-    - point amount
-    - point type
-    - optional category/subcategory
-    - optional frequency/rate-limit rules
+  - name
+  - point amount
+  - point type
+  - optional category/subcategory
+  - optional frequency/rate-limit rules
 - Rate limits are optional but important for certain actions.
 - Example: “Brush teeth” may only be loggable once per day to prevent farming.
 - Support both:
-    - very specific actions (the main steering mechanism)
-    - broader umbrella actions for convenience
+  - very specific actions (the main steering mechanism)
+  - broader umbrella actions for convenience
 
 ### 2) Points
 
@@ -276,30 +276,30 @@ The deeper panels are:
 - Tickets should be easy to add, edit, remove, search, and reorder.
 - Tickets should also support categories and optional subcategories.
 - Each ticket defines:
-    - name
-    - point type used to purchase it
-    - point price
-    - optional category/subcategory
-    - optional frequency/rate-limit rules
+  - name
+  - point type used to purchase it
+  - point price
+  - optional category/subcategory
+  - optional frequency/rate-limit rules
 - Rate limits are optional here too.
 - Example: some tickets may only be purchasable once per day, once per week, or within another parent-defined limit.
 
 ### 4) Quests
 
-- Use *Quest* as the primary term.
+- Use _Quest_ as the primary term.
 - Quests are special parent-configured challenges that should feel more prominent and meaningful than normal actions.
 - A quest is still conceptually: challenge definition + achievement/unlock result.
 - The quest system should remain highly configurable and modular over time.
 - Parents define the condition/rule for the quest using templates such as:
-    - do Action X, N times
-    - earn N points of Point Type Y
-    - do Action X for N days in a row
-    - complete something within a specific time window (e.g. during March)
+  - do Action X, N times
+  - earn N points of Point Type Y
+  - do Action X for N days in a row
+  - complete something within a specific time window (e.g. during March)
 - Parents must also define the **size/significance** of the quest.
 - That size determines what scale of game-world unlock will be assigned.
 - Quests should support both:
-    - individual quests for one child
-    - co-quests/shared quests for multiple children that encourage teamwork
+  - individual quests for one child
+  - co-quests/shared quests for multiple children that encourage teamwork
 - By default, newly created quests should be auto-added into the queue.
 - Parents can manually move quests up, bring a relevant quest forward, or reorder the queue when needed.
 - A quest should begin counting only once it becomes active/announced.
@@ -321,10 +321,10 @@ The deeper panels are:
 #### Quest as “Lego blocks”
 
 - Parents assemble quests by choosing a condition template + parameters, for example:
-    - “Do Action X, N times” (e.g., Eat broccoli 10 times)
-    - “Earn N points of Point Type Y”
-    - “Streak: do Action X for N days in a row”
-    - Optional: time-boxed quests (this week / by a date) to increase urgency/novelty
+  - “Do Action X, N times” (e.g., Eat broccoli 10 times)
+  - “Earn N points of Point Type Y”
+  - “Streak: do Action X for N days in a row”
+  - Optional: time-boxed quests (this week / by a date) to increase urgency/novelty
 
 #### Scale → auto-paired unlock reward
 
@@ -346,12 +346,12 @@ The deeper panels are:
 
 - This is a deeper panel for configuring how the AI should present itself.
 - Parents can provide lightweight context and prompts about:
-    - tone
-    - birthdays
-    - favorite things
-    - close friends
-    - inside jokes
-    - communication style
+  - tone
+  - birthdays
+  - favorite things
+  - close friends
+  - inside jokes
+  - communication style
 - The goal is to make kid-facing dialogue and presentation feel more personal.
 - This panel is not the core dashboard flow, but it should be available as a deeper layer of setup.
 
@@ -359,11 +359,11 @@ The deeper panels are:
 
 - This is another deeper panel for configuring parts of the game world itself.
 - Parents can provide preferences for specific themed areas or objects, such as:
-    - carnival prizes
-    - playground items
-    - kitchen objects
-    - space themes
-    - imaginary/fantasy world elements
+  - carnival prizes
+  - playground items
+  - kitchen objects
+  - space themes
+  - imaginary/fantasy world elements
 - This input can include both text and images.
 - The game will use this data to personalize how the world is rendered and themed.
 - This is also where richer visual customization inputs can live over time.
@@ -376,8 +376,8 @@ The deeper panels are:
 
 - Use multiple point types to **isolate behavior categories** and avoid a single “easy” behavior becoming the child’s main strategy for earning everything.
 - Example:
-    - Healthy eating → *Dessert points*
-    - Practice / game-related goals → *Game points*
+  - Healthy eating → _Dessert points_
+  - Practice / game-related goals → _Game points_
 
 ### Category constraints
 
@@ -403,27 +403,27 @@ The deeper panels are:
 - We should maintain a carefully authored base script structure that rotates across the year.
 - Conceptually, this should work like a 365-day script cycle so each day feels intentionally designed.
 - This allows us to support:
-    - holidays and seasonal events
-    - birthdays
-    - anniversaries and milestones
-    - early onboarding moments
+  - holidays and seasonal events
+  - birthdays
+  - anniversaries and milestones
+  - early onboarding moments
 - The LLM should personalize the authored script using context rather than inventing the entire experience from scratch.
 - The runtime should use a hybrid model:
-    - some lines are fully authored and selected from literal variants
-    - some lines are authored templates with variable substitution
-    - some lines are live scripted facts assembled without an LLM
-    - some small bounded blocks can be assembled through the LLM
+  - some lines are fully authored and selected from literal variants
+  - some lines are authored templates with variable substitution
+  - some lines are live scripted facts assembled without an LLM
+  - some small bounded blocks can be assembled through the LLM
 - The generated character output should usually be prepared ahead of time rather than generated only at open-time.
 - Default generation model:
-    - prepare a daily greeting/message pack ahead of time
-    - refresh that pack when important new events happen
-    - store the prepared result for the child app to fetch quickly
+  - prepare a daily greeting/message pack ahead of time
+  - refresh that pack when important new events happen
+  - store the prepared result for the child app to fetch quickly
 - Important refresh events can include:
-    - parent notes
-    - quest completions
-    - achievements / unlocks
-    - ticket approvals
-    - meaningful streaks or milestones
+  - parent notes
+  - quest completions
+  - achievements / unlocks
+  - ticket approvals
+  - meaningful streaks or milestones
 - Normal action logging does not need to trigger LLM regeneration by default.
 - Recent action counts and similar facts can be shown through live scripted blocks without using the LLM.
 - If several high-signal events happen close together, the system should briefly debounce only the message-preparation work and then regenerate one updated message pack.
@@ -469,9 +469,9 @@ Parent notes should always be treated as character-facing context in v1.
 - About five visible at a time is the target feel.
 - Hard maximum should be 10.
 - A healthy composition is something like:
-    - one big quest
-    - two medium quests
-    - a few small quests
+  - one big quest
+  - two medium quests
+  - a few small quests
 
 ### 3) Tickets panel
 
@@ -479,9 +479,9 @@ Parent notes should always be treated as character-facing context in v1.
 - When the child taps a ticket, it should create a request for the parent rather than instantly completing the purchase.
 - The parent must approve the request.
 - Once approved:
-    - the points are spent
-    - the ticket purchase is logged
-    - the child gets celebratory ticket animation/feedback
+  - the points are spent
+  - the ticket purchase is logged
+  - the child gets celebratory ticket animation/feedback
 - Tickets are not stored as inventory afterward.
 - Both parent and child should be able to see the historical log of ticket uses/purchases.
 
@@ -498,8 +498,8 @@ Parent notes should always be treated as character-facing context in v1.
 
 - Start small (one room/house) and expand outward as achievements are earned.
 - The default model should support:
-    - a personal world per child as the main place for that child’s progress
-    - a shared family world where siblings can meet, collaborate, and unlock things together
+  - a personal world per child as the main place for that child’s progress
+  - a shared family world where siblings can meet, collaborate, and unlock things together
 - The world should feel like a simple 2D / 2.5D space that the child can pan around and interact with.
 - A `map` contains multiple `game worlds`.
 - A `game world` is the main free-movement area the child can explore without a reload.
@@ -521,23 +521,23 @@ Parent notes should always be treated as character-facing context in v1.
 - More expressive objects can use Rive where it meaningfully improves motion or interactivity.
 - Rive should be optional per object, not a requirement for all interactable objects.
 - Basic object logic should support examples like:
-    - opening and closing a door
-    - turning lights on and off
-    - moving an object from one place to another
-    - using one object to unlock another
+  - opening and closing a door
+  - turning lights on and off
+  - moving an object from one place to another
+  - using one object to unlock another
 
 ### Internal world authoring editor
 
 - V1 should include an internal localhost authoring editor for building the world.
 - This editor can live as a separate project/app inside the monorepo.
 - The editor should let us:
-    - create and organize maps and game worlds
-    - place static world geometry and decorations
-    - place reusable interactive objects
-    - assign object configuration and simple logic
-    - preview parent-configurable slots
-    - author the character script/message packs
-    - save the authored result back into the repo in a clear and deterministic structure
+  - create and organize maps and game worlds
+  - place static world geometry and decorations
+  - place reusable interactive objects
+  - assign object configuration and simple logic
+  - preview parent-configurable parameters
+  - author the character script/message packs
+  - save the authored result back into the repo in a clear and deterministic structure
 - Product-authored world structure and logic should be stored in the repo.
 - Personalized family-specific world data should remain in Convex.
 - Heavy media assets should live in local project assets during authoring and be published to Cloudflare R2 for runtime delivery.
@@ -546,23 +546,23 @@ Parent notes should always be treated as character-facing context in v1.
 
 - The internal editor should also support authoring the character’s message/script content.
 - Script content should support:
-    - literal written lines with variant selection
-    - weighted random choices
-    - authored templates with variable substitution
-    - live scripted data blocks
-    - tightly bounded LLM-assisted blocks
+  - literal written lines with variant selection
+  - weighted random choices
+  - authored templates with variable substitution
+  - live scripted data blocks
+  - tightly bounded LLM-assisted blocks
 - A message/script pack should be assembled from ordered blocks rather than requiring one giant monolithic generated script.
 - V1 uses one primary character, but the content model should support multiple characters in the future.
 
-### Parent-configurable world slots
+### Parent-configurable world parameters
 
 - The authoring system should allow specific parts of a world/object to be marked as configurable.
-- These configurable slots can later be surfaced to parents where appropriate.
+- These configurable parameters can later be surfaced to parents where appropriate.
 - Examples:
-    - theme choice for a room or object set
-    - preferred decoration set
-    - nameplate text
-    - selected image/media attachment for a configurable frame or board
+  - theme choice for a room or object set
+  - preferred decoration set
+  - nameplate text
+  - selected image/media attachment for a configurable frame or board
 
 ---
 

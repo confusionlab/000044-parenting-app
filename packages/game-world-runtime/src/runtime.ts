@@ -69,13 +69,18 @@ function resolveMovementPoint(
     throw new Error(`Cannot move missing object "${targetId}".`);
   }
 
-  const movementPath = object.components.find((component) => component.type === "movement_path");
-  const point = movementPath?.type === "movement_path"
-    ? movementPath.points.find((candidate) => candidate.key === pointKey)
-    : undefined;
+  const movementPath = object.components.find(
+    (component) => component.type === "movement_path",
+  );
+  const point =
+    movementPath?.type === "movement_path"
+      ? movementPath.points.find((candidate) => candidate.key === pointKey)
+      : undefined;
 
   if (!point) {
-    throw new Error(`Object "${targetId}" does not define movement point "${pointKey}".`);
+    throw new Error(
+      `Object "${targetId}" does not define movement point "${pointKey}".`,
+    );
   }
 
   return point;
@@ -111,7 +116,10 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
     case "enter_world":
       return event.type === "enter_world";
     case "unlock_granted":
-      return event.type === "unlock_granted" && event.unlockDefinitionId === trigger.unlockDefinitionId;
+      return (
+        event.type === "unlock_granted" &&
+        event.unlockDefinitionId === trigger.unlockDefinitionId
+      );
     case "item_used":
       return (
         event.type === "item_used" &&
@@ -125,7 +133,10 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
         event.equals === trigger.equals
       );
     case "mini_game_completed":
-      return event.type === "mini_game_completed" && event.miniGameId === trigger.miniGameId;
+      return (
+        event.type === "mini_game_completed" &&
+        event.miniGameId === trigger.miniGameId
+      );
   }
 }
 
@@ -140,25 +151,43 @@ function applyAction(
       state.states[action.stateKey] = action.value;
       return previous === action.value
         ? []
-        : [{ type: "state_changed", stateKey: action.stateKey, equals: action.value }];
+        : [
+            {
+              type: "state_changed",
+              stateKey: action.stateKey,
+              equals: action.value,
+            },
+          ];
     }
     case "toggle_state": {
       const nextValue =
-        state.states[action.stateKey] === action.onValue ? action.offValue : action.onValue;
+        state.states[action.stateKey] === action.onValue
+          ? action.offValue
+          : action.onValue;
       const previous = state.states[action.stateKey];
       state.states[action.stateKey] = nextValue;
       return previous === nextValue
         ? []
-        : [{ type: "state_changed", stateKey: action.stateKey, equals: nextValue }];
+        : [
+            {
+              type: "state_changed",
+              stateKey: action.stateKey,
+              equals: nextValue,
+            },
+          ];
     }
     case "reveal_object":
-      state.hiddenObjectIds = state.hiddenObjectIds.filter((id) => id !== action.targetId);
+      state.hiddenObjectIds = state.hiddenObjectIds.filter(
+        (id) => id !== action.targetId,
+      );
       if (!state.revealedObjectIds.includes(action.targetId)) {
         state.revealedObjectIds.push(action.targetId);
       }
       return [];
     case "hide_object":
-      state.revealedObjectIds = state.revealedObjectIds.filter((id) => id !== action.targetId);
+      state.revealedObjectIds = state.revealedObjectIds.filter(
+        (id) => id !== action.targetId,
+      );
       if (!state.hiddenObjectIds.includes(action.targetId)) {
         state.hiddenObjectIds.push(action.targetId);
       }
@@ -180,7 +209,9 @@ function applyAction(
       }
       return [];
     case "consume_item":
-      state.inventory = state.inventory.filter((item) => item.id !== action.itemId);
+      state.inventory = state.inventory.filter(
+        (item) => item.id !== action.itemId,
+      );
       return [];
     case "show_line":
       state.lastLine = action.text;
@@ -226,7 +257,9 @@ function runRulesForEvents(
     const event = queue.shift()!;
     processedCount += 1;
     if (processedCount > MAX_RUNTIME_EVENTS) {
-      throw new Error("Game-world logic exceeded the runtime event safety limit.");
+      throw new Error(
+        "Game-world logic exceeded the runtime event safety limit.",
+      );
     }
 
     if (
@@ -266,7 +299,9 @@ function applyItemGateFallback(
 ): LogicResult {
   const nextState = cloneState(state);
   const object = getObject(manifest, objectId);
-  const gate = object?.components.find((component) => component.type === "game_world_item_gate");
+  const gate = object?.components.find(
+    (component) => component.type === "game_world_item_gate",
+  );
 
   if (!gate || gate.type !== "game_world_item_gate") {
     return { state: nextState, appliedActions: [] };
@@ -291,7 +326,10 @@ function objectIsVisible(
   if (state.revealedObjectIds.includes(object.id)) {
     return true;
   }
-  if (object.hiddenUntilUnlockId && !hasUnlock(context.unlockedIds, object.hiddenUntilUnlockId)) {
+  if (
+    object.hiddenUntilUnlockId &&
+    !hasUnlock(context.unlockedIds, object.hiddenUntilUnlockId)
+  ) {
     return false;
   }
 
@@ -317,18 +355,20 @@ function objectIsVisible(
   return true;
 }
 
-export function applyConfigurableSlots(
+export function applyConfigurableParameters(
   manifest: CompiledWorldManifest,
-  slotValues: Record<string, string | boolean>,
+  parameterValues: Record<string, string | boolean>,
 ): CompiledWorldManifest {
   return {
     ...manifest,
     objects: manifest.objects.map((object) => ({
       ...object,
-      slotValues: {
-        ...object.slotValues,
+      parameterValues: {
+        ...object.parameterValues,
         ...Object.fromEntries(
-          Object.entries(slotValues).filter(([key]) => key in object.slotValues),
+          Object.entries(parameterValues).filter(
+            ([key]) => key in object.parameterValues,
+          ),
         ),
       },
     })),
@@ -341,7 +381,9 @@ export function getVisibleObjects(
   unlockedIds: string[],
 ) {
   const context = createRuntimeContext(manifest, unlockedIds);
-  return manifest.objects.filter((object) => objectIsVisible(object, state, context));
+  return manifest.objects.filter((object) =>
+    objectIsVisible(object, state, context),
+  );
 }
 
 export function runTapInteraction(
@@ -351,7 +393,8 @@ export function runTapInteraction(
   unlockedIds: string[],
 ): LogicResult {
   const preparedState = prepareStateForInteraction(state);
-  preparedState.objectTapCounts[objectId] = (preparedState.objectTapCounts[objectId] ?? 0) + 1;
+  preparedState.objectTapCounts[objectId] =
+    (preparedState.objectTapCounts[objectId] ?? 0) + 1;
   return runRulesForEvents(
     manifest,
     preparedState,

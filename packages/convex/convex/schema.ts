@@ -9,8 +9,7 @@ export default defineSchema({
     activeConfigVersionId: v.string(),
     parentPinHash: v.string(),
     createdAt: v.string(),
-  })
-    .index("by_domain_id", ["id"]),
+  }).index("by_domain_id", ["id"]),
   memberships: defineTable({
     id: v.string(),
     familyId: v.string(),
@@ -51,7 +50,11 @@ export default defineSchema({
     id: v.string(),
     familyId: v.string(),
     label: v.string(),
-    status: v.union(v.literal("draft"), v.literal("published"), v.literal("archived")),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("published"),
+      v.literal("archived"),
+    ),
     createdAt: v.string(),
     publishedAt: v.optional(v.string()),
   })
@@ -118,7 +121,10 @@ export default defineSchema({
     templateType: v.string(),
     templateParamsJson: v.string(),
     scale: v.union(v.literal("small"), v.literal("medium"), v.literal("large")),
-    sourceType: v.union(v.literal("parent_created"), v.literal("system_generated_default")),
+    sourceType: v.union(
+      v.literal("parent_created"),
+      v.literal("system_generated_default"),
+    ),
     preferredTheme: v.optional(v.string()),
     status: v.union(v.literal("active"), v.literal("archived")),
     sortOrder: v.number(),
@@ -136,7 +142,11 @@ export default defineSchema({
     activationRule: v.union(v.literal("manual"), v.literal("queue_order")),
     manualPriorityOverride: v.optional(v.number()),
     activatedAt: v.optional(v.string()),
-    state: v.union(v.literal("queued"), v.literal("active"), v.literal("completed")),
+    state: v.union(
+      v.literal("queued"),
+      v.literal("active"),
+      v.literal("completed"),
+    ),
   })
     .index("by_family_version", ["familyId", "configVersionId"])
     .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"]),
@@ -150,8 +160,7 @@ export default defineSchema({
     specialDaysJson: v.string(),
     safetyStatus: v.union(v.literal("draft"), v.literal("approved")),
     updatedAt: v.string(),
-  })
-    .index("by_family_version", ["familyId", "configVersionId"]),
+  }).index("by_family_version", ["familyId", "configVersionId"]),
   worldProfiles: defineTable({
     id: v.string(),
     familyId: v.string(),
@@ -160,19 +169,18 @@ export default defineSchema({
     textInputsJson: v.string(),
     imageAssetRefsJson: v.string(),
     updatedAt: v.string(),
-  })
-    .index("by_family_version", ["familyId", "configVersionId"]),
-  worldSlotValues: defineTable({
+  }).index("by_family_version", ["familyId", "configVersionId"]),
+  worldParameterValues: defineTable({
     id: v.string(),
     familyId: v.string(),
     ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
     ownerScopeId: v.string(),
-    slotKey: v.string(),
+    parameterKey: v.string(),
     value: v.union(v.string(), v.number(), v.boolean(), v.array(v.string())),
     updatedAt: v.string(),
   })
     .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"])
-    .index("by_family_slot", ["familyId", "slotKey"]),
+    .index("by_family_parameter", ["familyId", "parameterKey"]),
   worldStates: defineTable({
     id: v.string(),
     familyId: v.string(),
@@ -185,14 +193,21 @@ export default defineSchema({
     updatedAt: v.string(),
   })
     .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"])
-    .index("by_family_owner_world", ["familyId", "ownerScopeType", "ownerScopeId", "worldId"]),
+    .index("by_family_owner_world", [
+      "familyId",
+      "ownerScopeType",
+      "ownerScopeId",
+      "worldId",
+    ]),
   events: defineTable({
     eventId: v.string(),
     familyId: v.string(),
     kind: v.string(),
     occurredAt: v.string(),
     childId: v.optional(v.string()),
-    ownerScopeType: v.optional(v.union(v.literal("child"), v.literal("family_shared"))),
+    ownerScopeType: v.optional(
+      v.union(v.literal("child"), v.literal("family_shared")),
+    ),
     ownerScopeId: v.optional(v.string()),
     localDate: v.optional(v.string()),
     idempotencyKey: v.optional(v.string()),

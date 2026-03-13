@@ -9,7 +9,7 @@ import {
   prefabComponentSchema,
   prefabDefinitionSchema,
   scriptPackDefinitionSchema,
-  slotDefinitionSchema,
+  parameterDefinitionSchema,
   worldDefinitionSchema,
   type LogicAction,
   type LogicCondition,
@@ -37,8 +37,9 @@ export type WorldPlacement = WorldDefinition["placements"][number];
 export type WorldNavigationItem = WorldDefinition["navigation"][number];
 export type MapNode = MapDefinition["nodes"][number];
 export type PrefabComponent = PrefabDefinition["components"][number];
-export type SlotDefinition = PrefabDefinition["slotDefinitions"][number];
-export type ScriptBlock = ScriptPackDefinition["blocksByOccasion"][string][number];
+export type ParameterDefinition = PrefabDefinition["parameters"][number];
+export type ScriptBlock =
+  ScriptPackDefinition["blocksByOccasion"][string][number];
 export type ScriptCondition = ScriptBlock["conditions"][number];
 
 export const scopeTypeOptions = ["child", "family_shared"] as const;
@@ -109,24 +110,45 @@ export const liveValueOptions = [
   "featured_point_type_name_today",
 ] as const;
 
-export function parseEditorDocument<K extends EditorFileKind>(kind: K, source: string): EditorDocumentByKind[K] {
+export function parseEditorDocument<K extends EditorFileKind>(
+  kind: K,
+  source: string,
+): EditorDocumentByKind[K] {
   switch (kind) {
     case "map":
-      return parseJsoncDocument(source, mapDefinitionSchema) as EditorDocumentByKind[K];
+      return parseJsoncDocument(
+        source,
+        mapDefinitionSchema,
+      ) as EditorDocumentByKind[K];
     case "prefab":
-      return parseJsoncDocument(source, prefabDefinitionSchema) as EditorDocumentByKind[K];
+      return parseJsoncDocument(
+        source,
+        prefabDefinitionSchema,
+      ) as EditorDocumentByKind[K];
     case "logicPack":
-      return parseJsoncDocument(source, logicPackDefinitionSchema) as EditorDocumentByKind[K];
+      return parseJsoncDocument(
+        source,
+        logicPackDefinitionSchema,
+      ) as EditorDocumentByKind[K];
     case "world":
-      return parseJsoncDocument(source, worldDefinitionSchema) as EditorDocumentByKind[K];
+      return parseJsoncDocument(
+        source,
+        worldDefinitionSchema,
+      ) as EditorDocumentByKind[K];
     case "scriptPack":
-      return parseJsoncDocument(source, scriptPackDefinitionSchema) as EditorDocumentByKind[K];
+      return parseJsoncDocument(
+        source,
+        scriptPackDefinitionSchema,
+      ) as EditorDocumentByKind[K];
     default:
       throw new Error(`Unsupported editor file kind "${String(kind)}".`);
   }
 }
 
-export function serializeEditorDocument<K extends EditorFileKind>(kind: K, document: EditorDocumentByKind[K]) {
+export function serializeEditorDocument<K extends EditorFileKind>(
+  kind: K,
+  document: EditorDocumentByKind[K],
+) {
   switch (kind) {
     case "map":
     case "prefab":
@@ -170,7 +192,10 @@ export function makeUniqueId(base: string, existingIds: string[]) {
   return `${normalizedBase}_${suffix}`;
 }
 
-export function createWorldPlacement(prefab: PrefabDefinition | null, existingIds: string[]): WorldPlacement {
+export function createWorldPlacement(
+  prefab: PrefabDefinition | null,
+  existingIds: string[],
+): WorldPlacement {
   const baseId = makeUniqueId(prefab?.id ?? "new_object", existingIds);
   return {
     id: baseId,
@@ -179,7 +204,12 @@ export function createWorldPlacement(prefab: PrefabDefinition | null, existingId
     y: 120,
     width: null,
     height: null,
-    slotValues: Object.fromEntries((prefab?.slotDefinitions ?? []).map((slot) => [slot.key, slot.defaultValue])),
+    parameterValues: Object.fromEntries(
+      (prefab?.parameters ?? []).map((parameter) => [
+        parameter.key,
+        parameter.defaultValue,
+      ]),
+    ),
     overrides: {
       label: prefab ? formatTitle(prefab.id) : "New object",
       targetWorldId: null,
@@ -189,7 +219,10 @@ export function createWorldPlacement(prefab: PrefabDefinition | null, existingId
   };
 }
 
-export function createWorldNavigation(existingIds: string[], targetWorldId: string | null): WorldNavigationItem {
+export function createWorldNavigation(
+  existingIds: string[],
+  targetWorldId: string | null,
+): WorldNavigationItem {
   const safeTarget = targetWorldId ?? "target_world";
   return {
     id: makeUniqueId(`nav_${safeTarget}`, existingIds),
@@ -200,7 +233,11 @@ export function createWorldNavigation(existingIds: string[], targetWorldId: stri
   };
 }
 
-export function createMapNode(existingIds: string[], worldId: string | null, label?: string): MapNode {
+export function createMapNode(
+  existingIds: string[],
+  worldId: string | null,
+  label?: string,
+): MapNode {
   const baseWorldId = worldId ?? "world";
   return {
     id: makeUniqueId(`node_${baseWorldId}`, existingIds),
@@ -212,18 +249,31 @@ export function createMapNode(existingIds: string[], worldId: string | null, lab
   };
 }
 
-export function createLogicTrigger(type: (typeof logicTriggerTypeOptions)[number]): LogicTrigger {
+export function createLogicTrigger(
+  type: (typeof logicTriggerTypeOptions)[number],
+): LogicTrigger {
   switch (type) {
     case "tap":
       return logicTriggerSchema.parse({ type, targetId: "target_object" });
     case "enter_world":
       return logicTriggerSchema.parse({ type });
     case "unlock_granted":
-      return logicTriggerSchema.parse({ type, unlockDefinitionId: "unlock_id" });
+      return logicTriggerSchema.parse({
+        type,
+        unlockDefinitionId: "unlock_id",
+      });
     case "item_used":
-      return logicTriggerSchema.parse({ type, targetId: "target_object", itemId: "item_id" });
+      return logicTriggerSchema.parse({
+        type,
+        targetId: "target_object",
+        itemId: "item_id",
+      });
     case "state_changed":
-      return logicTriggerSchema.parse({ type, stateKey: "state_key", equals: "value" });
+      return logicTriggerSchema.parse({
+        type,
+        stateKey: "state_key",
+        equals: "value",
+      });
     case "mini_game_completed":
       return logicTriggerSchema.parse({ type, miniGameId: "mini_game" });
     default:
@@ -231,14 +281,23 @@ export function createLogicTrigger(type: (typeof logicTriggerTypeOptions)[number
   }
 }
 
-export function createLogicCondition(type: (typeof logicConditionTypeOptions)[number]): LogicCondition {
+export function createLogicCondition(
+  type: (typeof logicConditionTypeOptions)[number],
+): LogicCondition {
   switch (type) {
     case "always":
       return logicConditionSchema.parse({ type });
     case "state_equals":
-      return logicConditionSchema.parse({ type, stateKey: "state_key", value: "value" });
+      return logicConditionSchema.parse({
+        type,
+        stateKey: "state_key",
+        value: "value",
+      });
     case "unlock_granted":
-      return logicConditionSchema.parse({ type, unlockDefinitionId: "unlock_id" });
+      return logicConditionSchema.parse({
+        type,
+        unlockDefinitionId: "unlock_id",
+      });
     case "has_item":
       return logicConditionSchema.parse({ type, itemId: "item_id" });
     case "flag_enabled":
@@ -250,10 +309,16 @@ export function createLogicCondition(type: (typeof logicConditionTypeOptions)[nu
   }
 }
 
-export function createLogicAction(type: (typeof logicActionTypeOptions)[number]): LogicAction {
+export function createLogicAction(
+  type: (typeof logicActionTypeOptions)[number],
+): LogicAction {
   switch (type) {
     case "set_state":
-      return logicActionSchema.parse({ type, stateKey: "state_key", value: "value" });
+      return logicActionSchema.parse({
+        type,
+        stateKey: "state_key",
+        value: "value",
+      });
     case "toggle_state":
       return logicActionSchema.parse({
         type,
@@ -266,11 +331,21 @@ export function createLogicAction(type: (typeof logicActionTypeOptions)[number])
     case "hide_object":
       return logicActionSchema.parse({ type, targetId: "target_object" });
     case "move_object":
-      return logicActionSchema.parse({ type, targetId: "target_object", pointKey: null, x: 0, y: 0 });
+      return logicActionSchema.parse({
+        type,
+        targetId: "target_object",
+        pointKey: null,
+        x: 0,
+        y: 0,
+      });
     case "open_world":
       return logicActionSchema.parse({ type, targetWorldId: "world_id" });
     case "grant_item":
-      return logicActionSchema.parse({ type, itemId: "item_id", label: "Item" });
+      return logicActionSchema.parse({
+        type,
+        itemId: "item_id",
+        label: "Item",
+      });
     case "consume_item":
       return logicActionSchema.parse({ type, itemId: "item_id" });
     case "show_line":
@@ -280,11 +355,23 @@ export function createLogicAction(type: (typeof logicActionTypeOptions)[number])
     case "play_audio":
       return logicActionSchema.parse({ type, cueKey: "audio_key" });
     case "set_flag":
-      return logicActionSchema.parse({ type, flagKey: "flag_key", value: true });
+      return logicActionSchema.parse({
+        type,
+        flagKey: "flag_key",
+        value: true,
+      });
     case "launch_mini_game":
-      return logicActionSchema.parse({ type, miniGameId: "mini_game", label: "Mini game", payload: {} });
+      return logicActionSchema.parse({
+        type,
+        miniGameId: "mini_game",
+        label: "Mini game",
+        payload: {},
+      });
     default:
-      return logicActionSchema.parse({ type: "show_line", text: "A warm little line." });
+      return logicActionSchema.parse({
+        type: "show_line",
+        text: "A warm little line.",
+      });
   }
 }
 
@@ -297,7 +384,9 @@ export function createLogicRule(existingIds: string[]): LogicRule {
   });
 }
 
-export function createPrefabComponent(type: (typeof prefabComponentTypeOptions)[number]): PrefabComponent {
+export function createPrefabComponent(
+  type: (typeof prefabComponentTypeOptions)[number],
+): PrefabComponent {
   switch (type) {
     case "sprite":
       return prefabComponentSchema.parse({
@@ -312,9 +401,18 @@ export function createPrefabComponent(type: (typeof prefabComponentTypeOptions)[
     case "interaction_hotspot":
       return prefabComponentSchema.parse({ type, label: "Tap" });
     case "state_toggle":
-      return prefabComponentSchema.parse({ type, stateKey: "state_key", onValue: "open", offValue: "closed" });
+      return prefabComponentSchema.parse({
+        type,
+        stateKey: "state_key",
+        onValue: "open",
+        offValue: "closed",
+      });
     case "navigation_link":
-      return prefabComponentSchema.parse({ type, targetWorldId: "target_world", label: "Go" });
+      return prefabComponentSchema.parse({
+        type,
+        targetWorldId: "target_world",
+        label: "Go",
+      });
     case "game_world_item_gate":
       return prefabComponentSchema.parse({
         type,
@@ -323,7 +421,10 @@ export function createPrefabComponent(type: (typeof prefabComponentTypeOptions)[
         successLine: "That worked.",
       });
     case "play_animation":
-      return prefabComponentSchema.parse({ type, animationKey: "animation_key" });
+      return prefabComponentSchema.parse({
+        type,
+        animationKey: "animation_key",
+      });
     case "rive_actor":
       return prefabComponentSchema.parse({
         type,
@@ -340,22 +441,45 @@ export function createPrefabComponent(type: (typeof prefabComponentTypeOptions)[
         points: [{ key: "point_a", x: 0, y: 0, label: "Point A" }],
       });
     case "draggable":
-      return prefabComponentSchema.parse({ type, axis: "both", snapToPath: false, pathObjectId: null });
+      return prefabComponentSchema.parse({
+        type,
+        axis: "both",
+        snapToPath: false,
+        pathObjectId: null,
+      });
     case "audio_cue":
-      return prefabComponentSchema.parse({ type, cueKey: "audio_key", label: "Audio cue" });
+      return prefabComponentSchema.parse({
+        type,
+        cueKey: "audio_key",
+        label: "Audio cue",
+      });
     case "visibility_rule":
-      return prefabComponentSchema.parse({ type, mode: "show_when", conditions: [createLogicCondition("always")] });
+      return prefabComponentSchema.parse({
+        type,
+        mode: "show_when",
+        conditions: [createLogicCondition("always")],
+      });
     case "unlock_binding":
-      return prefabComponentSchema.parse({ type, unlockDefinitionId: "unlock_id", hiddenUntilUnlocked: true });
+      return prefabComponentSchema.parse({
+        type,
+        unlockDefinitionId: "unlock_id",
+        hiddenUntilUnlocked: true,
+      });
     default:
-      return prefabComponentSchema.parse({ type: "label", text: "Label", tone: "soft" });
+      return prefabComponentSchema.parse({
+        type: "label",
+        text: "Label",
+        tone: "soft",
+      });
   }
 }
 
-export function createSlotDefinition(existingKeys: string[]): SlotDefinition {
-  return slotDefinitionSchema.parse({
-    key: makeUniqueId("slot", existingKeys),
-    label: "New slot",
+export function createParameterDefinition(
+  existingKeys: string[],
+): ParameterDefinition {
+  return parameterDefinitionSchema.parse({
+    key: makeUniqueId("parameter", existingKeys),
+    label: "New config field",
     valueType: "text",
     defaultValue: "",
     exposeToParents: true,
@@ -363,7 +487,9 @@ export function createSlotDefinition(existingKeys: string[]): SlotDefinition {
   });
 }
 
-export function createScriptCondition(type: (typeof scriptConditionTypeOptions)[number]): ScriptCondition {
+export function createScriptCondition(
+  type: (typeof scriptConditionTypeOptions)[number],
+): ScriptCondition {
   return { type };
 }
 

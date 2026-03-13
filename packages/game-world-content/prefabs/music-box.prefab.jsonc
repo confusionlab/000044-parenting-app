@@ -8,24 +8,24 @@
       "type": "sprite",
       "asset": { "assetKey": "music_box", "kind": "shape", "color": "#FFD6A5" },
       "width": 128,
-      "height": 120
+      "height": 120,
     },
     {
       "type": "interaction_hotspot",
-      "label": "Play tune"
+      "label": "Play tune",
     },
     {
       "type": "label",
       "text": "Music box",
-      "tone": "highlight"
+      "tone": "highlight",
     },
     {
       "type": "audio_cue",
       "cueKey": "tiny-bells",
-      "label": "Bell tone"
-    }
+      "label": "Bell tone",
+    },
   ],
-  "slotDefinitions": [],
+  "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_music_box"]
+  "logicRuleIds": ["feature_music_box"],
 }

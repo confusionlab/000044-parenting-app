@@ -6,34 +6,38 @@
   "components": [
     {
       "type": "sprite",
-      "asset": { "assetKey": "cloud_cart", "kind": "shape", "color": "#D9F0FF" },
+      "asset": {
+        "assetKey": "cloud_cart",
+        "kind": "shape",
+        "color": "#D9F0FF",
+      },
       "width": 176,
-      "height": 104
+      "height": 104,
     },
     {
       "type": "interaction_hotspot",
-      "label": "Check cart"
+      "label": "Check cart",
     },
     {
       "type": "label",
       "text": "Cloud cart",
-      "tone": "soft"
+      "tone": "soft",
     },
     {
       "type": "movement_path",
       "points": [
         { "key": "dock", "x": 1050, "y": 560, "label": "Dock" },
-        { "key": "sky", "x": 1280, "y": 380, "label": "Sky" }
-      ]
+        { "key": "sky", "x": 1280, "y": 380, "label": "Sky" },
+      ],
     },
     {
       "type": "draggable",
       "axis": "both",
       "snapToPath": true,
-      "pathObjectId": null
-    }
+      "pathObjectId": null,
+    },
   ],
-  "slotDefinitions": [],
+  "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_cloud_locked_line", "feature_cloud_ready_line"]
+  "logicRuleIds": ["feature_cloud_locked_line", "feature_cloud_ready_line"],
 }

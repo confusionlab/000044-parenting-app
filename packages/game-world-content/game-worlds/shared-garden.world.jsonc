@@ -8,7 +8,7 @@
   "background": {
     "skyColor": "#E6F7FF",
     "groundColor": "#D6EFC7",
-    "accentColor": "#FFC857"
+    "accentColor": "#FFC857",
   },
   "placements": [
     {
@@ -16,29 +16,29 @@
       "prefabId": "fountain",
       "x": 980,
       "y": 590,
-      "slotValues": {
-        "fountain_theme": "mint"
+      "parameterValues": {
+        "fountain_theme": "mint",
       },
       "overrides": {
         "label": "Wish fountain",
         "targetWorldId": null,
-        "hiddenUntilUnlockId": null
+        "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": ["fountain_line"]
+      "logicRuleIds": ["fountain_line"],
     },
     {
       "id": "home_path",
       "prefabId": "world_door",
       "x": 240,
       "y": 600,
-      "slotValues": {},
+      "parameterValues": {},
       "overrides": {
         "label": "Back home",
         "targetWorldId": "home_base",
-        "hiddenUntilUnlockId": null
+        "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": ["garden_back_home"]
-    }
+      "logicRuleIds": ["garden_back_home"],
+    },
   ],
   "navigation": [
     {
@@ -46,8 +46,8 @@
       "label": "Map to home",
       "targetWorldId": "home_base",
       "x": 340,
-      "y": 320
-    }
+      "y": 320,
+    },
   ],
-  "entryMessageTag": "daily_open"
+  "entryMessageTag": "daily_open",
 }

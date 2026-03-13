@@ -11,14 +11,14 @@
       "stateMachine": "Wave",
       "animation": "idle",
       "fallbackColor": "#BDE0FE",
-      "label": "River friend"
+      "label": "River friend",
     },
     {
       "type": "interaction_hotspot",
-      "label": "Wave hello"
-    }
+      "label": "Wave hello",
+    },
   ],
-  "slotDefinitions": [],
+  "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_rive_line"]
+  "logicRuleIds": ["feature_rive_line"],
 }

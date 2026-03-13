@@ -6,29 +6,33 @@
   "components": [
     {
       "type": "sprite",
-      "asset": { "assetKey": "quest_board_card", "kind": "shape", "color": "#FFE3A1" },
+      "asset": {
+        "assetKey": "quest_board_card",
+        "kind": "shape",
+        "color": "#FFE3A1",
+      },
       "width": 152,
-      "height": 180
+      "height": 180,
     },
     {
       "type": "interaction_hotspot",
-      "label": "Check quests"
+      "label": "Check quests",
     },
     {
       "type": "label",
       "text": "Quest board",
-      "tone": "highlight"
-    }
+      "tone": "highlight",
+    },
   ],
-  "slotDefinitions": [
+  "parameters": [
     {
       "key": "board_title",
       "label": "Board title",
       "valueType": "text",
       "defaultValue": "Today's Stars",
-      "ownerScopeType": "child"
-    }
+      "ownerScopeType": "child",
+    },
   ],
   "defaultStates": {},
-  "logicRuleIds": ["quest_board_line"]
+  "logicRuleIds": ["quest_board_line"],
 }

@@ -87,7 +87,7 @@
           "pathObjectId": null
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_cloud_locked_line",
@@ -134,7 +134,7 @@
           "successLine": "The brass key fits the demo gate."
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {
         "feature_gate": "closed"
       },
@@ -170,7 +170,7 @@
           "tone": "soft"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "fountain_theme",
           "label": "Fountain theme",
@@ -213,7 +213,7 @@
           "tone": "soft"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_key_pickup"
@@ -248,7 +248,7 @@
           "offValue": "dim"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "lantern_label",
           "label": "Lantern label",
@@ -298,7 +298,7 @@
           "label": "Bell tone"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_music_box"
@@ -332,7 +332,7 @@
           "tone": "highlight"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "board_title",
           "label": "Board title",
@@ -367,7 +367,7 @@
           "label": "Wave hello"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_rive_line"
@@ -410,7 +410,7 @@
           ]
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "banner_text",
           "label": "Banner text",
@@ -454,7 +454,7 @@
           "hiddenUntilUnlocked": true
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": []
     },
@@ -486,7 +486,7 @@
           "tone": "highlight"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "sign_text",
           "label": "Sign text",
@@ -530,7 +530,7 @@
           "tone": "soft"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {
         "door": "closed"
       },
@@ -1012,7 +1012,7 @@
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "0700afe61662",
+      "contentRevision": "a400d8582dc9",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1053,7 +1053,7 @@
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "sign_text": "Try every object"
           },
           "hiddenUntilUnlockId": null,
@@ -1092,7 +1092,7 @@
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_key_pickup"
@@ -1143,7 +1143,7 @@
           "states": {
             "feature_gate": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_gate_unlock"
@@ -1203,7 +1203,7 @@
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_cloud_locked_line",
@@ -1250,7 +1250,7 @@
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "banner_text": "Feature flags up"
           },
           "hiddenUntilUnlockId": null,
@@ -1294,7 +1294,7 @@
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_music_box"
@@ -1323,7 +1323,7 @@
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_rive_line"
@@ -1363,7 +1363,7 @@
           "states": {
             "lantern": "dim"
           },
-          "slotValues": {
+          "parameterValues": {
             "lantern_label": "Demo glow"
           },
           "hiddenUntilUnlockId": null,
@@ -1404,7 +1404,7 @@
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": []
         },
@@ -1442,7 +1442,7 @@
           "states": {
             "door": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "door_toggle",
@@ -1791,7 +1791,7 @@
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "e9a45ebae436",
+      "contentRevision": "1839b5b64e18",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -1832,7 +1832,7 @@
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "board_title": "Today's Stars"
           },
           "hiddenUntilUnlockId": null,
@@ -1874,7 +1874,7 @@
           "states": {
             "door": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "door_toggle",
@@ -1915,7 +1915,7 @@
           "states": {
             "lantern": "dim"
           },
-          "slotValues": {
+          "parameterValues": {
             "lantern_label": "Starlight"
           },
           "hiddenUntilUnlockId": "unlock_garden_lantern",
@@ -1959,7 +1959,7 @@
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_music_box"
@@ -2108,7 +2108,7 @@
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "fc5b96e78d51",
+      "contentRevision": "d1926c2fec42",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2149,7 +2149,7 @@
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "fountain_theme": "mint"
           },
           "hiddenUntilUnlockId": null,
@@ -2191,7 +2191,7 @@
           "states": {
             "door": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "door_toggle",

@@ -12,7 +12,7 @@ import {
   questQueueEntrySchema,
   ticketDefinitionSchema,
   worldPersonalizationProfileSchema,
-  worldSlotValueSchema,
+  worldParameterValueSchema,
   type ActionDefinition,
   type AiPersonalizationProfile,
   type CatalogCategory,
@@ -26,7 +26,7 @@ import {
   type QuestQueueEntry,
   type TicketDefinition,
   type WorldPersonalizationProfile,
-  type WorldSlotValue,
+  type WorldParameterValue,
 } from "@repo/domain";
 import { parseJsonSafely } from "./security";
 
@@ -61,23 +61,33 @@ export function asPointType(doc: Record<string, unknown>): PointType {
   return pointTypeSchema.parse(doc);
 }
 
-export function asActionDefinition(doc: Record<string, unknown>): ActionDefinition {
+export function asActionDefinition(
+  doc: Record<string, unknown>,
+): ActionDefinition {
   return actionDefinitionSchema.parse({
     ...doc,
     categoryId: doc.categoryId ?? null,
-    rateLimitPolicy: parseJsonSafely(doc.rateLimitPolicyJson as string, { type: "none" }),
+    rateLimitPolicy: parseJsonSafely(doc.rateLimitPolicyJson as string, {
+      type: "none",
+    }),
   });
 }
 
-export function asTicketDefinition(doc: Record<string, unknown>): TicketDefinition {
+export function asTicketDefinition(
+  doc: Record<string, unknown>,
+): TicketDefinition {
   return ticketDefinitionSchema.parse({
     ...doc,
     categoryId: doc.categoryId ?? null,
-    rateLimitPolicy: parseJsonSafely(doc.rateLimitPolicyJson as string, { type: "none" }),
+    rateLimitPolicy: parseJsonSafely(doc.rateLimitPolicyJson as string, {
+      type: "none",
+    }),
   });
 }
 
-export function asQuestDefinition(doc: Record<string, unknown>): QuestDefinition {
+export function asQuestDefinition(
+  doc: Record<string, unknown>,
+): QuestDefinition {
   return questDefinitionSchema.parse({
     ...doc,
     templateParams: parseJsonSafely(doc.templateParamsJson as string, {}),
@@ -85,7 +95,9 @@ export function asQuestDefinition(doc: Record<string, unknown>): QuestDefinition
   });
 }
 
-export function asQuestQueueEntry(doc: Record<string, unknown>): QuestQueueEntry {
+export function asQuestQueueEntry(
+  doc: Record<string, unknown>,
+): QuestQueueEntry {
   return questQueueEntrySchema.parse({
     ...doc,
     manualPriorityOverride: doc.manualPriorityOverride ?? null,
@@ -93,12 +105,17 @@ export function asQuestQueueEntry(doc: Record<string, unknown>): QuestQueueEntry
   });
 }
 
-export function asAiProfile(doc: Record<string, unknown>): AiPersonalizationProfile {
+export function asAiProfile(
+  doc: Record<string, unknown>,
+): AiPersonalizationProfile {
   return aiPersonalizationProfileSchema.parse({
     id: doc.id,
     familyId: doc.familyId,
     tonePrefs: parseJsonSafely(doc.tonePrefsJson as string, []),
-    communicationPrefs: parseJsonSafely(doc.communicationPrefsJson as string, []),
+    communicationPrefs: parseJsonSafely(
+      doc.communicationPrefsJson as string,
+      [],
+    ),
     childContext: parseJsonSafely(doc.childContextJson as string, []),
     specialDays: parseJsonSafely(doc.specialDaysJson as string, []),
     safetyStatus: doc.safetyStatus,
@@ -106,7 +123,9 @@ export function asAiProfile(doc: Record<string, unknown>): AiPersonalizationProf
   });
 }
 
-export function asWorldProfile(doc: Record<string, unknown>): WorldPersonalizationProfile {
+export function asWorldProfile(
+  doc: Record<string, unknown>,
+): WorldPersonalizationProfile {
   return worldPersonalizationProfileSchema.parse({
     id: doc.id,
     familyId: doc.familyId,
@@ -117,8 +136,10 @@ export function asWorldProfile(doc: Record<string, unknown>): WorldPersonalizati
   });
 }
 
-export function asWorldSlotValue(doc: Record<string, unknown>): WorldSlotValue {
-  return worldSlotValueSchema.parse(doc);
+export function asWorldParameterValue(
+  doc: Record<string, unknown>,
+): WorldParameterValue {
+  return worldParameterValueSchema.parse(doc);
 }
 
 export function asEvent(doc: { payload: unknown }): DomainEvent {

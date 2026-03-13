@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { CompiledWorldManifest } from "@repo/game-world-schema";
 
-import { getObjectColor, getObjectImageUrl, getObjectLabel } from "./presentation";
+import {
+  getObjectColor,
+  getObjectImageUrl,
+  getObjectLabel,
+} from "./presentation";
 
 type ManifestObject = CompiledWorldManifest["objects"][number];
 
@@ -17,7 +21,7 @@ describe("game-world renderer presentation", () => {
       height: 48,
       components: [{ type: "label", text: "Front Door", tone: "soft" }],
       states: {},
-      slotValues: { fallbackText: "Ignored" },
+      parameterValues: { fallbackText: "Ignored" },
       hiddenUntilUnlockId: null,
       logicRuleIds: [],
     };
@@ -25,7 +29,7 @@ describe("game-world renderer presentation", () => {
     expect(getObjectLabel(object)).toBe("Front Door");
   });
 
-  it("falls back to string slots and sprite color data", () => {
+  it("falls back to string parameters and sprite color data", () => {
     const object: ManifestObject = {
       id: "tree",
       prefabId: "tree",
@@ -47,7 +51,7 @@ describe("game-world renderer presentation", () => {
         },
       ],
       states: {},
-      slotValues: {
+      parameterValues: {
         displayName: "Big Tree",
         isMagic: true,
       },
@@ -82,11 +86,13 @@ describe("game-world renderer presentation", () => {
         },
       ],
       states: {},
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: [],
     };
 
-    expect(getObjectImageUrl(object)).toBe("https://assets.example.com/sprites/kite.png");
+    expect(getObjectImageUrl(object)).toBe(
+      "https://assets.example.com/sprites/kite.png",
+    );
   });
 });

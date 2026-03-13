@@ -38,7 +38,7 @@ const manifest: CompiledWorldManifest = {
       height: 60,
       components: [],
       states: {},
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: ["welcome_line"],
     },
@@ -51,7 +51,7 @@ const manifest: CompiledWorldManifest = {
       height: 80,
       components: [],
       states: {},
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: ["grant_key"],
     },
@@ -71,7 +71,7 @@ const manifest: CompiledWorldManifest = {
         },
       ],
       states: { gate: "closed" },
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: ["unlock_gate"],
     },
@@ -92,7 +92,7 @@ const manifest: CompiledWorldManifest = {
         },
       ],
       states: {},
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: [],
     },
@@ -111,7 +111,7 @@ const manifest: CompiledWorldManifest = {
         },
       ],
       states: {},
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: [],
     },
@@ -130,7 +130,7 @@ const manifest: CompiledWorldManifest = {
         },
       ],
       states: {},
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: ["unlock_banner_line"],
     },
@@ -143,7 +143,7 @@ const manifest: CompiledWorldManifest = {
       height: 90,
       components: [],
       states: {},
-      slotValues: {},
+      parameterValues: {},
       hiddenUntilUnlockId: null,
       logicRuleIds: ["play_music", "launch_game"],
     },
@@ -169,17 +169,29 @@ const manifest: CompiledWorldManifest = {
       id: "grant_key",
       trigger: { type: "tap", targetId: "key_pedestal" },
       conditions: [{ type: "always" }],
-      actions: [{ type: "grant_item", itemId: "brass_key", label: "Brass key" }],
+      actions: [
+        { type: "grant_item", itemId: "brass_key", label: "Brass key" },
+      ],
     },
     {
       id: "unlock_gate",
-      trigger: { type: "item_used", targetId: "locked_gate", itemId: "brass_key" },
+      trigger: {
+        type: "item_used",
+        targetId: "locked_gate",
+        itemId: "brass_key",
+      },
       conditions: [{ type: "has_item", itemId: "brass_key" }],
       actions: [
         { type: "consume_item", itemId: "brass_key" },
         { type: "set_flag", flagKey: "gate_open", value: true },
         { type: "set_state", stateKey: "gate", value: "open" },
-        { type: "move_object", targetId: "cloud_cart", pointKey: "sky", x: null, y: null },
+        {
+          type: "move_object",
+          targetId: "cloud_cart",
+          pointKey: "sky",
+          x: null,
+          y: null,
+        },
         { type: "play_animation", animationKey: "gate-open" },
       ],
     },
@@ -191,7 +203,10 @@ const manifest: CompiledWorldManifest = {
     },
     {
       id: "unlock_banner_line",
-      trigger: { type: "unlock_granted", unlockDefinitionId: "unlock_garden_banner" },
+      trigger: {
+        type: "unlock_granted",
+        unlockDefinitionId: "unlock_garden_banner",
+      },
       conditions: [{ type: "always" }],
       actions: [{ type: "show_line", text: "A new unlock appears." }],
     },
@@ -239,7 +254,12 @@ describe("game world runtime", () => {
 
   it("supports item use, state cascades, movement paths, and transient outputs", () => {
     const initialState = createInitialWorldState(manifest);
-    const withItem = runTapInteraction(manifest, initialState, "key_pedestal", []);
+    const withItem = runTapInteraction(
+      manifest,
+      initialState,
+      "key_pedestal",
+      [],
+    );
     const unlockedGate = runItemUseInteraction(
       manifest,
       withItem.state,
@@ -258,16 +278,31 @@ describe("game world runtime", () => {
 
   it("falls back to item-gate feedback for the wrong item", () => {
     const initialState = createInitialWorldState(manifest);
-    const withItem = runTapInteraction(manifest, initialState, "key_pedestal", []);
-    const wrongItem = runItemUseInteraction(manifest, withItem.state, "locked_gate", "paper_key", []);
+    const withItem = runTapInteraction(
+      manifest,
+      initialState,
+      "key_pedestal",
+      [],
+    );
+    const wrongItem = runItemUseInteraction(
+      manifest,
+      withItem.state,
+      "locked_gate",
+      "paper_key",
+      [],
+    );
 
     expect(wrongItem.state.lastLine).toBe("The key does not fit here.");
   });
 
   it("shows visibility-rule and unlock-bound objects only when their conditions pass", () => {
     const initialState = createInitialWorldState(manifest);
-    expect(getVisibleObjects(manifest, initialState, []).map((object) => object.id)).not.toContain("sparkles");
-    expect(getVisibleObjects(manifest, initialState, []).map((object) => object.id)).not.toContain("unlock_statue");
+    expect(
+      getVisibleObjects(manifest, initialState, []).map((object) => object.id),
+    ).not.toContain("sparkles");
+    expect(
+      getVisibleObjects(manifest, initialState, []).map((object) => object.id),
+    ).not.toContain("unlock_statue");
 
     const opened = runItemUseInteraction(
       manifest,
@@ -276,50 +311,86 @@ describe("game world runtime", () => {
       "brass_key",
       [],
     );
-    expect(getVisibleObjects(manifest, opened.state, []).map((object) => object.id)).toContain("sparkles");
     expect(
-      getVisibleObjects(manifest, opened.state, ["unlock_garden_banner"]).map((object) => object.id),
+      getVisibleObjects(manifest, opened.state, []).map((object) => object.id),
+    ).toContain("sparkles");
+    expect(
+      getVisibleObjects(manifest, opened.state, ["unlock_garden_banner"]).map(
+        (object) => object.id,
+      ),
     ).toContain("unlock_statue");
   });
 
   it("runs unlock-granted rules once per session", () => {
     const initialState = createInitialWorldState(manifest);
-    const unlocked = runUnlockGrantedInteraction(manifest, initialState, ["unlock_garden_banner"]);
+    const unlocked = runUnlockGrantedInteraction(manifest, initialState, [
+      "unlock_garden_banner",
+    ]);
     expect(unlocked.state.lastLine).toBe("A new unlock appears.");
 
-    const repeated = runUnlockGrantedInteraction(manifest, unlocked.state, ["unlock_garden_banner"]);
+    const repeated = runUnlockGrantedInteraction(manifest, unlocked.state, [
+      "unlock_garden_banner",
+    ]);
     expect(repeated.appliedActions).toEqual([]);
 
     const serialized = serializePersistentWorldState(unlocked.state);
     expect(serialized).not.toHaveProperty("processedUnlockIds");
 
     const restored = restoreWorldRuntimeState(manifest, serialized);
-    const nextSession = runUnlockGrantedInteraction(manifest, restored, ["unlock_garden_banner"]);
+    const nextSession = runUnlockGrantedInteraction(manifest, restored, [
+      "unlock_garden_banner",
+    ]);
     expect(nextSession.state.lastLine).toBe("A new unlock appears.");
   });
 
   it("launches and closes mini-games", () => {
-    const tapped = runTapInteraction(manifest, createInitialWorldState(manifest), "music_box", []);
+    const tapped = runTapInteraction(
+      manifest,
+      createInitialWorldState(manifest),
+      "music_box",
+      [],
+    );
 
     expect(tapped.state.lastAudioCue?.cueKey).toBe("tiny-bells");
     expect(tapped.state.activeMiniGame?.miniGameId).toBe("tap_stars");
-    expect(tapped.state.activeMiniGame?.payload).toEqual({ starCount: 3, palette: "gold" });
+    expect(tapped.state.activeMiniGame?.payload).toEqual({
+      starCount: 3,
+      palette: "gold",
+    });
     expect(closeMiniGame(tapped.state).activeMiniGame).toBeNull();
   });
 
   it("runs mini-game completion rules and persists the durable state cleanly", () => {
-    const launched = runTapInteraction(manifest, createInitialWorldState(manifest), "music_box", []);
-    const completed = runMiniGameCompletedInteraction(manifest, launched.state, [], {
-      miniGameId: "tap_stars",
-    });
+    const launched = runTapInteraction(
+      manifest,
+      createInitialWorldState(manifest),
+      "music_box",
+      [],
+    );
+    const completed = runMiniGameCompletedInteraction(
+      manifest,
+      launched.state,
+      [],
+      {
+        miniGameId: "tap_stars",
+      },
+    );
 
     expect(completed.state.activeMiniGame).toBeNull();
-    expect(completed.state.inventory).toContainEqual({ id: "star_medal", label: "Star medal" });
-    expect(completed.state.lastLine).toBe("The star medal lands softly in your bag.");
+    expect(completed.state.inventory).toContainEqual({
+      id: "star_medal",
+      label: "Star medal",
+    });
+    expect(completed.state.lastLine).toBe(
+      "The star medal lands softly in your bag.",
+    );
 
     const serialized = serializePersistentWorldState(completed.state);
     const restored = restoreWorldRuntimeState(manifest, serialized);
-    expect(restored.inventory).toContainEqual({ id: "star_medal", label: "Star medal" });
+    expect(restored.inventory).toContainEqual({
+      id: "star_medal",
+      label: "Star medal",
+    });
     expect(restored.lastLine).toBeNull();
     expect(restored.lastAudioCue).toBeNull();
   });

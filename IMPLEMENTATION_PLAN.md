@@ -39,7 +39,7 @@ Implement all decided v1 functionality:
 - personal and shared family progression
 - product-authored `game_world` content
 - internal localhost `world-editor`
-- parent-configurable `game_world` slots
+- parent-configurable `game_world` parameters
 - character runtime with hybrid authored/scripted/LLM blocks
 - prepared character message generation and replacement
 - Cloudflare R2 asset pipeline
@@ -105,7 +105,7 @@ Recommended top-level structure:
   - parent tools and kid-mode handoff
   - world renderer and kid overlay
 - `apps/world-editor`
-  - localhost authoring tool for maps, `game_world`s, prefabs, logic graphs, slots, and script packs
+  - localhost authoring tool for maps, `game_world`s, prefabs, logic graphs, parameters, and script packs
   - backed by a local Node file API for deterministic repo writes
 
 ### Shared packages
@@ -119,7 +119,7 @@ Recommended top-level structure:
 - `packages/game-world-content`
   - product-authored maps, `game_world`s, prefabs, logic, script packs, asset manifests
 - `packages/game-world-runtime`
-  - runtime loaders, placement resolution, state graph evaluation, configurable slot application
+  - runtime loaders, placement resolution, state graph evaluation, configurable parameter application
 - `packages/game-world-renderer-react`
   - React/React Native renderer for `game_world` data
 - `packages/character-runtime`
@@ -217,7 +217,7 @@ Done when:
 
 Deliverables:
 
-- Convex schema for config, events, read models, approvals, prepared messages, served-message logs, parent PIN state, family membership, and configurable slot values
+- Convex schema for config, events, read models, approvals, prepared messages, served-message logs, parent PIN state, family membership, and configurable parameter values
 - real mutations/queries/actions for:
   - family bootstrap
   - child profile selection
@@ -306,7 +306,7 @@ Done when:
 Deliverables:
 
 - compiled manifest loader
-- configurable slot application
+- configurable parameter application
 - React Native `game_world` renderer
 - camera/pan behavior
 - visibility/state logic
@@ -370,7 +370,7 @@ Deliverables:
 - prefab authoring
 - placement editing
 - logic graph editing
-- configurable slot editing
+- configurable parameter editing
 - script-pack authoring
 - compile pipeline
 - preview pipeline using compiled manifests

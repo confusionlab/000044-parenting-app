@@ -156,7 +156,12 @@ export const questQueueEntrySchema = z.object({
   questDefinitionId: z.string(),
   position: z.number().int().nonnegative(),
   activationRule: z.enum(["manual", "queue_order"]).default("queue_order"),
-  manualPriorityOverride: z.number().int().nonnegative().nullable().default(null),
+  manualPriorityOverride: z
+    .number()
+    .int()
+    .nonnegative()
+    .nullable()
+    .default(null),
   activatedAt: z.string().nullable().default(null),
   state: questQueueStateSchema.default("queued"),
 });
@@ -196,12 +201,12 @@ export const worldPersonalizationProfileSchema = z.object({
   updatedAt: z.string(),
 });
 
-export const worldSlotValueSchema = z.object({
+export const worldParameterValueSchema = z.object({
   id: z.string(),
   familyId: z.string(),
   ownerScopeType: ownerScopeTypeSchema,
   ownerScopeId: z.string(),
-  slotKey: z.string(),
+  parameterKey: z.string(),
   value: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]),
   updatedAt: z.string(),
 });
@@ -248,7 +253,11 @@ export const actionLoggedEventSchema = z.object({
   occurredAt: z.string(),
   localDate: z.string(),
   idempotencyKey: z.string(),
-  source: z.enum(["parent_quick_add", "child_request_approved", "admin_adjustment"]),
+  source: z.enum([
+    "parent_quick_add",
+    "child_request_approved",
+    "admin_adjustment",
+  ]),
   actorMembershipId: z.string().nullable().default(null),
   snapshot: actionSnapshotSchema,
 });
@@ -440,7 +449,9 @@ export const preparedMessageSchema = z.object({
       id: z.string(),
       text: z.string(),
       parts: z.array(preparedMessagePartSchema).default([]),
-      tone: z.enum(["neutral", "celebration", "encouragement"]).default("neutral"),
+      tone: z
+        .enum(["neutral", "celebration", "encouragement"])
+        .default("neutral"),
     }),
   ),
   badges: z.array(z.string()).default([]),
@@ -458,9 +469,13 @@ export type ActionDefinition = z.infer<typeof actionDefinitionSchema>;
 export type TicketDefinition = z.infer<typeof ticketDefinitionSchema>;
 export type QuestDefinition = z.infer<typeof questDefinitionSchema>;
 export type QuestQueueEntry = z.infer<typeof questQueueEntrySchema>;
-export type AiPersonalizationProfile = z.infer<typeof aiPersonalizationProfileSchema>;
-export type WorldPersonalizationProfile = z.infer<typeof worldPersonalizationProfileSchema>;
-export type WorldSlotValue = z.infer<typeof worldSlotValueSchema>;
+export type AiPersonalizationProfile = z.infer<
+  typeof aiPersonalizationProfileSchema
+>;
+export type WorldPersonalizationProfile = z.infer<
+  typeof worldPersonalizationProfileSchema
+>;
+export type WorldParameterValue = z.infer<typeof worldParameterValueSchema>;
 export type UnlockDefinition = z.infer<typeof unlockDefinitionSchema>;
 export type ActionLoggedEvent = z.infer<typeof actionLoggedEventSchema>;
 export type ParentNoteLoggedEvent = z.infer<typeof parentNoteLoggedEventSchema>;

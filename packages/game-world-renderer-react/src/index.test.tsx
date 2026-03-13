@@ -83,21 +83,24 @@ describe("game-world renderer", () => {
       <GameWorldRenderer
         manifest={baseManifest}
         unlockedIds={[]}
-        slotValues={{ greeting: "Hello" }}
+        parameterValues={{ greeting: "Hello" }}
         initialPersistentState={initialPersistentState}
         onPersistentStateChange={onPersistentStateChange}
       />,
     );
 
-    await waitFor(() => expect(onPersistentStateChange).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(onPersistentStateChange).toHaveBeenCalledTimes(1),
+    );
 
-    const seededSnapshot = onPersistentStateChange.mock.calls[0]?.[0] as WorldPersistentState;
+    const seededSnapshot = onPersistentStateChange.mock
+      .calls[0]?.[0] as WorldPersistentState;
 
     screen.rerender(
       <GameWorldRenderer
         manifest={{ ...baseManifest }}
         unlockedIds={[]}
-        slotValues={{ greeting: "Hello" }}
+        parameterValues={{ greeting: "Hello" }}
         initialPersistentState={{ ...seededSnapshot }}
         onPersistentStateChange={onPersistentStateChange}
       />,
@@ -124,18 +127,25 @@ describe("game-world renderer", () => {
       />,
     );
 
-    await waitFor(() => expect(onPersistentStateChange).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(onPersistentStateChange).toHaveBeenCalledTimes(1),
+    );
 
     screen.rerender(
       <GameWorldRenderer
         manifest={secondManifest}
         unlockedIds={[]}
-        initialPersistentState={createPersistentState(secondManifest, { visitCount: 0, lastEnteredAt: null })}
+        initialPersistentState={createPersistentState(secondManifest, {
+          visitCount: 0,
+          lastEnteredAt: null,
+        })}
         onPersistentStateChange={onPersistentStateChange}
       />,
     );
 
-    await waitFor(() => expect(onPersistentStateChange).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(onPersistentStateChange).toHaveBeenCalledTimes(2),
+    );
     expect(onPersistentStateChange.mock.calls[1]?.[0]).toMatchObject({
       contentRevision: secondManifest.contentRevision,
       visitCount: 1,

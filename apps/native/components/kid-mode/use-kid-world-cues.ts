@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as Haptics from "expo-haptics";
-import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import { NativeModules } from "react-native";
 
 import type { WorldRuntimeState } from "@repo/game-world-runtime";
 
@@ -9,6 +9,33 @@ const audioCueSources = {
   "unlock-bells": require("../../assets/audio/unlock-bells.wav"),
   "reward-chime": require("../../assets/audio/reward-chime.wav"),
 } as const;
+
+type CueKey = keyof typeof audioCueSources;
+
+type CuePlayer = {
+  play(): void;
+  seekTo(seconds: number, toleranceMillisBefore?: number, toleranceMillisAfter?: number): Promise<void>;
+  remove(): void;
+};
+
+type ExpoAudioModule = {
+  createAudioPlayer(source: number): CuePlayer;
+  setAudioModeAsync(mode: {
+    playsInSilentMode: boolean;
+    shouldPlayInBackground: boolean;
+    interruptionMode: string;
+  }): Promise<void>;
+};
+
+const expoAudioNativeModule =
+  (globalThis as { expo?: { modules?: Record<string, unknown> } }).expo?.modules?.ExpoAudio ??
+  NativeModules.ExpoAudio;
+
+const expoAudio = expoAudioNativeModule
+  ? (require("expo-audio") as ExpoAudioModule)
+  : null;
+
+let hasWarnedAboutMissingExpoAudio = false;
 
 function triggerHapticForCue(cueKey: string) {
   switch (cueKey) {
@@ -21,15 +48,65 @@ function triggerHapticForCue(cueKey: string) {
   }
 }
 
+function createCuePlayers(): Record<CueKey, CuePlayer> | null {
+  if (!expoAudio) {
+    return null;
+  }
+
+  return {
+    "tiny-bells": expoAudio.createAudioPlayer(audioCueSources["tiny-bells"]),
+    "unlock-bells": expoAudio.createAudioPlayer(audioCueSources["unlock-bells"]),
+    "reward-chime": expoAudio.createAudioPlayer(audioCueSources["reward-chime"]),
+  } satisfies Record<CueKey, CuePlayer>;
+}
+
+function isCueKey(value: string): value is CueKey {
+  return value in audioCueSources;
+}
+
+function warnAboutMissingExpoAudio() {
+  if (expoAudio || hasWarnedAboutMissingExpoAudio) {
+    return;
+  }
+
+  hasWarnedAboutMissingExpoAudio = true;
+  console.warn(
+    "ExpoAudio native module is unavailable. Rebuild the native app or update Expo Go to restore audio cues.",
+  );
+}
+
 export function useKidWorldCues(runtimeState: WorldRuntimeState | null) {
-  const tinyBellsPlayer = useAudioPlayer(audioCueSources["tiny-bells"]);
-  const unlockBellsPlayer = useAudioPlayer(audioCueSources["unlock-bells"]);
-  const rewardChimePlayer = useAudioPlayer(audioCueSources["reward-chime"]);
+  const audioPlayersRef = useRef<Record<CueKey, CuePlayer> | null>(null);
   const lastAudioTokenRef = useRef<number | null>(null);
   const lastAnimationTokenRef = useRef<number | null>(null);
 
   useEffect(() => {
-    void setAudioModeAsync({
+    if (!expoAudio) {
+      warnAboutMissingExpoAudio();
+      return;
+    }
+
+    const players = createCuePlayers();
+    if (!players) {
+      return;
+    }
+
+    audioPlayersRef.current = players;
+
+    return () => {
+      Object.values(players).forEach((player) => {
+        player.remove();
+      });
+      audioPlayersRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!expoAudio) {
+      return;
+    }
+
+    void expoAudio.setAudioModeAsync({
       playsInSilentMode: true,
       shouldPlayInBackground: false,
       interruptionMode: "duckOthers",
@@ -45,17 +122,19 @@ export function useKidWorldCues(runtimeState: WorldRuntimeState | null) {
     lastAudioTokenRef.current = cue.token;
     void triggerHapticForCue(cue.cueKey);
 
-    const player =
-      cue.cueKey === "unlock-bells"
-        ? unlockBellsPlayer
-        : cue.cueKey === "reward-chime"
-          ? rewardChimePlayer
-          : tinyBellsPlayer;
+    if (!isCueKey(cue.cueKey)) {
+      return;
+    }
+
+    const player = audioPlayersRef.current?.[cue.cueKey];
+    if (!player) {
+      return;
+    }
 
     void player.seekTo(0).catch(() => {}).finally(() => {
       player.play();
     });
-  }, [rewardChimePlayer, runtimeState?.lastAudioCue, tinyBellsPlayer, unlockBellsPlayer]);
+  }, [runtimeState?.lastAudioCue]);
 
   useEffect(() => {
     const cue = runtimeState?.lastAnimation;

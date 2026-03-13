@@ -88,7 +88,7 @@ export const compiledContent = {
           "pathObjectId": null
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_cloud_locked_line",
@@ -135,7 +135,7 @@ export const compiledContent = {
           "successLine": "The brass key fits the demo gate."
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {
         "feature_gate": "closed"
       },
@@ -171,7 +171,7 @@ export const compiledContent = {
           "tone": "soft"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "fountain_theme",
           "label": "Fountain theme",
@@ -214,7 +214,7 @@ export const compiledContent = {
           "tone": "soft"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_key_pickup"
@@ -249,7 +249,7 @@ export const compiledContent = {
           "offValue": "dim"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "lantern_label",
           "label": "Lantern label",
@@ -299,7 +299,7 @@ export const compiledContent = {
           "label": "Bell tone"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_music_box"
@@ -333,7 +333,7 @@ export const compiledContent = {
           "tone": "highlight"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "board_title",
           "label": "Board title",
@@ -368,7 +368,7 @@ export const compiledContent = {
           "label": "Wave hello"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": [
         "feature_rive_line"
@@ -411,7 +411,7 @@ export const compiledContent = {
           ]
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "banner_text",
           "label": "Banner text",
@@ -455,7 +455,7 @@ export const compiledContent = {
           "hiddenUntilUnlocked": true
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {},
       "logicRuleIds": []
     },
@@ -487,7 +487,7 @@ export const compiledContent = {
           "tone": "highlight"
         }
       ],
-      "slotDefinitions": [
+      "parameters": [
         {
           "key": "sign_text",
           "label": "Sign text",
@@ -531,7 +531,7 @@ export const compiledContent = {
           "tone": "soft"
         }
       ],
-      "slotDefinitions": [],
+      "parameters": [],
       "defaultStates": {
         "door": "closed"
       },
@@ -1013,7 +1013,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "0700afe61662",
+      "contentRevision": "a400d8582dc9",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1054,7 +1054,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "sign_text": "Try every object"
           },
           "hiddenUntilUnlockId": null,
@@ -1093,7 +1093,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_key_pickup"
@@ -1144,7 +1144,7 @@ export const compiledContent = {
           "states": {
             "feature_gate": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_gate_unlock"
@@ -1204,7 +1204,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_cloud_locked_line",
@@ -1251,7 +1251,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "banner_text": "Feature flags up"
           },
           "hiddenUntilUnlockId": null,
@@ -1295,7 +1295,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_music_box"
@@ -1324,7 +1324,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_rive_line"
@@ -1364,7 +1364,7 @@ export const compiledContent = {
           "states": {
             "lantern": "dim"
           },
-          "slotValues": {
+          "parameterValues": {
             "lantern_label": "Demo glow"
           },
           "hiddenUntilUnlockId": null,
@@ -1405,7 +1405,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": []
         },
@@ -1443,7 +1443,7 @@ export const compiledContent = {
           "states": {
             "door": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "door_toggle",
@@ -1792,7 +1792,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "e9a45ebae436",
+      "contentRevision": "1839b5b64e18",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -1833,7 +1833,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "board_title": "Today's Stars"
           },
           "hiddenUntilUnlockId": null,
@@ -1875,7 +1875,7 @@ export const compiledContent = {
           "states": {
             "door": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "door_toggle",
@@ -1916,7 +1916,7 @@ export const compiledContent = {
           "states": {
             "lantern": "dim"
           },
-          "slotValues": {
+          "parameterValues": {
             "lantern_label": "Starlight"
           },
           "hiddenUntilUnlockId": "unlock_garden_lantern",
@@ -1960,7 +1960,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "feature_music_box"
@@ -2109,7 +2109,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "fc5b96e78d51",
+      "contentRevision": "d1926c2fec42",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2150,7 +2150,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "slotValues": {
+          "parameterValues": {
             "fountain_theme": "mint"
           },
           "hiddenUntilUnlockId": null,
@@ -2192,7 +2192,7 @@ export const compiledContent = {
           "states": {
             "door": "closed"
           },
-          "slotValues": {},
+          "parameterValues": {},
           "hiddenUntilUnlockId": null,
           "logicRuleIds": [
             "door_toggle",

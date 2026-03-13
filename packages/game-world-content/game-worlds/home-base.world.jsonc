@@ -8,7 +8,7 @@
   "background": {
     "skyColor": "#D8F0FF",
     "groundColor": "#F7E9C6",
-    "accentColor": "#9EE3D5"
+    "accentColor": "#9EE3D5",
   },
   "placements": [
     {
@@ -18,17 +18,15 @@
       "y": 560,
       "width": null,
       "height": null,
-      "slotValues": {
-        "board_title": "Today's Stars"
+      "parameterValues": {
+        "board_title": "Today's Stars",
       },
       "overrides": {
         "label": "Quest board",
         "targetWorldId": null,
-        "hiddenUntilUnlockId": null
+        "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": [
-        "quest_board_line"
-      ]
+      "logicRuleIds": ["quest_board_line"],
     },
     {
       "id": "garden_door",
@@ -37,16 +35,13 @@
       "y": 500,
       "width": null,
       "height": null,
-      "slotValues": {},
+      "parameterValues": {},
       "overrides": {
         "label": "Family garden",
         "targetWorldId": "shared_garden",
-        "hiddenUntilUnlockId": null
+        "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": [
-        "door_toggle",
-        "go_to_garden"
-      ]
+      "logicRuleIds": ["door_toggle", "go_to_garden"],
     },
     {
       "id": "lantern_unlock",
@@ -55,17 +50,15 @@
       "y": 540,
       "width": null,
       "height": null,
-      "slotValues": {
-        "lantern_label": "Starlight"
+      "parameterValues": {
+        "lantern_label": "Starlight",
       },
       "overrides": {
         "label": "Garden lantern",
         "targetWorldId": null,
-        "hiddenUntilUnlockId": "unlock_garden_lantern"
+        "hiddenUntilUnlockId": "unlock_garden_lantern",
       },
-      "logicRuleIds": [
-        "lantern_toggle"
-      ]
+      "logicRuleIds": ["lantern_toggle"],
     },
     {
       "id": "music_box",
@@ -74,14 +67,14 @@
       "y": 620,
       "width": null,
       "height": null,
-      "slotValues": {},
+      "parameterValues": {},
       "overrides": {
         "label": "Star music box",
         "targetWorldId": null,
-        "hiddenUntilUnlockId": null
+        "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": []
-    }
+      "logicRuleIds": [],
+    },
   ],
   "navigation": [
     {
@@ -89,17 +82,17 @@
       "label": "Map to garden",
       "targetWorldId": "shared_garden",
       "x": 1480,
-      "y": 280
+      "y": 280,
     },
     {
       "id": "to_feature_lab",
       "label": "Map to feature lab",
       "targetWorldId": "feature_playground",
       "x": 1160,
-      "y": 220
-    }
+      "y": 220,
+    },
   ],
   "logicRuleIds": [],
   "logicRules": [],
-  "entryMessageTag": "daily_open"
+  "entryMessageTag": "daily_open",
 }

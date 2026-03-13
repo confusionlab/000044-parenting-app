@@ -181,8 +181,6 @@ flowchart LR
     MG["Mini-games"] --> API
 ```
 
-
-
 ### Parent app responsibilities
 
 - render the quick-add dashboard
@@ -212,7 +210,7 @@ flowchart LR
 ### World editor responsibilities
 
 - author map/game-world layouts, reusable prefabs, placements, interactive objects, and simple logic
-- preview configurable slots and prefab overrides
+- preview configurable parameters and prefab overrides
 - author hybrid character script/message packs
 - save validated world content back into the repo
 - reference local media assets that are later published to Cloudflare R2
@@ -260,7 +258,7 @@ Auth and access assumptions:
 - `world_personalization_profile`
   - id, family_id, themed_preferences, text_inputs, image_asset_refs, updated_at
 - `configurable_world_value`
-  - id, family_id, child_scope, slot_key, value, updated_at
+  - id, family_id, child_scope, parameter_key, value, updated_at
 
 Config rows are mutable, but changes should be versioned for auditability.
 
@@ -275,13 +273,13 @@ Config rows are mutable, but changes should be versioned for auditability.
 - `world_region_definition`
   - id, world_scope_type, region_key, map_position, theme, asset_refs, navigation_rules
 - `world_object_definition`
-  - id, region_key, object_type, interaction_type, asset_refs, unlock_binding, prefab_key, component_refs, configurable_slots
+  - id, region_key, object_type, interaction_type, asset_refs, unlock_binding, prefab_key, component_refs, configurable_parameters
 - `world_layout_definition`
   - graph/tree metadata for map structure and navigation
 - `game_world_definition`
   - id, map_key, game_world_key, bounds, camera_defaults, layer_defs, placement_defs, logic_graphs, navigation_links
 - `world_prefab_definition`
-  - id, prefab_key, component_defs, default_asset_refs, configurable_slots, default_logic_graphs
+  - id, prefab_key, component_defs, default_asset_refs, configurable_parameters, default_logic_graphs
 - `world_asset_manifest`
   - asset_key, source_path, r2_object_key, content_hash, media_type, variant_info
 - `character_script_pack_definition`
@@ -721,7 +719,7 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - character context payload
 - prepared character message payload
 - world editor content graph
-- configurable world slot values
+- configurable world parameter values
 
 ### Internal modules
 
@@ -899,7 +897,7 @@ The product needs an internal editor-oriented content system that is:
 - built from reusable prefabs rather than inheritance-heavy classes
 - composed from small behavior components
 - capable of expressing simple interactive logic in v1
-- able to expose selected configurable slots for parent-facing personalization
+- able to expose selected configurable parameters for parent-facing personalization
 
 ### 16.2 Recommended repo structure
 
@@ -929,9 +927,9 @@ Recommended concepts:
 
 - `map`: a collection of navigable game worlds
 - `game_world`: one freely explorable loaded area with camera bounds, layers, placements, and world-level logic
-- `prefab`: reusable object definition with components, defaults, slots, and optional logic
+- `prefab`: reusable object definition with components, defaults, parameters, and optional logic
 - `instance`: a game-world placement that references a prefab and overrides selected fields
-- `slot`: a configurable field that may be filled by product defaults or parent-facing configuration
+- `parameter`: a configurable field that may be filled by product defaults or parent-facing configuration
 
 Prefer component composition over inheritance.
 
@@ -968,9 +966,9 @@ Avoid embedded imperative scripting in v1.
 
 Behavior logic should be implemented as a fixed library of TypeScript modules, while authored JSONC files reference and compose those modules declaratively.
 
-### 16.5 Parent-configurable slots
+### 16.5 Parent-configurable parameters
 
-The editor should allow product-authored content to expose selected slots as configurable.
+The editor should allow product-authored content to expose selected parameters as configurable.
 
 Examples:
 
@@ -980,13 +978,13 @@ Examples:
 - selected framed image
 - alternate art set
 
-Configurable slots should declare:
+Configurable parameters should declare:
 
-- slot key
+- parameter key
 - allowed value type
 - default value
 - scope: family, child, or shared world
-- whether the slot is exposed to parents or remains product-internal
+- whether the parameter is exposed to parents or remains product-internal
 
 ### 16.6 Save and publish pipeline
 
@@ -1071,7 +1069,7 @@ Avoid introducing extra backend services in v1 unless a later rendering/content 
 - prepared character message generation with generic fallback
 - internal world editor with game-world placement, prefab reuse, simple declarative object logic, and script-pack authoring
 - repo-owned world content pipeline and Cloudflare R2 asset publish flow
-- parent-configurable game-world slots
+- parent-configurable game-world parameters
 - parent publish flow
 
 ### Phase 2: richer progression

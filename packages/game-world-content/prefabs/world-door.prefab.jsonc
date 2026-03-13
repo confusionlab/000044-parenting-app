@@ -8,22 +8,22 @@
       "type": "sprite",
       "asset": { "assetKey": "door_arch", "kind": "shape", "color": "#A2D2FF" },
       "width": 140,
-      "height": 180
+      "height": 180,
     },
     {
       "type": "navigation_link",
       "targetWorldId": "shared_garden",
-      "label": "Go"
+      "label": "Go",
     },
     {
       "type": "label",
       "text": "Garden path",
-      "tone": "soft"
-    }
+      "tone": "soft",
+    },
   ],
-  "slotDefinitions": [],
+  "parameters": [],
   "defaultStates": {
-    "door": "closed"
+    "door": "closed",
   },
-  "logicRuleIds": ["door_toggle"]
+  "logicRuleIds": ["door_toggle"],
 }

@@ -9,37 +9,35 @@
       "asset": {
         "assetKey": "lantern",
         "kind": "image",
-        "color": "#FFC857"
+        "color": "#FFC857",
       },
       "width": 110,
       "height": 132,
-      "text": "lantern test"
+      "text": "lantern test",
     },
     {
       "type": "interaction_hotspot",
-      "label": "Toggle light"
+      "label": "Toggle light",
     },
     {
       "type": "state_toggle",
       "stateKey": "lantern",
       "onValue": "lit",
-      "offValue": "dim"
-    }
+      "offValue": "dim",
+    },
   ],
-  "slotDefinitions": [
+  "parameters": [
     {
       "key": "lantern_label",
       "label": "Lantern label",
       "valueType": "text",
       "defaultValue": "Starlight",
       "exposeToParents": true,
-      "ownerScopeType": "child"
-    }
+      "ownerScopeType": "child",
+    },
   ],
   "defaultStates": {
-    "lantern": "dim"
+    "lantern": "dim",
   },
-  "logicRuleIds": [
-    "lantern_toggle"
-  ]
+  "logicRuleIds": ["lantern_toggle"],
 }

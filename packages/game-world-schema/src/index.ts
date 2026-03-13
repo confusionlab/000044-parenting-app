@@ -17,7 +17,7 @@ export const assetManifestEntrySchema = assetRefSchema.extend({
 
 export const assetManifestSchema = z.array(assetManifestEntrySchema);
 
-export const slotDefinitionSchema = z.object({
+export const parameterDefinitionSchema = z.object({
   key: z.string(),
   label: z.string(),
   valueType: z.enum(["text", "theme", "image", "toggle"]),
@@ -29,19 +29,40 @@ export const slotDefinitionSchema = z.object({
 export const logicTriggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("tap"), targetId: z.string() }),
   z.object({ type: z.literal("enter_world") }),
-  z.object({ type: z.literal("unlock_granted"), unlockDefinitionId: z.string() }),
-  z.object({ type: z.literal("item_used"), targetId: z.string(), itemId: z.string() }),
-  z.object({ type: z.literal("state_changed"), stateKey: z.string(), equals: z.string() }),
+  z.object({
+    type: z.literal("unlock_granted"),
+    unlockDefinitionId: z.string(),
+  }),
+  z.object({
+    type: z.literal("item_used"),
+    targetId: z.string(),
+    itemId: z.string(),
+  }),
+  z.object({
+    type: z.literal("state_changed"),
+    stateKey: z.string(),
+    equals: z.string(),
+  }),
   z.object({ type: z.literal("mini_game_completed"), miniGameId: z.string() }),
 ]);
 
 export const logicConditionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("always") }),
-  z.object({ type: z.literal("state_equals"), stateKey: z.string(), value: z.string() }),
-  z.object({ type: z.literal("unlock_granted"), unlockDefinitionId: z.string() }),
+  z.object({
+    type: z.literal("state_equals"),
+    stateKey: z.string(),
+    value: z.string(),
+  }),
+  z.object({
+    type: z.literal("unlock_granted"),
+    unlockDefinitionId: z.string(),
+  }),
   z.object({ type: z.literal("has_item"), itemId: z.string() }),
   z.object({ type: z.literal("flag_enabled"), flagKey: z.string() }),
-  z.object({ type: z.literal("child_scope_matches"), scopeType: ownerScopeTypeSchema }),
+  z.object({
+    type: z.literal("child_scope_matches"),
+    scopeType: ownerScopeTypeSchema,
+  }),
 ]);
 
 const movementPathPointSchema = z.object({
@@ -131,16 +152,29 @@ export const prefabDefinitionSchema = z.object({
   defaultWidth: z.number().positive(),
   defaultHeight: z.number().positive(),
   components: z.array(prefabComponentSchema),
-  slotDefinitions: z.array(slotDefinitionSchema).default([]),
+  parameters: z.array(parameterDefinitionSchema).default([]),
   defaultStates: z.record(z.string(), z.string()).default({}),
   logicRuleIds: z.array(z.string()).default([]),
 });
 
-export const miniGamePayloadValueSchema = z.union([z.string(), z.number(), z.boolean()]);
+export const miniGamePayloadValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+]);
 
 export const logicActionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("set_state"), stateKey: z.string(), value: z.string() }),
-  z.object({ type: z.literal("toggle_state"), stateKey: z.string(), onValue: z.string(), offValue: z.string() }),
+  z.object({
+    type: z.literal("set_state"),
+    stateKey: z.string(),
+    value: z.string(),
+  }),
+  z.object({
+    type: z.literal("toggle_state"),
+    stateKey: z.string(),
+    onValue: z.string(),
+    offValue: z.string(),
+  }),
   z.object({ type: z.literal("reveal_object"), targetId: z.string() }),
   z.object({ type: z.literal("hide_object"), targetId: z.string() }),
   z
@@ -152,16 +186,25 @@ export const logicActionSchema = z.discriminatedUnion("type", [
       pointKey: z.string().nullable().default(null),
     })
     .refine(
-      (value) => value.pointKey !== null || (value.x !== null && value.y !== null),
+      (value) =>
+        value.pointKey !== null || (value.x !== null && value.y !== null),
       "move_object requires pointKey or x/y coordinates.",
     ),
   z.object({ type: z.literal("open_world"), targetWorldId: z.string() }),
-  z.object({ type: z.literal("grant_item"), itemId: z.string(), label: z.string() }),
+  z.object({
+    type: z.literal("grant_item"),
+    itemId: z.string(),
+    label: z.string(),
+  }),
   z.object({ type: z.literal("consume_item"), itemId: z.string() }),
   z.object({ type: z.literal("show_line"), text: z.string() }),
   z.object({ type: z.literal("play_animation"), animationKey: z.string() }),
   z.object({ type: z.literal("play_audio"), cueKey: z.string() }),
-  z.object({ type: z.literal("set_flag"), flagKey: z.string(), value: z.boolean() }),
+  z.object({
+    type: z.literal("set_flag"),
+    flagKey: z.string(),
+    value: z.boolean(),
+  }),
   z.object({
     type: z.literal("launch_mini_game"),
     miniGameId: z.string(),
@@ -190,7 +233,9 @@ export const placementSchema = z.object({
   y: z.number(),
   width: z.number().positive().nullable().default(null),
   height: z.number().positive().nullable().default(null),
-  slotValues: z.record(z.string(), z.union([z.string(), z.boolean()])).default({}),
+  parameterValues: z
+    .record(z.string(), z.union([z.string(), z.boolean()]))
+    .default({}),
   overrides: z.object({
     label: z.string().nullable().default(null),
     targetWorldId: z.string().nullable().default(null),
@@ -320,7 +365,7 @@ export const compiledWorldObjectSchema = z.object({
   height: z.number().positive(),
   components: z.array(prefabComponentSchema),
   states: z.record(z.string(), z.string()).default({}),
-  slotValues: z.record(z.string(), z.union([z.string(), z.boolean()])),
+  parameterValues: z.record(z.string(), z.union([z.string(), z.boolean()])),
   hiddenUntilUnlockId: z.string().nullable().default(null),
   logicRuleIds: z.array(z.string()),
 });
@@ -342,7 +387,7 @@ export const compiledWorldManifestSchema = z.object({
 
 export type AssetRef = z.infer<typeof assetRefSchema>;
 export type AssetManifestEntry = z.infer<typeof assetManifestEntrySchema>;
-export type SlotDefinition = z.infer<typeof slotDefinitionSchema>;
+export type ParameterDefinition = z.infer<typeof parameterDefinitionSchema>;
 export type PrefabDefinition = z.infer<typeof prefabDefinitionSchema>;
 export type LogicTrigger = z.infer<typeof logicTriggerSchema>;
 export type LogicCondition = z.infer<typeof logicConditionSchema>;

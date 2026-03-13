@@ -8,27 +8,27 @@
       "type": "sprite",
       "asset": { "assetKey": "fountain", "kind": "shape", "color": "#9EE3D5" },
       "width": 180,
-      "height": 160
+      "height": 160,
     },
     {
       "type": "interaction_hotspot",
-      "label": "Listen"
+      "label": "Listen",
     },
     {
       "type": "label",
       "text": "Wish fountain",
-      "tone": "soft"
-    }
+      "tone": "soft",
+    },
   ],
-  "slotDefinitions": [
+  "parameters": [
     {
       "key": "fountain_theme",
       "label": "Fountain theme",
       "valueType": "theme",
       "defaultValue": "mint",
-      "ownerScopeType": "family_shared"
-    }
+      "ownerScopeType": "family_shared",
+    },
   ],
   "defaultStates": {},
-  "logicRuleIds": ["fountain_line"]
+  "logicRuleIds": ["fountain_line"],
 }

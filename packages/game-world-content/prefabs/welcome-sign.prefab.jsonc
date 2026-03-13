@@ -6,29 +6,33 @@
   "components": [
     {
       "type": "sprite",
-      "asset": { "assetKey": "welcome_sign", "kind": "shape", "color": "#FDE6A9" },
+      "asset": {
+        "assetKey": "welcome_sign",
+        "kind": "shape",
+        "color": "#FDE6A9",
+      },
       "width": 184,
-      "height": 120
+      "height": 120,
     },
     {
       "type": "interaction_hotspot",
-      "label": "Read sign"
+      "label": "Read sign",
     },
     {
       "type": "label",
       "text": "Feature sign",
-      "tone": "highlight"
-    }
+      "tone": "highlight",
+    },
   ],
-  "slotDefinitions": [
+  "parameters": [
     {
       "key": "sign_text",
       "label": "Sign text",
       "valueType": "text",
       "defaultValue": "Try every object",
-      "ownerScopeType": "child"
-    }
+      "ownerScopeType": "child",
+    },
   ],
   "defaultStates": {},
-  "logicRuleIds": ["feature_sign_line"]
+  "logicRuleIds": ["feature_sign_line"],
 }

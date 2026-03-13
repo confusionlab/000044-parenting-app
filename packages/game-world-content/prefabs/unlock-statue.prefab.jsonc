@@ -6,22 +6,26 @@
   "components": [
     {
       "type": "sprite",
-      "asset": { "assetKey": "unlock_statue", "kind": "shape", "color": "#CDB4DB" },
+      "asset": {
+        "assetKey": "unlock_statue",
+        "kind": "shape",
+        "color": "#CDB4DB",
+      },
       "width": 132,
-      "height": 180
+      "height": 180,
     },
     {
       "type": "label",
       "text": "Unlock statue",
-      "tone": "soft"
+      "tone": "soft",
     },
     {
       "type": "unlock_binding",
       "unlockDefinitionId": "unlock_demo_statue",
-      "hiddenUntilUnlocked": true
-    }
+      "hiddenUntilUnlocked": true,
+    },
   ],
-  "slotDefinitions": [],
+  "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": []
+  "logicRuleIds": [],
 }

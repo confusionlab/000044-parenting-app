@@ -46,7 +46,7 @@ const config: ExpoConfig = {
     favicon: "./assets/favicon.png",
     bundler: "metro",
   },
-  plugins: ["expo-router", "expo-audio"],
+  plugins: ["expo-router", "expo-audio", "expo-asset", "expo-web-browser", "expo-secure-store"],
   extra: {
     router: {},
     eas: easProjectId ? { projectId: easProjectId } : undefined,

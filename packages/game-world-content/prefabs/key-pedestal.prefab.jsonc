@@ -6,21 +6,25 @@
   "components": [
     {
       "type": "sprite",
-      "asset": { "assetKey": "key_pedestal", "kind": "shape", "color": "#F7C59F" },
+      "asset": {
+        "assetKey": "key_pedestal",
+        "kind": "shape",
+        "color": "#F7C59F",
+      },
       "width": 112,
-      "height": 132
+      "height": 132,
     },
     {
       "type": "interaction_hotspot",
-      "label": "Pick up key"
+      "label": "Pick up key",
     },
     {
       "type": "label",
       "text": "Key pedestal",
-      "tone": "soft"
-    }
+      "tone": "soft",
+    },
   ],
-  "slotDefinitions": [],
+  "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_key_pickup"]
+  "logicRuleIds": ["feature_key_pickup"],
 }
