@@ -373,6 +373,29 @@ a {
   gap: 8px;
 }
 
+.editor-inspector .editor-stack > * + *,
+.editor-inspector .editor-stack-tight > * + * {
+  position: relative;
+  padding-top: 12px;
+}
+
+.editor-inspector .editor-stack > * + *::before,
+.editor-inspector .editor-stack-tight > * + *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(32, 50, 67, 0),
+    rgba(32, 50, 67, 0.16) 10%,
+    rgba(32, 50, 67, 0.16) 90%,
+    rgba(32, 50, 67, 0)
+  );
+}
+
 .editor-two-column {
   display: grid;
   gap: 8px;
