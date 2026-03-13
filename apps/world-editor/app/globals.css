@@ -15,6 +15,11 @@
   --editor-panel: #141a21;
   --editor-panel-strong: #0f141a;
   --editor-panel-line: #2a3440;
+  --editor-surface-0: #11171e;
+  --editor-surface-1: #16202a;
+  --editor-surface-2: #1b2632;
+  --editor-surface-3: #202d3a;
+  --editor-surface-border: #334151;
   --editor-panel-shadow: none;
   --editor-accent: #f3f6f9;
   --editor-sky: #18202c;
@@ -589,8 +594,8 @@ a {
   gap: 6px;
   padding: 12px;
   border-radius: var(--editor-radius-lg);
-  border: 1px solid var(--editor-panel-line);
-  background: var(--editor-panel-strong);
+  border: 1px solid var(--editor-surface-border);
+  background: var(--editor-surface-2);
 }
 
 .editor-summary-tile span {
@@ -629,8 +634,8 @@ a {
   text-align: left;
   padding: 12px;
   border-radius: var(--editor-radius-lg);
-  border: 1px solid var(--editor-panel-line);
-  background: var(--editor-panel-strong);
+  border: 1px solid var(--editor-surface-border);
+  background: var(--editor-surface-1);
   color: var(--editor-ink);
   cursor: pointer;
   transition:
@@ -709,8 +714,8 @@ a {
   gap: 8px;
   padding: 10px;
   border-radius: var(--editor-radius-lg);
-  border: 1px solid var(--editor-panel-line);
-  background: var(--editor-panel-strong);
+  border: 1px solid var(--editor-surface-border);
+  background: var(--editor-surface-1);
 }
 
 .editor-inline-card-title {
@@ -718,12 +723,39 @@ a {
   font-weight: 600;
 }
 
+.editor-stack > .editor-inline-card:nth-of-type(even),
+.editor-stack-tight > .editor-inline-card:nth-of-type(even),
+.editor-list-block > .editor-inline-card:nth-of-type(even),
+.editor-board-grid > .editor-inline-card:nth-of-type(even) {
+  background: var(--editor-surface-2);
+}
+
+.editor-inline-card .editor-inline-card,
+.editor-component-card .editor-inline-card,
+.editor-board-card .editor-inline-card,
+.editor-modal-group .editor-inline-card {
+  background: var(--editor-surface-2);
+}
+
+.editor-inline-card .editor-inline-card:nth-of-type(even),
+.editor-component-card .editor-inline-card:nth-of-type(even),
+.editor-board-card .editor-inline-card:nth-of-type(even),
+.editor-modal-group .editor-inline-card:nth-of-type(even) {
+  background: var(--editor-surface-3);
+}
+
+.editor-inline-card .editor-inline-card .editor-inline-card,
+.editor-component-card .editor-inline-card .editor-inline-card,
+.editor-board-card .editor-inline-card .editor-inline-card {
+  background: var(--editor-surface-1);
+}
+
 .editor-component-card {
   gap: 7px;
   padding: 8px 9px;
   border-radius: var(--editor-radius-lg);
-  border: 1px solid var(--editor-panel-line);
-  background: #0f141a;
+  border: 1px solid var(--editor-surface-border);
+  background: var(--editor-surface-2);
   box-shadow: none;
 }
 
@@ -1054,8 +1086,8 @@ a {
   gap: 10px;
   padding: 12px;
   border-radius: var(--editor-radius-lg);
-  border: 1px solid var(--editor-panel-line);
-  background: var(--editor-panel-strong);
+  border: 1px solid var(--editor-surface-border);
+  background: var(--editor-surface-1);
 }
 
 .editor-board-card-button {
@@ -1200,8 +1232,8 @@ a {
   align-self: start;
   padding: 14px;
   border-radius: var(--editor-radius-lg);
-  border: 1px solid var(--editor-panel-line);
-  background: var(--editor-panel-strong);
+  border: 1px solid var(--editor-surface-border);
+  background: var(--editor-surface-1);
 }
 
 .editor-modal-group-head {
@@ -1240,8 +1272,8 @@ a {
   text-align: center;
   padding: 6px;
   border-radius: var(--editor-radius-lg);
-  border: 1px solid var(--editor-panel-line);
-  background: var(--editor-panel-strong);
+  border: 1px solid var(--editor-surface-border);
+  background: var(--editor-surface-1);
   color: var(--editor-ink);
   cursor: pointer;
   transition:
@@ -1254,7 +1286,7 @@ a {
 }
 
 .editor-prefab-library-card[data-active="true"] {
-  background: #1a212b;
+  background: var(--editor-surface-3);
   border-color: #f3f6f9;
 }
 
