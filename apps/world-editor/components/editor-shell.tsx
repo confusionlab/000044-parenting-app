@@ -116,23 +116,19 @@ const SCRIPT_BLOCK_TYPE_META: Record<
 > = {
   literal_pool: {
     label: "Line pool",
-    description:
-      "Pick one of several authored lines. Good for gentle variation without changing the meaning.",
+    description: "Pick one of several authored lines.",
   },
   template_line: {
     label: "Template sentence",
-    description:
-      "One fixed sentence with placeholders like {{unlockName}} dropped into named spots.",
+    description: "One sentence with placeholders.",
   },
   live_stat_block: {
     label: "Dynamic sentence",
-    description:
-      "Build one sentence from fixed text plus live values like points, quest count, or names.",
+    description: "Mix fixed text and live values.",
   },
   llm_block: {
     label: "AI line",
-    description:
-      "Ask the model for one short, warm line using the prompt hint below.",
+    description: "Generate a short line from a prompt.",
   },
 };
 
@@ -144,17 +140,17 @@ const SCRIPT_TEMPLATE_TOKENS = [
 ] as const;
 
 const EDITOR_CHROME_UTILITY_BUTTON_STYLE: CSSProperties = {
-  background: "rgba(255, 255, 255, 0.12)",
-  color: "rgba(255, 255, 255, 0.96)",
-  border: "1px solid rgba(255, 255, 255, 0.18)",
-  boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.08)",
+  background: "#171d24",
+  color: "#f3f6f9",
+  border: "1px solid #394351",
+  boxShadow: "none",
 };
 
 const EDITOR_CHROME_ACTIVE_BUTTON_STYLE: CSSProperties = {
-  background: "#F0BA62",
-  color: "#17212B",
-  border: "1px solid transparent",
-  boxShadow: "0 10px 22px rgba(240, 186, 98, 0.28)",
+  background: "#f3f6f9",
+  color: "#0c1117",
+  border: "1px solid #f3f6f9",
+  boxShadow: "none",
 };
 
 const EDITOR_SPLITTER_SIZE = 10;
@@ -202,22 +198,6 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function createTintedCardStyle(seed: string): CSSProperties {
-  let hash = 0;
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = (hash * 31 + seed.charCodeAt(index)) | 0;
-  }
-
-  const hue = Math.abs(hash) % 360;
-
-  return {
-    "--editor-component-card-bg": `hsla(${hue}, 78%, 95%, 0.96)`,
-    "--editor-component-card-bg-strong": `hsla(${hue}, 82%, 92%, 0.96)`,
-    "--editor-component-card-line": `hsla(${hue}, 36%, 68%, 0.44)`,
-    "--editor-component-card-shadow": `hsla(${hue}, 35%, 48%, 0.08)`,
-  } as CSSProperties;
-}
-
 function getCompatibleParameters(
   parameters: ParameterDefinition[],
   allowedTypes: readonly ParameterValueType[],
@@ -227,7 +207,9 @@ function getCompatibleParameters(
   );
 }
 
-function createParameterBinding(parameter: ParameterDefinition): ParameterBinding {
+function createParameterBinding(
+  parameter: ParameterDefinition,
+): ParameterBinding {
   return {
     kind: "parameter",
     key: parameter.key,
@@ -276,7 +258,10 @@ function getResolvedPlacementObject(
     y: placement.y,
     width: placement.width ?? prefab?.defaultWidth ?? 120,
     height: placement.height ?? prefab?.defaultHeight ?? 120,
-    components: mergePrefabComponents(prefab?.components ?? [], placement.components),
+    components: mergePrefabComponents(
+      prefab?.components ?? [],
+      placement.components,
+    ),
     parameterValues: getResolvedPrefabParameterValues(
       prefab,
       placement.parameterValues,
@@ -413,7 +398,7 @@ function buildAssetSurfaceStyle(
 
   return {
     backgroundColor,
-    backgroundImage: `linear-gradient(180deg, rgba(18, 29, 40, 0.08), rgba(18, 29, 40, 0.24)), url("${publicUrl}")`,
+    backgroundImage: `url("${publicUrl}")`,
     backgroundPosition: "center",
     backgroundSize: "cover",
   };
@@ -421,7 +406,9 @@ function buildAssetSurfaceStyle(
 
 function getPrefabSpriteAsset(prefab: PrefabDefinition | null) {
   const resolvedComponents = getResolvedPrefabComponents(prefab);
-  const sprite = resolvedComponents.find((component) => component.type === "sprite");
+  const sprite = resolvedComponents.find(
+    (component) => component.type === "sprite",
+  );
   return sprite?.type === "sprite" ? sprite.asset : null;
 }
 
@@ -468,8 +455,9 @@ function placementHint(
   prefab: PrefabDefinition | null,
 ) {
   return (
-    getWorldObjectInteractionHint(getResolvedPlacementObject(placement, prefab)) ??
-    "Object"
+    getWorldObjectInteractionHint(
+      getResolvedPlacementObject(placement, prefab),
+    ) ?? "Object"
   );
 }
 
@@ -479,7 +467,9 @@ function getWorldObjectSpriteAsset(
     | ReturnType<typeof materializeCompiledWorldObject>,
 ) {
   const resolvedObject = materializeCompiledWorldObject(worldObject);
-  const sprite = resolvedObject.components.find((component) => component.type === "sprite");
+  const sprite = resolvedObject.components.find(
+    (component) => component.type === "sprite",
+  );
   return sprite?.type === "sprite" ? sprite.asset : null;
 }
 
@@ -598,11 +588,11 @@ function describeScriptBlock(block: ScriptBlock) {
   }
 }
 
-function EmptyState({ title, body }: { title: string; body: string }) {
+function EmptyState({ title, body }: { title: string; body?: string }) {
   return (
     <div className="editor-empty-state">
       <strong>{title}</strong>
-      <p>{body}</p>
+      {body ? <p>{body}</p> : null}
     </div>
   );
 }
@@ -665,15 +655,14 @@ function WorldRuntimePreview({
   }, [effectiveState, state, world]);
 
   if (!world || !effectiveState) {
-    return (
-      <EmptyState
-        title="No runtime preview yet"
-        body="Compile the current world to play through it here."
-      />
-    );
+    return <EmptyState title="No runtime preview" body="Compile to preview." />;
   }
 
-  const visibleObjects = getVisibleObjects(world, effectiveState, previewUnlockedIds);
+  const visibleObjects = getVisibleObjects(
+    world,
+    effectiveState,
+    previewUnlockedIds,
+  );
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
   const latestLineEffect = getLatestLineEffect(effectiveState);
   const latestAnimationEffect = getLatestAnimationEffect(effectiveState);
@@ -683,7 +672,8 @@ function WorldRuntimePreview({
     ? Array.from(
         {
           length:
-            typeof effectiveState.activeMiniGame.payload.starCount === "number" &&
+            typeof effectiveState.activeMiniGame.payload.starCount ===
+              "number" &&
             Number.isFinite(effectiveState.activeMiniGame.payload.starCount)
               ? Math.max(
                   1,
@@ -694,7 +684,8 @@ function WorldRuntimePreview({
                 )
               : 3,
         },
-        (_, index) => `${effectiveState.activeMiniGame!.miniGameId}-${index + 1}`,
+        (_, index) =>
+          `${effectiveState.activeMiniGame!.miniGameId}-${index + 1}`,
       )
     : ["star-1", "star-2", "star-3"];
   const miniGameDone = collectedStars.length === miniGameStars.length;
@@ -737,7 +728,10 @@ function WorldRuntimePreview({
         </div>
 
         {renderedObjects.map((worldObject) => {
-          const position = getObjectRuntimePosition(effectiveState, worldObject.id);
+          const position = getObjectRuntimePosition(
+            effectiveState,
+            worldObject.id,
+          );
           const hint = objectHint(worldObject);
           return (
             <button
@@ -856,16 +850,16 @@ function WorldRuntimePreview({
                   setState((current) =>
                     current
                       ? miniGameDone
-                              ? runMiniGameCompletedInteraction(
-                                  world,
-                                  current,
-                                  previewUnlockedIds,
-                                  {
-                                    miniGameId:
-                                      current.activeMiniGame?.miniGameId ??
-                                      "mini_game",
-                                  },
-                                ).state
+                        ? runMiniGameCompletedInteraction(
+                            world,
+                            current,
+                            previewUnlockedIds,
+                            {
+                              miniGameId:
+                                current.activeMiniGame?.miniGameId ??
+                                "mini_game",
+                            },
+                          ).state
                         : closeMiniGame(current)
                       : current,
                   );
@@ -917,7 +911,9 @@ function Panel({
         <div
           className={cn(
             "editor-panel-head",
-            !hasHeaderCopy && Boolean(actions) && "editor-panel-head-actions-only",
+            !hasHeaderCopy &&
+              Boolean(actions) &&
+              "editor-panel-head-actions-only",
           )}
         >
           {hasHeaderCopy ? (
@@ -928,7 +924,9 @@ function Panel({
               ) : null}
             </div>
           ) : null}
-          {actions ? <div className="editor-panel-actions">{actions}</div> : null}
+          {actions ? (
+            <div className="editor-panel-actions">{actions}</div>
+          ) : null}
         </div>
       ) : null}
       <div className="editor-panel-body">{children}</div>
@@ -941,13 +939,13 @@ function Field({
   children,
   hint,
 }: {
-  label: string;
+  label?: string;
   children: React.ReactNode;
   hint?: string;
 }) {
   return (
     <label className="editor-field">
-      <span>{label}</span>
+      {label ? <span>{label}</span> : null}
       {children}
       {hint ? <small>{hint}</small> : null}
     </label>
@@ -1151,7 +1149,10 @@ function getStringLiteralValue(
   fallback = "",
 ) {
   if (isParameterBinding(value)) {
-    const defaultValue = getParameterDefinition(parameters, value.key)?.defaultValue;
+    const defaultValue = getParameterDefinition(
+      parameters,
+      value.key,
+    )?.defaultValue;
     return typeof defaultValue === "string" ? defaultValue : fallback;
   }
   return value ?? fallback;
@@ -1163,7 +1164,10 @@ function getNumberLiteralValue(
   fallback = 0,
 ) {
   if (isParameterBinding(value)) {
-    const defaultValue = getParameterDefinition(parameters, value.key)?.defaultValue;
+    const defaultValue = getParameterDefinition(
+      parameters,
+      value.key,
+    )?.defaultValue;
     return typeof defaultValue === "number" ? defaultValue : fallback;
   }
   return value;
@@ -1175,7 +1179,10 @@ function getBooleanLiteralValue(
   fallback = false,
 ) {
   if (isParameterBinding(value)) {
-    const defaultValue = getParameterDefinition(parameters, value.key)?.defaultValue;
+    const defaultValue = getParameterDefinition(
+      parameters,
+      value.key,
+    )?.defaultValue;
     return typeof defaultValue === "boolean" ? defaultValue : fallback;
   }
   return value;
@@ -1372,7 +1379,11 @@ function BindableSelectField({
   options: Array<{ value: string; label: string }>;
   hint?: string;
 }) {
-  const literalValue = getStringLiteralValue(value, parameters, options[0]?.value ?? "");
+  const literalValue = getStringLiteralValue(
+    value,
+    parameters,
+    options[0]?.value ?? "",
+  );
   return (
     <BindableFieldShell
       label={label}
@@ -1523,10 +1534,7 @@ function FileModal({
       >
         <div className="editor-modal-head">
           <div>
-            <div className="editor-panel-title">Project files</div>
-            <p className="editor-panel-subtitle">
-              Pick the authored file you want to edit.
-            </p>
+            <div className="editor-panel-title">Files</div>
           </div>
           <Button tone="ghost" onClick={onClose}>
             Close
@@ -1534,7 +1542,7 @@ function FileModal({
         </div>
         <input
           className="editor-input"
-          placeholder="Search worlds, prefabs, scripts..."
+          placeholder="Search files"
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
@@ -1726,7 +1734,10 @@ function WorldSceneEditor({
               onSelectKey("world:root");
             }}
             onPointerDown={(event) => {
-              if (event.target !== event.currentTarget || !viewportRef.current) {
+              if (
+                event.target !== event.currentTarget ||
+                !viewportRef.current
+              ) {
                 return;
               }
               panMovedRef.current = false;
@@ -1764,7 +1775,9 @@ function WorldSceneEditor({
             }}
             onPointerCancel={() => setPanState(null)}
             onDragOver={(event) => {
-              if (event.dataTransfer.types.includes("application/x-prefab-id")) {
+              if (
+                event.dataTransfer.types.includes("application/x-prefab-id")
+              ) {
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "copy";
               }
@@ -2054,9 +2067,7 @@ function LogicTriggerEditor({
         }))}
       />
       {trigger.type === "tap" ? (
-        <div className="editor-inline-card-copy">
-          Attached to this object. Tap targets the object automatically.
-        </div>
+        <div className="editor-inline-card-copy">Uses this object.</div>
       ) : null}
       {trigger.type === "unlock_granted" ? (
         <TextField
@@ -2071,7 +2082,7 @@ function LogicTriggerEditor({
         <TextField
           label="Item id"
           value={trigger.itemId ?? ""}
-          hint="Leave blank to make this the fallback handler for any item on this object."
+          hint="Blank = any item."
           onChange={(value) =>
             onChange({ ...trigger, itemId: value.trim() ? value : null })
           }
@@ -2080,16 +2091,16 @@ function LogicTriggerEditor({
       {trigger.type === "state_changed" ? (
         <div className="editor-stack-tight">
           <TextField
-            label="Target object"
+            label="Target"
             value={trigger.targetId ?? ""}
-            hint="Leave blank to watch this object."
+            hint="Blank = this object."
             onChange={(value) =>
               onChange({ ...trigger, targetId: value.trim() ? value : null })
             }
           />
           <div className="editor-two-column">
             <TextField
-              label="State key"
+              label="State"
               value={trigger.stateKey}
               onChange={(value) => onChange({ ...trigger, stateKey: value })}
             />
@@ -2147,9 +2158,9 @@ function LogicConditionEditor({
       {condition.type === "state_equals" ? (
         <div className="editor-stack-tight">
           <TextField
-            label="Target object"
+            label="Target"
             value={condition.targetId ?? ""}
-            hint="Leave blank to read this object's state."
+            hint="Blank = this object."
             onChange={(value) =>
               onChange({
                 ...condition,
@@ -2159,7 +2170,7 @@ function LogicConditionEditor({
           />
           <div className="editor-two-column">
             <TextField
-              label="State key"
+              label="State"
               value={condition.stateKey}
               onChange={(value) => onChange({ ...condition, stateKey: value })}
             />
@@ -2189,7 +2200,7 @@ function LogicConditionEditor({
       ) : null}
       {condition.type === "scope_matches" ? (
         <SelectField
-          label="Scope type"
+          label="Scope"
           value={condition.scopeType}
           onChange={(value) =>
             onChange({
@@ -2240,16 +2251,16 @@ function LogicActionEditor({
       {action.type === "set_state" ? (
         <div className="editor-stack-tight">
           <TextField
-            label="Target object"
+            label="Target"
             value={action.targetId ?? ""}
-            hint="Leave blank to write to this object."
+            hint="Blank = this object."
             onChange={(value) =>
               onChange({ ...action, targetId: value.trim() ? value : null })
             }
           />
           <div className="editor-two-column">
             <TextField
-              label="State key"
+              label="State"
               value={action.stateKey}
               onChange={(value) => onChange({ ...action, stateKey: value })}
             />
@@ -2264,16 +2275,16 @@ function LogicActionEditor({
       {action.type === "toggle_state" ? (
         <div className="editor-stack-tight">
           <TextField
-            label="Target object"
+            label="Target"
             value={action.targetId ?? ""}
-            hint="Leave blank to write to this object."
+            hint="Blank = this object."
             onChange={(value) =>
               onChange({ ...action, targetId: value.trim() ? value : null })
             }
           />
           <div className="editor-two-column">
             <TextField
-              label="State key"
+              label="State"
               value={action.stateKey}
               onChange={(value) => onChange({ ...action, stateKey: value })}
             />
@@ -2292,7 +2303,7 @@ function LogicActionEditor({
       ) : null}
       {action.type === "reveal_object" || action.type === "hide_object" ? (
         <TextField
-          label="Target id"
+          label="Target"
           value={action.targetId}
           onChange={(value) => onChange({ ...action, targetId: value })}
         />
@@ -2300,7 +2311,7 @@ function LogicActionEditor({
       {action.type === "move_object" ? (
         <div className="editor-stack-tight">
           <TextField
-            label="Target id"
+            label="Target"
             value={action.targetId}
             onChange={(value) => onChange({ ...action, targetId: value })}
           />
@@ -2327,7 +2338,7 @@ function LogicActionEditor({
       ) : null}
       {action.type === "open_world" ? (
         <TextField
-          label="Target world"
+          label="World"
           value={action.targetWorldId}
           onChange={(value) => onChange({ ...action, targetWorldId: value })}
         />
@@ -2403,7 +2414,7 @@ function BehaviorFields({
   return (
     <>
       <TextField
-        label="Behavior id"
+        label="ID"
         value={rule.id}
         onChange={(value) => onChange({ ...rule, id: value })}
       />
@@ -2417,9 +2428,7 @@ function BehaviorFields({
         <div className="editor-section-head">
           <div>
             <div className="editor-label">Conditions</div>
-            <div className="editor-inline-card-copy">
-              These gate whether the behavior can fire.
-            </div>
+            <div className="editor-inline-card-copy">Run only if true.</div>
           </div>
           <Button
             tone="ghost"
@@ -2464,9 +2473,7 @@ function BehaviorFields({
         <div className="editor-section-head">
           <div>
             <div className="editor-label">Actions</div>
-            <div className="editor-inline-card-copy">
-              These happen when the behavior passes.
-            </div>
+            <div className="editor-inline-card-copy">Run when triggered.</div>
           </div>
           <Button
             tone="ghost"
@@ -2536,7 +2543,6 @@ function BehaviorEditor({
 
 function PrefabComponentEditor({
   component,
-  componentIndex,
   parameters,
   assetLookup,
   onUploadSpriteAsset,
@@ -2544,7 +2550,6 @@ function PrefabComponentEditor({
   onDelete,
 }: {
   component: PrefabComponent;
-  componentIndex: number;
   parameters: ParameterDefinition[];
   assetLookup: Map<string, AssetManifestEntry>;
   onUploadSpriteAsset: (
@@ -2570,12 +2575,9 @@ function PrefabComponentEditor({
     component.type === "sprite"
       ? (assetLookup.get(component.asset.assetKey) ?? null)
       : null;
-  const componentCardStyle = createTintedCardStyle(
-    `${component.type}:${componentIndex}`,
-  );
 
   return (
-    <div className="editor-stack editor-component-card" style={componentCardStyle}>
+    <div className="editor-stack editor-component-card">
       <div className="editor-component-card-head">
         <button
           type="button"
@@ -2598,7 +2600,7 @@ function PrefabComponentEditor({
       {isExpanded ? (
         <>
           <SelectField
-            label="Component type"
+            label="Type"
             value={component.type}
             onChange={(value) => {
               const nextComponent = createPrefabComponent(
@@ -2619,523 +2621,520 @@ function PrefabComponentEditor({
             />
           ) : null}
 
-      {component.type === "sprite" ? (
-        <div className="editor-stack-tight">
-          <div className="editor-two-column">
-            <TextField
-              label="Asset key"
-              value={component.asset.assetKey}
-              onChange={(value) =>
-                onChange({
-                  ...component,
-                  asset: { ...component.asset, assetKey: value },
-                })
-              }
-              hint={
-                component.asset.kind === "image"
-                  ? "Matches the uploaded R2 asset key."
-                  : undefined
-              }
-            />
-            <SelectField
-              label="Kind"
-              value={component.asset.kind}
-              onChange={(value) =>
-                onChange({
-                  ...component,
-                  asset: {
-                    ...component.asset,
-                    kind: value as "shape" | "image" | "pattern",
-                  },
-                })
-              }
-              options={[
-                { value: "shape", label: "Shape" },
-                { value: "image", label: "Image" },
-                { value: "pattern", label: "Pattern" },
-              ]}
-            />
-          </div>
-          {component.asset.kind === "image" ? (
-            <div className="editor-inline-card">
-              <div className="editor-inline-card-head">
-                <div>
-                  <div className="editor-inline-card-title">Image asset</div>
-                  <p className="editor-inline-card-copy">
-                    Upload a sprite image to R2, then this prefab will keep
-                    pointing at the asset key.
-                  </p>
-                </div>
-              </div>
-              {spritePreviewUrl ? (
-                <div className="editor-asset-preview">
-                  <img
-                    alt={component.asset.assetKey || "Sprite preview"}
-                    src={spritePreviewUrl}
-                  />
-                </div>
-              ) : (
-                <div className="editor-source-note">
-                  No uploaded image found for this asset key yet.
-                </div>
-              )}
+          {component.type === "sprite" ? (
+            <div className="editor-stack-tight">
               <div className="editor-two-column">
-                <Field
-                  label="Uploaded URL"
+                <TextField
+                  label="Asset key"
+                  value={component.asset.assetKey}
+                  onChange={(value) =>
+                    onChange({
+                      ...component,
+                      asset: { ...component.asset, assetKey: value },
+                    })
+                  }
                   hint={
-                    spriteAssetEntry?.uploadedAt
-                      ? `Uploaded ${new Date(spriteAssetEntry.uploadedAt).toLocaleString()}.`
+                    component.asset.kind === "image"
+                      ? "Matches the uploaded R2 asset key."
                       : undefined
                   }
-                >
-                  <input
-                    className="editor-input"
-                    readOnly
-                    value={spritePreviewUrl ?? ""}
-                  />
-                </Field>
-                <Field
-                  label="Upload to R2"
-                  hint="Choose an image file to replace or create this asset."
-                >
-                  <input
-                    accept="image/*"
-                    className="editor-input"
-                    disabled={assetUploadPending}
-                    onChange={(event) => {
-                      const input = event.currentTarget;
-                      const file = input.files?.[0];
-                      if (!file) {
-                        return;
-                      }
-                      void (async () => {
-                        setAssetUploadPending(true);
-                        setAssetUploadError(null);
-                        try {
-                          const asset = await onUploadSpriteAsset(
-                            file,
-                            component.asset.assetKey,
-                          );
-                          onChange({
-                            ...component,
-                            asset: {
-                              ...component.asset,
-                              assetKey: asset.assetKey,
-                              kind: "image",
-                            },
-                          });
-                        } catch (error) {
-                          setAssetUploadError(
-                            error instanceof Error
-                              ? error.message
-                              : "Could not upload sprite image.",
-                          );
-                        } finally {
-                          setAssetUploadPending(false);
-                          input.value = "";
-                        }
-                      })();
-                    }}
-                    type="file"
-                  />
-                </Field>
+                />
+                <SelectField
+                  label="Kind"
+                  value={component.asset.kind}
+                  onChange={(value) =>
+                    onChange({
+                      ...component,
+                      asset: {
+                        ...component.asset,
+                        kind: value as "shape" | "image" | "pattern",
+                      },
+                    })
+                  }
+                  options={[
+                    { value: "shape", label: "Shape" },
+                    { value: "image", label: "Image" },
+                    { value: "pattern", label: "Pattern" },
+                  ]}
+                />
               </div>
-              <BindableTextField
-                label="Runtime image URL"
-                value={component.asset.publicUrl ?? null}
+              {component.asset.kind === "image" ? (
+                <div className="editor-inline-card">
+                  <div className="editor-inline-card-head">
+                    <div>
+                      <div className="editor-inline-card-title">Image</div>
+                      <p className="editor-inline-card-copy">
+                        Asset file and URL.
+                      </p>
+                    </div>
+                  </div>
+                  {spritePreviewUrl ? (
+                    <div className="editor-asset-preview">
+                      <img
+                        alt={component.asset.assetKey || "Sprite preview"}
+                        src={spritePreviewUrl}
+                      />
+                    </div>
+                  ) : (
+                    <div className="editor-source-note">
+                      No uploaded image for this key.
+                    </div>
+                  )}
+                  <div className="editor-two-column">
+                    <Field
+                      label="URL"
+                      hint={
+                        spriteAssetEntry?.uploadedAt
+                          ? `Uploaded ${new Date(spriteAssetEntry.uploadedAt).toLocaleString()}.`
+                          : undefined
+                      }
+                    >
+                      <input
+                        className="editor-input"
+                        readOnly
+                        value={spritePreviewUrl ?? ""}
+                      />
+                    </Field>
+                    <Field label="Upload" hint="Replace or create the asset.">
+                      <input
+                        accept="image/*"
+                        className="editor-input"
+                        disabled={assetUploadPending}
+                        onChange={(event) => {
+                          const input = event.currentTarget;
+                          const file = input.files?.[0];
+                          if (!file) {
+                            return;
+                          }
+                          void (async () => {
+                            setAssetUploadPending(true);
+                            setAssetUploadError(null);
+                            try {
+                              const asset = await onUploadSpriteAsset(
+                                file,
+                                component.asset.assetKey,
+                              );
+                              onChange({
+                                ...component,
+                                asset: {
+                                  ...component.asset,
+                                  assetKey: asset.assetKey,
+                                  kind: "image",
+                                },
+                              });
+                            } catch (error) {
+                              setAssetUploadError(
+                                error instanceof Error
+                                  ? error.message
+                                  : "Could not upload sprite image.",
+                              );
+                            } finally {
+                              setAssetUploadPending(false);
+                              input.value = "";
+                            }
+                          })();
+                        }}
+                        type="file"
+                      />
+                    </Field>
+                  </div>
+                  <BindableTextField
+                    label="URL override"
+                    value={component.asset.publicUrl ?? null}
+                    onChange={(value) =>
+                      onChange({
+                        ...component,
+                        asset: {
+                          ...component.asset,
+                          publicUrl:
+                            value === null
+                              ? undefined
+                              : (value as typeof component.asset.publicUrl),
+                        },
+                      })
+                    }
+                    parameters={parameters}
+                    allowedParameterTypes={imageParameterTypes}
+                    hint="Optional runtime override."
+                    nullable
+                  />
+                  {assetUploadError ? (
+                    <div className="editor-error-copy">{assetUploadError}</div>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="editor-two-column">
+                <BindableNumberField
+                  label="Width"
+                  value={component.width}
+                  onChange={(value) => onChange({ ...component, width: value })}
+                  parameters={parameters}
+                  min={1}
+                />
+                <BindableNumberField
+                  label="Height"
+                  value={component.height}
+                  onChange={(value) =>
+                    onChange({ ...component, height: value })
+                  }
+                  parameters={parameters}
+                  min={1}
+                />
+              </div>
+              <BindableColorField
+                label={
+                  component.asset.kind === "image" ? "Fallback color" : "Color"
+                }
+                value={component.asset.color ?? "#A2D2FF"}
                 onChange={(value) =>
                   onChange({
                     ...component,
-                    asset: {
-                      ...component.asset,
-                      publicUrl:
-                        value === null
-                          ? undefined
-                          : (value as typeof component.asset.publicUrl),
-                    },
+                    asset: { ...component.asset, color: value },
                   })
                 }
                 parameters={parameters}
-                allowedParameterTypes={imageParameterTypes}
-                hint="Bind this to a parent-facing image parameter to swap the image at runtime."
+              />
+              <BindableTextField
+                label="Overlay text"
+                value={component.text}
+                onChange={(value) => onChange({ ...component, text: value })}
+                parameters={parameters}
                 nullable
               />
-              {assetUploadError ? (
-                <div className="editor-error-copy">{assetUploadError}</div>
-              ) : null}
             </div>
           ) : null}
-          <div className="editor-two-column">
-            <BindableNumberField
-              label="Width"
-              value={component.width}
-              onChange={(value) => onChange({ ...component, width: value })}
-              parameters={parameters}
-              min={1}
-            />
-            <BindableNumberField
-              label="Height"
-              value={component.height}
-              onChange={(value) => onChange({ ...component, height: value })}
-              parameters={parameters}
-              min={1}
-            />
-          </div>
-          <BindableColorField
-            label={
-              component.asset.kind === "image" ? "Fallback color" : "Color"
-            }
-            value={component.asset.color ?? "#A2D2FF"}
-            onChange={(value) =>
-              onChange({
-                ...component,
-                asset: { ...component.asset, color: value },
-                })
-              }
-            parameters={parameters}
-          />
-          <BindableTextField
-            label="Overlay text"
-            value={component.text}
-            onChange={(value) =>
-              onChange({ ...component, text: value })
-            }
-            parameters={parameters}
-            nullable
-          />
-        </div>
-      ) : null}
 
-      {component.type === "label" ? (
-        <div className="editor-two-column">
-          <BindableTextField
-            label="Text"
-            value={component.text}
-            onChange={(value) => onChange({ ...component, text: value })}
-            parameters={parameters}
-          />
-          <BindableSelectField
-            label="Tone"
-            value={component.tone}
-            onChange={(value) =>
-              onChange({
-                ...component,
-                tone: value,
-              })
-            }
-            parameters={parameters}
-            options={[
-              { value: "soft", label: "Soft" },
-              { value: "highlight", label: "Highlight" },
-              { value: "warning", label: "Warning" },
-            ]}
-          />
-        </div>
-      ) : null}
+          {component.type === "label" ? (
+            <div className="editor-two-column">
+              <BindableTextField
+                label="Text"
+                value={component.text}
+                onChange={(value) => onChange({ ...component, text: value })}
+                parameters={parameters}
+              />
+              <BindableSelectField
+                label="Tone"
+                value={component.tone}
+                onChange={(value) =>
+                  onChange({
+                    ...component,
+                    tone: value,
+                  })
+                }
+                parameters={parameters}
+                options={[
+                  { value: "soft", label: "Soft" },
+                  { value: "highlight", label: "Highlight" },
+                  { value: "warning", label: "Warning" },
+                ]}
+              />
+            </div>
+          ) : null}
 
-      {component.type === "interaction_hotspot" ? (
-        <BindableTextField
-          label="Prompt label"
-          value={component.label}
-          onChange={(value) => onChange({ ...component, label: value })}
-          parameters={parameters}
-        />
-      ) : null}
-
-      {component.type === "navigation_link" ? (
-        <div className="editor-two-column">
-          <BindableTextField
-            label="Target world"
-            value={component.targetWorldId}
-            onChange={(value) =>
-              onChange({ ...component, targetWorldId: value })
-            }
-            parameters={parameters}
-          />
-          <BindableTextField
-            label="Button label"
-            value={component.label}
-            onChange={(value) => onChange({ ...component, label: value })}
-            parameters={parameters}
-          />
-        </div>
-      ) : null}
-
-      {component.type === "rive_actor" ? (
-        <div className="editor-stack-tight">
-          <div className="editor-two-column">
+          {component.type === "interaction_hotspot" ? (
             <BindableTextField
-              label="Asset key"
-              value={component.assetKey}
-              onChange={(value) => onChange({ ...component, assetKey: value })}
-              parameters={parameters}
-            />
-            <BindableTextField
-              label="Label"
+              label="Prompt"
               value={component.label}
-              onChange={(value) =>
-                onChange({ ...component, label: value })
-              }
+              onChange={(value) => onChange({ ...component, label: value })}
               parameters={parameters}
-              nullable
             />
-          </div>
-          <div className="editor-two-column">
-            <BindableTextField
-              label="Artboard"
-              value={component.artboard}
-              onChange={(value) =>
-                onChange({ ...component, artboard: value })
-              }
-              parameters={parameters}
-              nullable
-            />
-            <BindableTextField
-              label="State machine"
-              value={component.stateMachine}
-              onChange={(value) =>
-                onChange({ ...component, stateMachine: value })
-              }
-              parameters={parameters}
-              nullable
-            />
-            <BindableTextField
-              label="Animation"
-              value={component.animation}
-              onChange={(value) =>
-                onChange({ ...component, animation: value })
-              }
-              parameters={parameters}
-              nullable
-            />
-          </div>
-          <BindableColorField
-            label="Fallback color"
-            value={component.fallbackColor ?? "#9EE3D5"}
-            onChange={(value) =>
-              onChange({ ...component, fallbackColor: value })
-            }
-            parameters={parameters}
-          />
-        </div>
-      ) : null}
+          ) : null}
 
-      {component.type === "movement_path" ? (
-        <div className="editor-stack-tight">
-          <div className="editor-section-head">
-            <div className="editor-label">Path points</div>
-            <Button
-              tone="ghost"
-              onClick={() =>
-                onChange({
-                  ...component,
-                  points: [
-                    ...component.points,
-                    {
-                      key: makeUniqueId(
-                        "point",
-                        component.points.map((point) => point.key),
-                      ),
-                      x: 0,
-                      y: 0,
-                      label: `Point ${component.points.length + 1}`,
-                    },
-                  ],
-                })
-              }
-            >
-              Add point
-            </Button>
-          </div>
-          {component.points.map((point, index) => (
-            <div key={point.key} className="editor-inline-card">
-              <div className="editor-inline-card-head">
-                <div className="editor-inline-card-title">
-                  Point {index + 1}
-                </div>
-                <Button
-                  tone="ghost"
-                  onClick={() =>
-                    onChange({
-                      ...component,
-                      points: component.points.filter(
-                        (_, pointIndex) => pointIndex !== index,
-                      ),
-                    })
-                  }
-                >
-                  Remove
-                </Button>
-              </div>
+          {component.type === "navigation_link" ? (
+            <div className="editor-two-column">
+              <BindableTextField
+                label="World"
+                value={component.targetWorldId}
+                onChange={(value) =>
+                  onChange({ ...component, targetWorldId: value })
+                }
+                parameters={parameters}
+              />
+              <BindableTextField
+                label="Label"
+                value={component.label}
+                onChange={(value) => onChange({ ...component, label: value })}
+                parameters={parameters}
+              />
+            </div>
+          ) : null}
+
+          {component.type === "rive_actor" ? (
+            <div className="editor-stack-tight">
               <div className="editor-two-column">
-                <TextField
-                  label="Key"
-                  value={point.key}
+                <BindableTextField
+                  label="Asset key"
+                  value={component.assetKey}
                   onChange={(value) =>
-                    onChange({
-                      ...component,
-                      points: component.points.map((item, pointIndex) =>
-                        pointIndex === index ? { ...item, key: value } : item,
-                      ),
-                    })
+                    onChange({ ...component, assetKey: value })
                   }
+                  parameters={parameters}
                 />
                 <BindableTextField
                   label="Label"
-                  value={point.label}
-                  onChange={(value) =>
-                    onChange({
-                      ...component,
-                      points: component.points.map((item, pointIndex) =>
-                        pointIndex === index
-                          ? { ...item, label: value }
-                          : item,
-                      ),
-                    })
-                  }
+                  value={component.label}
+                  onChange={(value) => onChange({ ...component, label: value })}
                   parameters={parameters}
                   nullable
                 />
               </div>
               <div className="editor-two-column">
-                <BindableNumberField
-                  label="X"
-                  value={point.x}
+                <BindableTextField
+                  label="Artboard"
+                  value={component.artboard}
                   onChange={(value) =>
-                    onChange({
-                      ...component,
-                      points: component.points.map((item, pointIndex) =>
-                        pointIndex === index ? { ...item, x: value } : item,
-                      ),
-                    })
+                    onChange({ ...component, artboard: value })
                   }
                   parameters={parameters}
+                  nullable
                 />
-                <BindableNumberField
-                  label="Y"
-                  value={point.y}
+                <BindableTextField
+                  label="State machine"
+                  value={component.stateMachine}
                   onChange={(value) =>
-                    onChange({
-                      ...component,
-                      points: component.points.map((item, pointIndex) =>
-                        pointIndex === index ? { ...item, y: value } : item,
-                      ),
-                    })
+                    onChange({ ...component, stateMachine: value })
                   }
                   parameters={parameters}
+                  nullable
+                />
+                <BindableTextField
+                  label="Animation"
+                  value={component.animation}
+                  onChange={(value) =>
+                    onChange({ ...component, animation: value })
+                  }
+                  parameters={parameters}
+                  nullable
                 />
               </div>
+              <BindableColorField
+                label="Fallback color"
+                value={component.fallbackColor ?? "#9EE3D5"}
+                onChange={(value) =>
+                  onChange({ ...component, fallbackColor: value })
+                }
+                parameters={parameters}
+              />
             </div>
-          ))}
-        </div>
-      ) : null}
+          ) : null}
 
-      {component.type === "draggable" ? (
-        <div className="editor-stack-tight">
-          <BindableSelectField
-            label="Axis"
-            value={component.axis}
-            onChange={(value) =>
-              onChange({ ...component, axis: value })
-            }
-            parameters={parameters}
-            options={[
-              { value: "both", label: "Both" },
-              { value: "x", label: "X only" },
-              { value: "y", label: "Y only" },
-            ]}
-          />
-          <BindableToggleField
-            label="Snap to path"
-            value={component.snapToPath}
-            onChange={(value) => onChange({ ...component, snapToPath: value })}
-            parameters={parameters}
-          />
-          <BindableTextField
-            label="Path object id"
-            value={component.pathObjectId}
-            onChange={(value) =>
-              onChange({ ...component, pathObjectId: value })
-            }
-            parameters={parameters}
-            nullable
-          />
-        </div>
-      ) : null}
+          {component.type === "movement_path" ? (
+            <div className="editor-stack-tight">
+              <div className="editor-section-head">
+                <div className="editor-label">Points</div>
+                <Button
+                  tone="ghost"
+                  onClick={() =>
+                    onChange({
+                      ...component,
+                      points: [
+                        ...component.points,
+                        {
+                          key: makeUniqueId(
+                            "point",
+                            component.points.map((point) => point.key),
+                          ),
+                          x: 0,
+                          y: 0,
+                          label: `Point ${component.points.length + 1}`,
+                        },
+                      ],
+                    })
+                  }
+                >
+                  Add point
+                </Button>
+              </div>
+              {component.points.map((point, index) => (
+                <div key={point.key} className="editor-inline-card">
+                  <div className="editor-inline-card-head">
+                    <div className="editor-inline-card-title">
+                      Point {index + 1}
+                    </div>
+                    <Button
+                      tone="ghost"
+                      onClick={() =>
+                        onChange({
+                          ...component,
+                          points: component.points.filter(
+                            (_, pointIndex) => pointIndex !== index,
+                          ),
+                        })
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                  <div className="editor-two-column">
+                    <TextField
+                      label="Key"
+                      value={point.key}
+                      onChange={(value) =>
+                        onChange({
+                          ...component,
+                          points: component.points.map((item, pointIndex) =>
+                            pointIndex === index
+                              ? { ...item, key: value }
+                              : item,
+                          ),
+                        })
+                      }
+                    />
+                    <BindableTextField
+                      label="Label"
+                      value={point.label}
+                      onChange={(value) =>
+                        onChange({
+                          ...component,
+                          points: component.points.map((item, pointIndex) =>
+                            pointIndex === index
+                              ? { ...item, label: value }
+                              : item,
+                          ),
+                        })
+                      }
+                      parameters={parameters}
+                      nullable
+                    />
+                  </div>
+                  <div className="editor-two-column">
+                    <BindableNumberField
+                      label="X"
+                      value={point.x}
+                      onChange={(value) =>
+                        onChange({
+                          ...component,
+                          points: component.points.map((item, pointIndex) =>
+                            pointIndex === index ? { ...item, x: value } : item,
+                          ),
+                        })
+                      }
+                      parameters={parameters}
+                    />
+                    <BindableNumberField
+                      label="Y"
+                      value={point.y}
+                      onChange={(value) =>
+                        onChange({
+                          ...component,
+                          points: component.points.map((item, pointIndex) =>
+                            pointIndex === index ? { ...item, y: value } : item,
+                          ),
+                        })
+                      }
+                      parameters={parameters}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
-      {component.type === "state_value" ? (
-        <div className="editor-two-column">
-          <TextField
-            label="State key"
-            value={component.stateKey}
-            onChange={(value) =>
-              onChange({ ...component, stateKey: value })
-            }
-          />
-          <TextField
-            label="Initial value"
-            value={component.value}
-            onChange={(value) => onChange({ ...component, value })}
-          />
-        </div>
-      ) : null}
+          {component.type === "draggable" ? (
+            <div className="editor-stack-tight">
+              <BindableSelectField
+                label="Axis"
+                value={component.axis}
+                onChange={(value) => onChange({ ...component, axis: value })}
+                parameters={parameters}
+                options={[
+                  { value: "both", label: "Both" },
+                  { value: "x", label: "X only" },
+                  { value: "y", label: "Y only" },
+                ]}
+              />
+              <BindableToggleField
+                label="Snap to path"
+                value={component.snapToPath}
+                onChange={(value) =>
+                  onChange({ ...component, snapToPath: value })
+                }
+                parameters={parameters}
+              />
+              <BindableTextField
+                label="Path object id"
+                value={component.pathObjectId}
+                onChange={(value) =>
+                  onChange({ ...component, pathObjectId: value })
+                }
+                parameters={parameters}
+                nullable
+              />
+            </div>
+          ) : null}
 
-      {component.type === "visibility_rule" ? (
-        <div className="editor-stack-tight">
-          <BindableSelectField
-            label="Mode"
-            value={component.mode}
-            onChange={(value) =>
-              onChange({
-                ...component,
-                mode: value,
-              })
-            }
-            parameters={parameters}
-            options={[
-              { value: "show_when", label: "Show when" },
-              { value: "hide_when", label: "Hide when" },
-            ]}
-          />
-          {component.conditions.map((condition, index) => (
-            <LogicConditionEditor
-              key={`${condition.type}-${index}`}
-              condition={condition}
-              onChange={(nextCondition) =>
-                onChange({
-                  ...component,
-                  conditions: component.conditions.map((item, itemIndex) =>
-                    itemIndex === index ? nextCondition : item,
-                  ),
-                })
-              }
-              onDelete={() =>
-                onChange({
-                  ...component,
-                  conditions: component.conditions.filter(
-                    (_, itemIndex) => itemIndex !== index,
-                  ),
-                })
-              }
-            />
-          ))}
-          <Button
-            tone="ghost"
-            onClick={() =>
-              onChange({
-                ...component,
-                conditions: [
-                  ...component.conditions,
-                  createLogicCondition("always"),
-                ],
-              })
-            }
-          >
-            Add condition
-          </Button>
-        </div>
-      ) : null}
+          {component.type === "state_value" ? (
+            <div className="editor-two-column">
+              <TextField
+                label="State"
+                value={component.stateKey}
+                onChange={(value) =>
+                  onChange({ ...component, stateKey: value })
+                }
+              />
+              <TextField
+                label="Initial"
+                value={component.value}
+                onChange={(value) => onChange({ ...component, value })}
+              />
+            </div>
+          ) : null}
 
+          {component.type === "visibility_rule" ? (
+            <div className="editor-stack-tight">
+              <BindableSelectField
+                label="Mode"
+                value={component.mode}
+                onChange={(value) =>
+                  onChange({
+                    ...component,
+                    mode: value,
+                  })
+                }
+                parameters={parameters}
+                options={[
+                  { value: "show_when", label: "Show when" },
+                  { value: "hide_when", label: "Hide when" },
+                ]}
+              />
+              {component.conditions.map((condition, index) => (
+                <LogicConditionEditor
+                  key={`${condition.type}-${index}`}
+                  condition={condition}
+                  onChange={(nextCondition) =>
+                    onChange({
+                      ...component,
+                      conditions: component.conditions.map((item, itemIndex) =>
+                        itemIndex === index ? nextCondition : item,
+                      ),
+                    })
+                  }
+                  onDelete={() =>
+                    onChange({
+                      ...component,
+                      conditions: component.conditions.filter(
+                        (_, itemIndex) => itemIndex !== index,
+                      ),
+                    })
+                  }
+                />
+              ))}
+              <Button
+                tone="ghost"
+                onClick={() =>
+                  onChange({
+                    ...component,
+                    conditions: [
+                      ...component.conditions,
+                      createLogicCondition("always"),
+                    ],
+                  })
+                }
+              >
+                Add condition
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : null}
     </div>
@@ -3205,12 +3204,12 @@ function ScriptBlockEditor({
 
       <div className="editor-two-column">
         <TextField
-          label="Beat id"
+          label="ID"
           value={block.id}
           onChange={(value) => onChange({ ...block, id: value })}
         />
         <SelectField
-          label="Beat type"
+          label="Type"
           value={block.type}
           onChange={(value) =>
             onChange(convertScriptBlockType(block, value as ScriptBlockType))
@@ -3235,7 +3234,7 @@ function ScriptBlockEditor({
                 })
               }
             >
-              Add line
+              Add option
             </Button>
           </div>
           {block.lines.map((line, index) => (
@@ -3313,8 +3312,7 @@ function ScriptBlockEditor({
             <div>
               <div className="editor-label">Sentence parts</div>
               <p className="editor-inline-card-copy">
-                Use fixed text for the stable wording, then drop live values
-                where the runtime should fill them in.
+                Mix fixed text and live values.
               </p>
             </div>
             <div className="editor-pill-row">
@@ -3410,13 +3408,13 @@ function ScriptBlockEditor({
       {block.type === "llm_block" ? (
         <div className="editor-two-column">
           <TextAreaField
-            label="Prompt hint"
+            label="Prompt"
             value={block.promptHint}
             onChange={(value) => onChange({ ...block, promptHint: value })}
             rows={3}
           />
           <NumberField
-            label="Max sentences"
+            label="Max"
             value={block.maxSentences}
             min={1}
             onChange={(value) => onChange({ ...block, maxSentences: value })}
@@ -3626,9 +3624,9 @@ function useEditorDocumentSlot<K extends EditorFileKind>(
   const [currentFile, setCurrentFile] = useState<EditorFilePayload | null>(
     null,
   );
-  const [draftDocument, setDraftDocument] = useState<EditorDocumentByKind[K] | null>(
-    null,
-  );
+  const [draftDocument, setDraftDocument] = useState<
+    EditorDocumentByKind[K] | null
+  >(null);
   const [draftSource, setDraftSource] = useState("");
   const [sourceError, setSourceError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -3825,9 +3823,7 @@ function PrefabParameterEditor({
       <div className="editor-inline-card-head">
         <div>
           <div className="editor-inline-card-title">{parameter.label}</div>
-          <p className="editor-inline-card-copy">
-            This field becomes editable on each world instance.
-          </p>
+          <p className="editor-inline-card-copy">Editable per instance.</p>
         </div>
         <Button tone="ghost" onClick={onDelete}>
           Remove
@@ -3846,15 +3842,14 @@ function PrefabParameterEditor({
         />
       </div>
       <SelectField
-        label="Value type"
+        label="Type"
         value={parameter.valueType}
         onChange={(value) => {
           const nextType = value as ParameterDefinition["valueType"];
           onChange({
             ...parameter,
             valueType: nextType,
-            options:
-              nextType === "enum" ? enumOptions : [],
+            options: nextType === "enum" ? enumOptions : [],
             defaultValue:
               nextType === "toggle"
                 ? Boolean(parameter.defaultValue)
@@ -3863,7 +3858,7 @@ function PrefabParameterEditor({
                     ? parameter.defaultValue
                     : 0
                   : nextType === "enum"
-                    ? enumOptions[0]?.value ?? "option_1"
+                    ? (enumOptions[0]?.value ?? "option_1")
                     : String(parameter.defaultValue),
           });
         }}
@@ -3877,14 +3872,18 @@ function PrefabParameterEditor({
       />
       {parameter.valueType === "toggle" ? (
         <ToggleField
-          label="Default value"
+          label="Default"
           value={Boolean(parameter.defaultValue)}
           onChange={(value) => onChange({ ...parameter, defaultValue: value })}
         />
       ) : parameter.valueType === "number" ? (
         <NumberField
-          label="Default value"
-          value={typeof parameter.defaultValue === "number" ? parameter.defaultValue : 0}
+          label="Default"
+          value={
+            typeof parameter.defaultValue === "number"
+              ? parameter.defaultValue
+              : 0
+          }
           onChange={(value) => onChange({ ...parameter, defaultValue: value })}
         />
       ) : parameter.valueType === "enum" ? (
@@ -3961,7 +3960,9 @@ function PrefabParameterEditor({
                     onChange({
                       ...parameter,
                       options: enumOptions.map((item, optionIndex) =>
-                        optionIndex === index ? { ...item, label: value } : item,
+                        optionIndex === index
+                          ? { ...item, label: value }
+                          : item,
                       ),
                     })
                   }
@@ -3970,9 +3971,11 @@ function PrefabParameterEditor({
             </div>
           ))}
           <SelectField
-            label="Default value"
+            label="Default"
             value={String(parameter.defaultValue)}
-            onChange={(value) => onChange({ ...parameter, defaultValue: value })}
+            onChange={(value) =>
+              onChange({ ...parameter, defaultValue: value })
+            }
             options={enumOptions.map((option) => ({
               value: option.value,
               label: option.label,
@@ -3981,18 +3984,18 @@ function PrefabParameterEditor({
         </div>
       ) : (
         <TextField
-          label="Default value"
+          label="Default"
           value={String(parameter.defaultValue)}
           onChange={(value) => onChange({ ...parameter, defaultValue: value })}
         />
       )}
       <ToggleField
-        label="Expose to parents"
+        label="Parent edit"
         value={parameter.exposeToParents}
         onChange={(value) => onChange({ ...parameter, exposeToParents: value })}
       />
       <SelectField
-        label="Owner scope"
+        label="Scope"
         value={parameter.ownerScopeType}
         onChange={(value) =>
           onChange({
@@ -4201,7 +4204,9 @@ export function EditorShell() {
     [assets],
   );
   const prefabLookup = useMemo(() => {
-    const lookup = new Map(compiled.prefabs.map((prefab) => [prefab.id, prefab]));
+    const lookup = new Map(
+      compiled.prefabs.map((prefab) => [prefab.id, prefab]),
+    );
     if (prefabDocument) {
       lookup.set(prefabDocument.id, prefabDocument);
     }
@@ -4242,7 +4247,10 @@ export function EditorShell() {
   const previewKeyValue = `${compiledWorld?.id ?? "none"}:${previewUnlockDraft}:${previewResetSeed}`;
   const worldOptions = useMemo(() => {
     const lookup = new Map(
-      compiled.worlds.map((world) => [world.id, { value: world.id, label: world.name }]),
+      compiled.worlds.map((world) => [
+        world.id,
+        { value: world.id, label: world.name },
+      ]),
     );
     if (worldDocument) {
       lookup.set(worldDocument.id, {
@@ -4270,13 +4278,15 @@ export function EditorShell() {
         setWorldPrefabSelection(worldDocument ? "world:root" : "prefab:root");
       }
     }
-  }, [prefabDocument, prefabSlot.isLoading, worldDocument, worldPrefabSelection]);
+  }, [
+    prefabDocument,
+    prefabSlot.isLoading,
+    worldDocument,
+    worldPrefabSelection,
+  ]);
 
   useEffect(() => {
-    if (
-      mapDocument &&
-      !selectionExists("map", mapDocument, mapSelection)
-    ) {
+    if (mapDocument && !selectionExists("map", mapDocument, mapSelection)) {
       setMapSelection("map:root");
     }
   }, [mapDocument, mapSelection]);
@@ -4356,7 +4366,10 @@ export function EditorShell() {
       return;
     }
     if (
-      !confirmSlotSwitch(worldSlot.currentFile?.file.label ?? "this world", worldSlot.dirty)
+      !confirmSlotSwitch(
+        worldSlot.currentFile?.file.label ?? "this world",
+        worldSlot.dirty,
+      )
     ) {
       return;
     }
@@ -4389,7 +4402,10 @@ export function EditorShell() {
       return;
     }
     if (
-      !confirmSlotSwitch(mapSlot.currentFile?.file.label ?? "this map", mapSlot.dirty)
+      !confirmSlotSwitch(
+        mapSlot.currentFile?.file.label ?? "this map",
+        mapSlot.dirty,
+      )
     ) {
       return;
     }
@@ -4533,15 +4549,13 @@ export function EditorShell() {
     ...allSlots
       .filter((slot) => slot.dirty && slot.sourceError)
       .map((slot) => `Source error: ${slot.sourceError}`),
-  ].filter((message, index, array): message is string =>
-    Boolean(message) && array.indexOf(message) === index,
+  ].filter(
+    (message, index, array): message is string =>
+      Boolean(message) && array.indexOf(message) === index,
   );
 
   const debugSourcePanel = showDebug ? (
-    <Panel
-      title="Debug source"
-      subtitle="The raw JSONC stays editable when you need to drop to source."
-    >
+    <Panel title="Debug source" subtitle="Raw JSONC.">
       {activeSourceSlot.currentFile ? (
         <div className="editor-stack">
           <textarea
@@ -4558,10 +4572,7 @@ export function EditorShell() {
           </div>
         </div>
       ) : (
-        <EmptyState
-          title="No file open"
-          body="Choose a world, map, prefab, or script file first."
-        />
+        <EmptyState title="No file open" body="Open a file." />
       )}
     </Panel>
   ) : null;
@@ -4572,14 +4583,17 @@ export function EditorShell() {
         <div className="editor-summary-grid">
           <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
           <SummaryTile label="Maps" value={String(compiled.maps.length)} />
-          <SummaryTile label="Prefabs" value={String(compiled.prefabs.length)} />
+          <SummaryTile
+            label="Prefabs"
+            value={String(compiled.prefabs.length)}
+          />
           <SummaryTile
             label="Script packs"
             value={String(compiled.scriptPacks.length)}
           />
         </div>
         <div className="editor-stack-tight">
-          <div className="editor-label">Draft preview</div>
+          <div className="editor-label">Preview</div>
           <pre className="editor-json-preview">
             {debugSourcePreview
               ? debugSourcePreview.slice(0, 900)
@@ -4666,24 +4680,29 @@ export function EditorShell() {
       if (!prefabDocument) {
         return (
           <Panel
-            title="Inspector"
-            subtitle={prefabSlot.isLoading ? "Loading prefab" : "Prefab"}
+            title="Prefab"
             className="editor-panel-fill editor-panel-scroll"
           >
             <EmptyState
-              title={prefabSlot.isLoading ? "Loading prefab" : "No prefab selected"}
-              body="Pick a prefab from the library to edit its shell, parameters, and components."
+              title={
+                prefabSlot.isLoading ? "Loading prefab" : "No prefab selected"
+              }
+              body="Pick one from the library."
             />
           </Panel>
         );
       }
 
       return (
-        <Panel title="Inspector" className="editor-panel-fill editor-panel-scroll">
+        <Panel
+          title={prefabDocument.name || prefabDocument.id || "Prefab"}
+          subtitle="Prefab"
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
-                label="Prefab id"
+                label="ID"
                 value={prefabDocument.id}
                 onChange={(value) =>
                   updatePrefab((prefab) => ({ ...prefab, id: value }))
@@ -4699,7 +4718,7 @@ export function EditorShell() {
             </div>
             <div className="editor-two-column">
               <NumberField
-                label="Default width"
+                label="Width"
                 value={prefabDocument.defaultWidth}
                 min={1}
                 onChange={(value) =>
@@ -4707,27 +4726,34 @@ export function EditorShell() {
                 }
               />
               <NumberField
-                label="Default height"
+                label="Height"
                 value={prefabDocument.defaultHeight}
                 min={1}
                 onChange={(value) =>
-                  updatePrefab((prefab) => ({ ...prefab, defaultHeight: value }))
+                  updatePrefab((prefab) => ({
+                    ...prefab,
+                    defaultHeight: value,
+                  }))
                 }
               />
             </div>
             <div className="editor-stack-tight editor-inspector-section">
               <div className="editor-section-head editor-inspector-section-head">
                 <div>
-                  <div className="editor-label editor-inspector-section-title">Parameters</div>
+                  <div className="editor-label editor-inspector-section-title">
+                    Parameters
+                  </div>
                   <div className="editor-inline-card-copy">
-                    Curated values you want placements or parent-facing tools to control.
+                    Per-instance values.
                   </div>
                 </div>
                 <Button
                   tone="ghost"
                   onClick={() => {
                     const nextParameter = createParameterDefinition(
-                      prefabDocument.parameters.map((parameter) => parameter.key),
+                      prefabDocument.parameters.map(
+                        (parameter) => parameter.key,
+                      ),
                     );
                     updatePrefab((prefab) => ({
                       ...prefab,
@@ -4740,11 +4766,7 @@ export function EditorShell() {
               </div>
               {prefabDocument.parameters.length === 0 ? (
                 <div className="editor-inline-card">
-                  <div className="editor-inline-card-title">No parameters yet</div>
-                  <p className="editor-inline-card-copy">
-                    Add a parameter when you want to intentionally expose text,
-                    number, image, enum, or toggle control.
-                  </p>
+                  <div className="editor-inline-card-title">No parameters</div>
                 </div>
               ) : (
                 prefabDocument.parameters.map((parameter, index) => (
@@ -4775,10 +4797,10 @@ export function EditorShell() {
             <div className="editor-stack-tight editor-inspector-section">
               <div className="editor-section-head editor-inspector-section-head">
                 <div>
-                  <div className="editor-label editor-inspector-section-title">Components</div>
-                  <div className="editor-inline-card-copy">
-                    One long inspector list, like Unity. Add a state value component when this object owns local state.
+                  <div className="editor-label editor-inspector-section-title">
+                    Components
                   </div>
+                  <div className="editor-inline-card-copy">Prefab stack.</div>
                 </div>
                 <Button
                   tone="ghost"
@@ -4800,17 +4822,13 @@ export function EditorShell() {
               </div>
               {prefabDocument.components.length === 0 ? (
                 <div className="editor-inline-card">
-                  <div className="editor-inline-card-title">No components yet</div>
-                  <p className="editor-inline-card-copy">
-                    Start with a sprite, then add labels, hotspots, bindings, or rules.
-                  </p>
+                  <div className="editor-inline-card-title">No components</div>
                 </div>
               ) : (
                 prefabDocument.components.map((component, index) => (
                   <PrefabComponentEditor
                     key={component.id}
                     component={component}
-                    componentIndex={index}
                     parameters={prefabDocument.parameters}
                     assetLookup={assetLookup}
                     onUploadSpriteAsset={uploadSpriteAsset}
@@ -4841,15 +4859,8 @@ export function EditorShell() {
 
     if (!worldDocument) {
       return (
-        <Panel
-          title="Inspector"
-          subtitle="World"
-          className="editor-panel-fill editor-panel-scroll"
-        >
-          <EmptyState
-            title="No world selected"
-            body="Choose a world file to edit the stage and instance data."
-          />
+        <Panel title="World" className="editor-panel-fill editor-panel-scroll">
+          <EmptyState title="No world selected" body="Open a world file." />
         </Panel>
       );
     }
@@ -4857,21 +4868,21 @@ export function EditorShell() {
     if (worldPrefabSelection === "world:root") {
       return (
         <Panel
-          title="Inspector"
-          subtitle={`World • ${worldDocument.name}`}
+          title={worldDocument.name || worldDocument.id || "World"}
+          subtitle="World"
           className="editor-panel-fill editor-panel-scroll"
         >
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
-                label="World id"
+                label="ID"
                 value={worldDocument.id}
                 onChange={(value) =>
                   updateWorld((world) => ({ ...world, id: value }))
                 }
               />
               <TextField
-                label="Map id"
+                label="Map"
                 value={worldDocument.mapId}
                 onChange={(value) =>
                   updateWorld((world) => ({ ...world, mapId: value }))
@@ -4887,7 +4898,7 @@ export function EditorShell() {
                 }
               />
               <SelectField
-                label="Scope type"
+                label="Scope"
                 value={worldDocument.scopeType}
                 onChange={(value) =>
                   updateWorld((world) => ({
@@ -4920,7 +4931,7 @@ export function EditorShell() {
               />
             </div>
             <TextField
-              label="Entry message tag"
+              label="Entry tag"
               value={worldDocument.entryMessageTag}
               onChange={(value) =>
                 updateWorld((world) => ({ ...world, entryMessageTag: value }))
@@ -4958,14 +4969,6 @@ export function EditorShell() {
                 }
               />
             </div>
-            <div className="editor-inline-card">
-              <div className="editor-inline-card-title">World behavior</div>
-              <p className="editor-inline-card-copy">
-                Global behavior now lives on controller objects in the stage.
-                Add an invisible prefab with behavior components when the whole
-                world needs a manager.
-              </p>
-            </div>
           </div>
         </Panel>
       );
@@ -4974,19 +4977,25 @@ export function EditorShell() {
     if (worldPrefabSelection.startsWith("world:placement:")) {
       const placementId = worldPrefabSelection.replace("world:placement:", "");
       const placement =
-        worldDocument.placements.find((item) => item.id === placementId) ?? null;
+        worldDocument.placements.find((item) => item.id === placementId) ??
+        null;
       if (!placement) {
         return null;
       }
       const prefab = prefabLookup.get(placement.prefabId) ?? null;
       const selectedPlacementId = placement.id;
       const parameters = prefab?.parameters ?? [];
-      const prefabPath = prefab ? prefabPathById.get(prefab.id) ?? null : null;
+      const prefabPath = prefab
+        ? (prefabPathById.get(prefab.id) ?? null)
+        : null;
       const resolvedPrefabComponents = getResolvedPrefabComponents(
         prefab,
         placement.parameterValues,
       );
-      const resolvedPlacementObject = getResolvedPlacementObject(placement, prefab);
+      const resolvedPlacementObject = getResolvedPlacementObject(
+        placement,
+        prefab,
+      );
       const navigationLink = getWorldObjectNavigationLinkComponent(
         resolvedPlacementObject,
       );
@@ -4997,20 +5006,25 @@ export function EditorShell() {
         prefab?.components.find(
           (
             component,
-          ): component is Extract<PrefabDefinition["components"][number], { type: "navigation_link" }> =>
-            component.type === "navigation_link",
+          ): component is Extract<
+            PrefabDefinition["components"][number],
+            { type: "navigation_link" }
+          > => component.type === "navigation_link",
         ) ?? null;
       const baseLabelComponent =
         prefab?.components.find(
           (
             component,
-          ): component is Extract<PrefabDefinition["components"][number], { type: "label" }> =>
-            component.type === "label",
+          ): component is Extract<
+            PrefabDefinition["components"][number],
+            { type: "label" }
+          > => component.type === "label",
         ) ?? null;
       const labelOverrideComponent = baseLabelComponent
         ? placement.components.find(
             (component) =>
-              component.id === baseLabelComponent.id && component.type === "label",
+              component.id === baseLabelComponent.id &&
+              component.type === "label",
           )
         : placement.components.find((component) => component.type === "label");
       const inheritedLabel = (() => {
@@ -5019,29 +5033,32 @@ export function EditorShell() {
         );
         return baseLabel?.type === "label"
           ? baseLabel.text
-          : prefab?.name ?? placement.id;
+          : (prefab?.name ?? placement.id);
       })();
       const targetWorldOptions = navigationLink
         ? [
             {
               value: "",
-              label:
-                baseNavigationLink
-                  ? `Use prefab target (${resolvedPrefabNavigationLink?.type === "navigation_link" ? resolvedPrefabNavigationLink.targetWorldId : navigationLink.targetWorldId})`
+              label: baseNavigationLink
+                ? `Use prefab target (${resolvedPrefabNavigationLink?.type === "navigation_link" ? resolvedPrefabNavigationLink.targetWorldId : navigationLink.targetWorldId})`
                 : "Clear target",
             },
             ...worldOptions,
           ]
         : worldOptions;
       const placementBehaviorComponents = placement.components.filter(
-        (component): component is Extract<WorldPlacement["components"][number], { type: "behavior" }> =>
-          component.type === "behavior",
+        (
+          component,
+        ): component is Extract<
+          WorldPlacement["components"][number],
+          { type: "behavior" }
+        > => component.type === "behavior",
       );
 
       return (
         <Panel
-          title="Inspector"
-          subtitle={`Instance • ${placement.id}`}
+          title={placementLabel(placement, prefab)}
+          subtitle="Instance"
           className="editor-panel-fill editor-panel-scroll"
         >
           <div className="editor-stack">
@@ -5051,12 +5068,13 @@ export function EditorShell() {
                   <div className="editor-inline-card-title">
                     {prefab?.name ?? placement.prefabId}
                   </div>
-                  <p className="editor-inline-card-copy">
-                    This inspector edits the placed instance. Prefab defaults live in the library.
-                  </p>
+                  <p className="editor-inline-card-copy">Instance overrides.</p>
                 </div>
                 {prefabPath ? (
-                  <Button tone="ghost" onClick={() => selectPrefabPath(prefabPath)}>
+                  <Button
+                    tone="ghost"
+                    onClick={() => selectPrefabPath(prefabPath)}
+                  >
                     Open prefab
                   </Button>
                 ) : null}
@@ -5106,7 +5124,7 @@ export function EditorShell() {
 
             <div className="editor-two-column">
               <TextField
-                label="Object id"
+                label="ID"
                 value={placement.id}
                 onChange={(value) =>
                   updateWorld((world) => ({
@@ -5124,7 +5142,9 @@ export function EditorShell() {
                   updateWorld((world) => ({
                     ...world,
                     placements: world.placements.map((item) =>
-                      item.id === placement.id ? { ...item, prefabId: value } : item,
+                      item.id === placement.id
+                        ? { ...item, prefabId: value }
+                        : item,
                     ),
                   }))
                 }
@@ -5168,9 +5188,9 @@ export function EditorShell() {
                 hint={
                   placement.width === null
                     ? prefab
-                      ? `Blank uses prefab width: ${prefab.defaultWidth}.`
-                      : "Set a width only if this instance needs one."
-                    : "This value only affects this placed instance."
+                      ? `Blank uses ${prefab.defaultWidth}.`
+                      : "Only override when needed."
+                    : "Instance only."
                 }
                 onChange={(value) =>
                   updateWorld((world) => ({
@@ -5196,9 +5216,9 @@ export function EditorShell() {
                 hint={
                   placement.height === null
                     ? prefab
-                      ? `Blank uses prefab height: ${prefab.defaultHeight}.`
-                      : "Set a height only if this instance needs one."
-                    : "This value only affects this placed instance."
+                      ? `Blank uses ${prefab.defaultHeight}.`
+                      : "Only override when needed."
+                    : "Instance only."
                 }
                 onChange={(value) =>
                   updateWorld((world) => ({
@@ -5225,7 +5245,7 @@ export function EditorShell() {
                   ? String(labelOverrideComponent.text)
                   : ""
               }
-              hint={`Blank uses prefab label: ${inheritedLabel}.`}
+              hint={`Blank uses: ${inheritedLabel}.`}
               placeholder={inheritedLabel}
               onChange={(value) =>
                 updateWorld((world) => ({
@@ -5242,13 +5262,14 @@ export function EditorShell() {
                               : item;
                           }
 
-                          const template =
-                            baseLabelComponent
-                              ? baseLabelComponent
-                              : (createPrefabComponent(
-                                  "label",
-                                  item.components.map((component) => component.id),
-                                ) as Extract<PrefabComponent, { type: "label" }>);
+                          const template = baseLabelComponent
+                            ? baseLabelComponent
+                            : (createPrefabComponent(
+                                "label",
+                                item.components.map(
+                                  (component) => component.id,
+                                ),
+                              ) as Extract<PrefabComponent, { type: "label" }>);
 
                           return upsertPlacementComponent(item, {
                             ...template,
@@ -5263,7 +5284,7 @@ export function EditorShell() {
             />
             {navigationLink ? (
               <SelectField
-                label="Target world"
+                label="World"
                 value={
                   baseNavigationLink
                     ? navigationLink.targetWorldId ===
@@ -5281,7 +5302,7 @@ export function EditorShell() {
                     placements: world.placements.map((item) =>
                       item.id === placement.id
                         ? (() => {
-                          if (
+                            if (
                               baseNavigationLink &&
                               (!value ||
                                 value ===
@@ -5321,11 +5342,8 @@ export function EditorShell() {
             <div className="editor-stack-tight">
               <div className="editor-section-head">
                 <div>
-                  <div className="editor-label">Extra behaviors</div>
-                  <div className="editor-inline-card-copy">
-                    Instance-only behavior lives here. Use this for per-world
-                    variants instead of a shared prefab rule library.
-                  </div>
+                  <div className="editor-label">Behaviors</div>
+                  <div className="editor-inline-card-copy">Instance only.</div>
                 </div>
                 <Button
                   tone="ghost"
@@ -5351,13 +5369,7 @@ export function EditorShell() {
               </div>
               {placement.components.length === 0 ? (
                 <div className="editor-inline-card">
-                  <div className="editor-inline-card-title">
-                    No extra behaviors yet
-                  </div>
-                  <p className="editor-inline-card-copy">
-                    Keep shared behavior on the prefab. Add one here only when
-                    this placed instance needs custom behavior.
-                  </p>
+                  <div className="editor-inline-card-title">No behaviors</div>
                 </div>
               ) : (
                 placementBehaviorComponents.map((component, componentIndex) => (
@@ -5455,7 +5467,11 @@ export function EditorShell() {
                       <NumberField
                         key={parameter.key}
                         label={parameter.label}
-                        value={typeof parameterValue === "number" ? parameterValue : 0}
+                        value={
+                          typeof parameterValue === "number"
+                            ? parameterValue
+                            : 0
+                        }
                         onChange={updateParameterValue}
                       />
                     );
@@ -5484,7 +5500,7 @@ export function EditorShell() {
                       onChange={updateParameterValue}
                       hint={
                         parameter.valueType === "image"
-                          ? "Runtime image URL or asset URL."
+                          ? "Asset URL."
                           : undefined
                       }
                     />
@@ -5498,16 +5514,20 @@ export function EditorShell() {
     }
 
     if (worldPrefabSelection.startsWith("world:navigation:")) {
-      const navigationId = worldPrefabSelection.replace("world:navigation:", "");
+      const navigationId = worldPrefabSelection.replace(
+        "world:navigation:",
+        "",
+      );
       const navigation =
-        worldDocument.navigation.find((item) => item.id === navigationId) ?? null;
+        worldDocument.navigation.find((item) => item.id === navigationId) ??
+        null;
       if (!navigation) {
         return null;
       }
       return (
         <Panel
-          title="Inspector"
-          subtitle={`Navigation • ${navigation.id}`}
+          title={navigation.label || navigation.id || "Link"}
+          subtitle="Link"
           className="editor-panel-fill editor-panel-scroll"
         >
           <div className="editor-stack">
@@ -5529,7 +5549,7 @@ export function EditorShell() {
             </div>
             <div className="editor-two-column">
               <TextField
-                label="Link id"
+                label="ID"
                 value={navigation.id}
                 onChange={(value) =>
                   updateWorld((world) => ({
@@ -5547,14 +5567,16 @@ export function EditorShell() {
                   updateWorld((world) => ({
                     ...world,
                     navigation: world.navigation.map((item) =>
-                      item.id === navigation.id ? { ...item, label: value } : item,
+                      item.id === navigation.id
+                        ? { ...item, label: value }
+                        : item,
                     ),
                   }))
                 }
               />
             </div>
             <SelectField
-              label="Target world"
+              label="World"
               value={navigation.targetWorldId}
               onChange={(value) =>
                 updateWorld((world) => ({
@@ -5605,15 +5627,8 @@ export function EditorShell() {
   const mapInspector = (() => {
     if (!mapDocument) {
       return (
-        <Panel
-          title="Inspector"
-          subtitle="Map"
-          className="editor-panel-fill editor-panel-scroll"
-        >
-          <EmptyState
-            title="No map selected"
-            body="Choose a map file to edit node layout and start worlds."
-          />
+        <Panel title="Map" className="editor-panel-fill editor-panel-scroll">
+          <EmptyState title="No map selected" body="Open a map file." />
         </Panel>
       );
     }
@@ -5621,16 +5636,18 @@ export function EditorShell() {
     if (mapSelection === "map:root") {
       return (
         <Panel
-          title="Inspector"
-          subtitle={`Map • ${mapDocument.name}`}
+          title={mapDocument.name || mapDocument.id || "Map"}
+          subtitle="Map"
           className="editor-panel-fill editor-panel-scroll"
         >
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
-                label="Map id"
+                label="ID"
                 value={mapDocument.id}
-                onChange={(value) => updateMap((map) => ({ ...map, id: value }))}
+                onChange={(value) =>
+                  updateMap((map) => ({ ...map, id: value }))
+                }
               />
               <TextField
                 label="Name"
@@ -5642,7 +5659,7 @@ export function EditorShell() {
             </div>
             <div className="editor-two-column">
               <SelectField
-                label="Child starts in"
+                label="Child start"
                 value={mapDocument.initialWorldByScope.child}
                 onChange={(value) =>
                   updateMap((map) => ({
@@ -5656,7 +5673,7 @@ export function EditorShell() {
                 options={worldOptions}
               />
               <SelectField
-                label="Shared starts in"
+                label="Shared start"
                 value={mapDocument.initialWorldByScope.family_shared}
                 onChange={(value) =>
                   updateMap((map) => ({
@@ -5680,11 +5697,12 @@ export function EditorShell() {
     if (!node) {
       return null;
     }
-    const nodeWorld = compiled.worlds.find((item) => item.id === node.worldId) ?? null;
+    const nodeWorld =
+      compiled.worlds.find((item) => item.id === node.worldId) ?? null;
     return (
       <Panel
-        title="Inspector"
-        subtitle={`Node • ${nodeWorld?.name ?? node.label}`}
+        title={nodeWorld?.name ?? node.label}
+        subtitle="Node"
         className="editor-panel-fill editor-panel-scroll"
       >
         <div className="editor-stack">
@@ -5694,8 +5712,10 @@ export function EditorShell() {
                 {nodeWorld?.name ?? node.label}
               </div>
             </Field>
-            <Field label="World id">
-              <div className="editor-input editor-readonly-value">{node.worldId}</div>
+            <Field label="ID">
+              <div className="editor-input editor-readonly-value">
+                {node.worldId}
+              </div>
             </Field>
           </div>
           <div className="editor-two-column">
@@ -5711,7 +5731,7 @@ export function EditorShell() {
                 }))
               }
             />
-            <Field label="Scope type">
+            <Field label="Scope">
               <div className="editor-input editor-readonly-value">
                 {formatTitle(nodeWorld?.scopeType ?? node.scopeType)}
               </div>
@@ -5751,14 +5771,10 @@ export function EditorShell() {
   const scriptInspector = (() => {
     if (!scriptDocument) {
       return (
-        <Panel
-          title="Inspector"
-          subtitle="Script pack"
-          className="editor-panel-fill editor-panel-scroll"
-        >
+        <Panel title="Script" className="editor-panel-fill editor-panel-scroll">
           <EmptyState
             title="No script pack selected"
-            body="Choose a script pack from the Script tab."
+            body="Open a script pack."
           />
         </Panel>
       );
@@ -5767,21 +5783,24 @@ export function EditorShell() {
     if (scriptSelection === "script:root") {
       return (
         <Panel
-          title="Inspector"
-          subtitle={`Script pack • ${scriptDocument.characterId}`}
+          title={scriptDocument.characterId || scriptDocument.id || "Script"}
+          subtitle="Pack"
           className="editor-panel-fill editor-panel-scroll"
         >
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
-                label="Pack id"
+                label="ID"
                 value={scriptDocument.id}
                 onChange={(value) =>
-                  updateScriptPack((scriptPack) => ({ ...scriptPack, id: value }))
+                  updateScriptPack((scriptPack) => ({
+                    ...scriptPack,
+                    id: value,
+                  }))
                 }
               />
               <TextField
-                label="Character id"
+                label="Character"
                 value={scriptDocument.characterId}
                 onChange={(value) =>
                   updateScriptPack((scriptPack) => ({
@@ -5790,13 +5809,6 @@ export function EditorShell() {
                   }))
                 }
               />
-            </div>
-            <div className="editor-inline-card">
-              <div className="editor-inline-card-title">Authoring flow</div>
-              <p className="editor-inline-card-copy">
-                Open one occasion at a time, keep beats in reading order, and
-                use the inspector for quick guidance while you author.
-              </p>
             </div>
           </div>
         </Panel>
@@ -5810,8 +5822,8 @@ export function EditorShell() {
     }
     return (
       <Panel
-        title="Inspector"
-        subtitle={`Occasion guide • ${occasion}`}
+        title={occasion}
+        subtitle="Occasion"
         className="editor-panel-fill editor-panel-scroll"
       >
         <div className="editor-stack">
@@ -5820,13 +5832,10 @@ export function EditorShell() {
             <SummaryTile label="Beats" value={String(blocks.length)} />
           </div>
           <div className="editor-inline-card">
-            <div className="editor-inline-card-title">
-              Template sentence vs dynamic sentence
-            </div>
+            <div className="editor-inline-card-title">Template vs dynamic</div>
             <p className="editor-inline-card-copy">
-              Use a template sentence when the full line stays authored and only
-              named placeholders swap in. Use a dynamic sentence when you need to
-              stitch authored text and live runtime values together.
+              Templates swap placeholders. Dynamic blocks mix fixed text with
+              live values.
             </p>
           </div>
           <div className="editor-board-grid">
@@ -5842,7 +5851,7 @@ export function EditorShell() {
             ))}
           </div>
           <div className="editor-stack-tight">
-            <div className="editor-label">Template placeholders</div>
+            <div className="editor-label">Placeholders</div>
             <div className="editor-chip-grid">
               {SCRIPT_TEMPLATE_TOKENS.map((token) => (
                 <span key={token} className="editor-pill">
@@ -5909,14 +5918,13 @@ export function EditorShell() {
                       },
                     ],
                   }));
-                  setWorldPrefabSelection(`world:placement:${nextPlacement.id}`);
+                  setWorldPrefabSelection(
+                    `world:placement:${nextPlacement.id}`,
+                  );
                 }}
               />
             ) : (
-              <EmptyState
-                title="No world file"
-                body="Open a world file to arrange the scene."
-              />
+              <EmptyState title="No world file" body="Open a world file." />
             )}
           </Panel>
 
@@ -5973,27 +5981,24 @@ export function EditorShell() {
                 })}
               </div>
             ) : (
-              <EmptyState
-                title="No prefabs yet"
-                body="Author a prefab file to populate the library."
-              />
+              <EmptyState title="No prefabs yet" body="Create a prefab file." />
             )}
           </Panel>
         </div>
 
         {showDebug ? (
           <Panel
-            title="Compiled runtime"
+            title="Runtime"
             subtitle={
               compiledWorld
                 ? `${compiledWorld.name} • ${compiledWorld.objects.length} compiled objects`
-                : "Compile this world to refresh runtime data."
+                : "Compile to refresh."
             }
           >
             <div className="editor-stack">
               <div className="editor-two-column">
                 <TextField
-                  label="Unlocked ids"
+                  label="Unlocks"
                   value={previewUnlockDraft}
                   onChange={setPreviewUnlockDraft}
                   placeholder="unlock_demo_statue, unlock_garden_lantern"
@@ -6002,7 +6007,9 @@ export function EditorShell() {
                   <div className="editor-pill-row">
                     <Button
                       tone="ghost"
-                      onClick={() => setPreviewResetSeed((current) => current + 1)}
+                      onClick={() =>
+                        setPreviewResetSeed((current) => current + 1)
+                      }
                     >
                       Reset preview
                     </Button>
@@ -6043,13 +6050,11 @@ export function EditorShell() {
     <>
       <main className="editor-workspace">
         <Panel
-          title="Map canvas"
-          subtitle="Map stays its own tab."
+          title="Map"
           className="editor-panel-fill"
           actions={
             mapFiles.length > 0 ? (
               <label className="editor-toolbar-select">
-                <span>Map</span>
                 <select
                   className="editor-select editor-inline-select"
                   value={mapSlot.selectedPath ?? ""}
@@ -6082,10 +6087,7 @@ export function EditorShell() {
               }
             />
           ) : (
-            <EmptyState
-              title="No map file"
-              body="Open a map file to arrange world nodes."
-            />
+            <EmptyState title="No map file" body="Open a map file." />
           )}
         </Panel>
         {debugSourcePanel}
@@ -6108,15 +6110,8 @@ export function EditorShell() {
   const scriptWorkspacePanel = (() => {
     if (!scriptDocument) {
       return (
-        <Panel
-          title="Script board"
-          subtitle="Script packs live on their own tab."
-          className="editor-panel-fill editor-panel-scroll"
-        >
-          <EmptyState
-            title="No script pack file"
-            body="Choose a script pack to edit authored beats."
-          />
+        <Panel title="Script" className="editor-panel-fill editor-panel-scroll">
+          <EmptyState title="No script pack file" body="Open a script pack." />
         </Panel>
       );
     }
@@ -6124,14 +6119,13 @@ export function EditorShell() {
     if (scriptSelection === "script:root") {
       return (
         <Panel
-          title="Script files"
-          subtitle="Open one occasion file at a time."
+          title="Occasions"
           className="editor-panel-fill editor-panel-scroll"
         >
           <div className="editor-stack">
             <div className="editor-section-head">
               <div className="editor-inline-card-copy">
-                Each occasion acts like its own script file. Open one to edit the beats in order.
+                One list per occasion.
               </div>
               <Button
                 tone="ghost"
@@ -6154,22 +6148,26 @@ export function EditorShell() {
               </Button>
             </div>
             <div className="editor-board-grid">
-              {Object.entries(scriptDocument.blocksByOccasion).map(([occasion, blocks]) => (
-                <article key={occasion} className="editor-board-card">
-                  <header>
-                    <strong>{occasion}</strong>
-                    <span>{blocks.length} beats</span>
-                  </header>
-                  <div className="editor-inline-actions">
-                    <Button
-                      tone="ghost"
-                      onClick={() => setScriptSelection(`script:occasion:${occasion}`)}
-                    >
-                      Open occasion
-                    </Button>
-                  </div>
-                </article>
-              ))}
+              {Object.entries(scriptDocument.blocksByOccasion).map(
+                ([occasion, blocks]) => (
+                  <article key={occasion} className="editor-board-card">
+                    <header>
+                      <strong>{occasion}</strong>
+                      <span>{blocks.length} beats</span>
+                    </header>
+                    <div className="editor-inline-actions">
+                      <Button
+                        tone="ghost"
+                        onClick={() =>
+                          setScriptSelection(`script:occasion:${occasion}`)
+                        }
+                      >
+                        Open occasion
+                      </Button>
+                    </div>
+                  </article>
+                ),
+              )}
             </div>
           </div>
         </Panel>
@@ -6182,31 +6180,24 @@ export function EditorShell() {
     if (!blocks) {
       return (
         <Panel
-          title="Occasion file"
-          subtitle="Create an occasion to start authoring lines."
+          title="Occasion"
           className="editor-panel-fill editor-panel-scroll"
         >
-          <EmptyState
-            title="No occasion yet"
-            body="Add an occasion file, then author beats here."
-          />
+          <EmptyState title="No occasion yet" body="Add one to start." />
         </Panel>
       );
     }
 
     return (
       <Panel
-        title={`${selectedOccasion} file`}
-        subtitle="Each block is one beat or sentence in reading order."
+        title={selectedOccasion}
+        subtitle="Occasion"
         className="editor-panel-fill editor-panel-scroll"
       >
         <div className="editor-stack">
           <div className="editor-section-head">
             <div>
-              <div className="editor-panel-kicker">Occasion config</div>
-              <div className="editor-inline-card-copy">
-                Keep lightweight file settings here, then author beats below.
-              </div>
+              <div className="editor-panel-kicker">Config</div>
             </div>
             <div className="editor-inline-actions">
               <Badge tone="sky">{blocks.length} beats</Badge>
@@ -6244,7 +6235,7 @@ export function EditorShell() {
               }
             />
             <TextField
-              label="Character id"
+              label="Character"
               value={scriptDocument.characterId}
               onChange={(value) =>
                 updateScriptPack((scriptPack) => ({
@@ -6256,7 +6247,7 @@ export function EditorShell() {
           </div>
 
           <div className="editor-stack-tight">
-            <div className="editor-label">Add beat</div>
+            <div className="editor-label">Add block</div>
             <div className="editor-chip-grid">
               {scriptBlockTypeOptions.map((blockType) => (
                 <button
@@ -6272,7 +6263,8 @@ export function EditorShell() {
                       blocksByOccasion: {
                         ...scriptPack.blocksByOccasion,
                         [selectedOccasion]: [
-                          ...(scriptPack.blocksByOccasion[selectedOccasion] ?? []),
+                          ...(scriptPack.blocksByOccasion[selectedOccasion] ??
+                            []),
                           nextBlock,
                         ],
                       },
@@ -6308,7 +6300,8 @@ export function EditorShell() {
                         }
                         updateScriptPack((scriptPack) => {
                           const nextBlocks = [
-                            ...(scriptPack.blocksByOccasion[selectedOccasion] ?? []),
+                            ...(scriptPack.blocksByOccasion[selectedOccasion] ??
+                              []),
                           ];
                           [nextBlocks[index - 1], nextBlocks[index]] = [
                             nextBlocks[index],
@@ -6334,7 +6327,8 @@ export function EditorShell() {
                         }
                         updateScriptPack((scriptPack) => {
                           const nextBlocks = [
-                            ...(scriptPack.blocksByOccasion[selectedOccasion] ?? []),
+                            ...(scriptPack.blocksByOccasion[selectedOccasion] ??
+                              []),
                           ];
                           [nextBlocks[index], nextBlocks[index + 1]] = [
                             nextBlocks[index + 1],
@@ -6395,7 +6389,6 @@ export function EditorShell() {
       <main className="editor-workspace">
         <div className="editor-subtabs">
           <label className="editor-toolbar-select">
-            <span>Script</span>
             <select
               className="editor-select editor-inline-select"
               value={scriptSlot.selectedPath ?? ""}
@@ -6453,7 +6446,7 @@ export function EditorShell() {
             onClick={() => setActiveTab("worldPrefab")}
             type="button"
           >
-            World / Prefab
+            World
           </button>
           <button
             className="editor-tab-button"
@@ -6487,7 +6480,9 @@ export function EditorShell() {
                 ? EDITOR_CHROME_ACTIVE_BUTTON_STYLE
                 : EDITOR_CHROME_UTILITY_BUTTON_STYLE
             }
-            disabled={isPending || hasBlockingDirtySourceError || !hasDirtyDocuments}
+            disabled={
+              isPending || hasBlockingDirtySourceError || !hasDirtyDocuments
+            }
           >
             {hasDirtyDocuments ? "Save all" : "Saved"}
           </Button>
