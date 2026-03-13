@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+
+import React, { type ReactNode } from "react";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+// @ts-expect-error react-native-web is only used as a runtime mock in tests.
+vi.mock("react-native", async () => await import("react-native-web"));
+vi.mock("expo-status-bar", () => ({
+  StatusBar: () => null,
+}));
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: ({ children }: { children: ReactNode }) => <>{children}</>,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+vi.mock("convex/react", () => ({
+  useMutation: () => vi.fn(),
+  useQuery: vi.fn(),
+}));
+vi.mock("@repo/convex", () => ({
+  api: {
+    kid: { kidHome: "kidHome", saveWorldState: "saveWorldState" },
+    events: {
+      requestTicketPurchase: "requestTicketPurchase",
+      submitChildActionRequest: "submitChildActionRequest",
+    },
+    families: { verifyParentPin: "verifyParentPin" },
+  },
+}));
+vi.mock("@repo/game-world-renderer-react", () => ({
+  GameWorldRenderer: () => <div>World renderer</div>,
+  WorldMap: () => <div>World map</div>,
+}));
+vi.mock("@repo/ui-native", () => ({
+  AppButton: ({ label }: { label: string }) => <button>{label}</button>,
+  Pill: ({ text }: { text: string }) => <div>{text}</div>,
+  SectionHeading: ({ title, caption }: { title: string; caption?: string }) => (
+    <div>
+      <div>{title}</div>
+      {caption ? <div>{caption}</div> : null}
+    </div>
+  ),
+  Surface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("./kid-bottom-nav", () => ({
+  KidBottomNav: () => <div>Kid bottom nav</div>,
+}));
+vi.mock("./use-kid-world-cues", () => ({
+  useKidWorldCues: () => undefined,
+}));
+vi.mock("./use-kid-world-persistence", () => ({
+  useKidWorldPersistence: () => ({
+    getInitialPersistentState: () => null,
+    persistWorldState: vi.fn(),
+  }),
+}));
+
+import { useQuery } from "convex/react";
+
+import { KidModeShell } from "./kid-mode-shell";
+
+const mockUseQuery = vi.mocked(useQuery);
+
+describe("KidModeShell", () => {
+  it("keeps hook order stable across loading and loaded renders", () => {
+    const loadedHome = {
+      worldStates: [],
+      availableWorlds: [],
+      personalWorld: null,
+      sharedWorld: null,
+      sharedUnlockedIds: [],
+      unlockedIds: [],
+      worldParameterValues: [],
+      preparedMessage: null,
+      child: {
+        avatarEmoji: "🙂",
+        name: "Luna",
+      },
+      availableActions: [],
+      balances: {},
+      recentActivity: [],
+      activeQuests: [],
+      ticketCatalog: [],
+      worldMap: null,
+      pointTypes: [],
+      todayPointsSummary: {
+        total: 0,
+        byPointType: [],
+        featured: null,
+      },
+    } as const;
+
+    mockUseQuery.mockReturnValueOnce(undefined).mockReturnValue(loadedHome);
+
+    const view = render(
+      <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
+    );
+
+    expect(screen.getByText("Loading kid mode...")).toBeTruthy();
+
+    view.rerender(
+      <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
+    );
+
+    expect(screen.getByText("UI")).toBeTruthy();
+    expect(screen.getByText("Map")).toBeTruthy();
+  });
+});

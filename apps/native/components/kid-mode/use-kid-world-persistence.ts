@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CompiledWorldManifest } from "@repo/game-world-schema";
 import type { WorldPersistentState } from "@repo/game-world-runtime";
@@ -27,12 +27,52 @@ type UseKidWorldPersistenceParams = {
   onSaveError?: (message: string) => void;
 };
 
+type WorldStateSeed = {
+  key: string;
+  state: WorldPersistentState;
+  updatedAt: string;
+};
+
 function worldStateCacheKey(
   ownerScopeType: "child" | "family_shared",
   ownerScopeId: string,
   worldId: string,
 ) {
   return `${ownerScopeType}:${ownerScopeId}:${worldId}`;
+}
+
+export function syncCachedWorldStates(
+  current: Record<string, WorldPersistentState>,
+  seeds: WorldStateSeed[],
+  appliedServerVersions: Record<string, string>,
+  pendingTimers: Record<string, ReturnType<typeof setTimeout> | null>,
+) {
+  let changed = false;
+  const next = { ...current };
+
+  for (const seed of seeds) {
+    const lastAppliedVersion = appliedServerVersions[seed.key];
+    const hasPendingLocalSave = Boolean(pendingTimers[seed.key]);
+    const shouldApplyServerState =
+      !hasPendingLocalSave &&
+      (!lastAppliedVersion ||
+        seed.updatedAt > lastAppliedVersion ||
+        !next[seed.key] ||
+        next[seed.key].contentRevision !== seed.state.contentRevision);
+
+    if (!shouldApplyServerState) {
+      continue;
+    }
+
+    appliedServerVersions[seed.key] = seed.updatedAt;
+
+    if (next[seed.key] !== seed.state) {
+      next[seed.key] = seed.state;
+      changed = true;
+    }
+  }
+
+  return changed ? next : current;
 }
 
 export function useKidWorldPersistence({
@@ -70,25 +110,14 @@ export function useKidWorldPersistence({
   );
 
   useEffect(() => {
-    setCachedStates((current) => {
-      const next = { ...current };
-      for (const seed of worldStateSeeds) {
-        const lastAppliedVersion = appliedServerVersionRef.current[seed.key];
-        const hasPendingLocalSave = Boolean(pendingTimersRef.current[seed.key]);
-        const shouldApplyServerState =
-          !hasPendingLocalSave &&
-          (!lastAppliedVersion ||
-            seed.updatedAt > lastAppliedVersion ||
-            !next[seed.key] ||
-            next[seed.key].contentRevision !== seed.state.contentRevision);
-
-        if (shouldApplyServerState) {
-          next[seed.key] = seed.state;
-          appliedServerVersionRef.current[seed.key] = seed.updatedAt;
-        }
-      }
-      return next;
-    });
+    setCachedStates((current) =>
+      syncCachedWorldStates(
+        current,
+        worldStateSeeds,
+        appliedServerVersionRef.current,
+        pendingTimersRef.current,
+      ),
+    );
   }, [worldStateSeeds]);
 
   useEffect(() => {
@@ -101,56 +130,76 @@ export function useKidWorldPersistence({
     };
   }, []);
 
-  function resolveOwner(world: CompiledWorldManifest) {
-    if (world.scopeType === "family_shared") {
+  const resolveOwner = useCallback(
+    (world: CompiledWorldManifest) => {
+      if (world.scopeType === "family_shared") {
+        return {
+          ownerScopeType: "family_shared" as const,
+          ownerScopeId: familyId,
+        };
+      }
       return {
-        ownerScopeType: "family_shared" as const,
-        ownerScopeId: familyId,
+        ownerScopeType: "child" as const,
+        ownerScopeId: childId,
       };
-    }
-    return {
-      ownerScopeType: "child" as const,
-      ownerScopeId: childId,
-    };
-  }
+    },
+    [childId, familyId],
+  );
 
-  function getInitialPersistentState(world: CompiledWorldManifest | null) {
-    if (!world) {
-      return null;
-    }
+  const getInitialPersistentState = useCallback(
+    (world: CompiledWorldManifest | null) => {
+      if (!world) {
+        return null;
+      }
 
-    const owner = resolveOwner(world);
-    return cachedStates[worldStateCacheKey(owner.ownerScopeType, owner.ownerScopeId, world.id)] ?? null;
-  }
+      const owner = resolveOwner(world);
+      return (
+        cachedStates[
+          worldStateCacheKey(owner.ownerScopeType, owner.ownerScopeId, world.id)
+        ] ?? null
+      );
+    },
+    [cachedStates, resolveOwner],
+  );
 
-  function persistWorldState(world: CompiledWorldManifest, state: WorldPersistentState) {
-    const owner = resolveOwner(world);
-    const cacheKey = worldStateCacheKey(owner.ownerScopeType, owner.ownerScopeId, world.id);
+  const persistWorldState = useCallback(
+    (world: CompiledWorldManifest, state: WorldPersistentState) => {
+      const owner = resolveOwner(world);
+      const cacheKey = worldStateCacheKey(
+        owner.ownerScopeType,
+        owner.ownerScopeId,
+        world.id,
+      );
 
-    setCachedStates((current) => ({
-      ...current,
-      [cacheKey]: state,
-    }));
+      setCachedStates((current) => ({
+        ...current,
+        [cacheKey]: state,
+      }));
 
-    const pendingTimer = pendingTimersRef.current[cacheKey];
-    if (pendingTimer) {
-      clearTimeout(pendingTimer);
-    }
+      const pendingTimer = pendingTimersRef.current[cacheKey];
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+      }
 
-    pendingTimersRef.current[cacheKey] = setTimeout(() => {
-      pendingTimersRef.current[cacheKey] = null;
-      void saveWorldState({
-        familyId,
-        ownerScopeType: owner.ownerScopeType,
-        ownerScopeId: owner.ownerScopeId,
-        worldId: world.id,
-        stateJson: JSON.stringify(state),
-      }).catch((error: unknown) => {
-        const message = error instanceof Error ? error.message : "Could not save world progress.";
-        onSaveError?.(message);
-      });
-    }, 450);
-  }
+      pendingTimersRef.current[cacheKey] = setTimeout(() => {
+        pendingTimersRef.current[cacheKey] = null;
+        void saveWorldState({
+          familyId,
+          ownerScopeType: owner.ownerScopeType,
+          ownerScopeId: owner.ownerScopeId,
+          worldId: world.id,
+          stateJson: JSON.stringify(state),
+        }).catch((error: unknown) => {
+          const message =
+            error instanceof Error
+              ? error.message
+              : "Could not save world progress.";
+          onSaveError?.(message);
+        });
+      }, 450);
+    },
+    [familyId, onSaveError, resolveOwner, saveWorldState],
+  );
 
   return {
     getInitialPersistentState,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -26,7 +26,7 @@ import {
 } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
-import type { WorldRuntimeState } from "@repo/game-world-runtime";
+import type { WorldPersistentState, WorldRuntimeState } from "@repo/game-world-runtime";
 import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
@@ -51,6 +51,18 @@ type KidMessageRenderHome = {
     } | null;
   };
 };
+
+const emptyWorldStates = [] as const;
+const emptyMutableWorldStates: Array<{
+  ownerScopeType: "child" | "family_shared";
+  ownerScopeId: string;
+  worldId: string;
+  state: WorldPersistentState;
+  updatedAt: string;
+}> = [];
+const emptyUnlockedIds: string[] = [];
+const emptyAmbientLines: string[] = [];
+const emptyParameterValues: Record<string, string | boolean> = {};
 
 function kidFormatTimestamp(value: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -196,11 +208,19 @@ export function KidModeShell({
   const [kidError, setKidError] = useState<string | null>(null);
   const [kidRuntimeState, setKidRuntimeState] =
     useState<WorldRuntimeState | null>(null);
+  const availableWorlds = home?.availableWorlds ?? emptyWorldStates;
+  const personalWorld = home?.personalWorld ?? null;
+  const sharedWorld = home?.sharedWorld ?? null;
+  const worldStates = home?.worldStates ?? emptyMutableWorldStates;
+  const worldParameterValues = home?.worldParameterValues ?? emptyWorldStates;
+  const preparedMessage = home?.preparedMessage ?? null;
+  const sharedUnlockedIds = home?.sharedUnlockedIds ?? emptyUnlockedIds;
+  const unlockedIds = home?.unlockedIds ?? emptyUnlockedIds;
   const { getInitialPersistentState, persistWorldState } =
     useKidWorldPersistence({
       familyId,
       childId,
-      worldStates: home?.worldStates ?? [],
+      worldStates,
       saveWorldState,
       onSaveError: setKidError,
     });
@@ -208,72 +228,94 @@ export function KidModeShell({
 
   useEffect(() => {
     const defaultWorldId =
-      home?.personalWorld?.id ?? home?.availableWorlds[0]?.id ?? null;
+      personalWorld?.id ?? availableWorlds[0]?.id ?? null;
     if (defaultWorldId) {
       setKidActiveWorldId((current) => current ?? defaultWorldId);
     }
-  }, [home?.availableWorlds, home?.personalWorld?.id]);
+  }, [availableWorlds, personalWorld?.id]);
 
   useEffect(() => {
-    if (!home?.availableWorlds?.length) {
+    if (!availableWorlds.length) {
       return;
     }
     if (
       !kidActiveWorldId ||
-      home.availableWorlds.some((world) => world.id === kidActiveWorldId)
+      availableWorlds.some((world) => world.id === kidActiveWorldId)
     ) {
       return;
     }
     setKidActiveWorldId(
-      home.personalWorld?.id ?? home.availableWorlds[0]?.id ?? null,
+      personalWorld?.id ?? availableWorlds[0]?.id ?? null,
     );
-  }, [home?.availableWorlds, home?.personalWorld?.id, kidActiveWorldId]);
+  }, [availableWorlds, personalWorld?.id, kidActiveWorldId]);
 
-  if (!home) {
-    return <KidLoadingScreen label="Loading kid mode..." />;
-  }
-
-  const kidActiveWorld =
-    home.availableWorlds.find((world) => world.id === kidActiveWorldId) ??
-    home.personalWorld ??
-    home.sharedWorld ??
-    home.availableWorlds[0] ??
-    null;
-  const kidActiveWorldUnlockedIds =
-    kidActiveWorld?.scopeType === "family_shared"
-      ? home.sharedUnlockedIds
-      : home.unlockedIds;
-  const kidInitialPersistentState = getInitialPersistentState(kidActiveWorld);
-  const kidParameterValues = useMemo(
+  const kidActiveWorld = useMemo(
     () =>
-      kidParameterTextMap(
-        home.worldParameterValues.filter(
+      availableWorlds.find((world) => world.id === kidActiveWorldId) ??
+      personalWorld ??
+      sharedWorld ??
+      availableWorlds[0] ??
+      null,
+    [availableWorlds, kidActiveWorldId, personalWorld, sharedWorld],
+  );
+  const kidActiveWorldUnlockedIds = useMemo(
+    () =>
+      kidActiveWorld?.scopeType === "family_shared"
+        ? sharedUnlockedIds
+        : unlockedIds,
+    [kidActiveWorld?.scopeType, sharedUnlockedIds, unlockedIds],
+  );
+  const kidInitialPersistentState = useMemo(
+    () => getInitialPersistentState(kidActiveWorld),
+    [getInitialPersistentState, kidActiveWorld],
+  );
+  const kidParameterValues = useMemo(
+    () => {
+      if (!worldParameterValues.length) {
+        return emptyParameterValues;
+      }
+
+      return kidParameterTextMap(
+        worldParameterValues.filter(
           (parameterValue) =>
             (parameterValue.ownerScopeType === "child" &&
               parameterValue.ownerScopeId === childId) ||
             (parameterValue.ownerScopeType === "family_shared" &&
               parameterValue.ownerScopeId === familyId),
         ),
-      ),
-    [childId, familyId, home.worldParameterValues],
+      );
+    },
+    [childId, familyId, worldParameterValues],
   );
   const kidAmbientLines = useMemo(
     () =>
-      home.preparedMessage
-        ? home.preparedMessage.lines.map((line) =>
-            kidResolveMessageLine(line, home),
-          )
-        : [],
-    [home],
+      preparedMessage && home
+        ? preparedMessage.lines.map((line) => kidResolveMessageLine(line, home))
+        : emptyAmbientLines,
+    [home, preparedMessage],
   );
 
-  const closeKidPanels = () => {
+  const closeKidPanels = useCallback(() => {
     setKidShowUiPanel(false);
     setKidShowMapPanel(false);
     setKidShowExitPrompt(false);
     setKidExitPin("");
     setKidError(null);
-  };
+  }, []);
+  const handlePersistentStateChange = useCallback(
+    (state: WorldPersistentState) => {
+      if (!kidActiveWorld) {
+        return;
+      }
+
+      persistWorldState(kidActiveWorld, state);
+    },
+    [kidActiveWorld, persistWorldState],
+  );
+
+  if (!home) {
+    return <KidLoadingScreen label="Loading kid mode..." />;
+  }
 
   return (
     <SafeAreaView
@@ -289,14 +331,9 @@ export function KidModeShell({
               unlockedIds={kidActiveWorldUnlockedIds}
               parameterValues={kidParameterValues}
               initialPersistentState={kidInitialPersistentState}
-              onNavigate={(worldId) => setKidActiveWorldId(worldId)}
+              onNavigate={setKidActiveWorldId}
               onRuntimeStateChange={setKidRuntimeState}
-              onPersistentStateChange={(state) => {
-                if (!kidActiveWorld) {
-                  return;
-                }
-                persistWorldState(kidActiveWorld, state);
-              }}
+              onPersistentStateChange={handlePersistentStateChange}
               immersive
               ambientLines={kidAmbientLines}
             />
