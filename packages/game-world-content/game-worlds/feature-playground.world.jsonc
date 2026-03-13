@@ -181,8 +181,8 @@
     {
       "id": "story_lantern",
       "prefabId": "lantern",
-      "x": 1930,
-      "y": 500,
+      "x": 1928,
+      "y": 524,
       "width": null,
       "height": null,
       "parameterValues": {
@@ -378,6 +378,16 @@
       "prefabId": "lantern",
       "x": 2034,
       "y": 472,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": []
+    },
+    {
+      "id": "lantern_2",
+      "prefabId": "lantern",
+      "x": 1843,
+      "y": 433,
       "width": null,
       "height": null,
       "parameterValues": {},

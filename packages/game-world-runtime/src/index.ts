@@ -19,6 +19,7 @@ export {
   serializePersistentWorldState,
   setObjectRuntimePosition,
   setObjectRuntimeVisibility,
+  worldRuntimeStateMatchesManifest,
 } from "./state";
 export {
   applyConfigurableParameters,

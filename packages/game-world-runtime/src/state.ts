@@ -205,6 +205,17 @@ function ensureObjectPersistentState(
   return objectState;
 }
 
+export function worldRuntimeStateMatchesManifest(
+  manifest: RuntimeManifest,
+  state: WorldRuntimeState,
+) {
+  if (state.contentRevision !== manifest.contentRevision) {
+    return false;
+  }
+
+  return manifest.objects.every((object) => object.id in state.objects);
+}
+
 export function cloneState(state: WorldRuntimeState): WorldRuntimeState {
   return {
     version: state.version,

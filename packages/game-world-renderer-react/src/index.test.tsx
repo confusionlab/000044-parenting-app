@@ -155,4 +155,87 @@ describe("game-world renderer", () => {
       visitCount: 1,
     });
   });
+
+  it("rebuilds runtime state before render when a world revision adds a new object", async () => {
+    const onPersistentStateChange = vi.fn();
+    const manifestV1: CompiledWorldManifest = {
+      ...baseManifest,
+      objects: [
+        {
+          id: "welcome_sign",
+          prefabId: "sign",
+          x: 40,
+          y: 60,
+          width: 120,
+          height: 60,
+          components: [
+            {
+              id: "label",
+              type: "label",
+              text: "Welcome",
+              tone: "soft",
+            },
+          ],
+          parameterValues: {},
+        },
+      ],
+    };
+    const manifestV2: CompiledWorldManifest = {
+      ...manifestV1,
+      contentRevision: "cozy_room_rev_2",
+      objects: [
+        ...manifestV1.objects,
+        {
+          id: "feature_sign",
+          prefabId: "sign",
+          x: 220,
+          y: 60,
+          width: 140,
+          height: 60,
+          components: [
+            {
+              id: "label",
+              type: "label",
+              text: "Feature sign",
+              tone: "soft",
+            },
+          ],
+          parameterValues: {},
+        },
+      ],
+    };
+
+    const screen = render(
+      <GameWorldRenderer
+        manifest={manifestV1}
+        unlockedIds={[]}
+        initialPersistentState={createPersistentState(manifestV1)}
+        onPersistentStateChange={onPersistentStateChange}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(onPersistentStateChange).toHaveBeenCalledTimes(1),
+    );
+
+    screen.rerender(
+      <GameWorldRenderer
+        manifest={manifestV2}
+        unlockedIds={[]}
+        initialPersistentState={createPersistentState(manifestV1)}
+        onPersistentStateChange={onPersistentStateChange}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(onPersistentStateChange).toHaveBeenCalledTimes(2),
+    );
+    expect(onPersistentStateChange.mock.calls[1]?.[0]).toMatchObject({
+      contentRevision: manifestV2.contentRevision,
+      objects: {
+        feature_sign: expect.any(Object),
+        welcome_sign: expect.any(Object),
+      },
+    });
+  });
 });

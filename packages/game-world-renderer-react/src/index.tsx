@@ -42,6 +42,7 @@ import {
   runUnlockGrantedInteraction,
   serializePersistentWorldState,
   setObjectRuntimePosition,
+  worldRuntimeStateMatchesManifest,
   type MiniGameCompletion,
   type WorldPersistentState,
   type WorldRuntimeState,
@@ -480,29 +481,41 @@ export function GameWorldRenderer({
   const characterFollowFrameRef = useRef<ScheduledFrame | null>(null);
   const lastNavigationTokenRef = useRef<number | null>(null);
 
+  const needsStateReset =
+    worldSessionKeyRef.current !== worldSessionKey ||
+    !worldRuntimeStateMatchesManifest(runtimeManifest, state);
+  const effectiveState = needsStateReset
+    ? buildInitialWorldState(
+        runtimeManifest,
+        unlockedIds,
+        initialPersistentState,
+      )
+    : state;
+
   const worldBounds = {
     width: runtimeManifest.width,
     height: runtimeManifest.height,
   };
 
   useEffect(() => {
-    if (worldSessionKeyRef.current === worldSessionKey) {
+    if (!needsStateReset) {
       return;
     }
 
     worldSessionKeyRef.current = worldSessionKey;
-    setState(
-      buildInitialWorldState(
-        runtimeManifest,
-        unlockedIds,
-        initialPersistentState,
-      ),
-    );
+    setState(effectiveState);
     previousUnlockedIdsRef.current = unlockedIds;
+    previousPersistentStateKeyRef.current = null;
+    lastNavigationTokenRef.current = null;
     setSelectedInventoryItemId(null);
     setActiveDraggedObjectId(null);
     dragStartPositionRef.current = {};
-  }, [initialPersistentState, runtimeManifest, unlockedIds, worldSessionKey]);
+  }, [
+    effectiveState,
+    needsStateReset,
+    unlockedIds,
+    worldSessionKey,
+  ]);
 
   useEffect(() => {
     const previous = previousUnlockedIdsRef.current;
@@ -529,27 +542,27 @@ export function GameWorldRenderer({
   useEffect(() => {
     if (
       selectedInventoryItemId &&
-      !state.inventory.some((item) => item.id === selectedInventoryItemId)
+      !effectiveState.inventory.some((item) => item.id === selectedInventoryItemId)
     ) {
       setSelectedInventoryItemId(null);
     }
-  }, [selectedInventoryItemId, state.inventory]);
+  }, [effectiveState.inventory, selectedInventoryItemId]);
 
   useEffect(() => {
-    onRuntimeStateChange?.(state);
+    onRuntimeStateChange?.(effectiveState);
 
     if (!onPersistentStateChange) {
       return;
     }
 
-    const snapshot = serializePersistentWorldState(state);
+    const snapshot = serializePersistentWorldState(effectiveState);
     const serializedSnapshot = JSON.stringify(snapshot);
     if (previousPersistentStateKeyRef.current === serializedSnapshot) {
       return;
     }
     previousPersistentStateKeyRef.current = serializedSnapshot;
     onPersistentStateChange(snapshot);
-  }, [onPersistentStateChange, onRuntimeStateChange, state]);
+  }, [effectiveState, onPersistentStateChange, onRuntimeStateChange]);
 
   useEffect(() => {
     setAmbientBeatIndex(0);
@@ -676,14 +689,14 @@ export function GameWorldRenderer({
 
   const visibleObjects = getVisibleObjects(
     runtimeManifest,
-    state,
+    effectiveState,
     unlockedIds,
   ).map((object) => materializeCompiledWorldObject(object));
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
-  const latestLineEffect = getLatestLineEffect(state);
-  const latestAnimationEffect = getLatestAnimationEffect(state);
-  const latestAudioEffect = getLatestAudioEffect(state);
-  const latestNavigationEffect = getLatestNavigationEffect(state);
+  const latestLineEffect = getLatestLineEffect(effectiveState);
+  const latestAnimationEffect = getLatestAnimationEffect(effectiveState);
+  const latestAudioEffect = getLatestAudioEffect(effectiveState);
+  const latestNavigationEffect = getLatestNavigationEffect(effectiveState);
   const activeAmbientLine = !ambientSequenceDone
     ? (ambientLines[ambientBeatIndex] ?? null)
     : null;
@@ -691,7 +704,7 @@ export function GameWorldRenderer({
     banterIndex === null ? null : (characterBanterLines[banterIndex] ?? null);
   const activeLine = latestLineEffect?.text ?? activeAmbientLine ?? activeBanterLine;
   const selectedInventoryLabel =
-    state.inventory.find((item) => item.id === selectedInventoryItemId)
+    effectiveState.inventory.find((item) => item.id === selectedInventoryItemId)
       ?.label ?? selectedInventoryItemId;
   const statusChips = [
     latestAnimationEffect ? `Anim: ${latestAnimationEffect.animationKey}` : null,
@@ -746,12 +759,12 @@ export function GameWorldRenderer({
     const result = selectedInventoryItemId
       ? runItemUseInteraction(
           runtimeManifest,
-          state,
+          effectiveState,
           objectId,
           selectedInventoryItemId,
           unlockedIds,
         )
-      : runTapInteraction(runtimeManifest, state, objectId, unlockedIds);
+      : runTapInteraction(runtimeManifest, effectiveState, objectId, unlockedIds);
 
     if (selectedInventoryItemId) {
       setSelectedInventoryItemId((current) =>
@@ -910,7 +923,7 @@ export function GameWorldRenderer({
           ]}
         />
         {renderedObjects.map((object) => {
-          const position = getObjectPosition(object, state);
+          const position = getObjectPosition(object, effectiveState);
           const badges = getObjectBadges(object);
           const hint = getObjectHint(object);
           const draggable = getDraggableComponent(object);
@@ -971,10 +984,10 @@ export function GameWorldRenderer({
                   .minDistance(1)
                   .hitSlop(objectHitSlopPx)
                   .onBegin(() => {
-                    dragStartPositionRef.current[object.id] = getObjectPosition(
-                      object,
-                      state,
-                    );
+                      dragStartPositionRef.current[object.id] = getObjectPosition(
+                        object,
+                        effectiveState,
+                      );
                     setActiveDraggedObjectId(object.id);
                   })
                   .onUpdate((event) => {
@@ -1096,10 +1109,10 @@ export function GameWorldRenderer({
           <View style={styles.inventoryPanel}>
             <Text style={styles.inventoryTitle}>Bag</Text>
             <View style={styles.inventoryRow}>
-              {state.inventory.length === 0 ? (
+              {effectiveState.inventory.length === 0 ? (
                 <Text style={styles.inventoryEmpty}>No items yet</Text>
               ) : (
-                state.inventory.map((item) => {
+                effectiveState.inventory.map((item) => {
                   const selected = item.id === selectedInventoryItemId;
                   return (
                     <Pressable
@@ -1122,10 +1135,10 @@ export function GameWorldRenderer({
                 })
               )}
             </View>
-            <Text style={styles.inventoryHelper}>
+              <Text style={styles.inventoryHelper}>
               {selectedInventoryLabel
                 ? `Using ${selectedInventoryLabel}. Tap object.`
-                : state.inventory.length > 0
+                : effectiveState.inventory.length > 0
                   ? "Pick item, tap object."
                   : "Items show up here."}
             </Text>
@@ -1133,9 +1146,9 @@ export function GameWorldRenderer({
         </View>
       </View>
 
-      {state.activeMiniGame ? (
+      {effectiveState.activeMiniGame ? (
         <MiniGameHost
-          descriptor={state.activeMiniGame}
+          descriptor={effectiveState.activeMiniGame}
           accentColor={runtimeManifest.background.accentColor}
           registry={miniGameRegistry}
           onClose={() => setState((current) => closeMiniGame(current))}
