@@ -191,6 +191,22 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
+function createTintedCardStyle(seed: string): CSSProperties {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) | 0;
+  }
+
+  const hue = Math.abs(hash) % 360;
+
+  return {
+    "--editor-component-card-bg": `hsla(${hue}, 78%, 95%, 0.96)`,
+    "--editor-component-card-bg-strong": `hsla(${hue}, 82%, 92%, 0.96)`,
+    "--editor-component-card-line": `hsla(${hue}, 36%, 68%, 0.44)`,
+    "--editor-component-card-shadow": `hsla(${hue}, 35%, 48%, 0.08)`,
+  } as CSSProperties;
+}
+
 function getCompatibleParameters(
   parameters: ParameterDefinition[],
   allowedTypes: readonly ParameterValueType[],
@@ -2543,6 +2559,7 @@ function LogicRuleEditor({
 
 function PrefabComponentEditor({
   component,
+  componentIndex,
   parameters,
   assetLookup,
   onUploadSpriteAsset,
@@ -2550,6 +2567,7 @@ function PrefabComponentEditor({
   onDelete,
 }: {
   component: PrefabComponent;
+  componentIndex: number;
   parameters: ParameterDefinition[];
   assetLookup: Map<string, AssetManifestEntry>;
   onUploadSpriteAsset: (
@@ -2573,9 +2591,12 @@ function PrefabComponentEditor({
     component.type === "sprite"
       ? (assetLookup.get(component.asset.assetKey) ?? null)
       : null;
+  const componentCardStyle = createTintedCardStyle(
+    `${component.type}:${componentIndex}`,
+  );
 
   return (
-    <div className="editor-stack">
+    <div className="editor-stack editor-component-card" style={componentCardStyle}>
       <div className="editor-inline-card-head">
         <div>
           <div className="editor-inline-card-title">Component</div>
@@ -4817,10 +4838,10 @@ export function EditorShell() {
               />
             </div>
 
-            <div className="editor-stack-tight">
-              <div className="editor-section-head">
+            <div className="editor-stack-tight editor-inspector-section">
+              <div className="editor-section-head editor-inspector-section-head">
                 <div>
-                  <div className="editor-label">Default states</div>
+                  <div className="editor-label editor-inspector-section-title">Default states</div>
                   <div className="editor-inline-card-copy">
                     These seed the prefab before any instance logic changes it.
                   </div>
@@ -4887,10 +4908,10 @@ export function EditorShell() {
               ))}
             </div>
 
-            <div className="editor-stack-tight">
-              <div className="editor-section-head">
+            <div className="editor-stack-tight editor-inspector-section">
+              <div className="editor-section-head editor-inspector-section-head">
                 <div>
-                  <div className="editor-label">Parameters</div>
+                  <div className="editor-label editor-inspector-section-title">Parameters</div>
                   <div className="editor-inline-card-copy">
                     Curated values you want placements or parent-facing tools to control.
                   </div>
@@ -4944,10 +4965,10 @@ export function EditorShell() {
               )}
             </div>
 
-            <div className="editor-stack-tight">
-              <div className="editor-section-head">
+            <div className="editor-stack-tight editor-inspector-section">
+              <div className="editor-section-head editor-inspector-section-head">
                 <div>
-                  <div className="editor-label">Components</div>
+                  <div className="editor-label editor-inspector-section-title">Components</div>
                   <div className="editor-inline-card-copy">
                     One long inspector list, like Unity.
                   </div>
@@ -4979,6 +5000,7 @@ export function EditorShell() {
                   <PrefabComponentEditor
                     key={`${component.type}-${index}`}
                     component={component}
+                    componentIndex={index}
                     parameters={prefabDocument.parameters}
                     assetLookup={assetLookup}
                     onUploadSpriteAsset={uploadSpriteAsset}

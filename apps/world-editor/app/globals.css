@@ -373,29 +373,6 @@ a {
   gap: 8px;
 }
 
-.editor-inspector .editor-stack > * + *,
-.editor-inspector .editor-stack-tight > * + * {
-  position: relative;
-  padding-top: 12px;
-}
-
-.editor-inspector .editor-stack > * + *::before,
-.editor-inspector .editor-stack-tight > * + *::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    rgba(32, 50, 67, 0),
-    rgba(32, 50, 67, 0.16) 10%,
-    rgba(32, 50, 67, 0.16) 90%,
-    rgba(32, 50, 67, 0)
-  );
-}
-
 .editor-two-column {
   display: grid;
   gap: 8px;
@@ -616,6 +593,39 @@ a {
   line-height: 1.45;
 }
 
+.editor-inspector-section {
+  display: grid;
+  gap: 8px;
+}
+
+.editor-inspector-section-head {
+  position: relative;
+  padding-top: 12px;
+}
+
+.editor-inspector-section-head::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(32, 50, 67, 0),
+    rgba(32, 50, 67, 0.22) 12%,
+    rgba(32, 50, 67, 0.22) 88%,
+    rgba(32, 50, 67, 0)
+  );
+}
+
+.editor-inspector-section-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--editor-ink);
+}
+
 .editor-hierarchy-chip {
   appearance: none;
   border: 1px solid rgba(19, 34, 48, 0.1);
@@ -638,6 +648,33 @@ a {
 .editor-inline-card-title {
   font-size: 12px;
   font-weight: 800;
+}
+
+.editor-component-card {
+  gap: 7px;
+  padding: 8px 9px;
+  border-radius: 14px;
+  border: 1px solid var(--editor-component-card-line, rgba(19, 34, 48, 0.1));
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.72),
+      rgba(255, 255, 255, 0.18)
+    ),
+    linear-gradient(
+      135deg,
+      var(--editor-component-card-bg, rgba(255, 255, 255, 0.86)),
+      var(--editor-component-card-bg-strong, rgba(255, 255, 255, 0.94))
+    );
+  box-shadow: 0 10px 20px var(--editor-component-card-shadow, rgba(19, 34, 48, 0.08));
+}
+
+.editor-component-card .editor-inline-card-head {
+  align-items: center;
+}
+
+.editor-component-card .editor-inline-card-copy {
+  margin-top: 4px;
 }
 
 .editor-scene-shell {
