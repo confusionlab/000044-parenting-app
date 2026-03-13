@@ -125,6 +125,10 @@ export const compiledContent = {
           "offValue": "closed"
         },
         {
+          "type": "play_animation",
+          "animationKey": "gate-lift"
+        },
+        {
           "type": "game_world_item_gate",
           "requiredItemId": "brass_key",
           "lockedLine": "That item does not open the demo gate.",
@@ -233,6 +237,69 @@ export const compiledContent = {
       "defaultStates": {}
     },
     {
+      "id": "gate_sparkles",
+      "name": "Gate Sparkles",
+      "defaultWidth": 132,
+      "defaultHeight": 96,
+      "components": [
+        {
+          "type": "sprite",
+          "asset": {
+            "assetKey": "gate_sparkles",
+            "kind": "shape",
+            "color": "#FFF1A6",
+            "publicUrl": null
+          },
+          "width": 132,
+          "height": 96,
+          "text": null
+        },
+        {
+          "type": "interaction_hotspot",
+          "label": "Catch sparkles"
+        },
+        {
+          "type": "label",
+          "text": "Gate sparkles",
+          "tone": "highlight"
+        },
+        {
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "flag_enabled",
+              "flagKey": "gate_open"
+            }
+          ]
+        },
+        {
+          "type": "behavior",
+          "id": "celebrate_gate",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "play_audio",
+              "cueKey": "sparkle-burst"
+            },
+            {
+              "type": "show_line",
+              "text": "These sparkles only appear after the gate opens."
+            }
+          ]
+        }
+      ],
+      "parameters": [],
+      "defaultStates": {}
+    },
+    {
       "id": "key_pedestal",
       "name": "Key Pedestal",
       "defaultWidth": 112,
@@ -307,6 +374,26 @@ export const compiledContent = {
         {
           "type": "interaction_hotspot",
           "label": "Toggle light"
+        },
+        {
+          "type": "behavior",
+          "id": "toggle_lantern",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "toggle_state",
+              "stateKey": "lantern",
+              "onValue": "lit",
+              "offValue": "dim"
+            }
+          ]
         },
         {
           "type": "state_toggle",
@@ -422,6 +509,75 @@ export const compiledContent = {
         }
       ],
       "parameters": [],
+      "defaultStates": {}
+    },
+    {
+      "id": "parameter_sticker",
+      "name": "Parameter Sticker",
+      "defaultWidth": 144,
+      "defaultHeight": 112,
+      "components": [
+        {
+          "type": "sprite",
+          "asset": {
+            "assetKey": "parameter_sticker",
+            "kind": "shape",
+            "color": "#FFD9E8",
+            "publicUrl": null
+          },
+          "width": 144,
+          "height": 112,
+          "text": null
+        },
+        {
+          "type": "interaction_hotspot",
+          "label": "Inspect settings"
+        },
+        {
+          "type": "behavior",
+          "id": "explain_parameters",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "This sticker prefab is here to demo text, image, and toggle parameters in the editor."
+            }
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "key": "display_name",
+          "label": "Display name",
+          "valueType": "text",
+          "defaultValue": "Moon sticker",
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        },
+        {
+          "key": "sticker_art",
+          "label": "Sticker art",
+          "valueType": "image",
+          "defaultValue": "storybook://moon-sticker",
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        },
+        {
+          "key": "sparkle_mode",
+          "label": "Sparkle mode",
+          "valueType": "toggle",
+          "defaultValue": true,
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        }
+      ],
       "defaultStates": {}
     },
     {
@@ -720,6 +876,10 @@ export const compiledContent = {
           "tone": "soft"
         },
         {
+          "type": "play_animation",
+          "animationKey": "door-sway"
+        },
+        {
           "type": "behavior",
           "id": "toggle_door",
           "trigger": {
@@ -755,7 +915,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "078b71790d57",
+      "contentRevision": "eaa81a9c0f9e",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -910,6 +1070,10 @@ export const compiledContent = {
               "stateKey": "feature_gate",
               "onValue": "open",
               "offValue": "closed"
+            },
+            {
+              "type": "play_animation",
+              "animationKey": "gate-lift"
             },
             {
               "type": "game_world_item_gate",
@@ -1294,6 +1458,26 @@ export const compiledContent = {
               "label": "Toggle light"
             },
             {
+              "type": "behavior",
+              "id": "toggle_lantern",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "stateKey": "lantern",
+                  "onValue": "lit",
+                  "offValue": "dim"
+                }
+              ]
+            },
+            {
               "type": "state_toggle",
               "stateKey": "lantern",
               "onValue": "lit",
@@ -1301,7 +1485,7 @@ export const compiledContent = {
             },
             {
               "type": "behavior",
-              "id": "toggle_story_lantern",
+              "id": "story_lantern_line",
               "trigger": {
                 "type": "tap"
               },
@@ -1312,12 +1496,6 @@ export const compiledContent = {
                 }
               ],
               "actions": [
-                {
-                  "type": "toggle_state",
-                  "stateKey": "feature_lantern",
-                  "onValue": "lit",
-                  "offValue": "dim"
-                },
                 {
                   "type": "show_line",
                   "text": "The feature lantern only wakes up after the demo unlock."
@@ -1330,6 +1508,123 @@ export const compiledContent = {
           },
           "parameterValues": {
             "lantern_label": "Demo glow"
+          },
+          "hiddenUntilUnlockId": "unlock_demo_statue"
+        },
+        {
+          "id": "gate_sparkles",
+          "prefabId": "gate_sparkles",
+          "x": 860,
+          "y": 320,
+          "width": 132,
+          "height": 96,
+          "components": [
+            {
+              "type": "sprite",
+              "asset": {
+                "assetKey": "gate_sparkles",
+                "kind": "shape",
+                "color": "#FFF1A6",
+                "publicUrl": null
+              },
+              "width": 132,
+              "height": 96,
+              "text": null
+            },
+            {
+              "type": "interaction_hotspot",
+              "label": "Catch sparkles"
+            },
+            {
+              "type": "label",
+              "text": "Gate sparkles",
+              "tone": "highlight"
+            },
+            {
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "flag_enabled",
+                  "flagKey": "gate_open"
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "celebrate_gate",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "play_audio",
+                  "cueKey": "sparkle-burst"
+                },
+                {
+                  "type": "show_line",
+                  "text": "These sparkles only appear after the gate opens."
+                }
+              ]
+            }
+          ],
+          "states": {},
+          "parameterValues": {},
+          "hiddenUntilUnlockId": null
+        },
+        {
+          "id": "parameter_sticker",
+          "prefabId": "parameter_sticker",
+          "x": 1740,
+          "y": 760,
+          "width": 144,
+          "height": 112,
+          "components": [
+            {
+              "type": "sprite",
+              "asset": {
+                "assetKey": "parameter_sticker",
+                "kind": "shape",
+                "color": "#FFD9E8",
+                "publicUrl": null
+              },
+              "width": 144,
+              "height": 112,
+              "text": null
+            },
+            {
+              "type": "interaction_hotspot",
+              "label": "Inspect settings"
+            },
+            {
+              "type": "behavior",
+              "id": "explain_parameters",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "This sticker prefab is here to demo text, image, and toggle parameters in the editor."
+                }
+              ]
+            }
+          ],
+          "states": {},
+          "parameterValues": {
+            "display_name": "Comet sticker",
+            "sticker_art": "storybook://comet-sticker",
+            "sparkle_mode": false
           },
           "hiddenUntilUnlockId": null
         },
@@ -1416,6 +1711,10 @@ export const compiledContent = {
               "type": "label",
               "text": "Back home",
               "tone": "soft"
+            },
+            {
+              "type": "play_animation",
+              "animationKey": "door-sway"
             },
             {
               "type": "behavior",
@@ -1769,7 +2068,27 @@ export const compiledContent = {
           ]
         },
         {
-          "id": "story_lantern:toggle_story_lantern",
+          "id": "story_lantern:toggle_lantern",
+          "trigger": {
+            "type": "tap",
+            "targetId": "story_lantern"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "toggle_state",
+              "stateKey": "lantern",
+              "onValue": "lit",
+              "offValue": "dim"
+            }
+          ]
+        },
+        {
+          "id": "story_lantern:story_lantern_line",
           "trigger": {
             "type": "tap",
             "targetId": "story_lantern"
@@ -1782,14 +2101,48 @@ export const compiledContent = {
           ],
           "actions": [
             {
-              "type": "toggle_state",
-              "stateKey": "feature_lantern",
-              "onValue": "lit",
-              "offValue": "dim"
+              "type": "show_line",
+              "text": "The feature lantern only wakes up after the demo unlock."
+            }
+          ]
+        },
+        {
+          "id": "gate_sparkles:celebrate_gate",
+          "trigger": {
+            "type": "tap",
+            "targetId": "gate_sparkles"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "play_audio",
+              "cueKey": "sparkle-burst"
             },
             {
               "type": "show_line",
-              "text": "The feature lantern only wakes up after the demo unlock."
+              "text": "These sparkles only appear after the gate opens."
+            }
+          ]
+        },
+        {
+          "id": "parameter_sticker:explain_parameters",
+          "trigger": {
+            "type": "tap",
+            "targetId": "parameter_sticker"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "This sticker prefab is here to demo text, image, and toggle parameters in the editor."
             }
           ]
         },
@@ -1918,7 +2271,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "731547029b16",
+      "contentRevision": "51d50c99c299",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2013,6 +2366,10 @@ export const compiledContent = {
               "tone": "soft"
             },
             {
+              "type": "play_animation",
+              "animationKey": "door-sway"
+            },
+            {
               "type": "behavior",
               "id": "toggle_door",
               "trigger": {
@@ -2088,6 +2445,26 @@ export const compiledContent = {
               "label": "Toggle light"
             },
             {
+              "type": "behavior",
+              "id": "toggle_lantern",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "stateKey": "lantern",
+                  "onValue": "lit",
+                  "offValue": "dim"
+                }
+              ]
+            },
+            {
               "type": "state_toggle",
               "stateKey": "lantern",
               "onValue": "lit",
@@ -2095,7 +2472,7 @@ export const compiledContent = {
             },
             {
               "type": "behavior",
-              "id": "toggle_lantern",
+              "id": "lantern_unlock_line",
               "trigger": {
                 "type": "tap"
               },
@@ -2106,12 +2483,6 @@ export const compiledContent = {
                 }
               ],
               "actions": [
-                {
-                  "type": "toggle_state",
-                  "stateKey": "lantern",
-                  "onValue": "lit",
-                  "offValue": "dim"
-                },
                 {
                   "type": "show_line",
                   "text": "The lantern wakes up with a sleepy glow."
@@ -2313,8 +2684,7 @@ export const compiledContent = {
           },
           "conditions": [
             {
-              "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_garden_lantern"
+              "type": "always"
             }
           ],
           "actions": [
@@ -2323,7 +2693,22 @@ export const compiledContent = {
               "stateKey": "lantern",
               "onValue": "lit",
               "offValue": "dim"
-            },
+            }
+          ]
+        },
+        {
+          "id": "lantern_unlock:lantern_unlock_line",
+          "trigger": {
+            "type": "tap",
+            "targetId": "lantern_unlock"
+          },
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_garden_lantern"
+            }
+          ],
+          "actions": [
             {
               "type": "show_line",
               "text": "The lantern wakes up with a sleepy glow."
@@ -2395,7 +2780,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "35fda29830d2",
+      "contentRevision": "2505615e2ad0",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2488,6 +2873,10 @@ export const compiledContent = {
               "type": "label",
               "text": "Back home",
               "tone": "soft"
+            },
+            {
+              "type": "play_animation",
+              "animationKey": "door-sway"
             },
             {
               "type": "behavior",

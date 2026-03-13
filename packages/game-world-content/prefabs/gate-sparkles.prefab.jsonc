@@ -1,0 +1,47 @@
+{
+  "id": "gate_sparkles",
+  "name": "Gate Sparkles",
+  "defaultWidth": 132,
+  "defaultHeight": 96,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": {
+        "assetKey": "gate_sparkles",
+        "kind": "shape",
+        "color": "#FFF1A6",
+      },
+      "width": 132,
+      "height": 96,
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Catch sparkles",
+    },
+    {
+      "type": "label",
+      "text": "Gate sparkles",
+      "tone": "highlight",
+    },
+    {
+      "type": "visibility_rule",
+      "mode": "show_when",
+      "conditions": [{ "type": "flag_enabled", "flagKey": "gate_open" }],
+    },
+    {
+      "type": "behavior",
+      "id": "celebrate_gate",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "play_audio", "cueKey": "sparkle-burst" },
+        {
+          "type": "show_line",
+          "text": "These sparkles only appear after the gate opens."
+        }
+      ],
+    },
+  ],
+  "parameters": [],
+  "defaultStates": {},
+}

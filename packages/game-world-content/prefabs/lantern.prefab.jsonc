@@ -20,6 +20,20 @@
       "label": "Toggle light",
     },
     {
+      "type": "behavior",
+      "id": "toggle_lantern",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        {
+          "type": "toggle_state",
+          "stateKey": "lantern",
+          "onValue": "lit",
+          "offValue": "dim"
+        }
+      ],
+    },
+    {
       "type": "state_toggle",
       "stateKey": "lantern",
       "onValue": "lit",

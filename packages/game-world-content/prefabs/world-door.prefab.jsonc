@@ -21,6 +21,10 @@
       "tone": "soft",
     },
     {
+      "type": "play_animation",
+      "animationKey": "door-sway",
+    },
+    {
       "type": "behavior",
       "id": "toggle_door",
       "trigger": { "type": "tap" },

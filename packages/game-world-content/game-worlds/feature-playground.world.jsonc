@@ -147,25 +147,49 @@
       "overrides": {
         "label": "Feature lantern",
         "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
+        "hiddenUntilUnlockId": "unlock_demo_statue",
       },
       "components": [
         {
           "type": "behavior",
-          "id": "toggle_story_lantern",
+          "id": "story_lantern_line",
           "trigger": { "type": "tap" },
           "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_demo_statue" }],
           "actions": [
-            {
-              "type": "toggle_state",
-              "stateKey": "feature_lantern",
-              "onValue": "lit",
-              "offValue": "dim"
-            },
             { "type": "show_line", "text": "The feature lantern only wakes up after the demo unlock." }
           ]
         }
       ],
+    },
+    {
+      "id": "gate_sparkles",
+      "prefabId": "gate_sparkles",
+      "x": 860,
+      "y": 320,
+      "parameterValues": {},
+      "overrides": {
+        "label": "Gate sparkles",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null,
+      },
+      "components": [],
+    },
+    {
+      "id": "parameter_sticker",
+      "prefabId": "parameter_sticker",
+      "x": 1740,
+      "y": 760,
+      "parameterValues": {
+        "display_name": "Comet sticker",
+        "sticker_art": "storybook://comet-sticker",
+        "sparkle_mode": false,
+      },
+      "overrides": {
+        "label": "Parameter sticker",
+        "targetWorldId": null,
+        "hiddenUntilUnlockId": null,
+      },
+      "components": [],
     },
     {
       "id": "unlock_statue",

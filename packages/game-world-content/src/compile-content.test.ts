@@ -39,14 +39,28 @@ describe("compileAuthoringGraph", () => {
     const compiled = await compileAuthoringGraph();
     const home = compiled.worlds.find((world) => world.id === "home_base");
     const door = home?.objects.find((object) => object.id === "garden_door");
+    const lantern = home?.objects.find((object) => object.id === "lantern_unlock");
     const demo = compiled.worlds.find((world) => world.id === "feature_playground");
+    const sparkles = demo?.objects.find((object) => object.id === "gate_sparkles");
+    const parameterSticker = demo?.objects.find(
+      (object) => object.id === "parameter_sticker",
+    );
 
     expect(home?.objects.length).toBeGreaterThan(0);
     expect(door?.components.some((component) => component.type === "navigation_link")).toBe(true);
+    expect(lantern?.components.some((component) => component.type === "behavior")).toBe(true);
     expect(demo?.logicRules.some((rule) => rule.trigger.type === "item_used")).toBe(true);
     expect(
       demo?.objects.some((object) => object.id === "feature_controller"),
     ).toBe(true);
+    expect(
+      sparkles?.components.some((component) => component.type === "visibility_rule"),
+    ).toBe(true);
+    expect(parameterSticker?.parameterValues).toMatchObject({
+      display_name: "Comet sticker",
+      sticker_art: "storybook://comet-sticker",
+      sparkle_mode: false,
+    });
     expect(demo?.objects.find((object) => object.id === "cloud_cart")?.components.some((component) => component.type === "draggable")).toBe(true);
     expect(compiled.scriptPacks[0]?.characterId).toBe("spark");
   });

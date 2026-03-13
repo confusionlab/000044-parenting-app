@@ -1,0 +1,58 @@
+{
+  "id": "parameter_sticker",
+  "name": "Parameter Sticker",
+  "defaultWidth": 144,
+  "defaultHeight": 112,
+  "components": [
+    {
+      "type": "sprite",
+      "asset": {
+        "assetKey": "parameter_sticker",
+        "kind": "shape",
+        "color": "#FFD9E8",
+      },
+      "width": 144,
+      "height": 112,
+    },
+    {
+      "type": "interaction_hotspot",
+      "label": "Inspect settings",
+    },
+    {
+      "type": "behavior",
+      "id": "explain_parameters",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        {
+          "type": "show_line",
+          "text": "This sticker prefab is here to demo text, image, and toggle parameters in the editor."
+        }
+      ],
+    },
+  ],
+  "parameters": [
+    {
+      "key": "display_name",
+      "label": "Display name",
+      "valueType": "text",
+      "defaultValue": "Moon sticker",
+      "ownerScopeType": "child",
+    },
+    {
+      "key": "sticker_art",
+      "label": "Sticker art",
+      "valueType": "image",
+      "defaultValue": "storybook://moon-sticker",
+      "ownerScopeType": "child",
+    },
+    {
+      "key": "sparkle_mode",
+      "label": "Sparkle mode",
+      "valueType": "toggle",
+      "defaultValue": true,
+      "ownerScopeType": "child",
+    },
+  ],
+  "defaultStates": {},
+}

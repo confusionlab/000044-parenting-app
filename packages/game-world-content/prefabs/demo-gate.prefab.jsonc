@@ -26,6 +26,10 @@
       "offValue": "closed",
     },
     {
+      "type": "play_animation",
+      "animationKey": "gate-lift",
+    },
+    {
       "type": "game_world_item_gate",
       "requiredItemId": "brass_key",
       "lockedLine": "That item does not open the demo gate.",

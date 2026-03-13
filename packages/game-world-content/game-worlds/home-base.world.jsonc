@@ -71,16 +71,10 @@
       "components": [
         {
           "type": "behavior",
-          "id": "toggle_lantern",
+          "id": "lantern_unlock_line",
           "trigger": { "type": "tap" },
           "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_garden_lantern" }],
           "actions": [
-            {
-              "type": "toggle_state",
-              "stateKey": "lantern",
-              "onValue": "lit",
-              "offValue": "dim"
-            },
             { "type": "show_line", "text": "The lantern wakes up with a sleepy glow." }
           ]
         }
