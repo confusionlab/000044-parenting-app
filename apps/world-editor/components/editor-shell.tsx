@@ -23,6 +23,7 @@ import type {
   ScriptPackDefinition,
   WorldDefinition,
 } from "@repo/game-world-schema";
+import { unlockDefinitions } from "@repo/game-world-content";
 import {
   closeMiniGame,
   createInitialWorldState,
@@ -897,6 +898,7 @@ function NumberField({
   min,
   max,
   step = 1,
+  hint,
 }: {
   label: string;
   value: number;
@@ -904,9 +906,10 @@ function NumberField({
   min?: number;
   max?: number;
   step?: number;
+  hint?: string;
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint}>
       <input
         className="editor-input"
         type="number"
@@ -925,14 +928,16 @@ function NullableNumberField({
   value,
   onChange,
   placeholder,
+  hint,
 }: {
   label: string;
   value: number | null;
   onChange: (value: number | null) => void;
   placeholder?: string;
+  hint?: string;
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint}>
       <input
         className="editor-input"
         type="number"
@@ -955,14 +960,16 @@ function SelectField({
   value,
   onChange,
   options,
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: Array<{ value: string; label: string }>;
+  hint?: string;
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint}>
       <select
         className="editor-select"
         value={value}
@@ -3682,7 +3689,13 @@ export function EditorShell() {
     for (const file of prefabFiles) {
       const basename = file.relativePath.replace(/^prefabs\//, "");
       const prefabId = basename.replace(/\.prefab\.jsonc$/, "");
-      lookup.set(prefabId, file.relativePath);
+      for (const candidate of new Set([
+        prefabId,
+        prefabId.replaceAll("-", "_"),
+        prefabId.replaceAll("_", "-"),
+      ])) {
+        lookup.set(candidate, file.relativePath);
+      }
     }
     if (prefabDocument && prefabSlot.selectedPath) {
       lookup.set(prefabDocument.id, prefabSlot.selectedPath);
@@ -3711,6 +3724,14 @@ export function EditorShell() {
       left.label.localeCompare(right.label),
     );
   }, [compiled.worlds, worldDocument]);
+  const unlockOptions = useMemo(
+    () =>
+      unlockDefinitions.map((unlock) => ({
+        value: unlock.id,
+        label: `${unlock.name} (${unlock.id})`,
+      })),
+    [],
+  );
 
   useEffect(() => {
     if (
@@ -4505,6 +4526,41 @@ export function EditorShell() {
       const prefab = prefabLookup.get(placement.prefabId) ?? null;
       const parameters = prefab?.parameters ?? [];
       const prefabPath = prefab ? prefabPathById.get(prefab.id) ?? null : null;
+      const labelComponent = prefab?.components.find(
+        (
+          component,
+        ): component is Extract<PrefabComponent, { type: "label" }> =>
+          component.type === "label",
+      );
+      const navigationLink = prefab?.components.find(
+        (
+          component,
+        ): component is Extract<PrefabComponent, { type: "navigation_link" }> =>
+          component.type === "navigation_link",
+      );
+      const inheritedLabel =
+        labelComponent?.text ?? prefab?.name ?? placement.id;
+      const targetWorldOptions = navigationLink
+        ? [
+            {
+              value: "",
+              label: `Use prefab target (${navigationLink.targetWorldId})`,
+            },
+            ...worldOptions,
+          ]
+        : worldOptions;
+      const hiddenUntilUnlockOptions = placement.overrides.hiddenUntilUnlockId &&
+        !unlockOptions.some(
+          (option) => option.value === placement.overrides.hiddenUntilUnlockId,
+        )
+        ? [
+            {
+              value: placement.overrides.hiddenUntilUnlockId,
+              label: `${placement.overrides.hiddenUntilUnlockId} (custom)`,
+            },
+            ...unlockOptions,
+          ]
+        : unlockOptions;
 
       return (
         <Panel
@@ -4630,33 +4686,67 @@ export function EditorShell() {
             </div>
             <div className="editor-two-column">
               <NullableNumberField
-                label="Width override"
+                label="Width"
                 value={placement.width}
+                placeholder={String(prefab?.defaultWidth ?? "")}
+                hint={
+                  placement.width === null
+                    ? prefab
+                      ? `Blank uses prefab width: ${prefab.defaultWidth}.`
+                      : "Set a width only if this instance needs one."
+                    : "This value only affects this placed instance."
+                }
                 onChange={(value) =>
                   updateWorld((world) => ({
                     ...world,
                     placements: world.placements.map((item) =>
-                      item.id === placement.id ? { ...item, width: value } : item,
+                      item.id === placement.id
+                        ? {
+                            ...item,
+                            width:
+                              value !== null && value === prefab?.defaultWidth
+                                ? null
+                                : value,
+                          }
+                        : item,
                     ),
                   }))
                 }
               />
               <NullableNumberField
-                label="Height override"
+                label="Height"
                 value={placement.height}
+                placeholder={String(prefab?.defaultHeight ?? "")}
+                hint={
+                  placement.height === null
+                    ? prefab
+                      ? `Blank uses prefab height: ${prefab.defaultHeight}.`
+                      : "Set a height only if this instance needs one."
+                    : "This value only affects this placed instance."
+                }
                 onChange={(value) =>
                   updateWorld((world) => ({
                     ...world,
                     placements: world.placements.map((item) =>
-                      item.id === placement.id ? { ...item, height: value } : item,
+                      item.id === placement.id
+                        ? {
+                            ...item,
+                            height:
+                              value !== null && value === prefab?.defaultHeight
+                                ? null
+                                : value,
+                          }
+                        : item,
                     ),
                   }))
                 }
               />
             </div>
             <TextField
-              label="Label override"
+              label="Label"
               value={placement.overrides.label ?? ""}
+              hint={`Blank uses prefab label: ${inheritedLabel}.`}
+              placeholder={inheritedLabel}
               onChange={(value) =>
                 updateWorld((world) => ({
                   ...world,
@@ -4666,7 +4756,10 @@ export function EditorShell() {
                           ...item,
                           overrides: {
                             ...item.overrides,
-                            label: value || null,
+                            label:
+                              !value.trim() || value === inheritedLabel
+                                ? null
+                                : value,
                           },
                         }
                       : item,
@@ -4674,29 +4767,37 @@ export function EditorShell() {
                 }))
               }
             />
-            <TextField
-              label="Target world override"
-              value={placement.overrides.targetWorldId ?? ""}
-              onChange={(value) =>
-                updateWorld((world) => ({
-                  ...world,
-                  placements: world.placements.map((item) =>
-                    item.id === placement.id
-                      ? {
-                          ...item,
-                          overrides: {
-                            ...item.overrides,
-                            targetWorldId: value || null,
-                          },
-                        }
-                      : item,
-                  ),
-                }))
-              }
-            />
-            <TextField
+            {navigationLink ? (
+              <SelectField
+                label="Target world"
+                value={placement.overrides.targetWorldId ?? ""}
+                hint="Only change this when this placed door or link should go somewhere different from the prefab."
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id
+                        ? {
+                            ...item,
+                            overrides: {
+                              ...item.overrides,
+                              targetWorldId:
+                                !value || value === navigationLink.targetWorldId
+                                  ? null
+                                  : value,
+                            },
+                          }
+                        : item,
+                    ),
+                  }))
+                }
+                options={targetWorldOptions}
+              />
+            ) : null}
+            <SelectField
               label="Hidden until unlock"
               value={placement.overrides.hiddenUntilUnlockId ?? ""}
+              hint="Pick an unlock to gate this one instance, or leave it visible from the start."
               onChange={(value) =>
                 updateWorld((world) => ({
                   ...world,
@@ -4713,6 +4814,10 @@ export function EditorShell() {
                   ),
                 }))
               }
+              options={[
+                { value: "", label: "Always visible" },
+                ...hiddenUntilUnlockOptions,
+              ]}
             />
             <div className="editor-stack-tight">
               <div className="editor-section-head">
@@ -4821,10 +4926,17 @@ export function EditorShell() {
                             item.id === placement.id
                               ? {
                                   ...item,
-                                  parameterValues: {
-                                    ...item.parameterValues,
-                                    [parameter.key]: value,
-                                  },
+                                  parameterValues: (() => {
+                                    const nextValues = {
+                                      ...item.parameterValues,
+                                    };
+                                    if (value === parameter.defaultValue) {
+                                      delete nextValues[parameter.key];
+                                    } else {
+                                      nextValues[parameter.key] = value;
+                                    }
+                                    return nextValues;
+                                  })(),
                                 }
                               : item,
                           ),
@@ -4846,10 +4958,17 @@ export function EditorShell() {
                             item.id === placement.id
                               ? {
                                   ...item,
-                                  parameterValues: {
-                                    ...item.parameterValues,
-                                    [parameter.key]: value,
-                                  },
+                                  parameterValues: (() => {
+                                    const nextValues = {
+                                      ...item.parameterValues,
+                                    };
+                                    if (value === String(parameter.defaultValue)) {
+                                      delete nextValues[parameter.key];
+                                    } else {
+                                      nextValues[parameter.key] = value;
+                                    }
+                                    return nextValues;
+                                  })(),
                                 }
                               : item,
                           ),

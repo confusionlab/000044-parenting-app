@@ -197,14 +197,9 @@ export function createWorldPlacement(
     y: 120,
     width: null,
     height: null,
-    parameterValues: Object.fromEntries(
-      (prefab?.parameters ?? []).map((parameter) => [
-        parameter.key,
-        parameter.defaultValue,
-      ]),
-    ),
+    parameterValues: {},
     overrides: {
-      label: prefab ? formatTitle(prefab.id) : "New object",
+      label: null,
       targetWorldId: null,
       hiddenUntilUnlockId: null,
     },
