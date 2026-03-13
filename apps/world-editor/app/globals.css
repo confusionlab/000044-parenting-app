@@ -36,6 +36,7 @@ body {
   height: 100%;
   color: var(--editor-ink);
   background: #eef2f5;
+  font-family: var(--font-body), sans-serif;
 }
 
 * {
@@ -59,7 +60,7 @@ h1,
 h2,
 h3,
 strong {
-  font-family: var(--font-display), sans-serif;
+  font-family: var(--font-body), sans-serif;
 }
 
 a {
@@ -257,16 +258,23 @@ a {
 .editor-sidebar,
 .editor-inspector {
   position: static;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
 }
 
 .editor-inspector-scroll {
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   padding-right: 2px;
+}
+
+.editor-inspector > .editor-panel-fill {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .editor-workspace {
@@ -333,6 +341,7 @@ a {
 
 .editor-panel-fill {
   height: 100%;
+  min-height: 0;
 }
 
 .editor-panel-fill .editor-panel-body {
@@ -427,7 +436,9 @@ a {
 .editor-source {
   min-height: 220px;
   resize: vertical;
-  font: 13px/1.6 "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .editor-source-note {
@@ -1126,7 +1137,9 @@ a {
   overflow: auto;
   background: rgba(18, 29, 40, 0.92);
   color: rgba(255, 255, 255, 0.82);
-  font: 12px/1.6 "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 @media (max-width: 1440px) {

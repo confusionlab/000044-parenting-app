@@ -4126,6 +4126,7 @@ export function EditorShell() {
           <Panel
             title="Inspector"
             subtitle={prefabSlot.isLoading ? "Loading prefab" : "Prefab"}
+            className="editor-panel-fill editor-panel-scroll"
           >
             <EmptyState
               title={prefabSlot.isLoading ? "Loading prefab" : "No prefab selected"}
@@ -4136,7 +4137,7 @@ export function EditorShell() {
       }
 
       return (
-        <Panel title="Inspector">
+        <Panel title="Inspector" className="editor-panel-fill editor-panel-scroll">
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
@@ -4364,7 +4365,11 @@ export function EditorShell() {
 
     if (!worldDocument) {
       return (
-        <Panel title="Inspector" subtitle="World">
+        <Panel
+          title="Inspector"
+          subtitle="World"
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <EmptyState
             title="No world selected"
             body="Choose a world file to edit the stage and instance data."
@@ -4375,7 +4380,11 @@ export function EditorShell() {
 
     if (worldPrefabSelection === "world:root") {
       return (
-        <Panel title="Inspector" subtitle={`World • ${worldDocument.name}`}>
+        <Panel
+          title="Inspector"
+          subtitle={`World • ${worldDocument.name}`}
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
@@ -4498,7 +4507,11 @@ export function EditorShell() {
       const prefabPath = prefab ? prefabPathById.get(prefab.id) ?? null : null;
 
       return (
-        <Panel title="Inspector" subtitle={`Instance • ${placement.id}`}>
+        <Panel
+          title="Inspector"
+          subtitle={`Instance • ${placement.id}`}
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <div className="editor-stack">
             <div className="editor-inline-card">
               <div className="editor-inline-card-head">
@@ -4860,7 +4873,11 @@ export function EditorShell() {
         return null;
       }
       return (
-        <Panel title="Inspector" subtitle={`Navigation • ${navigation.id}`}>
+        <Panel
+          title="Inspector"
+          subtitle={`Navigation • ${navigation.id}`}
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <div className="editor-stack">
             <div className="editor-inline-actions">
               <Button
@@ -4956,7 +4973,11 @@ export function EditorShell() {
   const mapInspector = (() => {
     if (!mapDocument) {
       return (
-        <Panel title="Inspector" subtitle="Map">
+        <Panel
+          title="Inspector"
+          subtitle="Map"
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <EmptyState
             title="No map selected"
             body="Choose a map file to edit node layout and start worlds."
@@ -4967,7 +4988,11 @@ export function EditorShell() {
 
     if (mapSelection === "map:root") {
       return (
-        <Panel title="Inspector" subtitle={`Map • ${mapDocument.name}`}>
+        <Panel
+          title="Inspector"
+          subtitle={`Map • ${mapDocument.name}`}
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
@@ -5025,7 +5050,11 @@ export function EditorShell() {
     }
     const nodeWorld = compiled.worlds.find((item) => item.id === node.worldId) ?? null;
     return (
-      <Panel title="Inspector" subtitle={`Node • ${nodeWorld?.name ?? node.label}`}>
+      <Panel
+        title="Inspector"
+        subtitle={`Node • ${nodeWorld?.name ?? node.label}`}
+        className="editor-panel-fill editor-panel-scroll"
+      >
         <div className="editor-stack">
           <div className="editor-two-column">
             <Field label="World">
@@ -5090,7 +5119,11 @@ export function EditorShell() {
   const scriptInspector = (() => {
     if (!scriptDocument) {
       return (
-        <Panel title="Inspector" subtitle="Script pack">
+        <Panel
+          title="Inspector"
+          subtitle="Script pack"
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <EmptyState
             title="No script pack selected"
             body="Choose a script pack from the Script tab."
@@ -5101,7 +5134,11 @@ export function EditorShell() {
 
     if (scriptSelection === "script:root") {
       return (
-        <Panel title="Inspector" subtitle={`Script pack • ${scriptDocument.characterId}`}>
+        <Panel
+          title="Inspector"
+          subtitle={`Script pack • ${scriptDocument.characterId}`}
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <div className="editor-stack">
             <div className="editor-two-column">
               <TextField
@@ -5140,7 +5177,11 @@ export function EditorShell() {
       return null;
     }
     return (
-      <Panel title="Inspector" subtitle={`Occasion guide • ${occasion}`}>
+      <Panel
+        title="Inspector"
+        subtitle={`Occasion guide • ${occasion}`}
+        className="editor-panel-fill editor-panel-scroll"
+      >
         <div className="editor-stack">
           <div className="editor-two-column">
             <SummaryTile label="Occasion" value={occasion} />
