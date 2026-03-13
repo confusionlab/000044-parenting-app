@@ -6,7 +6,7 @@ describe("content-files", () => {
   it("lists the authored content files", async () => {
     const files = await listEditorFiles();
     expect(files.some((file) => file.relativePath === "maps/storybook.map.jsonc")).toBe(true);
-    expect(files.some((file) => file.relativePath === "logic/core-world.logic.jsonc")).toBe(true);
+    expect(files.some((file) => file.relativePath === "prefabs/world-controller.prefab.jsonc")).toBe(true);
     expect(files.some((file) => file.relativePath === "game-worlds/home-base.world.jsonc")).toBe(true);
   });
 

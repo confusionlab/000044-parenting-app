@@ -23,7 +23,6 @@ describe("game-world renderer presentation", () => {
       states: {},
       parameterValues: { fallbackText: "Ignored" },
       hiddenUntilUnlockId: null,
-      logicRuleIds: [],
     };
 
     expect(getObjectLabel(object)).toBe("Front Door");
@@ -56,7 +55,6 @@ describe("game-world renderer presentation", () => {
         isMagic: true,
       },
       hiddenUntilUnlockId: null,
-      logicRuleIds: [],
     };
 
     expect(getObjectLabel(object)).toBe("Big Tree");
@@ -88,7 +86,6 @@ describe("game-world renderer presentation", () => {
       states: {},
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: [],
     };
 
     expect(getObjectImageUrl(object)).toBe(

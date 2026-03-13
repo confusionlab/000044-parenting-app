@@ -1,13 +1,12 @@
 import type {
   AssetManifestEntry,
   CompiledWorldManifest,
-  LogicPackDefinition,
   MapDefinition,
   PrefabDefinition,
   ScriptPackDefinition,
 } from "@repo/game-world-schema";
 
-export type EditorFileKind = "map" | "prefab" | "logicPack" | "world" | "scriptPack";
+export type EditorFileKind = "map" | "prefab" | "world" | "scriptPack";
 
 export type EditorFileEntry = {
   kind: EditorFileKind;
@@ -25,7 +24,6 @@ export type CompiledContentBundle = {
   compiledAt: string | null;
   maps: MapDefinition[];
   prefabs: PrefabDefinition[];
-  logicPacks: LogicPackDefinition[];
   worlds: CompiledWorldManifest[];
   scriptPacks: ScriptPackDefinition[];
 };

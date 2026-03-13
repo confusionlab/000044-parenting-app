@@ -1,6 +1,5 @@
 import type {
   CompiledWorldManifest,
-  LogicPackDefinition,
   MapDefinition,
   PrefabDefinition,
   ScriptPackDefinition,
@@ -15,10 +14,6 @@ export function getCompiledMaps(): readonly MapDefinition[] {
 
 export function getCompiledPrefabs(): readonly PrefabDefinition[] {
   return compiledContent.prefabs as unknown as readonly PrefabDefinition[];
-}
-
-export function getCompiledLogicPacks(): readonly LogicPackDefinition[] {
-  return compiledContent.logicPacks as unknown as readonly LogicPackDefinition[];
 }
 
 export function getCompiledWorlds(): readonly CompiledWorldManifest[] {

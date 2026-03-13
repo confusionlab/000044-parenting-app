@@ -23,6 +23,15 @@
       "text": "Quest board",
       "tone": "highlight",
     },
+    {
+      "type": "behavior",
+      "id": "check_board",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "Five shiny quests are ready to glow." }
+      ],
+    },
   ],
   "parameters": [
     {
@@ -34,5 +43,4 @@
     },
   ],
   "defaultStates": {},
-  "logicRuleIds": ["quest_board_line"],
 }

@@ -101,7 +101,7 @@ Start with a **modular monolith backend** and **two client surfaces**:
 - `Progression engine`: evaluates logs into balances, quest progress, achievements, and world state
 - `Character runtime`: prepares and serves child-facing greeting/message payloads from authored scripts plus structured context
 - `Content library`: product-authored unlock definitions, world nodes, prefabs, asset manifests, and copy metadata
-- `World editor`: internal localhost authoring app for game worlds, prefabs, placements, simple world logic, and character script packs
+- `World editor`: internal localhost authoring app for game worlds, prefabs, placements, object-attached behavior components, and character script packs
 - `AI assistant`: generates draft config for parent setup flows
 
 This gives clean boundaries without the operational overhead of multiple services.
@@ -914,7 +914,6 @@ Recommended authored filesystem shape:
 - `packages/world-content/maps/<map_key>.map.jsonc`
 - `packages/world-content/game-worlds/<game_world_key>.world.jsonc`
 - `packages/world-content/prefabs/<prefab_key>.prefab.jsonc`
-- `packages/world-content/logic/<logic_key>.logic.jsonc`
 - `packages/world-content/character/<script_pack_key>.script.jsonc`
 - `packages/world-content/assets/<asset_group>/...`
 - `packages/world-content/manifests/assets.manifest.json`
@@ -926,8 +925,8 @@ JSONC is preferred over raw TypeScript for authored content so the editor can sa
 Recommended concepts:
 
 - `map`: a collection of navigable game worlds
-- `game_world`: one freely explorable loaded area with camera bounds, layers, placements, and world-level logic
-- `prefab`: reusable object definition with components, defaults, parameters, and optional logic
+- `game_world`: one freely explorable loaded area with camera bounds, layers, placements, and controller objects where needed
+- `prefab`: reusable object definition with components, defaults, parameters, and optional behavior components
 - `instance`: a game-world placement that references a prefab and overrides selected fields
 - `parameter`: a configurable field that may be filled by product defaults or parent-facing configuration
 
@@ -947,7 +946,7 @@ Example component types:
 
 ### 16.4 Logic model
 
-V1 world logic should stay declarative.
+V1 behavior should stay declarative and object-attached.
 
 Recommended shape:
 
@@ -963,6 +962,10 @@ This is sufficient for:
 - using a key to open or reveal something
 
 Avoid embedded imperative scripting in v1.
+
+Behavior should be authored as components on objects.
+
+If a whole scene needs coordination, prefer an invisible controller object with behavior components over a separate world-level logic surface.
 
 Behavior logic should be implemented as a fixed library of TypeScript modules, while authored JSONC files reference and compose those modules declaratively.
 

@@ -19,6 +19,15 @@
       "text": "Wish fountain",
       "tone": "soft",
     },
+    {
+      "type": "behavior",
+      "id": "listen",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "The fountain splashes a team-up hello." }
+      ],
+    },
   ],
   "parameters": [
     {
@@ -30,5 +39,4 @@
     },
   ],
   "defaultStates": {},
-  "logicRuleIds": ["fountain_line"],
 }

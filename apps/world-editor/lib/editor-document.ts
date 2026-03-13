@@ -1,9 +1,8 @@
 import {
+  behaviorComponentSchema,
+  behaviorTriggerSchema,
   logicActionSchema,
   logicConditionSchema,
-  logicPackDefinitionSchema,
-  logicRuleSchema,
-  logicTriggerSchema,
   mapDefinitionSchema,
   parseJsoncDocument,
   prefabComponentSchema,
@@ -11,11 +10,10 @@ import {
   scriptPackDefinitionSchema,
   parameterDefinitionSchema,
   worldDefinitionSchema,
+  type BehaviorComponent,
+  type BehaviorTrigger,
   type LogicAction,
   type LogicCondition,
-  type LogicPackDefinition,
-  type LogicRule,
-  type LogicTrigger,
   type MapDefinition,
   type PrefabDefinition,
   type ScriptPackDefinition,
@@ -27,13 +25,13 @@ import type { EditorFileKind } from "./editor-types";
 export type EditorDocumentByKind = {
   map: MapDefinition;
   prefab: PrefabDefinition;
-  logicPack: LogicPackDefinition;
   world: WorldDefinition;
   scriptPack: ScriptPackDefinition;
 };
 
 export type EditorDocument = EditorDocumentByKind[EditorFileKind];
 export type WorldPlacement = WorldDefinition["placements"][number];
+export type PlacementComponent = WorldPlacement["components"][number];
 export type WorldNavigationItem = WorldDefinition["navigation"][number];
 export type MapNode = MapDefinition["nodes"][number];
 export type PrefabComponent = PrefabDefinition["components"][number];
@@ -88,6 +86,7 @@ export const prefabComponentTypeOptions = [
   "audio_cue",
   "visibility_rule",
   "unlock_binding",
+  "behavior",
 ] as const;
 export const scriptBlockTypeOptions = [
   "literal_pool",
@@ -125,11 +124,6 @@ export function parseEditorDocument<K extends EditorFileKind>(
         source,
         prefabDefinitionSchema,
       ) as EditorDocumentByKind[K];
-    case "logicPack":
-      return parseJsoncDocument(
-        source,
-        logicPackDefinitionSchema,
-      ) as EditorDocumentByKind[K];
     case "world":
       return parseJsoncDocument(
         source,
@@ -152,7 +146,6 @@ export function serializeEditorDocument<K extends EditorFileKind>(
   switch (kind) {
     case "map":
     case "prefab":
-    case "logicPack":
     case "world":
     case "scriptPack":
       return `${JSON.stringify(document, null, 2)}\n`;
@@ -215,7 +208,7 @@ export function createWorldPlacement(
       targetWorldId: null,
       hiddenUntilUnlockId: null,
     },
-    logicRuleIds: [...(prefab?.logicRuleIds ?? [])],
+    components: [],
   };
 }
 
@@ -251,33 +244,32 @@ export function createMapNode(
 
 export function createLogicTrigger(
   type: (typeof logicTriggerTypeOptions)[number],
-): LogicTrigger {
+): BehaviorTrigger {
   switch (type) {
     case "tap":
-      return logicTriggerSchema.parse({ type, targetId: "target_object" });
+      return behaviorTriggerSchema.parse({ type });
     case "enter_world":
-      return logicTriggerSchema.parse({ type });
+      return behaviorTriggerSchema.parse({ type });
     case "unlock_granted":
-      return logicTriggerSchema.parse({
+      return behaviorTriggerSchema.parse({
         type,
         unlockDefinitionId: "unlock_id",
       });
     case "item_used":
-      return logicTriggerSchema.parse({
+      return behaviorTriggerSchema.parse({
         type,
-        targetId: "target_object",
         itemId: "item_id",
       });
     case "state_changed":
-      return logicTriggerSchema.parse({
+      return behaviorTriggerSchema.parse({
         type,
         stateKey: "state_key",
         equals: "value",
       });
     case "mini_game_completed":
-      return logicTriggerSchema.parse({ type, miniGameId: "mini_game" });
+      return behaviorTriggerSchema.parse({ type, miniGameId: "mini_game" });
     default:
-      return logicTriggerSchema.parse({ type: "enter_world" });
+      return behaviorTriggerSchema.parse({ type: "enter_world" });
   }
 }
 
@@ -375,9 +367,10 @@ export function createLogicAction(
   }
 }
 
-export function createLogicRule(existingIds: string[]): LogicRule {
-  return logicRuleSchema.parse({
-    id: makeUniqueId("new_rule", existingIds),
+export function createLogicRule(existingIds: string[]): BehaviorComponent {
+  return behaviorComponentSchema.parse({
+    type: "behavior",
+    id: makeUniqueId("new_behavior", existingIds),
     trigger: createLogicTrigger("tap"),
     conditions: [createLogicCondition("always")],
     actions: [createLogicAction("show_line")],
@@ -465,6 +458,8 @@ export function createPrefabComponent(
         unlockDefinitionId: "unlock_id",
         hiddenUntilUnlocked: true,
       });
+    case "behavior":
+      return createLogicRule([]);
     default:
       return prefabComponentSchema.parse({
         type: "label",

@@ -1,0 +1,9 @@
+{
+  "id": "world_controller",
+  "name": "World Controller",
+  "defaultWidth": 1,
+  "defaultHeight": 1,
+  "components": [],
+  "parameters": [],
+  "defaultStates": {}
+}

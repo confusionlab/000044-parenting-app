@@ -105,7 +105,7 @@ Recommended top-level structure:
   - parent tools and kid-mode handoff
   - world renderer and kid overlay
 - `apps/world-editor`
-  - localhost authoring tool for maps, `game_world`s, prefabs, logic graphs, parameters, and script packs
+  - localhost authoring tool for maps, `game_world`s, prefabs, behavior components, parameters, and script packs
   - backed by a local Node file API for deterministic repo writes
 
 ### Shared packages
@@ -117,7 +117,7 @@ Recommended top-level structure:
 - `packages/game-world-schema`
   - JSONC authoring schemas and compile-time validation
 - `packages/game-world-content`
-  - product-authored maps, `game_world`s, prefabs, logic, script packs, asset manifests
+  - product-authored maps, `game_world`s, prefabs, script packs, and asset manifests
 - `packages/game-world-runtime`
   - runtime loaders, placement resolution, state graph evaluation, configurable parameter application
 - `packages/game-world-renderer-react`
@@ -369,7 +369,7 @@ Deliverables:
 - map and `game_world` management
 - prefab authoring
 - placement editing
-- logic graph editing
+- behavior component editing
 - configurable parameter editing
 - script-pack authoring
 - compile pipeline
@@ -378,7 +378,7 @@ Deliverables:
 
 Done when:
 
-- a new `game_world`, prefab, logic graph, or script pack can be authored in UI, saved to repo, compiled, previewed, and consumed by runtime
+- a new `game_world`, prefab, behavior setup, or script pack can be authored in UI, saved to repo, compiled, previewed, and consumed by runtime
 
 ### Phase 9: Mini-game bridge
 

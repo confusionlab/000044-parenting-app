@@ -23,6 +23,15 @@
       "text": "Feature sign",
       "tone": "highlight",
     },
+    {
+      "type": "behavior",
+      "id": "read_sign",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "This world is wired to test every object trick in one place." }
+      ],
+    },
   ],
   "parameters": [
     {
@@ -34,5 +43,4 @@
     },
   ],
   "defaultStates": {},
-  "logicRuleIds": ["feature_sign_line"],
 }

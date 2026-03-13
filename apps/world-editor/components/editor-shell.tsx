@@ -14,11 +14,10 @@ import {
 import type {
   AssetManifestEntry,
   AssetRef,
+  BehaviorTrigger,
   CompiledWorldManifest,
   LogicAction,
   LogicCondition,
-  LogicRule,
-  LogicTrigger,
   MapDefinition,
   PrefabDefinition,
   ScriptPackDefinition,
@@ -80,9 +79,10 @@ const FILE_KIND_ORDER: EditorFileKind[] = [
   "world",
   "map",
   "prefab",
-  "logicPack",
   "scriptPack",
 ];
+
+type BehaviorComponent = Extract<PrefabComponent, { type: "behavior" }>;
 
 type SelectionKey = string;
 type ScriptBlockType = (typeof scriptBlockTypeOptions)[number];
@@ -448,68 +448,42 @@ function objectHint(worldObject: CompiledWorldManifest["objects"][number]) {
   return null;
 }
 
-function describeTrigger(trigger: LogicTrigger) {
+function objectHasRenderableSurface(
+  worldObject: CompiledWorldManifest["objects"][number],
+) {
+  return worldObject.components.some((component) => {
+    switch (component.type) {
+      case "sprite":
+      case "label":
+      case "interaction_hotspot":
+      case "navigation_link":
+      case "game_world_item_gate":
+      case "play_animation":
+      case "rive_actor":
+      case "movement_path":
+      case "draggable":
+      case "audio_cue":
+        return true;
+      default:
+        return false;
+    }
+  });
+}
+
+function describeTrigger(trigger: BehaviorTrigger) {
   switch (trigger.type) {
     case "tap":
-      return `Tap ${trigger.targetId}`;
+      return "Tap";
     case "enter_world":
       return "Enter world";
     case "unlock_granted":
       return `Unlock ${trigger.unlockDefinitionId}`;
     case "item_used":
-      return `Use ${trigger.itemId} on ${trigger.targetId}`;
+      return `Use ${trigger.itemId}`;
     case "state_changed":
       return `${trigger.stateKey} = ${trigger.equals}`;
     case "mini_game_completed":
       return `Mini ${trigger.miniGameId} done`;
-  }
-}
-
-function describeCondition(condition: LogicCondition) {
-  switch (condition.type) {
-    case "always":
-      return "Always";
-    case "state_equals":
-      return `${condition.stateKey} = ${condition.value}`;
-    case "unlock_granted":
-      return `Unlock ${condition.unlockDefinitionId}`;
-    case "has_item":
-      return `Has ${condition.itemId}`;
-    case "flag_enabled":
-      return `Flag ${condition.flagKey}`;
-    case "child_scope_matches":
-      return `Scope ${condition.scopeType}`;
-  }
-}
-
-function describeAction(action: LogicAction) {
-  switch (action.type) {
-    case "set_state":
-      return `Set ${action.stateKey}`;
-    case "toggle_state":
-      return `Toggle ${action.stateKey}`;
-    case "reveal_object":
-      return `Reveal ${action.targetId}`;
-    case "hide_object":
-      return `Hide ${action.targetId}`;
-    case "move_object":
-      return `Move ${action.targetId}`;
-    case "open_world":
-      return `Open ${action.targetWorldId}`;
-    case "grant_item":
-      return `Grant ${action.label}`;
-    case "consume_item":
-      return `Consume ${action.itemId}`;
-    case "show_line":
-      return "Show line";
-    case "play_animation":
-      return `Anim ${action.animationKey}`;
-    case "play_audio":
-      return `Audio ${action.cueKey}`;
-    case "set_flag":
-      return `Flag ${action.flagKey}`;
-    case "launch_mini_game":
-      return `Mini ${action.label}`;
   }
 }
 
@@ -541,6 +515,8 @@ function describeComponent(component: PrefabComponent) {
       return `${component.mode} • ${component.conditions.length} rules`;
     case "unlock_binding":
       return component.unlockDefinitionId;
+    case "behavior":
+      return `${describeTrigger(component.trigger)} • ${component.actions.length} actions`;
   }
 }
 
@@ -615,6 +591,7 @@ function WorldRuntimePreview({
   }
 
   const visibleObjects = getVisibleObjects(world, state, previewUnlockedIds);
+  const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
   const miniGameStars = state.activeMiniGame
     ? Array.from(
         {
@@ -667,7 +644,7 @@ function WorldRuntimePreview({
           </div>
         </div>
 
-        {visibleObjects.map((worldObject) => {
+        {renderedObjects.map((worldObject) => {
           const position = state.positions[worldObject.id] ?? {
             x: worldObject.x,
             y: worldObject.y,
@@ -1073,39 +1050,6 @@ function ToggleField({
   );
 }
 
-function TagToggleGroup({
-  label,
-  options,
-  values,
-  onToggle,
-}: {
-  label: string;
-  options: string[];
-  values: string[];
-  onToggle: (value: string) => void;
-}) {
-  const merged = [...new Set([...values, ...options])];
-
-  return (
-    <div className="editor-stack-tight">
-      <div className="editor-label">{label}</div>
-      <div className="editor-chip-grid">
-        {merged.map((value) => (
-          <button
-            key={value}
-            className="editor-tag"
-            data-active={values.includes(value)}
-            onClick={() => onToggle(value)}
-            type="button"
-          >
-            {value}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function SummaryTile({ label, value }: { label: string; value: string }) {
   return (
     <div className="editor-summary-tile">
@@ -1171,7 +1115,7 @@ function FileModal({
         </div>
         <input
           className="editor-input"
-          placeholder="Search worlds, prefabs, logic packs..."
+          placeholder="Search worlds, prefabs, scripts..."
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
@@ -1670,8 +1614,8 @@ function LogicTriggerEditor({
   trigger,
   onChange,
 }: {
-  trigger: LogicTrigger;
-  onChange: (trigger: LogicTrigger) => void;
+  trigger: BehaviorTrigger;
+  onChange: (trigger: BehaviorTrigger) => void;
 }) {
   return (
     <div className="editor-stack-tight">
@@ -1691,11 +1635,9 @@ function LogicTriggerEditor({
         }))}
       />
       {trigger.type === "tap" ? (
-        <TextField
-          label="Target id"
-          value={trigger.targetId}
-          onChange={(value) => onChange({ ...trigger, targetId: value })}
-        />
+        <div className="editor-inline-card-copy">
+          Attached to this object. Tap targets the object automatically.
+        </div>
       ) : null}
       {trigger.type === "unlock_granted" ? (
         <TextField
@@ -1707,18 +1649,11 @@ function LogicTriggerEditor({
         />
       ) : null}
       {trigger.type === "item_used" ? (
-        <div className="editor-two-column">
-          <TextField
-            label="Target id"
-            value={trigger.targetId}
-            onChange={(value) => onChange({ ...trigger, targetId: value })}
-          />
-          <TextField
-            label="Item id"
-            value={trigger.itemId}
-            onChange={(value) => onChange({ ...trigger, itemId: value })}
-          />
-        </div>
+        <TextField
+          label="Item id"
+          value={trigger.itemId}
+          onChange={(value) => onChange({ ...trigger, itemId: value })}
+        />
       ) : null}
       {trigger.type === "state_changed" ? (
         <div className="editor-two-column">
@@ -2014,31 +1949,17 @@ function LogicActionEditor({
   );
 }
 
-function LogicRuleEditor({
+function LogicRuleFields({
   rule,
   onChange,
-  onDelete,
 }: {
-  rule: LogicRule;
-  onChange: (rule: LogicRule) => void;
-  onDelete: () => void;
+  rule: BehaviorComponent;
+  onChange: (rule: BehaviorComponent) => void;
 }) {
   return (
-    <div className="editor-stack">
-      <div className="editor-inline-card-head">
-        <div>
-          <div className="editor-inline-card-title">Rule</div>
-          <p className="editor-inline-card-copy">
-            {describeTrigger(rule.trigger)}
-          </p>
-        </div>
-        <Button tone="ghost" onClick={onDelete}>
-          Delete
-        </Button>
-      </div>
-
+    <>
       <TextField
-        label="Rule id"
+        label="Behavior id"
         value={rule.id}
         onChange={(value) => onChange({ ...rule, id: value })}
       />
@@ -2053,7 +1974,7 @@ function LogicRuleEditor({
           <div>
             <div className="editor-label">Conditions</div>
             <div className="editor-inline-card-copy">
-              These gate whether the rule can fire.
+              These gate whether the behavior can fire.
             </div>
           </div>
           <Button
@@ -2100,7 +2021,7 @@ function LogicRuleEditor({
           <div>
             <div className="editor-label">Actions</div>
             <div className="editor-inline-card-copy">
-              These happen when the rule passes.
+              These happen when the behavior passes.
             </div>
           </div>
           <Button
@@ -2138,6 +2059,33 @@ function LogicRuleEditor({
           />
         ))}
       </div>
+    </>
+  );
+}
+
+function LogicRuleEditor({
+  rule,
+  onChange,
+  onDelete,
+}: {
+  rule: BehaviorComponent;
+  onChange: (rule: BehaviorComponent) => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="editor-stack">
+      <div className="editor-inline-card-head">
+        <div>
+          <div className="editor-inline-card-title">Behavior</div>
+          <p className="editor-inline-card-copy">
+            {describeTrigger(rule.trigger)}
+          </p>
+        </div>
+        <Button tone="ghost" onClick={onDelete}>
+          Delete
+        </Button>
+      </div>
+      <LogicRuleFields rule={rule} onChange={onChange} />
     </div>
   );
 }
@@ -2198,6 +2146,13 @@ function PrefabComponentEditor({
           label: formatTitle(option),
         }))}
       />
+
+      {component.type === "behavior" ? (
+        <LogicRuleFields
+          rule={component}
+          onChange={(nextComponent) => onChange(nextComponent)}
+        />
+      ) : null}
 
       {component.type === "sprite" ? (
         <div className="editor-stack-tight">
@@ -3090,11 +3045,6 @@ function selectionExists(
           (item) => item.id === selection.replace("world:navigation:", ""),
         );
       }
-      if (selection.startsWith("world:rule:")) {
-        return world.logicRules.some(
-          (rule) => rule.id === selection.replace("world:rule:", ""),
-        );
-      }
       return false;
     }
     case "map": {
@@ -3122,13 +3072,6 @@ function selectionExists(
         );
       }
       return false;
-    }
-    case "logicPack": {
-      const logicPack = document as EditorDocumentByKind["logicPack"];
-      return (
-        selection === "logic:root" ||
-        logicPack.rules.some((rule) => `logic:rule:${rule.id}` === selection)
-      );
     }
     case "scriptPack": {
       const scriptPack = document as ScriptPackDefinition;
@@ -3207,16 +3150,16 @@ function syncMapNodesToWorlds(
 
 function createLogicTrigger(
   type: (typeof logicTriggerTypeOptions)[number],
-): LogicTrigger {
+): BehaviorTrigger {
   switch (type) {
     case "tap":
-      return { type, targetId: "target_object" };
+      return { type };
     case "enter_world":
       return { type };
     case "unlock_granted":
       return { type, unlockDefinitionId: "unlock_id" };
     case "item_used":
-      return { type, targetId: "target_object", itemId: "item_id" };
+      return { type, itemId: "item_id" };
     case "state_changed":
       return { type, stateKey: "state_key", equals: "value" };
     case "mini_game_completed":
@@ -3227,7 +3170,6 @@ function createLogicTrigger(
 }
 
 type MainEditorTab = "worldPrefab" | "map" | "script";
-type ScriptSurface = "scriptPack" | "logicPack";
 
 type SaveResult = {
   ok: boolean;
@@ -3538,22 +3480,17 @@ export function EditorShell() {
     compiledAt: null,
     maps: [],
     prefabs: [],
-    logicPacks: [],
     worlds: [],
     scriptPacks: [],
   });
   const [assets, setAssets] = useState<AssetManifestEntry[]>([]);
   const [activeTab, setActiveTab] = useState<MainEditorTab>("worldPrefab");
-  const [scriptSurface, setScriptSurface] =
-    useState<ScriptSurface>("scriptPack");
   const [fileModalOpen, setFileModalOpen] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [worldPrefabSelection, setWorldPrefabSelection] =
     useState<SelectionKey>("world:root");
   const [mapSelection, setMapSelection] = useState<SelectionKey>("map:root");
-  const [logicSelection, setLogicSelection] =
-    useState<SelectionKey>("logic:root");
   const [scriptSelection, setScriptSelection] =
     useState<SelectionKey>("script:root");
   const [sceneZoom, setSceneZoom] = useState(0.72);
@@ -3577,7 +3514,6 @@ export function EditorShell() {
   const worldSlot = useEditorDocumentSlot("world");
   const prefabSlot = useEditorDocumentSlot("prefab");
   const mapSlot = useEditorDocumentSlot("map");
-  const logicSlot = useEditorDocumentSlot("logicPack");
   const scriptSlot = useEditorDocumentSlot("scriptPack");
 
   useEffect(() => {
@@ -3689,10 +3625,6 @@ export function EditorShell() {
     () => files.filter((file) => file.kind === "map"),
     [files],
   );
-  const logicFiles = useMemo(
-    () => files.filter((file) => file.kind === "logicPack"),
-    [files],
-  );
   const scriptFiles = useMemo(
     () => files.filter((file) => file.kind === "scriptPack"),
     [files],
@@ -3708,18 +3640,10 @@ export function EditorShell() {
     if (!mapSlot.selectedPath && mapFiles[0]) {
       mapSlot.setSelectedPath(mapFiles[0].relativePath);
     }
-    if (!logicSlot.selectedPath && logicFiles[0]) {
-      logicSlot.setSelectedPath(logicFiles[0].relativePath);
-    }
     if (!scriptSlot.selectedPath && scriptFiles[0]) {
       scriptSlot.setSelectedPath(scriptFiles[0].relativePath);
     }
-    if (scriptFiles.length === 0 && logicFiles.length > 0) {
-      setScriptSurface("logicPack");
-    }
   }, [
-    logicFiles,
-    logicSlot,
     mapFiles,
     mapSlot,
     prefabFiles,
@@ -3733,7 +3657,6 @@ export function EditorShell() {
   const worldDocument = worldSlot.draftDocument;
   const prefabDocument = prefabSlot.draftDocument;
   const mapDocument = mapSlot.draftDocument;
-  const logicDocument = logicSlot.draftDocument;
   const scriptDocument = scriptSlot.draftDocument;
 
   const assetLookup = useMemo(
@@ -3774,19 +3697,6 @@ export function EditorShell() {
     [previewUnlockDraft],
   );
   const previewKeyValue = `${compiledWorld?.id ?? "none"}:${previewUnlockDraft}:${previewResetSeed}`;
-  const availableRuleIds = useMemo(
-    () =>
-      [
-        ...new Set([
-          ...compiled.logicPacks.flatMap((pack) =>
-            pack.rules.map((rule) => rule.id),
-          ),
-          ...(logicDocument?.rules.map((rule) => rule.id) ?? []),
-          ...(worldDocument?.logicRules.map((rule) => rule.id) ?? []),
-        ]),
-      ].sort(),
-    [compiled.logicPacks, logicDocument, worldDocument],
-  );
   const worldOptions = useMemo(() => {
     const lookup = new Map(
       compiled.worlds.map((world) => [world.id, { value: world.id, label: world.name }]),
@@ -3828,15 +3738,6 @@ export function EditorShell() {
       setMapSelection("map:root");
     }
   }, [mapDocument, mapSelection]);
-
-  useEffect(() => {
-    if (
-      logicDocument &&
-      !selectionExists("logicPack", logicDocument, logicSelection)
-    ) {
-      setLogicSelection("logic:root");
-    }
-  }, [logicDocument, logicSelection]);
 
   useEffect(() => {
     if (
@@ -3891,18 +3792,6 @@ export function EditorShell() {
     mapSlot.commitDocument(updater(mapDocument), nextStatus);
   }
 
-  function updateLogicPack(
-    updater: (
-      logicPack: EditorDocumentByKind["logicPack"],
-    ) => EditorDocumentByKind["logicPack"],
-    nextStatus?: string,
-  ) {
-    if (!logicDocument) {
-      return;
-    }
-    logicSlot.commitDocument(updater(logicDocument), nextStatus);
-  }
-
   function updateScriptPack(
     updater: (scriptPack: ScriptPackDefinition) => ScriptPackDefinition,
     nextStatus?: string,
@@ -3911,18 +3800,6 @@ export function EditorShell() {
       return;
     }
     scriptSlot.commitDocument(updater(scriptDocument), nextStatus);
-  }
-
-  function toggleRuleId(
-    value: string,
-    currentValues: string[],
-    onChange: (values: string[]) => void,
-  ) {
-    onChange(
-      currentValues.includes(value)
-        ? currentValues.filter((item) => item !== value)
-        : [...currentValues, value],
-    );
   }
 
   function confirmSlotSwitch(label: string, dirty: boolean) {
@@ -3979,29 +3856,8 @@ export function EditorShell() {
     setActiveTab("map");
   }
 
-  function selectLogicPath(nextPath: string) {
-    if (nextPath === logicSlot.selectedPath) {
-      setScriptSurface("logicPack");
-      setActiveTab("script");
-      return;
-    }
-    if (
-      !confirmSlotSwitch(
-        logicSlot.currentFile?.file.label ?? "this logic pack",
-        logicSlot.dirty,
-      )
-    ) {
-      return;
-    }
-    logicSlot.setSelectedPath(nextPath);
-    setLogicSelection("logic:root");
-    setScriptSurface("logicPack");
-    setActiveTab("script");
-  }
-
   function selectScriptPath(nextPath: string) {
     if (nextPath === scriptSlot.selectedPath) {
-      setScriptSurface("scriptPack");
       setActiveTab("script");
       return;
     }
@@ -4015,7 +3871,6 @@ export function EditorShell() {
     }
     scriptSlot.setSelectedPath(nextPath);
     setScriptSelection("script:root");
-    setScriptSurface("scriptPack");
     setActiveTab("script");
   }
 
@@ -4033,9 +3888,6 @@ export function EditorShell() {
         break;
       case "map":
         selectMapPath(nextPath);
-        break;
-      case "logicPack":
-        selectLogicPath(nextPath);
         break;
       case "scriptPack":
         selectScriptPath(nextPath);
@@ -4070,7 +3922,7 @@ export function EditorShell() {
     return payload.asset;
   }
 
-  const allSlots = [worldSlot, prefabSlot, mapSlot, logicSlot, scriptSlot] as const;
+  const allSlots = [worldSlot, prefabSlot, mapSlot, scriptSlot] as const;
   const hasDirtyDocuments = allSlots.some((slot) => slot.dirty);
   const hasBlockingDirtySourceError = allSlots.some(
     (slot) => slot.dirty && Boolean(slot.sourceError),
@@ -4124,9 +3976,7 @@ export function EditorShell() {
         : worldSlot
       : activeTab === "map"
         ? mapSlot
-        : scriptSurface === "logicPack"
-          ? logicSlot
-          : scriptSlot;
+        : scriptSlot;
   const deferredSource = useDeferredValue(activeSourceSlot.draftSource);
   const debugSourcePreview = useMemo(() => {
     try {
@@ -4181,10 +4031,6 @@ export function EditorShell() {
           <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
           <SummaryTile label="Maps" value={String(compiled.maps.length)} />
           <SummaryTile label="Prefabs" value={String(compiled.prefabs.length)} />
-          <SummaryTile
-            label="Logic packs"
-            value={String(compiled.logicPacks.length)}
-          />
           <SummaryTile
             label="Script packs"
             value={String(compiled.scriptPacks.length)}
@@ -4326,16 +4172,6 @@ export function EditorShell() {
                 }
               />
             </div>
-            <TagToggleGroup
-              label="Linked logic rules"
-              options={availableRuleIds}
-              values={prefabDocument.logicRuleIds}
-              onToggle={(value) =>
-                toggleRuleId(value, prefabDocument.logicRuleIds, (logicRuleIds) =>
-                  updatePrefab((prefab) => ({ ...prefab, logicRuleIds })),
-                )
-              }
-            />
 
             <div className="editor-stack-tight">
               <div className="editor-section-head">
@@ -4637,71 +4473,13 @@ export function EditorShell() {
                 }
               />
             </div>
-            <TagToggleGroup
-              label="Linked logic rules"
-              options={availableRuleIds}
-              values={worldDocument.logicRuleIds}
-              onToggle={(value) =>
-                toggleRuleId(value, worldDocument.logicRuleIds, (logicRuleIds) =>
-                  updateWorld((world) => ({ ...world, logicRuleIds })),
-                )
-              }
-            />
-
-            <div className="editor-stack-tight">
-              <div className="editor-section-head">
-                <div>
-                  <div className="editor-label">Inline rules</div>
-                  <div className="editor-inline-card-copy">
-                    Scene-level rules stay editable here without a hierarchy panel.
-                  </div>
-                </div>
-                <Button
-                  tone="ghost"
-                  onClick={() => {
-                    const nextRule = createLogicRule(
-                      worldDocument.logicRules.map((rule) => rule.id),
-                    );
-                    updateWorld((world) => ({
-                      ...world,
-                      logicRules: [...world.logicRules, nextRule],
-                    }));
-                    setWorldPrefabSelection(`world:rule:${nextRule.id}`);
-                  }}
-                >
-                  Add rule
-                </Button>
-              </div>
-              {worldDocument.logicRules.length === 0 ? (
-                <div className="editor-inline-card">
-                  <div className="editor-inline-card-title">No inline rules yet</div>
-                  <p className="editor-inline-card-copy">
-                    Use the Script tab for reusable logic packs, or add a local rule here for world-specific behavior.
-                  </p>
-                </div>
-              ) : (
-                worldDocument.logicRules.map((rule) => (
-                  <button
-                    key={rule.id}
-                    className="editor-board-card editor-board-card-button"
-                    data-active={worldPrefabSelection === `world:rule:${rule.id}`}
-                    onClick={() => setWorldPrefabSelection(`world:rule:${rule.id}`)}
-                    type="button"
-                  >
-                    <header>
-                      <strong>{rule.id}</strong>
-                      <span>{describeTrigger(rule.trigger)}</span>
-                    </header>
-                    <div className="editor-chip-grid">
-                      {rule.actions.map((action, index) => (
-                        <span key={`${action.type}-${index}`} className="editor-tag">
-                          {describeAction(action)}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
-                ))
-              )}
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-title">World behavior</div>
+              <p className="editor-inline-card-copy">
+                Global behavior now lives on controller objects in the stage.
+                Add an invisible prefab with behavior components when the whole
+                world needs a manager.
+              </p>
             </div>
           </div>
         </Panel>
@@ -4923,21 +4701,93 @@ export function EditorShell() {
                 }))
               }
             />
-            <TagToggleGroup
-              label="Linked logic rules"
-              options={availableRuleIds}
-              values={placement.logicRuleIds}
-              onToggle={(value) =>
-                toggleRuleId(value, placement.logicRuleIds, (logicRuleIds) =>
-                  updateWorld((world) => ({
-                    ...world,
-                    placements: world.placements.map((item) =>
-                      item.id === placement.id ? { ...item, logicRuleIds } : item,
-                    ),
-                  })),
-                )
-              }
-            />
+            <div className="editor-stack-tight">
+              <div className="editor-section-head">
+                <div>
+                  <div className="editor-label">Extra behaviors</div>
+                  <div className="editor-inline-card-copy">
+                    Instance-only behavior lives here. Use this for per-world
+                    variants instead of a shared prefab rule library.
+                  </div>
+                </div>
+                <Button
+                  tone="ghost"
+                  onClick={() => {
+                    const nextBehavior = createLogicRule(
+                      placement.components.map((component) => component.id),
+                    );
+                    updateWorld((world) => ({
+                      ...world,
+                      placements: world.placements.map((item) =>
+                        item.id === placement.id
+                          ? {
+                              ...item,
+                              components: [...item.components, nextBehavior],
+                            }
+                          : item,
+                      ),
+                    }));
+                  }}
+                >
+                  Add behavior
+                </Button>
+              </div>
+              {placement.components.length === 0 ? (
+                <div className="editor-inline-card">
+                  <div className="editor-inline-card-title">
+                    No extra behaviors yet
+                  </div>
+                  <p className="editor-inline-card-copy">
+                    Keep shared behavior on the prefab. Add one here only when
+                    this placed instance needs custom behavior.
+                  </p>
+                </div>
+              ) : (
+                placement.components.map((component, componentIndex) => (
+                  <div
+                    key={`${component.id}-${componentIndex}`}
+                    className="editor-inline-card"
+                  >
+                    <LogicRuleEditor
+                      rule={component}
+                      onChange={(nextComponent) =>
+                        updateWorld((world) => ({
+                          ...world,
+                          placements: world.placements.map((item) =>
+                            item.id === placement.id
+                              ? {
+                                  ...item,
+                                  components: item.components.map(
+                                    (currentComponent, itemIndex) =>
+                                      itemIndex === componentIndex
+                                        ? nextComponent
+                                        : currentComponent,
+                                  ),
+                                }
+                              : item,
+                          ),
+                        }))
+                      }
+                      onDelete={() =>
+                        updateWorld((world) => ({
+                          ...world,
+                          placements: world.placements.map((item) =>
+                            item.id === placement.id
+                              ? {
+                                  ...item,
+                                  components: item.components.filter(
+                                    (_, itemIndex) => itemIndex !== componentIndex,
+                                  ),
+                                }
+                              : item,
+                          ),
+                        }))
+                      }
+                    />
+                  </div>
+                ))
+              )}
+            </div>
 
             {parameters.length > 0 ? (
               <div className="editor-stack-tight">
@@ -5100,36 +4950,6 @@ export function EditorShell() {
       );
     }
 
-    if (worldPrefabSelection.startsWith("world:rule:")) {
-      const ruleId = worldPrefabSelection.replace("world:rule:", "");
-      const rule = worldDocument.logicRules.find((item) => item.id === ruleId) ?? null;
-      if (!rule) {
-        return null;
-      }
-      return (
-        <Panel title="Inspector" subtitle={`Inline rule • ${rule.id}`}>
-          <LogicRuleEditor
-            rule={rule}
-            onChange={(nextRule) =>
-              updateWorld((world) => ({
-                ...world,
-                logicRules: world.logicRules.map((item) =>
-                  item.id === rule.id ? nextRule : item,
-                ),
-              }))
-            }
-            onDelete={() => {
-              updateWorld((world) => ({
-                ...world,
-                logicRules: world.logicRules.filter((item) => item.id !== rule.id),
-              }));
-              setWorldPrefabSelection("world:root");
-            }}
-          />
-        </Panel>
-      );
-    }
-
     return null;
   })();
 
@@ -5263,72 +5083,6 @@ export function EditorShell() {
             />
           </div>
         </div>
-      </Panel>
-    );
-  })();
-
-  const logicInspector = (() => {
-    if (!logicDocument) {
-      return (
-        <Panel title="Inspector" subtitle="Logic pack">
-          <EmptyState
-            title="No logic pack selected"
-            body="Choose a logic pack from the Script tab."
-          />
-        </Panel>
-      );
-    }
-
-    if (logicSelection === "logic:root") {
-      return (
-        <Panel title="Inspector" subtitle={`Logic pack • ${logicDocument.name}`}>
-          <div className="editor-stack">
-            <div className="editor-two-column">
-              <TextField
-                label="Pack id"
-                value={logicDocument.id}
-                onChange={(value) =>
-                  updateLogicPack((logicPack) => ({ ...logicPack, id: value }))
-                }
-              />
-              <TextField
-                label="Name"
-                value={logicDocument.name}
-                onChange={(value) =>
-                  updateLogicPack((logicPack) => ({ ...logicPack, name: value }))
-                }
-              />
-            </div>
-          </div>
-        </Panel>
-      );
-    }
-
-    const ruleId = logicSelection.replace("logic:rule:", "");
-    const rule = logicDocument.rules.find((item) => item.id === ruleId) ?? null;
-    if (!rule) {
-      return null;
-    }
-    return (
-      <Panel title="Inspector" subtitle={`Rule • ${rule.id}`}>
-        <LogicRuleEditor
-          rule={rule}
-          onChange={(nextRule) =>
-            updateLogicPack((logicPack) => ({
-              ...logicPack,
-              rules: logicPack.rules.map((item) =>
-                item.id === rule.id ? nextRule : item,
-              ),
-            }))
-          }
-          onDelete={() => {
-            updateLogicPack((logicPack) => ({
-              ...logicPack,
-              rules: logicPack.rules.filter((item) => item.id !== rule.id),
-            }));
-            setLogicSelection("logic:root");
-          }}
-        />
       </Panel>
     );
   })();
@@ -5678,84 +5432,12 @@ export function EditorShell() {
     </>
   );
 
-  const logicWorkspacePanel = logicDocument ? (
-    <Panel
-      title="Logic board"
-      subtitle="Logic Pack lives in the Script tab for now."
-      className="editor-panel-fill editor-panel-scroll"
-    >
-      <div className="editor-stack">
-        <div className="editor-section-head">
-          <div className="editor-inline-card-copy">
-            Rules stay structured, but selection now happens from the board instead of a hierarchy.
-          </div>
-          <Button
-            tone="ghost"
-            onClick={() => {
-              const nextRule = createLogicRule(
-                logicDocument.rules.map((rule) => rule.id),
-              );
-              updateLogicPack((logicPack) => ({
-                ...logicPack,
-                rules: [...logicPack.rules, nextRule],
-              }));
-              setLogicSelection(`logic:rule:${nextRule.id}`);
-            }}
-          >
-            Add rule
-          </Button>
-        </div>
-        <div className="editor-board-grid">
-          {logicDocument.rules.map((rule) => (
-            <button
-              key={rule.id}
-              className="editor-board-card editor-board-card-button"
-              data-active={logicSelection === `logic:rule:${rule.id}`}
-              onClick={() => setLogicSelection(`logic:rule:${rule.id}`)}
-              type="button"
-            >
-              <header>
-                <strong>{rule.id}</strong>
-                <span>{describeTrigger(rule.trigger)}</span>
-              </header>
-              <div className="editor-chip-grid">
-                {rule.conditions.map((condition, index) => (
-                  <span key={`${condition.type}-${index}`} className="editor-pill">
-                    {describeCondition(condition)}
-                  </span>
-                ))}
-              </div>
-              <div className="editor-chip-grid">
-                {rule.actions.map((action, index) => (
-                  <span key={`${action.type}-${index}`} className="editor-tag">
-                    {describeAction(action)}
-                  </span>
-                ))}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-    </Panel>
-  ) : (
-    <Panel
-      title="Logic board"
-      subtitle="Logic Pack lives in the Script tab for now."
-      className="editor-panel-fill editor-panel-scroll"
-    >
-      <EmptyState
-        title="No logic pack file"
-        body="Choose a logic pack to edit reusable rules."
-      />
-    </Panel>
-  );
-
   const scriptWorkspacePanel = (() => {
     if (!scriptDocument) {
       return (
         <Panel
           title="Script board"
-          subtitle="Script packs and logic packs share this tab."
+          subtitle="Script packs live on their own tab."
           className="editor-panel-fill editor-panel-scroll"
         >
           <EmptyState
@@ -6039,42 +5721,14 @@ export function EditorShell() {
     <>
       <main className="editor-workspace">
         <div className="editor-subtabs">
-          <div className="editor-subtab-buttons">
-            <button
-              className="editor-tab-button"
-              data-active={scriptSurface === "scriptPack"}
-              disabled={scriptFiles.length === 0}
-              onClick={() => setScriptSurface("scriptPack")}
-              type="button"
-            >
-              Script Pack
-            </button>
-            <button
-              className="editor-tab-button"
-              data-active={scriptSurface === "logicPack"}
-              disabled={logicFiles.length === 0}
-              onClick={() => setScriptSurface("logicPack")}
-              type="button"
-            >
-              Logic Pack
-            </button>
-          </div>
           <label className="editor-toolbar-select">
-            <span>{scriptSurface === "logicPack" ? "Logic" : "Script"}</span>
+            <span>Script</span>
             <select
               className="editor-select editor-inline-select"
-              value={
-                scriptSurface === "logicPack"
-                  ? logicSlot.selectedPath ?? ""
-                  : scriptSlot.selectedPath ?? ""
-              }
-              onChange={(event) =>
-                scriptSurface === "logicPack"
-                  ? selectLogicPath(event.currentTarget.value)
-                  : selectScriptPath(event.currentTarget.value)
-              }
+              value={scriptSlot.selectedPath ?? ""}
+              onChange={(event) => selectScriptPath(event.currentTarget.value)}
             >
-              {(scriptSurface === "logicPack" ? logicFiles : scriptFiles).map((file) => (
+              {scriptFiles.map((file) => (
                 <option key={file.relativePath} value={file.relativePath}>
                   {file.label}
                 </option>
@@ -6082,7 +5736,7 @@ export function EditorShell() {
             </select>
           </label>
         </div>
-        {scriptSurface === "logicPack" ? logicWorkspacePanel : scriptWorkspacePanel}
+        {scriptWorkspacePanel}
         {debugSourcePanel}
       </main>
       <div
@@ -6094,7 +5748,7 @@ export function EditorShell() {
         role="separator"
       />
       <aside className="editor-inspector editor-inspector-scroll">
-        {scriptSurface === "logicPack" ? logicInspector : scriptInspector}
+        {scriptInspector}
         {debugMetaPanel}
       </aside>
     </>
@@ -6112,9 +5766,7 @@ export function EditorShell() {
               : worldSlot.selectedPath
             : activeTab === "map"
               ? mapSlot.selectedPath
-              : scriptSurface === "logicPack"
-                ? logicSlot.selectedPath
-                : scriptSlot.selectedPath
+              : scriptSlot.selectedPath
         }
         onClose={() => setFileModalOpen(false)}
         onSelect={attemptSelectFile}

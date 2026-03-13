@@ -17,8 +17,16 @@
       "type": "interaction_hotspot",
       "label": "Wave hello",
     },
+    {
+      "type": "behavior",
+      "id": "wave_hello",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "child_scope_matches", "scopeType": "child" }],
+      "actions": [
+        { "type": "show_line", "text": "The river friend wiggles like a Rive actor even in fallback mode." }
+      ],
+    },
   ],
   "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_rive_line"],
 }

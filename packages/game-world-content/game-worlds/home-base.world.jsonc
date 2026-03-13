@@ -26,7 +26,7 @@
         "targetWorldId": null,
         "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": ["quest_board_line"],
+      "components": [],
     },
     {
       "id": "garden_door",
@@ -41,7 +41,17 @@
         "targetWorldId": "shared_garden",
         "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": ["door_toggle", "go_to_garden"],
+      "components": [
+        {
+          "type": "behavior",
+          "id": "go_to_garden",
+          "trigger": { "type": "tap" },
+          "conditions": [{ "type": "state_equals", "stateKey": "door", "value": "open" }],
+          "actions": [
+            { "type": "open_world", "targetWorldId": "shared_garden" }
+          ]
+        }
+      ],
     },
     {
       "id": "lantern_unlock",
@@ -58,7 +68,23 @@
         "targetWorldId": null,
         "hiddenUntilUnlockId": "unlock_garden_lantern",
       },
-      "logicRuleIds": ["lantern_toggle"],
+      "components": [
+        {
+          "type": "behavior",
+          "id": "toggle_lantern",
+          "trigger": { "type": "tap" },
+          "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_garden_lantern" }],
+          "actions": [
+            {
+              "type": "toggle_state",
+              "stateKey": "lantern",
+              "onValue": "lit",
+              "offValue": "dim"
+            },
+            { "type": "show_line", "text": "The lantern wakes up with a sleepy glow." }
+          ]
+        }
+      ],
     },
     {
       "id": "music_box",
@@ -73,7 +99,7 @@
         "targetWorldId": null,
         "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": [],
+      "components": [],
     },
   ],
   "navigation": [
@@ -92,7 +118,5 @@
       "y": 220,
     },
   ],
-  "logicRuleIds": [],
-  "logicRules": [],
   "entryMessageTag": "daily_open",
 }

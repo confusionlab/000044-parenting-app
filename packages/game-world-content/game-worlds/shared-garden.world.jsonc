@@ -24,7 +24,7 @@
         "targetWorldId": null,
         "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": ["fountain_line"],
+      "components": [],
     },
     {
       "id": "home_path",
@@ -37,7 +37,17 @@
         "targetWorldId": "home_base",
         "hiddenUntilUnlockId": null,
       },
-      "logicRuleIds": ["garden_back_home"],
+      "components": [
+        {
+          "type": "behavior",
+          "id": "go_home",
+          "trigger": { "type": "tap" },
+          "conditions": [{ "type": "always" }],
+          "actions": [
+            { "type": "open_world", "targetWorldId": "home_base" }
+          ]
+        }
+      ],
     },
   ],
   "navigation": [

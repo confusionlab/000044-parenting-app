@@ -31,10 +31,22 @@
       "lockedLine": "That item does not open the demo gate.",
       "successLine": "The brass key fits the demo gate.",
     },
+    {
+      "type": "behavior",
+      "id": "unlock_gate",
+      "trigger": { "type": "item_used", "itemId": "brass_key" },
+      "conditions": [{ "type": "has_item", "itemId": "brass_key" }],
+      "actions": [
+        { "type": "consume_item", "itemId": "brass_key" },
+        { "type": "set_flag", "flagKey": "gate_open", "value": true },
+        { "type": "set_state", "stateKey": "feature_gate", "value": "open" },
+        { "type": "play_animation", "animationKey": "gate-lift" },
+        { "type": "show_line", "text": "The gate clicks and the lab starts waking up." }
+      ],
+    },
   ],
   "parameters": [],
   "defaultStates": {
     "feature_gate": "closed",
   },
-  "logicRuleIds": ["feature_gate_unlock"],
 }

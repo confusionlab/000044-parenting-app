@@ -39,5 +39,4 @@
   ],
   "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_cloud_locked_line", "feature_cloud_ready_line"],
 }

@@ -23,8 +23,17 @@
       "text": "Key pedestal",
       "tone": "soft",
     },
+    {
+      "type": "behavior",
+      "id": "pick_up_key",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "grant_item", "itemId": "brass_key", "label": "Brass key" },
+        { "type": "show_line", "text": "You pocket the brass key for the gate." }
+      ],
+    },
   ],
   "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_key_pickup"],
 }

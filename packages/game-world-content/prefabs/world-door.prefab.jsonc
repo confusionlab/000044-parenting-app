@@ -20,10 +20,24 @@
       "text": "Garden path",
       "tone": "soft",
     },
+    {
+      "type": "behavior",
+      "id": "toggle_door",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        {
+          "type": "toggle_state",
+          "stateKey": "door",
+          "onValue": "open",
+          "offValue": "closed"
+        },
+        { "type": "play_animation", "animationKey": "door-sway" }
+      ],
+    },
   ],
   "parameters": [],
   "defaultStates": {
     "door": "closed",
   },
-  "logicRuleIds": ["door_toggle"],
 }

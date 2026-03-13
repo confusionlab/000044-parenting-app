@@ -39,5 +39,4 @@
   "defaultStates": {
     "lantern": "dim",
   },
-  "logicRuleIds": ["lantern_toggle"],
 }

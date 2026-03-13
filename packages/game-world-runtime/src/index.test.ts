@@ -40,7 +40,6 @@ const manifest: CompiledWorldManifest = {
       states: {},
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: ["welcome_line"],
     },
     {
       id: "key_pedestal",
@@ -53,7 +52,6 @@ const manifest: CompiledWorldManifest = {
       states: {},
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: ["grant_key"],
     },
     {
       id: "locked_gate",
@@ -73,7 +71,6 @@ const manifest: CompiledWorldManifest = {
       states: { gate: "closed" },
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: ["unlock_gate"],
     },
     {
       id: "cloud_cart",
@@ -94,7 +91,6 @@ const manifest: CompiledWorldManifest = {
       states: {},
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: [],
     },
     {
       id: "sparkles",
@@ -113,7 +109,6 @@ const manifest: CompiledWorldManifest = {
       states: {},
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: [],
     },
     {
       id: "unlock_statue",
@@ -132,7 +127,6 @@ const manifest: CompiledWorldManifest = {
       states: {},
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: ["unlock_banner_line"],
     },
     {
       id: "music_box",
@@ -145,7 +139,6 @@ const manifest: CompiledWorldManifest = {
       states: {},
       parameterValues: {},
       hiddenUntilUnlockId: null,
-      logicRuleIds: ["play_music", "launch_game"],
     },
   ],
   navigation: [],

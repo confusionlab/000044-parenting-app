@@ -65,11 +65,101 @@ export const logicConditionSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+export const behaviorTriggerSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("tap") }),
+  z.object({ type: z.literal("enter_world") }),
+  z.object({
+    type: z.literal("unlock_granted"),
+    unlockDefinitionId: z.string(),
+  }),
+  z.object({
+    type: z.literal("item_used"),
+    itemId: z.string(),
+  }),
+  z.object({
+    type: z.literal("state_changed"),
+    stateKey: z.string(),
+    equals: z.string(),
+  }),
+  z.object({ type: z.literal("mini_game_completed"), miniGameId: z.string() }),
+]);
+
 const movementPathPointSchema = z.object({
   key: z.string(),
   x: z.number(),
   y: z.number(),
   label: z.string().nullable().default(null),
+});
+
+export const miniGamePayloadValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+]);
+
+export const logicActionSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("set_state"),
+    stateKey: z.string(),
+    value: z.string(),
+  }),
+  z.object({
+    type: z.literal("toggle_state"),
+    stateKey: z.string(),
+    onValue: z.string(),
+    offValue: z.string(),
+  }),
+  z.object({ type: z.literal("reveal_object"), targetId: z.string() }),
+  z.object({ type: z.literal("hide_object"), targetId: z.string() }),
+  z
+    .object({
+      type: z.literal("move_object"),
+      targetId: z.string(),
+      x: z.number().nullable().default(null),
+      y: z.number().nullable().default(null),
+      pointKey: z.string().nullable().default(null),
+    })
+    .refine(
+      (value) =>
+        value.pointKey !== null || (value.x !== null && value.y !== null),
+      "move_object requires pointKey or x/y coordinates.",
+    ),
+  z.object({ type: z.literal("open_world"), targetWorldId: z.string() }),
+  z.object({
+    type: z.literal("grant_item"),
+    itemId: z.string(),
+    label: z.string(),
+  }),
+  z.object({ type: z.literal("consume_item"), itemId: z.string() }),
+  z.object({ type: z.literal("show_line"), text: z.string() }),
+  z.object({ type: z.literal("play_animation"), animationKey: z.string() }),
+  z.object({ type: z.literal("play_audio"), cueKey: z.string() }),
+  z.object({
+    type: z.literal("set_flag"),
+    flagKey: z.string(),
+    value: z.boolean(),
+  }),
+  z.object({
+    type: z.literal("launch_mini_game"),
+    miniGameId: z.string(),
+    label: z.string(),
+    payload: z.record(z.string(), miniGamePayloadValueSchema).default({}),
+  }),
+]);
+
+export const logicRuleSchema = z.object({
+  id: z.string(),
+  trigger: logicTriggerSchema,
+  conditions: z.array(logicConditionSchema).default([{ type: "always" }]),
+  actions: z.array(logicActionSchema),
+});
+
+export const behaviorComponentSchema = z.object({
+  type: z.literal("behavior"),
+  id: z.string(),
+  trigger: behaviorTriggerSchema,
+  conditions: z.array(logicConditionSchema).default([{ type: "always" }]),
+  actions: z.array(logicActionSchema),
 });
 
 export const prefabComponentSchema = z.discriminatedUnion("type", [
@@ -144,6 +234,11 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
     unlockDefinitionId: z.string(),
     hiddenUntilUnlocked: z.boolean().default(true),
   }),
+  behaviorComponentSchema,
+]);
+
+export const placementComponentSchema = z.discriminatedUnion("type", [
+  behaviorComponentSchema,
 ]);
 
 export const prefabDefinitionSchema = z.object({
@@ -154,76 +249,6 @@ export const prefabDefinitionSchema = z.object({
   components: z.array(prefabComponentSchema),
   parameters: z.array(parameterDefinitionSchema).default([]),
   defaultStates: z.record(z.string(), z.string()).default({}),
-  logicRuleIds: z.array(z.string()).default([]),
-});
-
-export const miniGamePayloadValueSchema = z.union([
-  z.string(),
-  z.number(),
-  z.boolean(),
-]);
-
-export const logicActionSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("set_state"),
-    stateKey: z.string(),
-    value: z.string(),
-  }),
-  z.object({
-    type: z.literal("toggle_state"),
-    stateKey: z.string(),
-    onValue: z.string(),
-    offValue: z.string(),
-  }),
-  z.object({ type: z.literal("reveal_object"), targetId: z.string() }),
-  z.object({ type: z.literal("hide_object"), targetId: z.string() }),
-  z
-    .object({
-      type: z.literal("move_object"),
-      targetId: z.string(),
-      x: z.number().nullable().default(null),
-      y: z.number().nullable().default(null),
-      pointKey: z.string().nullable().default(null),
-    })
-    .refine(
-      (value) =>
-        value.pointKey !== null || (value.x !== null && value.y !== null),
-      "move_object requires pointKey or x/y coordinates.",
-    ),
-  z.object({ type: z.literal("open_world"), targetWorldId: z.string() }),
-  z.object({
-    type: z.literal("grant_item"),
-    itemId: z.string(),
-    label: z.string(),
-  }),
-  z.object({ type: z.literal("consume_item"), itemId: z.string() }),
-  z.object({ type: z.literal("show_line"), text: z.string() }),
-  z.object({ type: z.literal("play_animation"), animationKey: z.string() }),
-  z.object({ type: z.literal("play_audio"), cueKey: z.string() }),
-  z.object({
-    type: z.literal("set_flag"),
-    flagKey: z.string(),
-    value: z.boolean(),
-  }),
-  z.object({
-    type: z.literal("launch_mini_game"),
-    miniGameId: z.string(),
-    label: z.string(),
-    payload: z.record(z.string(), miniGamePayloadValueSchema).default({}),
-  }),
-]);
-
-export const logicRuleSchema = z.object({
-  id: z.string(),
-  trigger: logicTriggerSchema,
-  conditions: z.array(logicConditionSchema).default([{ type: "always" }]),
-  actions: z.array(logicActionSchema),
-});
-
-export const logicPackDefinitionSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  rules: z.array(logicRuleSchema).min(1),
 });
 
 export const placementSchema = z.object({
@@ -241,7 +266,7 @@ export const placementSchema = z.object({
     targetWorldId: z.string().nullable().default(null),
     hiddenUntilUnlockId: z.string().nullable().default(null),
   }),
-  logicRuleIds: z.array(z.string()).default([]),
+  components: z.array(placementComponentSchema).default([]),
 });
 
 export const worldNavigationSchema = z.object({
@@ -266,8 +291,6 @@ export const worldDefinitionSchema = z.object({
   }),
   placements: z.array(placementSchema),
   navigation: z.array(worldNavigationSchema).default([]),
-  logicRuleIds: z.array(z.string()).default([]),
-  logicRules: z.array(logicRuleSchema).default([]),
   entryMessageTag: z.string().default("daily_open"),
 });
 
@@ -367,7 +390,6 @@ export const compiledWorldObjectSchema = z.object({
   states: z.record(z.string(), z.string()).default({}),
   parameterValues: z.record(z.string(), z.union([z.string(), z.boolean()])),
   hiddenUntilUnlockId: z.string().nullable().default(null),
-  logicRuleIds: z.array(z.string()),
 });
 
 export const compiledWorldManifestSchema = z.object({
@@ -390,10 +412,11 @@ export type AssetManifestEntry = z.infer<typeof assetManifestEntrySchema>;
 export type ParameterDefinition = z.infer<typeof parameterDefinitionSchema>;
 export type PrefabDefinition = z.infer<typeof prefabDefinitionSchema>;
 export type LogicTrigger = z.infer<typeof logicTriggerSchema>;
+export type BehaviorTrigger = z.infer<typeof behaviorTriggerSchema>;
 export type LogicCondition = z.infer<typeof logicConditionSchema>;
 export type LogicRule = z.infer<typeof logicRuleSchema>;
 export type LogicAction = z.infer<typeof logicActionSchema>;
-export type LogicPackDefinition = z.infer<typeof logicPackDefinitionSchema>;
+export type BehaviorComponent = z.infer<typeof behaviorComponentSchema>;
 export type WorldDefinition = z.infer<typeof worldDefinitionSchema>;
 export type MapDefinition = z.infer<typeof mapDefinitionSchema>;
 export type ScriptPackDefinition = z.infer<typeof scriptPackDefinitionSchema>;

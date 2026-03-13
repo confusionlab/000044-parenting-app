@@ -288,6 +288,26 @@ function objectIsInteractive(
   });
 }
 
+function objectHasRenderableSurface(object: WorldObject) {
+  return object.components.some((component) => {
+    switch (component.type) {
+      case "sprite":
+      case "label":
+      case "interaction_hotspot":
+      case "navigation_link":
+      case "game_world_item_gate":
+      case "play_animation":
+      case "rive_actor":
+      case "movement_path":
+      case "draggable":
+      case "audio_cue":
+        return true;
+      default:
+        return false;
+    }
+  });
+}
+
 function getObjectStyle(
   object: WorldObject,
   position: { x: number; y: number },
@@ -693,6 +713,7 @@ export function GameWorldRenderer({
   }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
 
   const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
+  const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
   const activeAmbientLine = !ambientSequenceDone
     ? (ambientLines[ambientBeatIndex] ?? null)
     : null;
@@ -903,7 +924,7 @@ export function GameWorldRenderer({
             },
           ]}
         />
-        {visibleObjects.map((object) => {
+        {renderedObjects.map((object) => {
           const position = getObjectPosition(object, state);
           const badges = getObjectBadges(object);
           const hint = getObjectHint(object);

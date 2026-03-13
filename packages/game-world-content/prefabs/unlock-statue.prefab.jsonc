@@ -24,8 +24,16 @@
       "unlockDefinitionId": "unlock_demo_statue",
       "hiddenUntilUnlocked": true,
     },
+    {
+      "type": "behavior",
+      "id": "announce_unlock",
+      "trigger": { "type": "unlock_granted", "unlockDefinitionId": "unlock_demo_statue" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "show_line", "text": "The demo statue appears because its unlock was granted." }
+      ],
+    },
   ],
   "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": [],
 }

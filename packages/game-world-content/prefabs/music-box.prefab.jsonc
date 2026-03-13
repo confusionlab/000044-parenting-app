@@ -24,8 +24,34 @@
       "cueKey": "tiny-bells",
       "label": "Bell tone",
     },
+    {
+      "type": "behavior",
+      "id": "play_tune",
+      "trigger": { "type": "tap" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "play_audio", "cueKey": "tiny-bells" },
+        {
+          "type": "launch_mini_game",
+          "miniGameId": "tap_stars",
+          "label": "Tap Stars",
+          "payload": { "starCount": 4, "palette": "gold" }
+        },
+        { "type": "show_line", "text": "The music box opens a tiny star-catching game." }
+      ],
+    },
+    {
+      "type": "behavior",
+      "id": "reward_stars",
+      "trigger": { "type": "mini_game_completed", "miniGameId": "tap_stars" },
+      "conditions": [{ "type": "always" }],
+      "actions": [
+        { "type": "grant_item", "itemId": "star_medal", "label": "Star medal" },
+        { "type": "play_audio", "cueKey": "reward-chime" },
+        { "type": "show_line", "text": "A star medal twirls into your bag." }
+      ],
+    },
   ],
   "parameters": [],
   "defaultStates": {},
-  "logicRuleIds": ["feature_music_box"],
 }

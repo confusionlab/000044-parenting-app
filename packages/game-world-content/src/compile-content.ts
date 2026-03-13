@@ -7,7 +7,6 @@ import {
   assetRefSchema,
   assetManifestSchema,
   compiledWorldManifestSchema,
-  logicPackDefinitionSchema,
   mapDefinitionSchema,
   parseJsoncDocument,
   prefabDefinitionSchema,
@@ -15,11 +14,12 @@ import {
   type CompiledWorldManifest,
   type AssetManifestEntry,
   type AssetRef,
-  type LogicPackDefinition,
+  type BehaviorComponent,
   type LogicRule,
   type MapDefinition,
   type PrefabDefinition,
   type ScriptPackDefinition,
+  type BehaviorTrigger,
   type WorldDefinition,
   worldDefinitionSchema,
 } from "@repo/game-world-schema";
@@ -30,7 +30,6 @@ const packageRoot = path.resolve(currentDir, "..");
 const sourceDirs = {
   maps: path.join(packageRoot, "maps"),
   prefabs: path.join(packageRoot, "prefabs"),
-  logic: path.join(packageRoot, "logic"),
   worlds: path.join(packageRoot, "game-worlds"),
   character: path.join(packageRoot, "character"),
   manifests: path.join(packageRoot, "manifests"),
@@ -41,7 +40,6 @@ const sourceDirs = {
 export type CompiledContentBundle = {
   maps: MapDefinition[];
   prefabs: PrefabDefinition[];
-  logicPacks: LogicPackDefinition[];
   worlds: CompiledWorldManifest[];
   scriptPacks: ScriptPackDefinition[];
 };
@@ -128,61 +126,64 @@ function hydratePrefab(
   };
 }
 
-function createRuleLookup(logicPacks: LogicPackDefinition[]) {
-  const lookup = new Map<string, LogicRule>();
-
-  for (const logicPack of logicPacks) {
-    for (const rule of logicPack.rules) {
-      if (lookup.has(rule.id)) {
-        throw new Error(
-          `Duplicate logic rule id "${rule.id}" found in logic packs.`,
-        );
-      }
-      lookup.set(rule.id, rule);
-    }
+function compileBehaviorTrigger(
+  objectId: string,
+  trigger: BehaviorTrigger,
+): LogicRule["trigger"] {
+  switch (trigger.type) {
+    case "tap":
+      return { type: "tap", targetId: objectId };
+    case "enter_world":
+      return { type: "enter_world" };
+    case "unlock_granted":
+      return {
+        type: "unlock_granted",
+        unlockDefinitionId: trigger.unlockDefinitionId,
+      };
+    case "item_used":
+      return {
+        type: "item_used",
+        targetId: objectId,
+        itemId: trigger.itemId,
+      };
+    case "state_changed":
+      return {
+        type: "state_changed",
+        stateKey: trigger.stateKey,
+        equals: trigger.equals,
+      };
+    case "mini_game_completed":
+      return { type: "mini_game_completed", miniGameId: trigger.miniGameId };
   }
-
-  return lookup;
 }
 
-function resolveWorldRules(
-  world: WorldDefinition,
-  referencedRuleIds: string[],
-  externalRules: Map<string, LogicRule>,
+function extractObjectRules(
+  worldId: string,
+  objectId: string,
+  components: Array<
+    PrefabDefinition["components"][number] | BehaviorComponent
+  >,
 ): LogicRule[] {
-  const inlineRuleLookup = new Map(
-    world.logicRules.map((rule) => [rule.id, rule]),
+  const behaviors = components.filter(
+    (component): component is BehaviorComponent => component.type === "behavior",
   );
+  const seenBehaviorIds = new Set<string>();
 
-  for (const ruleId of inlineRuleLookup.keys()) {
-    if (externalRules.has(ruleId)) {
+  return behaviors.map((behavior) => {
+    if (seenBehaviorIds.has(behavior.id)) {
       throw new Error(
-        `World "${world.id}" redefines logic rule "${ruleId}" from a logic pack.`,
+        `World "${worldId}" object "${objectId}" has duplicate behavior id "${behavior.id}".`,
       );
     }
-  }
+    seenBehaviorIds.add(behavior.id);
 
-  const resolvedRules = referencedRuleIds.map((ruleId) => {
-    const inlineRule = inlineRuleLookup.get(ruleId);
-    if (inlineRule) {
-      return inlineRule;
-    }
-    const externalRule = externalRules.get(ruleId);
-    if (!externalRule) {
-      throw new Error(
-        `World "${world.id}" references missing logic rule "${ruleId}".`,
-      );
-    }
-    return externalRule;
+    return {
+      id: `${objectId}:${behavior.id}`,
+      trigger: compileBehaviorTrigger(objectId, behavior.trigger),
+      conditions: behavior.conditions,
+      actions: behavior.actions,
+    };
   });
-
-  for (const inlineRule of world.logicRules) {
-    if (!resolvedRules.some((rule) => rule.id === inlineRule.id)) {
-      resolvedRules.push(inlineRule);
-    }
-  }
-
-  return resolvedRules;
 }
 
 function validateMovementTargets(world: CompiledWorldManifest) {
@@ -247,7 +248,6 @@ function validateMovementTargets(world: CompiledWorldManifest) {
 function compileWorld(
   world: WorldDefinition,
   prefabs: Map<string, PrefabDefinition>,
-  externalRules: Map<string, LogicRule>,
 ): CompiledWorldManifest {
   const objects = world.placements.map((placement) => {
     const prefab = prefabs.get(placement.prefabId);
@@ -257,7 +257,7 @@ function compileWorld(
       );
     }
 
-    const components = prefab.components.map((component) => {
+    const baseComponents = prefab.components.map((component) => {
       if (
         component.type === "navigation_link" &&
         placement.overrides.targetWorldId
@@ -272,6 +272,7 @@ function compileWorld(
       }
       return component;
     });
+    const components = [...baseComponents, ...placement.components];
 
     const parameterValues = Object.fromEntries(
       prefab.parameters.map((parameter) => [
@@ -291,19 +292,11 @@ function compileWorld(
       states: prefab.defaultStates,
       parameterValues,
       hiddenUntilUnlockId: placement.overrides.hiddenUntilUnlockId,
-      logicRuleIds: [
-        ...new Set([...prefab.logicRuleIds, ...placement.logicRuleIds]),
-      ],
     };
   });
-
-  const referencedRuleIds = [
-    ...new Set([
-      ...world.logicRuleIds,
-      ...objects.flatMap((object) => object.logicRuleIds),
-      ...world.logicRules.map((rule) => rule.id),
-    ]),
-  ];
+  const logicRules = objects.flatMap((object) =>
+    extractObjectRules(world.id, object.id, object.components),
+  );
 
   const compiledWorldSource = {
     id: world.id,
@@ -315,7 +308,7 @@ function compileWorld(
     background: world.background,
     objects,
     navigation: world.navigation,
-    logicRules: resolveWorldRules(world, referencedRuleIds, externalRules),
+    logicRules,
     entryMessageTag: world.entryMessageTag,
   };
   const contentRevision = createHash("sha1")
@@ -469,16 +462,12 @@ export const compiledContent = ${JSON.stringify(bundle, null, 2)} as const;
 }
 
 export async function compileAuthoringGraph() {
-  const [maps, prefabs, logicPacks, worlds, scriptPacks, assets] =
+  const [maps, prefabs, worlds, scriptPacks, assets] =
     await Promise.all([
       readJsoncFiles<MapDefinition>(sourceDirs.maps, mapDefinitionSchema),
       readJsoncFiles<PrefabDefinition>(
         sourceDirs.prefabs,
         prefabDefinitionSchema,
-      ),
-      readJsoncFiles<LogicPackDefinition>(
-        sourceDirs.logic,
-        logicPackDefinitionSchema,
       ),
       readJsoncFiles<WorldDefinition>(sourceDirs.worlds, worldDefinitionSchema),
       readJsoncFiles<ScriptPackDefinition>(
@@ -495,15 +484,11 @@ export async function compileAuthoringGraph() {
   const prefabMap = new Map(
     hydratedPrefabs.map((prefab) => [prefab.id, prefab]),
   );
-  const ruleLookup = createRuleLookup(logicPacks);
-  const compiledWorlds = worlds.map((world) =>
-    compileWorld(world, prefabMap, ruleLookup),
-  );
+  const compiledWorlds = worlds.map((world) => compileWorld(world, prefabMap));
 
   const bundle: CompiledContentBundle = {
     maps,
     prefabs: hydratedPrefabs,
-    logicPacks,
     worlds: compiledWorlds,
     scriptPacks,
   };
