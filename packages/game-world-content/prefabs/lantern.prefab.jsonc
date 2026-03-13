@@ -8,10 +8,10 @@
       "type": "sprite",
       "asset": {
         "assetKey": "lantern",
-        "kind": "shape",
+        "kind": "image",
         "color": "#FFC857"
       },
-      "width": 88,
+      "width": 110,
       "height": 132,
       "text": "lantern test"
     },

@@ -230,11 +230,11 @@ export const compiledContent = {
           "type": "sprite",
           "asset": {
             "assetKey": "lantern",
-            "kind": "shape",
+            "kind": "image",
             "color": "#FFC857",
-            "publicUrl": null
+            "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
           },
-          "width": 88,
+          "width": 110,
           "height": 132,
           "text": "lantern test"
         },
@@ -1013,7 +1013,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "beb619ed3296",
+      "contentRevision": "0700afe61662",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1342,11 +1342,11 @@ export const compiledContent = {
               "type": "sprite",
               "asset": {
                 "assetKey": "lantern",
-                "kind": "shape",
+                "kind": "image",
                 "color": "#FFC857",
-                "publicUrl": null
+                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
               },
-              "width": 88,
+              "width": 110,
               "height": 132,
               "text": "lantern test"
             },
@@ -1792,7 +1792,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "b65e7e42da97",
+      "contentRevision": "e9a45ebae436",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -1894,11 +1894,11 @@ export const compiledContent = {
               "type": "sprite",
               "asset": {
                 "assetKey": "lantern",
-                "kind": "shape",
+                "kind": "image",
                 "color": "#FFC857",
-                "publicUrl": null
+                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
               },
-              "width": 88,
+              "width": 110,
               "height": 132,
               "text": "lantern test"
             },

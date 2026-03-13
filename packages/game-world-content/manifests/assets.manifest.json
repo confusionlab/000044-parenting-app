@@ -1,6 +1,26 @@
 [
-  { "assetKey": "quest_board_card", "kind": "shape", "color": "#FFE3A1" },
-  { "assetKey": "door_arch", "kind": "shape", "color": "#A2D2FF" },
-  { "assetKey": "lantern", "kind": "shape", "color": "#FFC857" },
-  { "assetKey": "fountain", "kind": "shape", "color": "#9EE3D5" }
+  {
+    "assetKey": "door_arch",
+    "kind": "shape",
+    "color": "#A2D2FF"
+  },
+  {
+    "assetKey": "fountain",
+    "kind": "shape",
+    "color": "#9EE3D5"
+  },
+  {
+    "assetKey": "lantern",
+    "kind": "image",
+    "color": null,
+    "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png",
+    "storageKey": "sprites/lantern.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-13T00:33:17.792Z"
+  },
+  {
+    "assetKey": "quest_board_card",
+    "kind": "shape",
+    "color": "#FFE3A1"
+  }
 ]
