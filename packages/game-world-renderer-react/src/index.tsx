@@ -12,6 +12,12 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { colors, radii, spacing } from "@repo/design-tokens";
 import {
+  getWorldObjectBadges,
+  getWorldObjectDraggableComponent,
+  getWorldObjectInteractionHint,
+  worldObjectHasRenderableSurface,
+  worldObjectSupportsItemUseInteraction,
+  worldObjectSupportsTapInteraction,
   materializeCompiledWorldObject,
   type CompiledWorldManifest,
   type MaterializedWorldManifest,
@@ -183,10 +189,7 @@ function getObjectPosition(object: WorldObject, state: WorldRuntimeState) {
 }
 
 function getDraggableComponent(object: WorldObject) {
-  const draggable = object.components.find(
-    (component) => component.type === "draggable",
-  );
-  return draggable?.type === "draggable" ? draggable : null;
+  return getWorldObjectDraggableComponent(object);
 }
 
 function getMovementPathPoints(
@@ -275,45 +278,15 @@ function objectIsInteractive(
   manifest: RuntimeManifest,
   object: WorldObject,
 ) {
-  if (getDraggableComponent(object)) {
-    return true;
-  }
-
-  if (getApplicableRules(manifest, object.id).length > 0) {
-    return true;
-  }
-
-  return object.components.some((component) => {
-    switch (component.type) {
-      case "interaction_hotspot":
-      case "game_world_item_gate":
-      case "navigation_link":
-      case "audio_cue":
-        return true;
-      default:
-        return false;
-    }
-  });
+  return (
+    worldObjectSupportsTapInteraction(object) ||
+    worldObjectSupportsItemUseInteraction(object) ||
+    getApplicableRules(manifest, object.id).length > 0
+  );
 }
 
 function objectHasRenderableSurface(object: WorldObject) {
-  return object.components.some((component) => {
-    switch (component.type) {
-      case "sprite":
-      case "label":
-      case "interaction_hotspot":
-      case "navigation_link":
-      case "game_world_item_gate":
-      case "play_animation":
-      case "rive_actor":
-      case "movement_path":
-      case "draggable":
-      case "audio_cue":
-        return true;
-      default:
-        return false;
-    }
-  });
+  return worldObjectHasRenderableSurface(object);
 }
 
 function getObjectStyle(
@@ -328,9 +301,7 @@ function getObjectStyle(
   const isMovementObject = object.components.some(
     (component) => component.type === "movement_path",
   );
-  const isItemGate = object.components.some(
-    (component) => component.type === "game_world_item_gate",
-  );
+  const isItemTarget = worldObjectSupportsItemUseInteraction(object);
   const isDraggable = getDraggableComponent(object) !== null;
 
   return {
@@ -353,69 +324,17 @@ function getObjectStyle(
     elevation: dragging ? 8 : 5,
     opacity: isRiveActor ? 0.92 : 1,
     borderStyle:
-      isMovementObject || isItemGate || isDraggable ? "dashed" : "solid",
+      isMovementObject || isItemTarget || isDraggable ? "dashed" : "solid",
     zIndex: dragging ? 20 : 1,
   };
 }
 
 function getObjectHint(object: WorldObject) {
-  const hotspot = object.components.find(
-    (component) => component.type === "interaction_hotspot",
-  );
-  const draggable = getDraggableComponent(object);
-  if (hotspot?.type === "interaction_hotspot") {
-    return draggable ? `${hotspot.label} or drag` : hotspot.label;
-  }
-
-  const gate = object.components.find(
-    (component) => component.type === "game_world_item_gate",
-  );
-  if (gate?.type === "game_world_item_gate") {
-    return `Needs ${gate.requiredItemId}`;
-  }
-
-  const navigation = object.components.find(
-    (component) => component.type === "navigation_link",
-  );
-  if (navigation?.type === "navigation_link") {
-    return navigation.label;
-  }
-
-  const audioCue = object.components.find(
-    (component) => component.type === "audio_cue",
-  );
-  if (audioCue?.type === "audio_cue") {
-    return audioCue.label;
-  }
-
-  if (draggable) {
-    return "Drag";
-  }
-
-  return null;
+  return getWorldObjectInteractionHint(object);
 }
 
 function getObjectBadges(object: WorldObject) {
-  return object.components.flatMap((component) => {
-    switch (component.type) {
-      case "rive_actor":
-        return ["Rive"];
-      case "movement_path":
-        return ["Path"];
-      case "draggable":
-        return ["Drag"];
-      case "game_world_item_gate":
-        return ["Gate"];
-      case "audio_cue":
-        return ["Audio"];
-      case "unlock_binding":
-        return ["Unlock"];
-      case "visibility_rule":
-        return ["Visible"];
-      default:
-        return [];
-    }
-  });
+  return getWorldObjectBadges(object);
 }
 
 function renderObjectContents(

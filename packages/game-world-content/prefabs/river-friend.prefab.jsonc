@@ -12,21 +12,33 @@
       "animation": "idle",
       "fallbackColor": "#BDE0FE",
       "label": "River friend",
+      "id": "rive"
     },
     {
       "type": "interaction_hotspot",
       "label": "Wave hello",
+      "id": "hotspot"
     },
     {
       "type": "behavior",
       "id": "wave_hello",
-      "trigger": { "type": "tap" },
-      "conditions": [{ "type": "child_scope_matches", "scopeType": "child" }],
-      "actions": [
-        { "type": "show_line", "text": "The river friend wiggles like a Rive actor even in fallback mode." }
+      "trigger": {
+        "type": "tap"
+      },
+      "conditions": [
+        {
+          "type": "child_scope_matches",
+          "scopeType": "child"
+        }
       ],
-    },
+      "actions": [
+        {
+          "type": "show_line",
+          "text": "The river friend wiggles like a Rive actor even in fallback mode."
+        }
+      ]
+    }
   ],
   "parameters": [],
-  "defaultStates": {},
+  "defaultStates": {}
 }

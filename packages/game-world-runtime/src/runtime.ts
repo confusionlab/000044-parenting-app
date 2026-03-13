@@ -1,4 +1,7 @@
 import {
+  getWorldObjectMovementPathComponent,
+  getWorldObjectUnlockBindings,
+  getWorldObjectVisibilityRules,
   materializeCompiledWorldManifest,
   materializeCompiledWorldObject,
   type CompiledWorldManifest,
@@ -79,13 +82,10 @@ function resolveMovementPoint(
     throw new Error(`Cannot move missing object "${targetId}".`);
   }
 
-  const movementPath = object.components.find(
-    (component) => component.type === "movement_path",
+  const movementPath = getWorldObjectMovementPathComponent(object);
+  const point = movementPath?.points.find(
+    (candidate) => candidate.key === pointKey,
   );
-  const point =
-    movementPath?.type === "movement_path"
-      ? movementPath.points.find((candidate) => candidate.key === pointKey)
-      : undefined;
 
   if (!point) {
     throw new Error(
@@ -134,7 +134,7 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
       return (
         event.type === "item_used" &&
         event.targetId === trigger.targetId &&
-        event.itemId === trigger.itemId
+        (trigger.itemId === null || event.itemId === trigger.itemId)
       );
     case "state_changed":
       return (
@@ -148,6 +148,32 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
         event.miniGameId === trigger.miniGameId
       );
   }
+}
+
+function getTriggeredRules(
+  manifest: RuntimeManifest,
+  event: RuntimeTriggerEvent,
+) {
+  if (event.type !== "item_used") {
+    return manifest.logicRules.filter((rule) => matchesTrigger(rule.trigger, event));
+  }
+
+  const specificRules = manifest.logicRules.filter(
+    (rule) =>
+      rule.trigger.type === "item_used" &&
+      rule.trigger.targetId === event.targetId &&
+      rule.trigger.itemId === event.itemId,
+  );
+  if (specificRules.length > 0) {
+    return specificRules;
+  }
+
+  return manifest.logicRules.filter(
+    (rule) =>
+      rule.trigger.type === "item_used" &&
+      rule.trigger.targetId === event.targetId &&
+      rule.trigger.itemId === null,
+  );
 }
 
 function applyAction(
@@ -279,10 +305,7 @@ function runRulesForEvents(
       nextState.processedUnlockIds.push(event.unlockDefinitionId);
     }
 
-    for (const rule of manifest.logicRules) {
-      if (!matchesTrigger(rule.trigger, event)) {
-        continue;
-      }
+    for (const rule of getTriggeredRules(manifest, event)) {
       if (!conditionsPass(rule.conditions, nextState, context)) {
         continue;
       }
@@ -301,30 +324,6 @@ function prepareStateForInteraction(state: WorldRuntimeState) {
   return resetTransientWorldState(state);
 }
 
-function applyItemGateFallback(
-  manifest: RuntimeManifest,
-  state: WorldRuntimeState,
-  objectId: string,
-  itemId: string,
-): LogicResult {
-  const nextState = cloneState(state);
-  const object = getObject(manifest, objectId);
-  const gate = object?.components.find(
-    (component) => component.type === "game_world_item_gate",
-  );
-
-  if (!gate || gate.type !== "game_world_item_gate") {
-    return { state: nextState, appliedActions: [] };
-  }
-
-  nextState.lastLine =
-    gate.requiredItemId === itemId
-      ? (gate.successLine ?? "That fits.")
-      : gate.lockedLine;
-
-  return { state: nextState, appliedActions: [] };
-}
-
 function objectIsVisible(
   object: CompiledWorldManifest["objects"][number] | MaterializedWorldObject,
   state: WorldRuntimeState,
@@ -338,29 +337,22 @@ function objectIsVisible(
   if (state.revealedObjectIds.includes(object.id)) {
     return true;
   }
-  if (
-    resolvedObject.hiddenUntilUnlockId &&
-    !hasUnlock(context.unlockedIds, resolvedObject.hiddenUntilUnlockId)
-  ) {
-    return false;
-  }
-
-  for (const component of resolvedObject.components) {
+  for (const component of getWorldObjectUnlockBindings(resolvedObject)) {
     if (
-      component.type === "unlock_binding" &&
       component.hiddenUntilUnlocked &&
       !hasUnlock(context.unlockedIds, component.unlockDefinitionId)
     ) {
       return false;
     }
-    if (component.type === "visibility_rule") {
-      const matched = conditionsPass(component.conditions, state, context);
-      if (component.mode === "show_when" && !matched) {
-        return false;
-      }
-      if (component.mode === "hide_when" && matched) {
-        return false;
-      }
+  }
+
+  for (const component of getWorldObjectVisibilityRules(resolvedObject)) {
+    const matched = conditionsPass(component.conditions, state, context);
+    if (component.mode === "show_when" && !matched) {
+      return false;
+    }
+    if (component.mode === "hide_when" && matched) {
+      return false;
     }
   }
 
@@ -410,18 +402,12 @@ export function runItemUseInteraction(
   unlockedIds: string[],
 ): LogicResult {
   const preparedState = prepareStateForInteraction(state);
-  const result = runRulesForEvents(
+  return runRulesForEvents(
     manifest,
     preparedState,
     [{ type: "item_used", targetId: objectId, itemId }],
     createRuntimeContext(manifest, unlockedIds),
   );
-
-  if (result.appliedActions.length > 0) {
-    return result;
-  }
-
-  return applyItemGateFallback(manifest, result.state, objectId, itemId);
 }
 
 export function runEnterWorldInteraction(

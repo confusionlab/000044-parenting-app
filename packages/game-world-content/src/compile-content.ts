@@ -9,9 +9,13 @@ import {
   assetManifestSchema,
   buildParameterDefaults,
   compiledWorldManifestSchema,
+  getWorldObjectDraggableComponent,
+  getWorldObjectMovementPathComponent,
+  getWorldObjectNavigationLinkComponent,
   isParameterBinding,
   mapDefinitionSchema,
   materializeCompiledWorldObject,
+  mergePrefabComponents,
   parseJsoncDocument,
   prefabDefinitionSchema,
   scriptPackDefinitionSchema,
@@ -263,10 +267,8 @@ function validateMovementTargets(world: CompiledWorldManifest) {
 
   for (const sourceObject of world.objects) {
     const object = materializeCompiledWorldObject(sourceObject);
-    const draggable = object.components.find(
-      (component) => component.type === "draggable",
-    );
-    if (!draggable || draggable.type !== "draggable" || !draggable.snapToPath) {
+    const draggable = getWorldObjectDraggableComponent(object);
+    if (!draggable || !draggable.snapToPath) {
       continue;
     }
 
@@ -278,9 +280,7 @@ function validateMovementTargets(world: CompiledWorldManifest) {
       );
     }
 
-    const movementPath = pathTargetObject.components.find(
-      (component) => component.type === "movement_path",
-    );
+    const movementPath = getWorldObjectMovementPathComponent(pathTargetObject);
     if (!movementPath || movementPath.points.length === 0) {
       throw new Error(
         `World "${world.id}" draggable object "${object.id}" requires a movement_path on "${pathTargetId}".`,
@@ -301,9 +301,7 @@ function validateMovementTargets(world: CompiledWorldManifest) {
         );
       }
 
-      const movementPath = targetObject.components.find(
-        (component) => component.type === "movement_path",
-      );
+      const movementPath = getWorldObjectMovementPathComponent(targetObject);
       if (
         !movementPath ||
         !movementPath.points.some((point) => point.key === action.pointKey)
@@ -328,22 +326,10 @@ function compileWorld(
       );
     }
 
-    const baseComponents = prefab.components.map((component) => {
-      if (
-        component.type === "navigation_link" &&
-        placement.overrides.targetWorldId
-      ) {
-        return {
-          ...component,
-          targetWorldId: placement.overrides.targetWorldId,
-        };
-      }
-      if (component.type === "label" && placement.overrides.label) {
-        return { ...component, text: placement.overrides.label };
-      }
-      return component;
-    });
-    const components = [...baseComponents, ...placement.components];
+    const components = mergePrefabComponents(
+      prefab.components,
+      placement.components,
+    );
 
     const parameterValues = applyParameterOverrides(
       buildParameterDefaults(prefab.parameters),
@@ -360,7 +346,6 @@ function compileWorld(
       components,
       states: prefab.defaultStates,
       parameterValues,
-      hiddenUntilUnlockId: placement.overrides.hiddenUntilUnlockId,
     };
   });
   const logicRules = objects.flatMap((object) =>
@@ -478,9 +463,7 @@ export function validateNavigationTargets(bundle: CompiledContentBundle) {
       }
     }
     for (const object of world.objects) {
-      const navigationLink = materializeCompiledWorldObject(object).components.find(
-        (component) => component.type === "navigation_link",
-      );
+      const navigationLink = getWorldObjectNavigationLinkComponent(object);
       if (navigationLink && !worldIds.has(navigationLink.targetWorldId)) {
         throw new Error(
           `World "${world.id}" object "${object.id}" links to missing world "${navigationLink.targetWorldId}".`,

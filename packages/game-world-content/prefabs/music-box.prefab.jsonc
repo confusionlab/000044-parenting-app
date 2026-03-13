@@ -6,52 +6,86 @@
   "components": [
     {
       "type": "sprite",
-      "asset": { "assetKey": "music_box", "kind": "shape", "color": "#FFD6A5" },
+      "asset": {
+        "assetKey": "music_box",
+        "kind": "shape",
+        "color": "#FFD6A5"
+      },
       "width": 128,
       "height": 120,
+      "id": "sprite"
     },
     {
       "type": "interaction_hotspot",
       "label": "Play tune",
+      "id": "hotspot"
     },
     {
       "type": "label",
       "text": "Music box",
       "tone": "highlight",
-    },
-    {
-      "type": "audio_cue",
-      "cueKey": "tiny-bells",
-      "label": "Bell tone",
+      "id": "label"
     },
     {
       "type": "behavior",
       "id": "play_tune",
-      "trigger": { "type": "tap" },
-      "conditions": [{ "type": "always" }],
+      "trigger": {
+        "type": "tap"
+      },
+      "conditions": [
+        {
+          "type": "always"
+        }
+      ],
       "actions": [
-        { "type": "play_audio", "cueKey": "tiny-bells" },
+        {
+          "type": "play_audio",
+          "cueKey": "tiny-bells"
+        },
         {
           "type": "launch_mini_game",
           "miniGameId": "tap_stars",
           "label": "Tap Stars",
-          "payload": { "starCount": 4, "palette": "gold" }
+          "payload": {
+            "starCount": 4,
+            "palette": "gold"
+          }
         },
-        { "type": "show_line", "text": "The music box opens a tiny star-catching game." }
-      ],
+        {
+          "type": "show_line",
+          "text": "The music box opens a tiny star-catching game."
+        }
+      ]
     },
     {
       "type": "behavior",
       "id": "reward_stars",
-      "trigger": { "type": "mini_game_completed", "miniGameId": "tap_stars" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "grant_item", "itemId": "star_medal", "label": "Star medal" },
-        { "type": "play_audio", "cueKey": "reward-chime" },
-        { "type": "show_line", "text": "A star medal twirls into your bag." }
+      "trigger": {
+        "type": "mini_game_completed",
+        "miniGameId": "tap_stars"
+      },
+      "conditions": [
+        {
+          "type": "always"
+        }
       ],
-    },
+      "actions": [
+        {
+          "type": "grant_item",
+          "itemId": "star_medal",
+          "label": "Star medal"
+        },
+        {
+          "type": "play_audio",
+          "cueKey": "reward-chime"
+        },
+        {
+          "type": "show_line",
+          "text": "A star medal twirls into your bag."
+        }
+      ]
+    }
   ],
   "parameters": [],
-  "defaultStates": {},
+  "defaultStates": {}
 }

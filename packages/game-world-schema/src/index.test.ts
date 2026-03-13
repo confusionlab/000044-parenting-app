@@ -16,7 +16,7 @@ describe("game world schema", () => {
         "name": "Door",
         "defaultWidth": 120,
         "defaultHeight": 180,
-        "components": [{ "type": "interaction_hotspot", "label": "Open" }]
+        "components": [{ "id": "hotspot", "type": "interaction_hotspot", "label": "Open" }]
       }`,
       prefabDefinitionSchema,
     );
@@ -46,11 +46,6 @@ describe("game world schema", () => {
             "x": 0,
             "y": 0,
             "parameterValues": {},
-            "overrides": {
-              "label": "Room controller",
-              "targetWorldId": null,
-              "hiddenUntilUnlockId": null
-            },
             "components": [
               {
                 "type": "behavior",
@@ -66,9 +61,10 @@ describe("game world schema", () => {
     );
 
     expect(world.placements[0]?.components[0]?.type).toBe("behavior");
-    expect(world.placements[0]?.components[0]?.actions[0]?.type).toBe(
-      "set_flag",
+    const behavior = world.placements[0]?.components.find(
+      (component) => component.type === "behavior",
     );
+    expect(behavior?.actions[0]?.type).toBe("set_flag");
   });
 
   it("parses draggable prefab components", () => {
@@ -80,11 +76,13 @@ describe("game world schema", () => {
         "defaultHeight": 80,
         "components": [
           {
+            "id": "draggable",
             "type": "draggable",
             "axis": "x",
             "snapToPath": true
           },
           {
+            "id": "path",
             "type": "movement_path",
             "points": [{ "key": "dock", "x": 100, "y": 200 }]
           }
@@ -111,6 +109,7 @@ describe("game world schema", () => {
       height: 112,
       components: [
         {
+          id: "label",
           type: "label",
           text: {
             kind: "parameter",
@@ -120,6 +119,7 @@ describe("game world schema", () => {
           tone: "soft",
         },
         {
+          id: "draggable",
           type: "draggable",
           axis: "both",
           snapToPath: {
@@ -130,6 +130,7 @@ describe("game world schema", () => {
           pathObjectId: null,
         },
         {
+          id: "path",
           type: "movement_path",
           points: [
             { key: "rest", x: 0, y: 0, label: null },
@@ -152,7 +153,6 @@ describe("game world schema", () => {
         sticker_snap_to_path: false,
         sticker_path_target_x: 1885,
       },
-      hiddenUntilUnlockId: null,
     });
 
     const label = object.components.find((component) => component.type === "label");

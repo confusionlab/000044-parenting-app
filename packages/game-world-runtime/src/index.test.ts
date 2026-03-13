@@ -40,7 +40,6 @@ const manifest: CompiledWorldManifest = {
       components: [],
       states: {},
       parameterValues: {},
-      hiddenUntilUnlockId: null,
     },
     {
       id: "key_pedestal",
@@ -52,7 +51,6 @@ const manifest: CompiledWorldManifest = {
       components: [],
       states: {},
       parameterValues: {},
-      hiddenUntilUnlockId: null,
     },
     {
       id: "locked_gate",
@@ -61,17 +59,9 @@ const manifest: CompiledWorldManifest = {
       y: 20,
       width: 90,
       height: 120,
-      components: [
-        {
-          type: "game_world_item_gate",
-          requiredItemId: "brass_key",
-          lockedLine: "The key does not fit here.",
-          successLine: "Click. The brass key turns.",
-        },
-      ],
+      components: [],
       states: { gate: "closed" },
       parameterValues: {},
-      hiddenUntilUnlockId: null,
     },
     {
       id: "cloud_cart",
@@ -82,6 +72,7 @@ const manifest: CompiledWorldManifest = {
       height: 70,
       components: [
         {
+          id: "path",
           type: "movement_path",
           points: [
             { key: "dock", x: 430, y: 100, label: null },
@@ -91,7 +82,6 @@ const manifest: CompiledWorldManifest = {
       ],
       states: {},
       parameterValues: {},
-      hiddenUntilUnlockId: null,
     },
     {
       id: "sparkles",
@@ -102,6 +92,7 @@ const manifest: CompiledWorldManifest = {
       height: 90,
       components: [
         {
+          id: "visibility",
           type: "visibility_rule",
           mode: "show_when",
           conditions: [{ type: "flag_enabled", flagKey: "gate_open" }],
@@ -109,7 +100,6 @@ const manifest: CompiledWorldManifest = {
       ],
       states: {},
       parameterValues: {},
-      hiddenUntilUnlockId: null,
     },
     {
       id: "unlock_statue",
@@ -120,6 +110,7 @@ const manifest: CompiledWorldManifest = {
       height: 120,
       components: [
         {
+          id: "unlock_binding",
           type: "unlock_binding",
           unlockDefinitionId: "unlock_garden_banner",
           hiddenUntilUnlocked: true,
@@ -127,7 +118,6 @@ const manifest: CompiledWorldManifest = {
       ],
       states: {},
       parameterValues: {},
-      hiddenUntilUnlockId: null,
     },
     {
       id: "music_box",
@@ -139,7 +129,6 @@ const manifest: CompiledWorldManifest = {
       components: [],
       states: {},
       parameterValues: {},
-      hiddenUntilUnlockId: null,
     },
   ],
   navigation: [],
@@ -188,6 +177,16 @@ const manifest: CompiledWorldManifest = {
         },
         { type: "play_animation", animationKey: "gate-open" },
       ],
+    },
+    {
+      id: "wrong_item_feedback",
+      trigger: {
+        type: "item_used",
+        targetId: "locked_gate",
+        itemId: null,
+      },
+      conditions: [{ type: "always" }],
+      actions: [{ type: "show_line", text: "The key does not fit here." }],
     },
     {
       id: "gate_opened_line",
@@ -374,6 +373,7 @@ describe("game world runtime", () => {
           height: 112,
           components: [
             {
+              id: "label",
               type: "label",
               text: {
                 kind: "parameter",
@@ -383,6 +383,7 @@ describe("game world runtime", () => {
               tone: "soft",
             },
             {
+              id: "draggable",
               type: "draggable",
               axis: "both",
               snapToPath: {
@@ -398,7 +399,6 @@ describe("game world runtime", () => {
             sticker_display_name: "Moon sticker",
             sticker_snap_to_path: true,
           },
-          hiddenUntilUnlockId: null,
         },
       ],
       navigation: [],

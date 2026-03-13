@@ -9,33 +9,45 @@
       "asset": {
         "assetKey": "quest_board_card",
         "kind": "shape",
-        "color": "#FFE3A1",
+        "color": "#FFE3A1"
       },
       "width": 152,
       "height": 180,
+      "id": "sprite"
     },
     {
       "type": "interaction_hotspot",
       "label": "Check quests",
+      "id": "hotspot"
     },
     {
       "type": "label",
       "text": {
         "kind": "parameter",
         "key": "board_title",
-        "valueType": "text",
+        "valueType": "text"
       },
       "tone": "highlight",
+      "id": "label"
     },
     {
       "type": "behavior",
       "id": "check_board",
-      "trigger": { "type": "tap" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "show_line", "text": "Five shiny quests are ready to glow." }
+      "trigger": {
+        "type": "tap"
+      },
+      "conditions": [
+        {
+          "type": "always"
+        }
       ],
-    },
+      "actions": [
+        {
+          "type": "show_line",
+          "text": "Five shiny quests are ready to glow."
+        }
+      ]
+    }
   ],
   "parameters": [
     {
@@ -43,8 +55,8 @@
       "label": "Board title",
       "valueType": "text",
       "defaultValue": "Today's Stars",
-      "ownerScopeType": "child",
-    },
+      "ownerScopeType": "child"
+    }
   ],
-  "defaultStates": {},
+  "defaultStates": {}
 }

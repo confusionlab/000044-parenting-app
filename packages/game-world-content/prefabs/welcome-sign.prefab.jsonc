@@ -9,33 +9,45 @@
       "asset": {
         "assetKey": "welcome_sign",
         "kind": "shape",
-        "color": "#FDE6A9",
+        "color": "#FDE6A9"
       },
       "width": 184,
       "height": 120,
+      "id": "sprite"
     },
     {
       "type": "interaction_hotspot",
       "label": "Read sign",
+      "id": "hotspot"
     },
     {
       "type": "label",
       "text": {
         "kind": "parameter",
         "key": "sign_text",
-        "valueType": "text",
+        "valueType": "text"
       },
       "tone": "highlight",
+      "id": "label"
     },
     {
       "type": "behavior",
       "id": "read_sign",
-      "trigger": { "type": "tap" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "show_line", "text": "This world is wired to test every object trick in one place." }
+      "trigger": {
+        "type": "tap"
+      },
+      "conditions": [
+        {
+          "type": "always"
+        }
       ],
-    },
+      "actions": [
+        {
+          "type": "show_line",
+          "text": "This world is wired to test every object trick in one place."
+        }
+      ]
+    }
   ],
   "parameters": [
     {
@@ -43,8 +55,8 @@
       "label": "Sign text",
       "valueType": "text",
       "defaultValue": "Try every object",
-      "ownerScopeType": "child",
-    },
+      "ownerScopeType": "child"
+    }
   ],
-  "defaultStates": {},
+  "defaultStates": {}
 }

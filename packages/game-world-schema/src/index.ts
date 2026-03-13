@@ -173,7 +173,7 @@ export const logicTriggerSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("item_used"),
     targetId: z.string(),
-    itemId: z.string(),
+    itemId: z.string().nullable().default(null),
   }),
   z.object({
     type: z.literal("state_changed"),
@@ -211,7 +211,7 @@ export const behaviorTriggerSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("item_used"),
-    itemId: z.string(),
+    itemId: z.string().nullable().default(null),
   }),
   z.object({
     type: z.literal("state_changed"),
@@ -299,15 +299,19 @@ export const behaviorComponentSchema = z.object({
   actions: z.array(logicActionSchema),
 });
 
+const prefabComponentBaseSchema = z.object({
+  id: z.string(),
+});
+
 export const prefabComponentSchema = z.discriminatedUnion("type", [
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("sprite"),
     asset: assetRefSchema,
     width: bindableNumberSchema,
     height: bindableNumberSchema,
     text: bindableNullableTextSchema,
   }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("label"),
     text: bindableTextSchema,
     tone: z
@@ -317,32 +321,16 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
       ])
       .default("soft"),
   }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("interaction_hotspot"),
     label: bindableTextSchema,
   }),
-  z.object({
-    type: z.literal("state_toggle"),
-    stateKey: bindableTextSchema,
-    onValue: bindableTextSchema.default("open"),
-    offValue: bindableTextSchema.default("closed"),
-  }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("navigation_link"),
     targetWorldId: bindableTextSchema,
     label: bindableTextSchema,
   }),
-  z.object({
-    type: z.literal("game_world_item_gate"),
-    requiredItemId: bindableTextSchema,
-    lockedLine: bindableTextSchema,
-    successLine: bindableNullableTextSchema,
-  }),
-  z.object({
-    type: z.literal("play_animation"),
-    animationKey: bindableTextSchema,
-  }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("rive_actor"),
     assetKey: bindableTextSchema,
     artboard: bindableNullableTextSchema,
@@ -351,7 +339,7 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
     fallbackColor: bindableColorSchema,
     label: bindableNullableTextSchema,
   }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("movement_path"),
     points: z
       .array(
@@ -363,7 +351,7 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
       )
       .min(1),
   }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("draggable"),
     axis: z
       .union([
@@ -374,12 +362,7 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
     snapToPath: bindableBooleanSchema.default(false),
     pathObjectId: bindableNullableTextSchema,
   }),
-  z.object({
-    type: z.literal("audio_cue"),
-    cueKey: bindableTextSchema,
-    label: bindableTextSchema,
-  }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("visibility_rule"),
     mode: z
       .union([
@@ -389,7 +372,7 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
       .default("show_when"),
     conditions: z.array(logicConditionSchema).min(1),
   }),
-  z.object({
+  prefabComponentBaseSchema.extend({
     type: z.literal("unlock_binding"),
     unlockDefinitionId: bindableTextSchema,
     hiddenUntilUnlocked: bindableBooleanSchema.default(true),
@@ -397,9 +380,7 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
   behaviorComponentSchema,
 ]);
 
-export const placementComponentSchema = z.discriminatedUnion("type", [
-  behaviorComponentSchema,
-]);
+export const placementComponentSchema = prefabComponentSchema;
 
 export const prefabDefinitionSchema = z.object({
   id: z.string(),
@@ -421,11 +402,6 @@ export const placementSchema = z.object({
   parameterValues: z
     .record(z.string(), parameterValueSchema)
     .default({}),
-  overrides: z.object({
-    label: z.string().nullable().default(null),
-    targetWorldId: z.string().nullable().default(null),
-    hiddenUntilUnlockId: z.string().nullable().default(null),
-  }),
   components: z.array(placementComponentSchema).default([]),
 });
 
@@ -549,7 +525,6 @@ export const compiledWorldObjectSchema = z.object({
   components: z.array(prefabComponentSchema),
   states: z.record(z.string(), z.string()).default({}),
   parameterValues: z.record(z.string(), parameterValueSchema),
-  hiddenUntilUnlockId: z.string().nullable().default(null),
 });
 
 export const compiledWorldManifestSchema = z.object({
@@ -616,6 +591,10 @@ export type MaterializedWorldManifest = Omit<CompiledWorldManifest, "objects"> &
   objects: MaterializedWorldObject[];
 };
 
+type WorldObjectSource =
+  | CompiledWorldManifest["objects"][number]
+  | MaterializedWorldObject;
+
 export function isParameterBinding(value: unknown): value is ParameterBinding {
   return (
     typeof value === "object" &&
@@ -633,6 +612,54 @@ export function buildParameterDefaults(
   return Object.fromEntries(
     parameters.map((parameter) => [parameter.key, parameter.defaultValue]),
   );
+}
+
+function ensureUniqueComponentIds(
+  components: readonly PrefabDefinition["components"][number][],
+  ownerLabel: string,
+) {
+  const seenIds = new Set<string>();
+
+  for (const component of components) {
+    if (seenIds.has(component.id)) {
+      throw new Error(
+        `${ownerLabel} defines duplicate component id "${component.id}".`,
+      );
+    }
+    seenIds.add(component.id);
+  }
+}
+
+export function mergePrefabComponents(
+  baseComponents: readonly PrefabDefinition["components"][number][],
+  overrideComponents: readonly PrefabDefinition["components"][number][],
+): PrefabDefinition["components"] {
+  ensureUniqueComponentIds(baseComponents, "Base component list");
+  ensureUniqueComponentIds(overrideComponents, "Override component list");
+
+  const baseById = new Map(baseComponents.map((component) => [component.id, component]));
+  const merged = [...baseComponents];
+
+  for (const overrideComponent of overrideComponents) {
+    const baseComponent = baseById.get(overrideComponent.id);
+    if (!baseComponent) {
+      merged.push(overrideComponent);
+      continue;
+    }
+
+    if (baseComponent.type !== overrideComponent.type) {
+      throw new Error(
+        `Component override "${overrideComponent.id}" changes type from "${baseComponent.type}" to "${overrideComponent.type}".`,
+      );
+    }
+
+    const componentIndex = merged.findIndex(
+      (component) => component.id === overrideComponent.id,
+    );
+    merged[componentIndex] = overrideComponent;
+  }
+
+  return merged as PrefabDefinition["components"];
 }
 
 function parameterValueMatchesBindingType(
@@ -709,9 +736,7 @@ export function resolveParameterBindings<T>(
 }
 
 export function materializeCompiledWorldObject(
-  object:
-    | CompiledWorldManifest["objects"][number]
-    | MaterializedWorldObject,
+  object: WorldObjectSource,
   parameterOverrides: Record<string, ParameterValue> = {},
 ): MaterializedWorldObject {
   const parameterValues = applyParameterOverrides(
@@ -739,6 +764,187 @@ export function materializeCompiledWorldManifest(
       materializeCompiledWorldObject(object, parameterOverrides),
     ),
   };
+}
+
+function resolveWorldObject(
+  object: WorldObjectSource,
+) {
+  return materializeCompiledWorldObject(object);
+}
+
+export function getWorldObjectBehaviorComponents(object: WorldObjectSource) {
+  return resolveWorldObject(object).components.filter(
+    (component): component is Extract<MaterializedWorldObject["components"][number], { type: "behavior" }> =>
+      component.type === "behavior",
+  );
+}
+
+export function getWorldObjectLabel(object: WorldObjectSource): string {
+  const resolvedObject = resolveWorldObject(object);
+  const explicitLabel = resolvedObject.components.find(
+    (component) => component.type === "label",
+  );
+  if (explicitLabel?.type === "label") {
+    return explicitLabel.text;
+  }
+
+  const riveActor = resolvedObject.components.find(
+    (component) => component.type === "rive_actor",
+  );
+  if (riveActor?.type === "rive_actor" && riveActor.label) {
+    return riveActor.label;
+  }
+
+  return object.id;
+}
+
+export function getWorldObjectDraggableComponent(object: WorldObjectSource) {
+  const draggable = resolveWorldObject(object).components.find(
+    (component) => component.type === "draggable",
+  );
+  return draggable?.type === "draggable" ? draggable : null;
+}
+
+export function getWorldObjectMovementPathComponent(object: WorldObjectSource) {
+  const movementPath = resolveWorldObject(object).components.find(
+    (component) => component.type === "movement_path",
+  );
+  return movementPath?.type === "movement_path" ? movementPath : null;
+}
+
+export function getWorldObjectNavigationLinkComponent(object: WorldObjectSource) {
+  const navigationLink = resolveWorldObject(object).components.find(
+    (component) => component.type === "navigation_link",
+  );
+  return navigationLink?.type === "navigation_link" ? navigationLink : null;
+}
+
+export function getWorldObjectVisibilityRules(object: WorldObjectSource) {
+  return resolveWorldObject(object).components.filter(
+    (component): component is Extract<MaterializedWorldObject["components"][number], { type: "visibility_rule" }> =>
+      component.type === "visibility_rule",
+  );
+}
+
+export function getWorldObjectUnlockBindings(object: WorldObjectSource) {
+  return resolveWorldObject(object).components.filter(
+    (component): component is Extract<MaterializedWorldObject["components"][number], { type: "unlock_binding" }> =>
+      component.type === "unlock_binding",
+  );
+}
+
+export function worldObjectSupportsTapInteraction(object: WorldObjectSource): boolean {
+  const resolvedObject = resolveWorldObject(object);
+  return (
+    resolvedObject.components.some(
+      (component) =>
+        component.type === "interaction_hotspot" ||
+        component.type === "navigation_link" ||
+        component.type === "draggable",
+    ) ||
+    getWorldObjectBehaviorComponents(resolvedObject).some(
+      (component) => component.trigger.type === "tap",
+    )
+  );
+}
+
+export function worldObjectSupportsItemUseInteraction(
+  object: WorldObjectSource,
+): boolean {
+  return getWorldObjectBehaviorComponents(object).some(
+    (component) => component.trigger.type === "item_used",
+  );
+}
+
+export function getWorldObjectInteractionHint(object: WorldObjectSource): string | null {
+  const resolvedObject = resolveWorldObject(object);
+  const hotspot = resolvedObject.components.find(
+    (component) => component.type === "interaction_hotspot",
+  );
+  const navigationLink = getWorldObjectNavigationLinkComponent(resolvedObject);
+  const draggable = getWorldObjectDraggableComponent(resolvedObject);
+
+  if (hotspot?.type === "interaction_hotspot") {
+    return draggable ? `${hotspot.label} or drag` : hotspot.label;
+  }
+  if (navigationLink) {
+    return navigationLink.label;
+  }
+  if (draggable) {
+    return "Drag";
+  }
+  if (worldObjectSupportsItemUseInteraction(resolvedObject)) {
+    return "Use item";
+  }
+
+  return null;
+}
+
+export function getWorldObjectBadges(object: WorldObjectSource): string[] {
+  const resolvedObject = resolveWorldObject(object);
+  const badges = new Set<string>();
+
+  for (const component of resolvedObject.components) {
+    switch (component.type) {
+      case "rive_actor":
+        badges.add("Rive");
+        break;
+      case "movement_path":
+        badges.add("Path");
+        break;
+      case "draggable":
+        badges.add("Drag");
+        break;
+      case "unlock_binding":
+        badges.add("Unlock");
+        break;
+      case "visibility_rule":
+        badges.add("Visible");
+        break;
+      default:
+        break;
+    }
+  }
+
+  for (const behavior of getWorldObjectBehaviorComponents(resolvedObject)) {
+    for (const action of behavior.actions) {
+      if (action.type === "play_audio") {
+        badges.add("Audio");
+      }
+      if (action.type === "launch_mini_game") {
+        badges.add("Mini");
+      }
+      if (action.type === "open_world") {
+        badges.add("Link");
+      }
+    }
+  }
+
+  if (worldObjectSupportsItemUseInteraction(resolvedObject)) {
+    badges.add("Item");
+  }
+
+  return [...badges];
+}
+
+export function worldObjectHasRenderableSurface(object: WorldObjectSource): boolean {
+  const resolvedObject = resolveWorldObject(object);
+  return (
+    resolvedObject.components.some((component) => {
+      switch (component.type) {
+        case "sprite":
+        case "label":
+        case "rive_actor":
+        case "interaction_hotspot":
+        case "navigation_link":
+        case "draggable":
+          return true;
+        default:
+          return false;
+      }
+    }) ||
+    worldObjectSupportsItemUseInteraction(resolvedObject)
+  );
 }
 
 export function parseJsoncDocument<T>(source: string, schema: z.ZodType<T>): T {

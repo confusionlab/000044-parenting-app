@@ -12,30 +12,42 @@
         "color": {
           "kind": "parameter",
           "key": "fountain_color",
-          "valueType": "enum",
-        },
+          "valueType": "enum"
+        }
       },
       "width": 180,
       "height": 160,
+      "id": "sprite"
     },
     {
       "type": "interaction_hotspot",
       "label": "Listen",
+      "id": "hotspot"
     },
     {
       "type": "label",
       "text": "Wish fountain",
       "tone": "soft",
+      "id": "label"
     },
     {
       "type": "behavior",
       "id": "listen",
-      "trigger": { "type": "tap" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "show_line", "text": "The fountain splashes a team-up hello." }
+      "trigger": {
+        "type": "tap"
+      },
+      "conditions": [
+        {
+          "type": "always"
+        }
       ],
-    },
+      "actions": [
+        {
+          "type": "show_line",
+          "text": "The fountain splashes a team-up hello."
+        }
+      ]
+    }
   ],
   "parameters": [
     {
@@ -44,12 +56,21 @@
       "valueType": "enum",
       "defaultValue": "#9EE3D5",
       "options": [
-        { "value": "#9EE3D5", "label": "Mint" },
-        { "value": "#A8D8FF", "label": "Sky" },
-        { "value": "#FFD6A5", "label": "Peach" },
+        {
+          "value": "#9EE3D5",
+          "label": "Mint"
+        },
+        {
+          "value": "#A8D8FF",
+          "label": "Sky"
+        },
+        {
+          "value": "#FFD6A5",
+          "label": "Peach"
+        }
       ],
-      "ownerScopeType": "family_shared",
-    },
+      "ownerScopeType": "family_shared"
+    }
   ],
-  "defaultStates": {},
+  "defaultStates": {}
 }

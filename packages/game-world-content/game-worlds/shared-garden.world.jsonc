@@ -8,7 +8,7 @@
   "background": {
     "skyColor": "#E6F7FF",
     "groundColor": "#D6EFC7",
-    "accentColor": "#FFC857",
+    "accentColor": "#FFC857"
   },
   "placements": [
     {
@@ -17,14 +17,9 @@
       "x": 980,
       "y": 590,
       "parameterValues": {
-        "fountain_color": "#A8D8FF",
+        "fountain_color": "#A8D8FF"
       },
-      "overrides": {
-        "label": null,
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": []
     },
     {
       "id": "home_path",
@@ -32,23 +27,39 @@
       "x": 240,
       "y": 600,
       "parameterValues": {},
-      "overrides": {
-        "label": "Back home",
-        "targetWorldId": "home_base",
-        "hiddenUntilUnlockId": null,
-      },
       "components": [
         {
           "type": "behavior",
           "id": "go_home",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "always" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
           "actions": [
-            { "type": "open_world", "targetWorldId": "home_base" }
+            {
+              "type": "open_world",
+              "targetWorldId": "home_base"
+            }
           ]
+        },
+        {
+          "type": "label",
+          "text": "Back home",
+          "tone": "soft",
+          "id": "label"
+        },
+        {
+          "type": "navigation_link",
+          "targetWorldId": "home_base",
+          "label": "Go",
+          "id": "navigation"
         }
-      ],
-    },
+      ]
+    }
   ],
   "navigation": [
     {
@@ -56,8 +67,8 @@
       "label": "Map to home",
       "targetWorldId": "home_base",
       "x": 340,
-      "y": 320,
-    },
+      "y": 320
+    }
   ],
-  "entryMessageTag": "daily_open",
+  "entryMessageTag": "daily_open"
 }

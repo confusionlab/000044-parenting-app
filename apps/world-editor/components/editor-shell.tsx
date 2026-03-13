@@ -15,9 +15,14 @@ import {
 import {
   applyParameterOverrides,
   buildParameterDefaults,
+  getWorldObjectInteractionHint,
+  getWorldObjectLabel,
+  getWorldObjectNavigationLinkComponent,
+  mergePrefabComponents,
   isParameterBinding,
   materializeCompiledWorldObject,
   resolveParameterBindings,
+  worldObjectHasRenderableSurface,
   type AssetManifestEntry,
   type AssetRef,
   type BehaviorTrigger,
@@ -254,6 +259,60 @@ function getResolvedPrefabComponents(
   );
 }
 
+function getResolvedPlacementObject(
+  placement: WorldPlacement,
+  prefab: PrefabDefinition | null,
+) {
+  return materializeCompiledWorldObject({
+    id: placement.id,
+    prefabId: placement.prefabId,
+    x: placement.x,
+    y: placement.y,
+    width: placement.width ?? prefab?.defaultWidth ?? 120,
+    height: placement.height ?? prefab?.defaultHeight ?? 120,
+    components: mergePrefabComponents(prefab?.components ?? [], placement.components),
+    states: prefab?.defaultStates ?? {},
+    parameterValues: getResolvedPrefabParameterValues(
+      prefab,
+      placement.parameterValues,
+    ),
+  });
+}
+
+function upsertPlacementComponent(
+  placement: WorldPlacement,
+  nextComponent: PrefabComponent,
+) {
+  const existingIndex = placement.components.findIndex(
+    (component) => component.id === nextComponent.id,
+  );
+  if (existingIndex === -1) {
+    return {
+      ...placement,
+      components: [...placement.components, nextComponent],
+    };
+  }
+
+  return {
+    ...placement,
+    components: placement.components.map((component, index) =>
+      index === existingIndex ? nextComponent : component,
+    ),
+  };
+}
+
+function removePlacementComponentById(
+  placement: WorldPlacement,
+  componentId: string,
+) {
+  return {
+    ...placement,
+    components: placement.components.filter(
+      (component) => component.id !== componentId,
+    ),
+  };
+}
+
 function describeEditableValue(value: unknown) {
   if (isParameterBinding(value)) {
     return `$${value.key}`;
@@ -396,50 +455,17 @@ function placementLabel(
   placement: WorldPlacement,
   prefab: PrefabDefinition | null,
 ) {
-  if (placement.overrides.label) {
-    return placement.overrides.label;
-  }
-
-  const labelComponent = getResolvedPrefabComponents(
-    prefab,
-    placement.parameterValues,
-  ).find((component) => component.type === "label");
-  if (labelComponent?.type === "label") {
-    return labelComponent.text;
-  }
-
-  return prefab?.name ?? placement.id;
+  return getWorldObjectLabel(getResolvedPlacementObject(placement, prefab));
 }
 
 function placementHint(
   placement: WorldPlacement,
   prefab: PrefabDefinition | null,
 ) {
-  const resolvedComponents = getResolvedPrefabComponents(
-    prefab,
-    placement.parameterValues,
+  return (
+    getWorldObjectInteractionHint(getResolvedPlacementObject(placement, prefab)) ??
+    "Object"
   );
-  const draggable = resolvedComponents.find(
-    (component) => component.type === "draggable",
-  );
-  const navLink = resolvedComponents.find(
-    (component) => component.type === "navigation_link",
-  );
-  const hotspot = resolvedComponents.find(
-    (component) => component.type === "interaction_hotspot",
-  );
-  if (hotspot?.type === "interaction_hotspot") {
-    return draggable?.type === "draggable"
-      ? `${hotspot.label} / drag`
-      : hotspot.label;
-  }
-  if (navLink?.type === "navigation_link") {
-    return placement.overrides.targetWorldId ?? navLink.targetWorldId;
-  }
-  if (draggable?.type === "draggable") {
-    return "Draggable";
-  }
-  return resolvedComponents[0]?.type ?? "Object";
 }
 
 function getWorldObjectSpriteAsset(
@@ -493,20 +519,7 @@ function objectLabel(
     | CompiledWorldManifest["objects"][number]
     | ReturnType<typeof materializeCompiledWorldObject>,
 ) {
-  const resolvedObject = materializeCompiledWorldObject(worldObject);
-  const label = resolvedObject.components.find((component) => component.type === "label");
-  if (label?.type === "label") {
-    return label.text;
-  }
-
-  const riveActor = resolvedObject.components.find(
-    (component) => component.type === "rive_actor",
-  );
-  if (riveActor?.type === "rive_actor" && riveActor.label) {
-    return riveActor.label;
-  }
-
-  return worldObject.id;
+  return getWorldObjectLabel(worldObject);
 }
 
 function objectHint(
@@ -514,38 +527,7 @@ function objectHint(
     | CompiledWorldManifest["objects"][number]
     | ReturnType<typeof materializeCompiledWorldObject>,
 ) {
-  const resolvedObject = materializeCompiledWorldObject(worldObject);
-  const hotspot = resolvedObject.components.find(
-    (component) => component.type === "interaction_hotspot",
-  );
-  const draggable = resolvedObject.components.find(
-    (component) => component.type === "draggable",
-  );
-  if (hotspot?.type === "interaction_hotspot") {
-    return draggable?.type === "draggable"
-      ? `${hotspot.label} or drag`
-      : hotspot.label;
-  }
-
-  const gate = resolvedObject.components.find(
-    (component) => component.type === "game_world_item_gate",
-  );
-  if (gate?.type === "game_world_item_gate") {
-    return `Needs ${gate.requiredItemId}`;
-  }
-
-  const audioCue = resolvedObject.components.find(
-    (component) => component.type === "audio_cue",
-  );
-  if (audioCue?.type === "audio_cue") {
-    return audioCue.label;
-  }
-
-  if (draggable?.type === "draggable") {
-    return "Drag";
-  }
-
-  return null;
+  return getWorldObjectInteractionHint(worldObject);
 }
 
 function objectHasRenderableSurface(
@@ -553,23 +535,7 @@ function objectHasRenderableSurface(
     | CompiledWorldManifest["objects"][number]
     | ReturnType<typeof materializeCompiledWorldObject>,
 ) {
-  return worldObject.components.some((component) => {
-    switch (component.type) {
-      case "sprite":
-      case "label":
-      case "interaction_hotspot":
-      case "navigation_link":
-      case "game_world_item_gate":
-      case "play_animation":
-      case "rive_actor":
-      case "movement_path":
-      case "draggable":
-      case "audio_cue":
-        return true;
-      default:
-        return false;
-    }
-  });
+  return worldObjectHasRenderableSurface(worldObject);
 }
 
 function describeTrigger(trigger: BehaviorTrigger) {
@@ -581,7 +547,7 @@ function describeTrigger(trigger: BehaviorTrigger) {
     case "unlock_granted":
       return `Unlock ${trigger.unlockDefinitionId}`;
     case "item_used":
-      return `Use ${trigger.itemId}`;
+      return trigger.itemId ? `Use ${trigger.itemId}` : "Use any item";
     case "state_changed":
       return `${trigger.stateKey} = ${trigger.equals}`;
     case "mini_game_completed":
@@ -597,22 +563,14 @@ function describeComponent(component: PrefabComponent) {
       return describeEditableValue(component.text);
     case "interaction_hotspot":
       return describeEditableValue(component.label);
-    case "state_toggle":
-      return describeEditableValue(component.stateKey);
     case "navigation_link":
       return describeEditableValue(component.targetWorldId);
-    case "game_world_item_gate":
-      return describeEditableValue(component.requiredItemId);
-    case "play_animation":
-      return describeEditableValue(component.animationKey);
     case "rive_actor":
       return describeEditableValue(component.label ?? component.assetKey);
     case "movement_path":
       return `${component.points.length} points`;
     case "draggable":
       return `${describeEditableValue(component.axis)} axis`;
-    case "audio_cue":
-      return describeEditableValue(component.label);
     case "visibility_rule":
       return `${describeEditableValue(component.mode)} • ${component.conditions.length} rules`;
     case "unlock_binding":
@@ -1319,41 +1277,6 @@ function BindableTextField({
             )
           }
           placeholder={placeholder}
-        />
-      )}
-    />
-  );
-}
-
-function BindableTextAreaField({
-  label,
-  value,
-  onChange,
-  parameters,
-  allowedParameterTypes = stringParameterTypes,
-  rows = 4,
-}: {
-  label: string;
-  value: any;
-  onChange: (value: any) => void;
-  parameters: ParameterDefinition[];
-  allowedParameterTypes?: readonly ParameterValueType[];
-  rows?: number;
-}) {
-  const literalValue = getStringLiteralValue(value, parameters);
-  return (
-    <BindableFieldShell
-      label={label}
-      parameters={parameters}
-      allowedParameterTypes={allowedParameterTypes}
-      value={value}
-      onChange={(nextValue) => onChange(nextValue ?? literalValue)}
-      renderLiteral={() => (
-        <textarea
-          className="editor-textarea"
-          rows={rows}
-          value={literalValue}
-          onChange={(event) => onChange(event.currentTarget.value)}
         />
       )}
     />
@@ -2118,8 +2041,11 @@ function LogicTriggerEditor({
       {trigger.type === "item_used" ? (
         <TextField
           label="Item id"
-          value={trigger.itemId}
-          onChange={(value) => onChange({ ...trigger, itemId: value })}
+          value={trigger.itemId ?? ""}
+          hint="Leave blank to make this the fallback handler for any item on this object."
+          onChange={(value) =>
+            onChange({ ...trigger, itemId: value.trim() ? value : null })
+          }
         />
       ) : null}
       {trigger.type === "state_changed" ? (
@@ -2623,13 +2549,12 @@ function PrefabComponentEditor({
           <SelectField
             label="Component type"
             value={component.type}
-            onChange={(value) =>
-              onChange(
-                createPrefabComponent(
-                  value as (typeof prefabComponentTypeOptions)[number],
-                ),
-              )
-            }
+            onChange={(value) => {
+              const nextComponent = createPrefabComponent(
+                value as (typeof prefabComponentTypeOptions)[number],
+              );
+              onChange({ ...nextComponent, id: component.id });
+            }}
             options={prefabComponentTypeOptions.map((option) => ({
               value: option,
               label: formatTitle(option),
@@ -2866,29 +2791,6 @@ function PrefabComponentEditor({
         />
       ) : null}
 
-      {component.type === "state_toggle" ? (
-        <div className="editor-two-column">
-          <BindableTextField
-            label="State key"
-            value={component.stateKey}
-            onChange={(value) => onChange({ ...component, stateKey: value })}
-            parameters={parameters}
-          />
-          <BindableTextField
-            label="On value"
-            value={component.onValue}
-            onChange={(value) => onChange({ ...component, onValue: value })}
-            parameters={parameters}
-          />
-          <BindableTextField
-            label="Off value"
-            value={component.offValue}
-            onChange={(value) => onChange({ ...component, offValue: value })}
-            parameters={parameters}
-          />
-        </div>
-      ) : null}
-
       {component.type === "navigation_link" ? (
         <div className="editor-two-column">
           <BindableTextField
@@ -2906,44 +2808,6 @@ function PrefabComponentEditor({
             parameters={parameters}
           />
         </div>
-      ) : null}
-
-      {component.type === "game_world_item_gate" ? (
-        <div className="editor-stack-tight">
-          <BindableTextField
-            label="Required item id"
-            value={component.requiredItemId}
-            onChange={(value) =>
-              onChange({ ...component, requiredItemId: value })
-            }
-            parameters={parameters}
-          />
-          <BindableTextAreaField
-            label="Locked line"
-            value={component.lockedLine}
-            onChange={(value) => onChange({ ...component, lockedLine: value })}
-            parameters={parameters}
-            rows={2}
-          />
-          <BindableTextAreaField
-            label="Success line"
-            value={component.successLine}
-            onChange={(value) =>
-              onChange({ ...component, successLine: value })
-            }
-            parameters={parameters}
-            rows={2}
-          />
-        </div>
-      ) : null}
-
-      {component.type === "play_animation" ? (
-        <BindableTextField
-          label="Animation key"
-          value={component.animationKey}
-          onChange={(value) => onChange({ ...component, animationKey: value })}
-          parameters={parameters}
-        />
       ) : null}
 
       {component.type === "rive_actor" ? (
@@ -3144,23 +3008,6 @@ function PrefabComponentEditor({
             }
             parameters={parameters}
             nullable
-          />
-        </div>
-      ) : null}
-
-      {component.type === "audio_cue" ? (
-        <div className="editor-two-column">
-          <BindableTextField
-            label="Cue key"
-            value={component.cueKey}
-            onChange={(value) => onChange({ ...component, cueKey: value })}
-            parameters={parameters}
-          />
-          <BindableTextField
-            label="Label"
-            value={component.label}
-            onChange={(value) => onChange({ ...component, label: value })}
-            parameters={parameters}
           />
         </div>
       ) : null}
@@ -4993,7 +4840,10 @@ export function EditorShell() {
                       ...prefab,
                       components: [
                         ...prefab.components,
-                        createPrefabComponent("sprite"),
+                        createPrefabComponent(
+                          "sprite",
+                          prefab.components.map((component) => component.id),
+                        ),
                       ],
                     }))
                   }
@@ -5011,7 +4861,7 @@ export function EditorShell() {
               ) : (
                 prefabDocument.components.map((component, index) => (
                   <PrefabComponentEditor
-                    key={`${component.type}-${index}`}
+                    key={component.id}
                     component={component}
                     componentIndex={index}
                     parameters={prefabDocument.parameters}
@@ -5189,31 +5039,95 @@ export function EditorShell() {
         prefab,
         placement.parameterValues,
       );
-      const navigationLink = resolvedPrefabComponents.find(
+      const resolvedPlacementObject = getResolvedPlacementObject(placement, prefab);
+      const navigationLink = getWorldObjectNavigationLinkComponent(
+        resolvedPlacementObject,
+      );
+      const resolvedPrefabNavigationLink = resolvedPrefabComponents.find(
         (component) => component.type === "navigation_link",
       );
-      const inheritedLabel = placementLabel(placement, prefab);
+      const resolvedPlacementUnlockBinding = resolvedPlacementObject.components.find(
+        (component) =>
+          component.type === "unlock_binding" && component.hiddenUntilUnlocked,
+      );
+      const resolvedPrefabUnlockBinding = resolvedPrefabComponents.find(
+        (component) =>
+          component.type === "unlock_binding" && component.hiddenUntilUnlocked,
+      );
+      const baseNavigationLink =
+        prefab?.components.find(
+          (
+            component,
+          ): component is Extract<PrefabDefinition["components"][number], { type: "navigation_link" }> =>
+            component.type === "navigation_link",
+        ) ?? null;
+      const baseLabelComponent =
+        prefab?.components.find(
+          (
+            component,
+          ): component is Extract<PrefabDefinition["components"][number], { type: "label" }> =>
+            component.type === "label",
+        ) ?? null;
+      const labelOverrideComponent = baseLabelComponent
+        ? placement.components.find(
+            (component) =>
+              component.id === baseLabelComponent.id && component.type === "label",
+          )
+        : placement.components.find((component) => component.type === "label");
+      const baseUnlockBinding =
+        prefab?.components.find(
+          (
+            component,
+          ): component is Extract<PrefabDefinition["components"][number], { type: "unlock_binding" }> =>
+            component.type === "unlock_binding",
+        ) ?? null;
+      const unlockBindingOverrideComponent = baseUnlockBinding
+        ? placement.components.find(
+            (component) =>
+              component.id === baseUnlockBinding.id &&
+              component.type === "unlock_binding",
+          )
+        : placement.components.find(
+            (component) => component.type === "unlock_binding",
+          );
+      const inheritedLabel = (() => {
+        const baseLabel = resolvedPrefabComponents.find(
+          (component) => component.type === "label",
+        );
+        return baseLabel?.type === "label"
+          ? baseLabel.text
+          : prefab?.name ?? placement.id;
+      })();
       const targetWorldOptions = navigationLink
         ? [
             {
               value: "",
-              label: `Use prefab target (${navigationLink.targetWorldId})`,
+              label:
+                baseNavigationLink
+                  ? `Use prefab target (${resolvedPrefabNavigationLink?.type === "navigation_link" ? resolvedPrefabNavigationLink.targetWorldId : navigationLink.targetWorldId})`
+                  : "Clear target",
             },
             ...worldOptions,
           ]
         : worldOptions;
-      const hiddenUntilUnlockOptions = placement.overrides.hiddenUntilUnlockId &&
-        !unlockOptions.some(
-          (option) => option.value === placement.overrides.hiddenUntilUnlockId,
-        )
+      const resolvedUnlockId =
+        resolvedPlacementUnlockBinding?.type === "unlock_binding"
+          ? resolvedPlacementUnlockBinding.unlockDefinitionId
+          : "";
+      const hiddenUntilUnlockOptions = resolvedUnlockId &&
+        !unlockOptions.some((option) => option.value === resolvedUnlockId)
         ? [
             {
-              value: placement.overrides.hiddenUntilUnlockId,
-              label: `${placement.overrides.hiddenUntilUnlockId} (custom)`,
+              value: resolvedUnlockId,
+              label: `${resolvedUnlockId} (custom)`,
             },
             ...unlockOptions,
           ]
         : unlockOptions;
+      const placementBehaviorComponents = placement.components.filter(
+        (component): component is Extract<WorldPlacement["components"][number], { type: "behavior" }> =>
+          component.type === "behavior",
+      );
 
       return (
         <Panel
@@ -5396,8 +5310,12 @@ export function EditorShell() {
               />
             </div>
             <TextField
-              label="Label"
-              value={placement.overrides.label ?? ""}
+              label="Text"
+              value={
+                labelOverrideComponent?.type === "label"
+                  ? String(labelOverrideComponent.text)
+                  : ""
+              }
               hint={`Blank uses prefab label: ${inheritedLabel}.`}
               placeholder={inheritedLabel}
               onChange={(value) =>
@@ -5405,16 +5323,30 @@ export function EditorShell() {
                   ...world,
                   placements: world.placements.map((item) =>
                     item.id === placement.id
-                      ? {
-                          ...item,
-                          overrides: {
-                            ...item.overrides,
-                            label:
-                              !value.trim() || value === inheritedLabel
-                                ? null
-                                : value,
-                          },
-                        }
+                      ? (() => {
+                          if (!value.trim() || value === inheritedLabel) {
+                            return labelOverrideComponent
+                              ? removePlacementComponentById(
+                                  item,
+                                  labelOverrideComponent.id,
+                                )
+                              : item;
+                          }
+
+                          const template =
+                            baseLabelComponent
+                              ? baseLabelComponent
+                              : (createPrefabComponent(
+                                  "label",
+                                  item.components.map((component) => component.id),
+                                ) as Extract<PrefabComponent, { type: "label" }>);
+
+                          return upsertPlacementComponent(item, {
+                            ...template,
+                            id: template.id,
+                            text: value,
+                          });
+                        })()
                       : item,
                   ),
                 }))
@@ -5423,23 +5355,53 @@ export function EditorShell() {
             {navigationLink ? (
               <SelectField
                 label="Target world"
-                value={placement.overrides.targetWorldId ?? ""}
+                value={
+                  baseNavigationLink
+                    ? navigationLink.targetWorldId ===
+                      (resolvedPrefabNavigationLink?.type === "navigation_link"
+                        ? resolvedPrefabNavigationLink.targetWorldId
+                        : navigationLink.targetWorldId)
+                      ? ""
+                      : navigationLink.targetWorldId
+                    : navigationLink.targetWorldId
+                }
                 hint="Only change this when this placed door or link should go somewhere different from the prefab."
                 onChange={(value) =>
                   updateWorld((world) => ({
                     ...world,
                     placements: world.placements.map((item) =>
                       item.id === placement.id
-                        ? {
-                            ...item,
-                            overrides: {
-                              ...item.overrides,
-                              targetWorldId:
-                                !value || value === navigationLink.targetWorldId
-                                  ? null
-                                  : value,
-                            },
-                          }
+                        ? (() => {
+                          if (
+                              baseNavigationLink &&
+                              (!value ||
+                                value ===
+                                  (resolvedPrefabNavigationLink?.type ===
+                                  "navigation_link"
+                                    ? resolvedPrefabNavigationLink.targetWorldId
+                                    : ""))
+                            ) {
+                              return removePlacementComponentById(
+                                item,
+                                baseNavigationLink.id,
+                              );
+                            }
+                            if (!value && !baseNavigationLink) {
+                              return removePlacementComponentById(
+                                item,
+                                navigationLink.id,
+                              );
+                            }
+
+                            const template =
+                              baseNavigationLink?.type === "navigation_link"
+                                ? baseNavigationLink
+                                : navigationLink;
+                            return upsertPlacementComponent(item, {
+                              ...template,
+                              targetWorldId: value,
+                            });
+                          })()
                         : item,
                     ),
                   }))
@@ -5449,26 +5411,61 @@ export function EditorShell() {
             ) : null}
             <SelectField
               label="Hidden until unlock"
-              value={placement.overrides.hiddenUntilUnlockId ?? ""}
-              hint="Pick an unlock to gate this one instance, or leave it visible from the start."
+              value={
+                baseUnlockBinding
+                  ? resolvedUnlockId ===
+                    (resolvedPrefabUnlockBinding?.type === "unlock_binding"
+                      ? resolvedPrefabUnlockBinding.unlockDefinitionId
+                      : "")
+                    ? ""
+                    : resolvedUnlockId
+                  : resolvedUnlockId
+              }
+              hint="Pick an unlock to gate this instance, or inherit the prefab/default visibility."
               onChange={(value) =>
                 updateWorld((world) => ({
                   ...world,
                   placements: world.placements.map((item) =>
                     item.id === placement.id
-                      ? {
-                          ...item,
-                          overrides: {
-                            ...item.overrides,
-                            hiddenUntilUnlockId: value || null,
-                          },
-                        }
+                      ? (() => {
+                          if (!value) {
+                            return unlockBindingOverrideComponent
+                              ? removePlacementComponentById(
+                                  item,
+                                  unlockBindingOverrideComponent.id,
+                                )
+                              : item;
+                          }
+
+                          const template =
+                            baseUnlockBinding
+                              ? baseUnlockBinding
+                              : (createPrefabComponent(
+                                  "unlock_binding",
+                                  item.components.map((component) => component.id),
+                                ) as Extract<
+                                  PrefabComponent,
+                                  { type: "unlock_binding" }
+                                >);
+                          return upsertPlacementComponent(item, {
+                            ...template,
+                            id: template.id,
+                            unlockDefinitionId: value,
+                            hiddenUntilUnlocked: true,
+                          });
+                        })()
                       : item,
                   ),
                 }))
               }
               options={[
-                { value: "", label: "Always visible" },
+                {
+                  value: "",
+                  label:
+                    baseUnlockBinding
+                      ? `Use prefab unlock (${resolvedPrefabUnlockBinding?.type === "unlock_binding" ? resolvedPrefabUnlockBinding.unlockDefinitionId : "prefab"})`
+                      : "Always visible",
+                },
                 ...hiddenUntilUnlockOptions,
               ]}
             />
@@ -5514,7 +5511,7 @@ export function EditorShell() {
                   </p>
                 </div>
               ) : (
-                placement.components.map((component, componentIndex) => (
+                placementBehaviorComponents.map((component, componentIndex) => (
                   <div
                     key={`${component.id}-${componentIndex}`}
                     className="editor-inline-card"
@@ -5529,8 +5526,8 @@ export function EditorShell() {
                               ? {
                                   ...item,
                                   components: item.components.map(
-                                    (currentComponent, itemIndex) =>
-                                      itemIndex === componentIndex
+                                    (currentComponent) =>
+                                      currentComponent.id === component.id
                                         ? nextComponent
                                         : currentComponent,
                                   ),
@@ -5547,7 +5544,8 @@ export function EditorShell() {
                               ? {
                                   ...item,
                                   components: item.components.filter(
-                                    (_, itemIndex) => itemIndex !== componentIndex,
+                                    (currentComponent) =>
+                                      currentComponent.id !== component.id,
                                   ),
                                 }
                               : item,

@@ -13,17 +13,20 @@
       },
       "width": 132,
       "height": 180,
-      "text": null
+      "text": null,
+      "id": "sprite"
     },
     {
       "type": "label",
       "text": "Unlock statue",
-      "tone": "soft"
+      "tone": "soft",
+      "id": "label"
     },
     {
       "type": "unlock_binding",
       "unlockDefinitionId": "unlock_demo_statue",
-      "hiddenUntilUnlocked": true
+      "hiddenUntilUnlocked": true,
+      "id": "unlock_binding"
     },
     {
       "type": "behavior",

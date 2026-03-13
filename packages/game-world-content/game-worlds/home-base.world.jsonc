@@ -21,11 +21,6 @@
       "parameterValues": {
         "board_title": "Cozy quests"
       },
-      "overrides": {
-        "label": null,
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null
-      },
       "components": []
     },
     {
@@ -36,11 +31,6 @@
       "width": null,
       "height": null,
       "parameterValues": {},
-      "overrides": {
-        "label": "Family garden",
-        "targetWorldId": "shared_garden",
-        "hiddenUntilUnlockId": null
-      },
       "components": [
         {
           "type": "behavior",
@@ -61,6 +51,18 @@
               "targetWorldId": "shared_garden"
             }
           ]
+        },
+        {
+          "type": "label",
+          "text": "Family garden",
+          "tone": "soft",
+          "id": "label"
+        },
+        {
+          "type": "navigation_link",
+          "targetWorldId": "shared_garden",
+          "label": "Go",
+          "id": "navigation"
         }
       ]
     },
@@ -73,11 +75,6 @@
       "height": null,
       "parameterValues": {
         "lantern_label": "Garden glow"
-      },
-      "overrides": {
-        "label": null,
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": "unlock_garden_lantern"
       },
       "components": [
         {
@@ -98,6 +95,12 @@
               "text": "The lantern wakes up with a sleepy glow."
             }
           ]
+        },
+        {
+          "type": "unlock_binding",
+          "id": "unlock_binding",
+          "unlockDefinitionId": "unlock_garden_lantern",
+          "hiddenUntilUnlocked": true
         }
       ]
     },
@@ -109,12 +112,14 @@
       "width": null,
       "height": null,
       "parameterValues": {},
-      "overrides": {
-        "label": "Star music box",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null
-      },
-      "components": []
+      "components": [
+        {
+          "type": "label",
+          "text": "Star music box",
+          "tone": "highlight",
+          "id": "label"
+        }
+      ]
     }
   ],
   "navigation": [],

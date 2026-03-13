@@ -19,10 +19,9 @@ describe("game-world renderer presentation", () => {
       y: 20,
       width: 48,
       height: 48,
-      components: [{ type: "label", text: "Front Door", tone: "soft" }],
+      components: [{ id: "label", type: "label", text: "Front Door", tone: "soft" }],
       states: {},
       parameterValues: { fallbackText: "Ignored" },
-      hiddenUntilUnlockId: null,
     };
 
     expect(getObjectLabel(object)).toBe("Front Door");
@@ -38,6 +37,7 @@ describe("game-world renderer presentation", () => {
       height: 80,
       components: [
         {
+          id: "sprite",
           type: "sprite",
           asset: {
             assetKey: "tree-shape",
@@ -53,6 +53,7 @@ describe("game-world renderer presentation", () => {
           text: null,
         },
         {
+          id: "label",
           type: "label",
           text: {
             kind: "parameter",
@@ -68,7 +69,6 @@ describe("game-world renderer presentation", () => {
         display_name: "Big Tree",
         tree_color: "#44aa66",
       },
-      hiddenUntilUnlockId: null,
     };
 
     expect(getObjectLabel(object)).toBe("Big Tree");
@@ -85,6 +85,7 @@ describe("game-world renderer presentation", () => {
       height: 72,
       components: [
         {
+          id: "sprite",
           type: "sprite",
           asset: {
             assetKey: "kite_sprite",
@@ -105,7 +106,6 @@ describe("game-world renderer presentation", () => {
       parameterValues: {
         kite_art: "https://assets.example.com/sprites/kite.png",
       },
-      hiddenUntilUnlockId: null,
     };
 
     expect(getObjectImageUrl(object)).toBe(
@@ -126,7 +126,6 @@ describe("game-world renderer presentation", () => {
       parameterValues: {
         display_name: "Ignored",
       },
-      hiddenUntilUnlockId: null,
     };
 
     expect(getObjectLabel(object)).toBe("mystery_object");

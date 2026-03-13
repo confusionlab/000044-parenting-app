@@ -8,7 +8,7 @@
   "background": {
     "skyColor": "#DFF6FF",
     "groundColor": "#F3EAD9",
-    "accentColor": "#FFB703",
+    "accentColor": "#FFB703"
   },
   "placements": [
     {
@@ -17,14 +17,9 @@
       "x": 140,
       "y": 500,
       "parameterValues": {
-        "sign_text": "Tap every object",
+        "sign_text": "Tap every object"
       },
-      "overrides": {
-        "label": null,
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": []
     },
     {
       "id": "key_pedestal",
@@ -32,12 +27,14 @@
       "x": 420,
       "y": 560,
       "parameterValues": {},
-      "overrides": {
-        "label": "Key pedestal",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": [
+        {
+          "type": "label",
+          "text": "Key pedestal",
+          "tone": "soft",
+          "id": "label"
+        }
+      ]
     },
     {
       "id": "locked_gate",
@@ -45,12 +42,14 @@
       "x": 680,
       "y": 450,
       "parameterValues": {},
-      "overrides": {
-        "label": "Locked gate",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": [
+        {
+          "type": "label",
+          "text": "Locked gate",
+          "tone": "warning",
+          "id": "label"
+        }
+      ]
     },
     {
       "id": "cloud_cart",
@@ -58,31 +57,54 @@
       "x": 1050,
       "y": 560,
       "parameterValues": {},
-      "overrides": {
-        "label": "Cloud cart",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
       "components": [
         {
           "type": "behavior",
           "id": "locked_line",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "state_equals", "stateKey": "feature_gate", "value": "closed" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "state_equals",
+              "stateKey": "feature_gate",
+              "value": "closed"
+            }
+          ],
           "actions": [
-            { "type": "show_line", "text": "The cloud cart is docked. Drag it around to test direct movement." }
+            {
+              "type": "show_line",
+              "text": "The cloud cart is docked. Drag it around to test direct movement."
+            }
           ]
         },
         {
           "type": "behavior",
           "id": "ready_line",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "state_equals", "stateKey": "feature_gate", "value": "open" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "state_equals",
+              "stateKey": "feature_gate",
+              "value": "open"
+            }
+          ],
           "actions": [
-            { "type": "show_line", "text": "The cloud cart is ready. Drag it between the dock and the sky." }
+            {
+              "type": "show_line",
+              "text": "The cloud cart is ready. Drag it between the dock and the sky."
+            }
           ]
+        },
+        {
+          "type": "label",
+          "text": "Cloud cart",
+          "tone": "soft",
+          "id": "label"
         }
-      ],
+      ]
     },
     {
       "id": "secret_banner",
@@ -90,25 +112,32 @@
       "x": 1460,
       "y": 360,
       "parameterValues": {
-        "banner_text": "Flag curtain up",
-      },
-      "overrides": {
-        "label": null,
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
+        "banner_text": "Flag curtain up"
       },
       "components": [
         {
           "type": "behavior",
           "id": "fold_banner",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "always" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
           "actions": [
-            { "type": "hide_object", "targetId": "secret_banner" },
-            { "type": "show_line", "text": "The secret banner folds back into its hiding spot." }
+            {
+              "type": "hide_object",
+              "targetId": "secret_banner"
+            },
+            {
+              "type": "show_line",
+              "text": "The secret banner folds back into its hiding spot."
+            }
           ]
         }
-      ],
+      ]
     },
     {
       "id": "music_box",
@@ -116,12 +145,14 @@
       "x": 1560,
       "y": 560,
       "parameterValues": {},
-      "overrides": {
-        "label": "Music box",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": [
+        {
+          "type": "label",
+          "text": "Music box",
+          "tone": "highlight",
+          "id": "label"
+        }
+      ]
     },
     {
       "id": "river_friend",
@@ -129,12 +160,7 @@
       "x": 1730,
       "y": 510,
       "parameterValues": {},
-      "overrides": {
-        "label": "River friend",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": []
     },
     {
       "id": "story_lantern",
@@ -142,24 +168,35 @@
       "x": 1930,
       "y": 500,
       "parameterValues": {
-        "lantern_label": "Demo glow",
-      },
-      "overrides": {
-        "label": null,
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": "unlock_demo_statue",
+        "lantern_label": "Demo glow"
       },
       "components": [
         {
           "type": "behavior",
           "id": "story_lantern_line",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_demo_statue" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_demo_statue"
+            }
+          ],
           "actions": [
-            { "type": "show_line", "text": "The feature lantern only wakes up after the demo unlock." }
+            {
+              "type": "show_line",
+              "text": "The feature lantern only wakes up after the demo unlock."
+            }
           ]
+        },
+        {
+          "type": "unlock_binding",
+          "id": "unlock_binding",
+          "unlockDefinitionId": "unlock_demo_statue",
+          "hiddenUntilUnlocked": true
         }
-      ],
+      ]
     },
     {
       "id": "gate_sparkles",
@@ -167,12 +204,14 @@
       "x": 860,
       "y": 320,
       "parameterValues": {},
-      "overrides": {
-        "label": "Gate sparkles",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": [
+        {
+          "type": "label",
+          "text": "Gate sparkles",
+          "tone": "highlight",
+          "id": "label"
+        }
+      ]
     },
     {
       "id": "parameter_sticker",
@@ -184,14 +223,9 @@
         "sticker_art": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23DDF4FF%22%2F%3E%3Cpath%20d%3D%22M18%2078c17-3%2030-11%2043-25%209-10%2016-16%2030-25-6%2013-13%2022-24%2032-13%2012-28%2019-49%2023z%22%20fill%3D%22%237FD3FF%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2246%22%20r%3D%2220%22%20fill%3D%22%23FFA94D%22%2F%3E%3Cpath%20d%3D%22M104%2022l6%2011%2012%201-8%208%202%2012-12-6-11%206%202-12-8-8%2012-1z%22%20fill%3D%22%23FFF1C1%22%2F%3E%3C%2Fsvg%3E",
         "sticker_path_target_x": 1885,
         "sticker_frame_color": "#DDF4FF",
-        "sticker_snap_to_path": false,
+        "sticker_snap_to_path": false
       },
-      "overrides": {
-        "label": null,
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": []
     },
     {
       "id": "unlock_statue",
@@ -199,12 +233,14 @@
       "x": 1260,
       "y": 500,
       "parameterValues": {},
-      "overrides": {
-        "label": "Unlock statue",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
-      "components": [],
+      "components": [
+        {
+          "type": "label",
+          "text": "Unlock statue",
+          "tone": "soft",
+          "id": "label"
+        }
+      ]
     },
     {
       "id": "back_home_path",
@@ -212,22 +248,38 @@
       "x": 90,
       "y": 590,
       "parameterValues": {},
-      "overrides": {
-        "label": "Back home",
-        "targetWorldId": "home_base",
-        "hiddenUntilUnlockId": null,
-      },
       "components": [
         {
           "type": "behavior",
           "id": "go_home",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "always" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
           "actions": [
-            { "type": "open_world", "targetWorldId": "home_base" }
+            {
+              "type": "open_world",
+              "targetWorldId": "home_base"
+            }
           ]
+        },
+        {
+          "type": "label",
+          "text": "Back home",
+          "tone": "soft",
+          "id": "label"
+        },
+        {
+          "type": "navigation_link",
+          "targetWorldId": "home_base",
+          "label": "Go",
+          "id": "navigation"
         }
-      ],
+      ]
     },
     {
       "id": "feature_controller",
@@ -235,36 +287,69 @@
       "x": 0,
       "y": 0,
       "parameterValues": {},
-      "overrides": {
-        "label": "Feature controller",
-        "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
-      },
       "components": [
         {
           "type": "behavior",
           "id": "enter_world_intro",
-          "trigger": { "type": "enter_world" },
-          "conditions": [{ "type": "child_scope_matches", "scopeType": "child" }],
+          "trigger": {
+            "type": "enter_world"
+          },
+          "conditions": [
+            {
+              "type": "child_scope_matches",
+              "scopeType": "child"
+            }
+          ],
           "actions": [
-            { "type": "set_flag", "flagKey": "feature_entered", "value": true },
-            { "type": "show_line", "text": "Feature Lab is live. Tap, use, unlock, and wander." }
+            {
+              "type": "set_flag",
+              "flagKey": "feature_entered",
+              "value": true
+            },
+            {
+              "type": "show_line",
+              "text": "Feature Lab is live. Tap, use, unlock, and wander."
+            }
           ]
         },
         {
           "type": "behavior",
           "id": "gate_reveal",
-          "trigger": { "type": "state_changed", "stateKey": "feature_gate", "equals": "open" },
-          "conditions": [{ "type": "flag_enabled", "flagKey": "gate_open" }],
+          "trigger": {
+            "type": "state_changed",
+            "stateKey": "feature_gate",
+            "equals": "open"
+          },
+          "conditions": [
+            {
+              "type": "flag_enabled",
+              "flagKey": "gate_open"
+            }
+          ],
           "actions": [
-            { "type": "reveal_object", "targetId": "secret_banner" },
-            { "type": "move_object", "targetId": "cloud_cart", "pointKey": "sky", "x": null, "y": null },
-            { "type": "play_audio", "cueKey": "unlock-bells" },
-            { "type": "show_line", "text": "The banner flips out and the cloud cart drifts into the air." }
+            {
+              "type": "reveal_object",
+              "targetId": "secret_banner"
+            },
+            {
+              "type": "move_object",
+              "targetId": "cloud_cart",
+              "pointKey": "sky",
+              "x": null,
+              "y": null
+            },
+            {
+              "type": "play_audio",
+              "cueKey": "unlock-bells"
+            },
+            {
+              "type": "show_line",
+              "text": "The banner flips out and the cloud cart drifts into the air."
+            }
           ]
         }
-      ],
-    },
+      ]
+    }
   ],
   "navigation": [
     {
@@ -272,8 +357,8 @@
       "label": "Map to home",
       "targetWorldId": "home_base",
       "x": 220,
-      "y": 240,
-    },
+      "y": 240
+    }
   ],
-  "entryMessageTag": "daily_open",
+  "entryMessageTag": "daily_open"
 }

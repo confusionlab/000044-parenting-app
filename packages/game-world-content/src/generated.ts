@@ -44,6 +44,7 @@ export const compiledContent = {
       "defaultHeight": 104,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "cloud_cart",
@@ -56,15 +57,18 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Check cart"
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Cloud cart",
           "tone": "soft"
         },
         {
+          "id": "path",
           "type": "movement_path",
           "points": [
             {
@@ -82,6 +86,7 @@ export const compiledContent = {
           ]
         },
         {
+          "id": "draggable",
           "type": "draggable",
           "axis": "both",
           "snapToPath": true,
@@ -98,6 +103,7 @@ export const compiledContent = {
       "defaultHeight": 220,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "demo_gate",
@@ -110,29 +116,15 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Use key"
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Locked gate",
           "tone": "warning"
-        },
-        {
-          "type": "state_toggle",
-          "stateKey": "feature_gate",
-          "onValue": "open",
-          "offValue": "closed"
-        },
-        {
-          "type": "play_animation",
-          "animationKey": "gate-lift"
-        },
-        {
-          "type": "game_world_item_gate",
-          "requiredItemId": "brass_key",
-          "lockedLine": "That item does not open the demo gate.",
-          "successLine": "The brass key fits the demo gate."
         },
         {
           "type": "behavior",
@@ -171,6 +163,25 @@ export const compiledContent = {
               "text": "The gate clicks and the lab starts waking up."
             }
           ]
+        },
+        {
+          "type": "behavior",
+          "id": "item_used_fallback",
+          "trigger": {
+            "type": "item_used",
+            "itemId": null
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "That item does not open the demo gate."
+            }
+          ]
         }
       ],
       "parameters": [],
@@ -185,6 +196,7 @@ export const compiledContent = {
       "defaultHeight": 160,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "fountain",
@@ -201,10 +213,12 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Listen"
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Wish fountain",
           "tone": "soft"
@@ -261,6 +275,7 @@ export const compiledContent = {
       "defaultHeight": 96,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "gate_sparkles",
@@ -273,15 +288,18 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Catch sparkles"
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Gate sparkles",
           "tone": "highlight"
         },
         {
+          "id": "visibility",
           "type": "visibility_rule",
           "mode": "show_when",
           "conditions": [
@@ -324,6 +342,7 @@ export const compiledContent = {
       "defaultHeight": 132,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "key_pedestal",
@@ -336,10 +355,12 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Pick up key"
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Key pedestal",
           "tone": "soft"
@@ -378,6 +399,7 @@ export const compiledContent = {
       "defaultHeight": 132,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "lantern",
@@ -390,6 +412,7 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "label",
           "type": "label",
           "text": {
             "kind": "parameter",
@@ -399,6 +422,7 @@ export const compiledContent = {
           "tone": "highlight"
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Toggle light"
         },
@@ -421,12 +445,6 @@ export const compiledContent = {
               "offValue": "dim"
             }
           ]
-        },
-        {
-          "type": "state_toggle",
-          "stateKey": "lantern",
-          "onValue": "lit",
-          "offValue": "dim"
         }
       ],
       "parameters": [
@@ -451,6 +469,7 @@ export const compiledContent = {
       "defaultHeight": 120,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "music_box",
@@ -463,18 +482,15 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Play tune"
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Music box",
           "tone": "highlight"
-        },
-        {
-          "type": "audio_cue",
-          "cueKey": "tiny-bells",
-          "label": "Bell tone"
         },
         {
           "type": "behavior",
@@ -546,6 +562,7 @@ export const compiledContent = {
       "defaultHeight": 112,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "parameter_sticker_art",
@@ -566,10 +583,12 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Drag sticker"
         },
         {
+          "id": "label",
           "type": "label",
           "text": {
             "kind": "parameter",
@@ -579,6 +598,7 @@ export const compiledContent = {
           "tone": "soft"
         },
         {
+          "id": "path",
           "type": "movement_path",
           "points": [
             {
@@ -600,6 +620,7 @@ export const compiledContent = {
           ]
         },
         {
+          "id": "draggable",
           "type": "draggable",
           "axis": "both",
           "snapToPath": {
@@ -697,6 +718,7 @@ export const compiledContent = {
       "defaultHeight": 180,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "quest_board_card",
@@ -709,10 +731,12 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Check quests"
         },
         {
+          "id": "label",
           "type": "label",
           "text": {
             "kind": "parameter",
@@ -760,6 +784,7 @@ export const compiledContent = {
       "defaultHeight": 148,
       "components": [
         {
+          "id": "rive",
           "type": "rive_actor",
           "assetKey": "river_friend_actor",
           "artboard": "Main",
@@ -769,6 +794,7 @@ export const compiledContent = {
           "label": "River friend"
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Wave hello"
         },
@@ -802,6 +828,7 @@ export const compiledContent = {
       "defaultHeight": 128,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "secret_banner",
@@ -814,10 +841,12 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Fold banner"
         },
         {
+          "id": "label",
           "type": "label",
           "text": {
             "kind": "parameter",
@@ -827,6 +856,7 @@ export const compiledContent = {
           "tone": "highlight"
         },
         {
+          "id": "visibility",
           "type": "visibility_rule",
           "mode": "hide_when",
           "conditions": [
@@ -856,6 +886,7 @@ export const compiledContent = {
       "defaultHeight": 180,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "unlock_statue",
@@ -868,11 +899,13 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Unlock statue",
           "tone": "soft"
         },
         {
+          "id": "unlock_binding",
           "type": "unlock_binding",
           "unlockDefinitionId": "unlock_demo_statue",
           "hiddenUntilUnlocked": true
@@ -907,6 +940,7 @@ export const compiledContent = {
       "defaultHeight": 120,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "welcome_sign",
@@ -919,10 +953,12 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "hotspot",
           "type": "interaction_hotspot",
           "label": "Read sign"
         },
         {
+          "id": "label",
           "type": "label",
           "text": {
             "kind": "parameter",
@@ -979,6 +1015,7 @@ export const compiledContent = {
       "defaultHeight": 180,
       "components": [
         {
+          "id": "sprite",
           "type": "sprite",
           "asset": {
             "assetKey": "door_arch",
@@ -991,18 +1028,16 @@ export const compiledContent = {
           "text": null
         },
         {
+          "id": "navigation",
           "type": "navigation_link",
           "targetWorldId": "shared_garden",
           "label": "Go"
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Garden path",
           "tone": "soft"
-        },
-        {
-          "type": "play_animation",
-          "animationKey": "door-sway"
         },
         {
           "type": "behavior",
@@ -1040,7 +1075,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "1983d0dad6ea",
+      "contentRevision": "212ccb72b440",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1059,6 +1094,7 @@ export const compiledContent = {
           "height": 120,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "welcome_sign",
@@ -1071,10 +1107,12 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Read sign"
             },
             {
+              "id": "label",
               "type": "label",
               "text": {
                 "kind": "parameter",
@@ -1105,8 +1143,7 @@ export const compiledContent = {
           "states": {},
           "parameterValues": {
             "sign_text": "Tap every object"
-          },
-          "hiddenUntilUnlockId": null
+          }
         },
         {
           "id": "key_pedestal",
@@ -1117,6 +1154,7 @@ export const compiledContent = {
           "height": 132,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "key_pedestal",
@@ -1129,10 +1167,12 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Pick up key"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Key pedestal",
               "tone": "soft"
@@ -1162,8 +1202,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "locked_gate",
@@ -1174,6 +1213,7 @@ export const compiledContent = {
           "height": 220,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "demo_gate",
@@ -1186,29 +1226,15 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Use key"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Locked gate",
               "tone": "warning"
-            },
-            {
-              "type": "state_toggle",
-              "stateKey": "feature_gate",
-              "onValue": "open",
-              "offValue": "closed"
-            },
-            {
-              "type": "play_animation",
-              "animationKey": "gate-lift"
-            },
-            {
-              "type": "game_world_item_gate",
-              "requiredItemId": "brass_key",
-              "lockedLine": "That item does not open the demo gate.",
-              "successLine": "The brass key fits the demo gate."
             },
             {
               "type": "behavior",
@@ -1247,13 +1273,31 @@ export const compiledContent = {
                   "text": "The gate clicks and the lab starts waking up."
                 }
               ]
+            },
+            {
+              "type": "behavior",
+              "id": "item_used_fallback",
+              "trigger": {
+                "type": "item_used",
+                "itemId": null
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "That item does not open the demo gate."
+                }
+              ]
             }
           ],
           "states": {
             "feature_gate": "closed"
           },
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "cloud_cart",
@@ -1264,6 +1308,7 @@ export const compiledContent = {
           "height": 104,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "cloud_cart",
@@ -1276,15 +1321,18 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Check cart"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Cloud cart",
               "tone": "soft"
             },
             {
+              "id": "path",
               "type": "movement_path",
               "points": [
                 {
@@ -1302,6 +1350,7 @@ export const compiledContent = {
               ]
             },
             {
+              "id": "draggable",
               "type": "draggable",
               "axis": "both",
               "snapToPath": true,
@@ -1349,8 +1398,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "secret_banner",
@@ -1361,6 +1409,7 @@ export const compiledContent = {
           "height": 128,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "secret_banner",
@@ -1373,10 +1422,12 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Fold banner"
             },
             {
+              "id": "label",
               "type": "label",
               "text": {
                 "kind": "parameter",
@@ -1386,6 +1437,7 @@ export const compiledContent = {
               "tone": "highlight"
             },
             {
+              "id": "visibility",
               "type": "visibility_rule",
               "mode": "hide_when",
               "conditions": [
@@ -1420,8 +1472,7 @@ export const compiledContent = {
           "states": {},
           "parameterValues": {
             "banner_text": "Flag curtain up"
-          },
-          "hiddenUntilUnlockId": null
+          }
         },
         {
           "id": "music_box",
@@ -1432,6 +1483,7 @@ export const compiledContent = {
           "height": 120,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "music_box",
@@ -1444,18 +1496,15 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Play tune"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Music box",
               "tone": "highlight"
-            },
-            {
-              "type": "audio_cue",
-              "cueKey": "tiny-bells",
-              "label": "Bell tone"
             },
             {
               "type": "behavior",
@@ -1518,8 +1567,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "river_friend",
@@ -1530,6 +1578,7 @@ export const compiledContent = {
           "height": 148,
           "components": [
             {
+              "id": "rive",
               "type": "rive_actor",
               "assetKey": "river_friend_actor",
               "artboard": "Main",
@@ -1539,6 +1588,7 @@ export const compiledContent = {
               "label": "River friend"
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Wave hello"
             },
@@ -1563,8 +1613,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "story_lantern",
@@ -1575,6 +1624,7 @@ export const compiledContent = {
           "height": 132,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "lantern",
@@ -1587,6 +1637,7 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "label",
               "type": "label",
               "text": {
                 "kind": "parameter",
@@ -1596,6 +1647,7 @@ export const compiledContent = {
               "tone": "highlight"
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Toggle light"
             },
@@ -1620,12 +1672,6 @@ export const compiledContent = {
               ]
             },
             {
-              "type": "state_toggle",
-              "stateKey": "lantern",
-              "onValue": "lit",
-              "offValue": "dim"
-            },
-            {
               "type": "behavior",
               "id": "story_lantern_line",
               "trigger": {
@@ -1643,6 +1689,12 @@ export const compiledContent = {
                   "text": "The feature lantern only wakes up after the demo unlock."
                 }
               ]
+            },
+            {
+              "id": "unlock_binding",
+              "type": "unlock_binding",
+              "unlockDefinitionId": "unlock_demo_statue",
+              "hiddenUntilUnlocked": true
             }
           ],
           "states": {
@@ -1650,8 +1702,7 @@ export const compiledContent = {
           },
           "parameterValues": {
             "lantern_label": "Demo glow"
-          },
-          "hiddenUntilUnlockId": "unlock_demo_statue"
+          }
         },
         {
           "id": "gate_sparkles",
@@ -1662,6 +1713,7 @@ export const compiledContent = {
           "height": 96,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "gate_sparkles",
@@ -1674,15 +1726,18 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Catch sparkles"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Gate sparkles",
               "tone": "highlight"
             },
             {
+              "id": "visibility",
               "type": "visibility_rule",
               "mode": "show_when",
               "conditions": [
@@ -1716,8 +1771,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "parameter_sticker",
@@ -1728,6 +1782,7 @@ export const compiledContent = {
           "height": 112,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "parameter_sticker_art",
@@ -1748,10 +1803,12 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Drag sticker"
             },
             {
+              "id": "label",
               "type": "label",
               "text": {
                 "kind": "parameter",
@@ -1761,6 +1818,7 @@ export const compiledContent = {
               "tone": "soft"
             },
             {
+              "id": "path",
               "type": "movement_path",
               "points": [
                 {
@@ -1782,6 +1840,7 @@ export const compiledContent = {
               ]
             },
             {
+              "id": "draggable",
               "type": "draggable",
               "axis": "both",
               "snapToPath": {
@@ -1817,8 +1876,7 @@ export const compiledContent = {
             "sticker_path_target_x": 1885,
             "sticker_frame_color": "#DDF4FF",
             "sticker_snap_to_path": false
-          },
-          "hiddenUntilUnlockId": null
+          }
         },
         {
           "id": "unlock_statue",
@@ -1829,6 +1887,7 @@ export const compiledContent = {
           "height": 180,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "unlock_statue",
@@ -1841,11 +1900,13 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Unlock statue",
               "tone": "soft"
             },
             {
+              "id": "unlock_binding",
               "type": "unlock_binding",
               "unlockDefinitionId": "unlock_demo_statue",
               "hiddenUntilUnlocked": true
@@ -1871,8 +1932,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "back_home_path",
@@ -1883,6 +1943,7 @@ export const compiledContent = {
           "height": 180,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "door_arch",
@@ -1895,18 +1956,16 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "navigation",
               "type": "navigation_link",
               "targetWorldId": "home_base",
               "label": "Go"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Back home",
               "tone": "soft"
-            },
-            {
-              "type": "play_animation",
-              "animationKey": "door-sway"
             },
             {
               "type": "behavior",
@@ -1954,8 +2013,7 @@ export const compiledContent = {
           "states": {
             "door": "closed"
           },
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "feature_controller",
@@ -2027,8 +2085,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         }
       ],
       "navigation": [
@@ -2117,6 +2174,25 @@ export const compiledContent = {
             {
               "type": "show_line",
               "text": "The gate clicks and the lab starts waking up."
+            }
+          ]
+        },
+        {
+          "id": "locked_gate:item_used_fallback",
+          "trigger": {
+            "type": "item_used",
+            "targetId": "locked_gate",
+            "itemId": null
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "That item does not open the demo gate."
             }
           ]
         },
@@ -2463,7 +2539,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "e6ea1cc8f5cc",
+      "contentRevision": "2fe868315fd6",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2482,6 +2558,7 @@ export const compiledContent = {
           "height": 180,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "quest_board_card",
@@ -2494,10 +2571,12 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Check quests"
             },
             {
+              "id": "label",
               "type": "label",
               "text": {
                 "kind": "parameter",
@@ -2528,8 +2607,7 @@ export const compiledContent = {
           "states": {},
           "parameterValues": {
             "board_title": "Cozy quests"
-          },
-          "hiddenUntilUnlockId": null
+          }
         },
         {
           "id": "garden_door",
@@ -2540,6 +2618,7 @@ export const compiledContent = {
           "height": 180,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "door_arch",
@@ -2552,18 +2631,16 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "navigation",
               "type": "navigation_link",
               "targetWorldId": "shared_garden",
               "label": "Go"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Family garden",
               "tone": "soft"
-            },
-            {
-              "type": "play_animation",
-              "animationKey": "door-sway"
             },
             {
               "type": "behavior",
@@ -2613,8 +2690,7 @@ export const compiledContent = {
           "states": {
             "door": "closed"
           },
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         },
         {
           "id": "lantern_unlock",
@@ -2625,6 +2701,7 @@ export const compiledContent = {
           "height": 132,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "lantern",
@@ -2637,6 +2714,7 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "label",
               "type": "label",
               "text": {
                 "kind": "parameter",
@@ -2646,6 +2724,7 @@ export const compiledContent = {
               "tone": "highlight"
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Toggle light"
             },
@@ -2670,12 +2749,6 @@ export const compiledContent = {
               ]
             },
             {
-              "type": "state_toggle",
-              "stateKey": "lantern",
-              "onValue": "lit",
-              "offValue": "dim"
-            },
-            {
               "type": "behavior",
               "id": "lantern_unlock_line",
               "trigger": {
@@ -2693,6 +2766,12 @@ export const compiledContent = {
                   "text": "The lantern wakes up with a sleepy glow."
                 }
               ]
+            },
+            {
+              "id": "unlock_binding",
+              "type": "unlock_binding",
+              "unlockDefinitionId": "unlock_garden_lantern",
+              "hiddenUntilUnlocked": true
             }
           ],
           "states": {
@@ -2700,8 +2779,7 @@ export const compiledContent = {
           },
           "parameterValues": {
             "lantern_label": "Garden glow"
-          },
-          "hiddenUntilUnlockId": "unlock_garden_lantern"
+          }
         },
         {
           "id": "music_box",
@@ -2712,6 +2790,7 @@ export const compiledContent = {
           "height": 120,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "music_box",
@@ -2724,18 +2803,15 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Play tune"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Star music box",
               "tone": "highlight"
-            },
-            {
-              "type": "audio_cue",
-              "cueKey": "tiny-bells",
-              "label": "Bell tone"
             },
             {
               "type": "behavior",
@@ -2798,8 +2874,7 @@ export const compiledContent = {
             }
           ],
           "states": {},
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         }
       ],
       "navigation": [],
@@ -2970,7 +3045,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "b0587c595716",
+      "contentRevision": "f7630abcb8e0",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2989,6 +3064,7 @@ export const compiledContent = {
           "height": 160,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "fountain",
@@ -3005,10 +3081,12 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "hotspot",
               "type": "interaction_hotspot",
               "label": "Listen"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Wish fountain",
               "tone": "soft"
@@ -3035,8 +3113,7 @@ export const compiledContent = {
           "states": {},
           "parameterValues": {
             "fountain_color": "#A8D8FF"
-          },
-          "hiddenUntilUnlockId": null
+          }
         },
         {
           "id": "home_path",
@@ -3047,6 +3124,7 @@ export const compiledContent = {
           "height": 180,
           "components": [
             {
+              "id": "sprite",
               "type": "sprite",
               "asset": {
                 "assetKey": "door_arch",
@@ -3059,18 +3137,16 @@ export const compiledContent = {
               "text": null
             },
             {
+              "id": "navigation",
               "type": "navigation_link",
               "targetWorldId": "home_base",
               "label": "Go"
             },
             {
+              "id": "label",
               "type": "label",
               "text": "Back home",
               "tone": "soft"
-            },
-            {
-              "type": "play_animation",
-              "animationKey": "door-sway"
             },
             {
               "type": "behavior",
@@ -3118,8 +3194,7 @@ export const compiledContent = {
           "states": {
             "door": "closed"
           },
-          "parameterValues": {},
-          "hiddenUntilUnlockId": null
+          "parameterValues": {}
         }
       ],
       "navigation": [

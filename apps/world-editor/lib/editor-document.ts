@@ -76,14 +76,10 @@ export const prefabComponentTypeOptions = [
   "sprite",
   "label",
   "interaction_hotspot",
-  "state_toggle",
   "navigation_link",
-  "game_world_item_gate",
-  "play_animation",
   "rive_actor",
   "movement_path",
   "draggable",
-  "audio_cue",
   "visibility_rule",
   "unlock_binding",
   "behavior",
@@ -198,11 +194,6 @@ export function createWorldPlacement(
     width: null,
     height: null,
     parameterValues: {},
-    overrides: {
-      label: null,
-      targetWorldId: null,
-      hiddenUntilUnlockId: null,
-    },
     components: [],
   };
 }
@@ -374,10 +365,14 @@ export function createLogicRule(existingIds: string[]): BehaviorComponent {
 
 export function createPrefabComponent(
   type: (typeof prefabComponentTypeOptions)[number],
+  existingIds: string[] = [],
 ): PrefabComponent {
+  const id = makeUniqueId(type, existingIds);
+
   switch (type) {
     case "sprite":
       return prefabComponentSchema.parse({
+        id,
         type,
         asset: { assetKey: "shape_asset", kind: "shape", color: "#A2D2FF" },
         width: 120,
@@ -385,36 +380,28 @@ export function createPrefabComponent(
         text: null,
       });
     case "label":
-      return prefabComponentSchema.parse({ type, text: "Label", tone: "soft" });
-    case "interaction_hotspot":
-      return prefabComponentSchema.parse({ type, label: "Tap" });
-    case "state_toggle":
       return prefabComponentSchema.parse({
+        id,
         type,
-        stateKey: "state_key",
-        onValue: "open",
-        offValue: "closed",
+        text: "Label",
+        tone: "soft",
+      });
+    case "interaction_hotspot":
+      return prefabComponentSchema.parse({
+        id,
+        type,
+        label: "Tap",
       });
     case "navigation_link":
       return prefabComponentSchema.parse({
+        id,
         type,
         targetWorldId: "target_world",
         label: "Go",
       });
-    case "game_world_item_gate":
-      return prefabComponentSchema.parse({
-        type,
-        requiredItemId: "item_id",
-        lockedLine: "You need the item first.",
-        successLine: "That worked.",
-      });
-    case "play_animation":
-      return prefabComponentSchema.parse({
-        type,
-        animationKey: "animation_key",
-      });
     case "rive_actor":
       return prefabComponentSchema.parse({
+        id,
         type,
         assetKey: "rive_asset",
         artboard: null,
@@ -425,30 +412,28 @@ export function createPrefabComponent(
       });
     case "movement_path":
       return prefabComponentSchema.parse({
+        id,
         type,
         points: [{ key: "point_a", x: 0, y: 0, label: "Point A" }],
       });
     case "draggable":
       return prefabComponentSchema.parse({
+        id,
         type,
         axis: "both",
         snapToPath: false,
         pathObjectId: null,
       });
-    case "audio_cue":
-      return prefabComponentSchema.parse({
-        type,
-        cueKey: "audio_key",
-        label: "Audio cue",
-      });
     case "visibility_rule":
       return prefabComponentSchema.parse({
+        id,
         type,
         mode: "show_when",
         conditions: [createLogicCondition("always")],
       });
     case "unlock_binding":
       return prefabComponentSchema.parse({
+        id,
         type,
         unlockDefinitionId: "unlock_id",
         hiddenUntilUnlocked: true,
@@ -457,6 +442,7 @@ export function createPrefabComponent(
       return createLogicRule([]);
     default:
       return prefabComponentSchema.parse({
+        id,
         type: "label",
         text: "Label",
         tone: "soft",

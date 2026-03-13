@@ -1,5 +1,6 @@
 import { colors } from "@repo/design-tokens";
 import {
+  getWorldObjectLabel,
   materializeCompiledWorldObject,
   type CompiledWorldManifest,
   type MaterializedWorldObject,
@@ -55,20 +56,5 @@ export function getObjectColor(manifestObject: ManifestObject): string {
 }
 
 export function getObjectLabel(manifestObject: ManifestObject): string {
-  const resolvedObject = materializeCompiledWorldObject(manifestObject);
-  const explicitLabel = resolvedObject.components.find(
-    (component) => component.type === "label",
-  );
-  if (explicitLabel?.type === "label") {
-    return explicitLabel.text;
-  }
-
-  const riveActor = resolvedObject.components.find(
-    (component) => component.type === "rive_actor",
-  );
-  if (riveActor?.type === "rive_actor" && riveActor.label) {
-    return riveActor.label;
-  }
-
-  return manifestObject.id;
+  return getWorldObjectLabel(manifestObject);
 }

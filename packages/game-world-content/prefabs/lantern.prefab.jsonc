@@ -9,30 +9,39 @@
       "asset": {
         "assetKey": "lantern",
         "kind": "image",
-        "color": "#FFC857",
+        "color": "#FFC857"
       },
       "width": 110,
       "height": 132,
       "text": null,
+      "id": "sprite"
     },
     {
       "type": "label",
       "text": {
         "kind": "parameter",
         "key": "lantern_label",
-        "valueType": "text",
+        "valueType": "text"
       },
       "tone": "highlight",
+      "id": "label"
     },
     {
       "type": "interaction_hotspot",
       "label": "Toggle light",
+      "id": "hotspot"
     },
     {
       "type": "behavior",
       "id": "toggle_lantern",
-      "trigger": { "type": "tap" },
-      "conditions": [{ "type": "always" }],
+      "trigger": {
+        "type": "tap"
+      },
+      "conditions": [
+        {
+          "type": "always"
+        }
+      ],
       "actions": [
         {
           "type": "toggle_state",
@@ -40,14 +49,8 @@
           "onValue": "lit",
           "offValue": "dim"
         }
-      ],
-    },
-    {
-      "type": "state_toggle",
-      "stateKey": "lantern",
-      "onValue": "lit",
-      "offValue": "dim",
-    },
+      ]
+    }
   ],
   "parameters": [
     {
@@ -56,10 +59,10 @@
       "valueType": "text",
       "defaultValue": "Starlight",
       "exposeToParents": true,
-      "ownerScopeType": "child",
-    },
+      "ownerScopeType": "child"
+    }
   ],
   "defaultStates": {
-    "lantern": "dim",
-  },
+    "lantern": "dim"
+  }
 }
