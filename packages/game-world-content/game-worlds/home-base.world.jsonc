@@ -41,6 +41,7 @@
           "conditions": [
             {
               "type": "state_equals",
+              "targetId": null,
               "stateKey": "door",
               "value": "open"
             }
@@ -53,59 +54,16 @@
           ]
         },
         {
+          "id": "label",
           "type": "label",
           "text": "Family garden",
-          "tone": "soft",
-          "id": "label"
+          "tone": "soft"
         },
         {
+          "id": "navigation",
           "type": "navigation_link",
           "targetWorldId": "shared_garden",
-          "label": "Go",
-          "id": "navigation"
-        }
-      ]
-    },
-    {
-      "id": "lantern_unlock",
-      "prefabId": "lantern",
-      "x": 880,
-      "y": 540,
-      "width": null,
-      "height": null,
-      "parameterValues": {
-        "lantern_label": "Garden glow"
-      },
-      "components": [
-        {
-          "type": "behavior",
-          "id": "lantern_unlock_line",
-          "trigger": {
-            "type": "tap"
-          },
-          "conditions": [
-            {
-              "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_garden_lantern"
-            }
-          ],
-          "actions": [
-            {
-              "type": "show_line",
-              "text": "The lantern wakes up with a sleepy glow."
-            }
-          ]
-        },
-        {
-          "type": "visibility_rule",
-          "id": "visibility",
-          "mode": "show_when",
-          "conditions": [
-            {
-              "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_garden_lantern"
-            }
-          ]
+          "label": "Go"
         }
       ]
     },
@@ -119,10 +77,10 @@
       "parameterValues": {},
       "components": [
         {
+          "id": "label",
           "type": "label",
           "text": "Star music box",
-          "tone": "highlight",
-          "id": "label"
+          "tone": "highlight"
         }
       ]
     }

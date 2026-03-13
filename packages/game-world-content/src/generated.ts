@@ -1083,7 +1083,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "394ffbebe0ed",
+      "contentRevision": "049663e79ad8",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -2092,8 +2092,8 @@ export const compiledContent = {
         {
           "id": "lantern",
           "prefabId": "lantern",
-          "x": 2034,
-          "y": 472,
+          "x": 1490,
+          "y": 767,
           "width": 88,
           "height": 132,
           "components": [
@@ -2241,7 +2241,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "b1bd1676d254",
+      "contentRevision": "c105f88be5cc",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2397,104 +2397,6 @@ export const compiledContent = {
             }
           ],
           "parameterValues": {}
-        },
-        {
-          "id": "lantern_unlock",
-          "prefabId": "lantern",
-          "x": 880,
-          "y": 540,
-          "width": 88,
-          "height": 132,
-          "components": [
-            {
-              "id": "sprite",
-              "type": "sprite",
-              "asset": {
-                "assetKey": "lantern",
-                "kind": "image",
-                "color": "#FFC857",
-                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
-              },
-              "width": 110,
-              "height": 132,
-              "text": null
-            },
-            {
-              "id": "label",
-              "type": "label",
-              "text": {
-                "kind": "parameter",
-                "key": "lantern_label",
-                "valueType": "text"
-              },
-              "tone": "highlight"
-            },
-            {
-              "id": "hotspot",
-              "type": "interaction_hotspot",
-              "label": "Toggle light"
-            },
-            {
-              "id": "lantern_state",
-              "type": "state_value",
-              "stateKey": "lantern",
-              "value": "dim"
-            },
-            {
-              "type": "behavior",
-              "id": "toggle_lantern",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "toggle_state",
-                  "targetId": "lantern_unlock",
-                  "stateKey": "lantern",
-                  "onValue": "lit",
-                  "offValue": "dim"
-                }
-              ]
-            },
-            {
-              "type": "behavior",
-              "id": "lantern_unlock_line",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "unlock_granted",
-                  "unlockDefinitionId": "unlock_garden_lantern"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "show_line",
-                  "text": "The lantern wakes up with a sleepy glow."
-                }
-              ]
-            },
-            {
-              "id": "visibility",
-              "type": "visibility_rule",
-              "mode": "show_when",
-              "conditions": [
-                {
-                  "type": "unlock_granted",
-                  "unlockDefinitionId": "unlock_garden_lantern"
-                }
-              ]
-            }
-          ],
-          "parameterValues": {
-            "lantern_label": "Garden glow"
-          }
         },
         {
           "id": "music_box",

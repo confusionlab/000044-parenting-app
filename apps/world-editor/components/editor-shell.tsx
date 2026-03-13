@@ -50,6 +50,7 @@ import {
   runMiniGameCompletedInteraction,
   runTapInteraction,
   runUnlockGrantedInteraction,
+  worldRuntimeStateMatchesManifest,
   type WorldRuntimeState,
 } from "@repo/game-world-runtime";
 import { Badge, Button } from "@repo/ui-web";
@@ -632,6 +633,12 @@ function WorldRuntimePreview({
   );
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [collectedStars, setCollectedStars] = useState<string[]>([]);
+  const effectiveState =
+    world && state && worldRuntimeStateMatchesManifest(world, state)
+      ? state
+      : world
+        ? buildPreviewState(world, previewUnlockedIds)
+        : null;
 
   useEffect(() => {
     if (!world) {
@@ -645,7 +652,19 @@ function WorldRuntimePreview({
     setCollectedStars([]);
   }, [previewKeyValue, previewUnlockedIds, world]);
 
-  if (!world || !state) {
+  useEffect(() => {
+    if (!world || !effectiveState) {
+      return;
+    }
+
+    if (state !== effectiveState) {
+      setState(effectiveState);
+      setSelectedItemId(null);
+      setCollectedStars([]);
+    }
+  }, [effectiveState, state, world]);
+
+  if (!world || !effectiveState) {
     return (
       <EmptyState
         title="No runtime preview yet"
@@ -654,28 +673,28 @@ function WorldRuntimePreview({
     );
   }
 
-  const visibleObjects = getVisibleObjects(world, state, previewUnlockedIds);
+  const visibleObjects = getVisibleObjects(world, effectiveState, previewUnlockedIds);
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
-  const latestLineEffect = getLatestLineEffect(state);
-  const latestAnimationEffect = getLatestAnimationEffect(state);
-  const latestAudioEffect = getLatestAudioEffect(state);
-  const latestNavigationEffect = getLatestNavigationEffect(state);
-  const miniGameStars = state.activeMiniGame
+  const latestLineEffect = getLatestLineEffect(effectiveState);
+  const latestAnimationEffect = getLatestAnimationEffect(effectiveState);
+  const latestAudioEffect = getLatestAudioEffect(effectiveState);
+  const latestNavigationEffect = getLatestNavigationEffect(effectiveState);
+  const miniGameStars = effectiveState.activeMiniGame
     ? Array.from(
         {
           length:
-            typeof state.activeMiniGame.payload.starCount === "number" &&
-            Number.isFinite(state.activeMiniGame.payload.starCount)
+            typeof effectiveState.activeMiniGame.payload.starCount === "number" &&
+            Number.isFinite(effectiveState.activeMiniGame.payload.starCount)
               ? Math.max(
                   1,
                   Math.min(
                     8,
-                    Math.floor(state.activeMiniGame.payload.starCount),
+                    Math.floor(effectiveState.activeMiniGame.payload.starCount),
                   ),
                 )
               : 3,
         },
-        (_, index) => `${state.activeMiniGame!.miniGameId}-${index + 1}`,
+        (_, index) => `${effectiveState.activeMiniGame!.miniGameId}-${index + 1}`,
       )
     : ["star-1", "star-2", "star-3"];
   const miniGameDone = collectedStars.length === miniGameStars.length;
@@ -718,7 +737,7 @@ function WorldRuntimePreview({
         </div>
 
         {renderedObjects.map((worldObject) => {
-          const position = getObjectRuntimePosition(state, worldObject.id);
+          const position = getObjectRuntimePosition(effectiveState, worldObject.id);
           const hint = objectHint(worldObject);
           return (
             <button
@@ -728,14 +747,14 @@ function WorldRuntimePreview({
                 const result = selectedItemId
                   ? runItemUseInteraction(
                       world,
-                      state,
+                      effectiveState,
                       worldObject.id,
                       selectedItemId,
                       previewUnlockedIds,
                     )
                   : runTapInteraction(
                       world,
-                      state,
+                      effectiveState,
                       worldObject.id,
                       previewUnlockedIds,
                     );
@@ -769,10 +788,10 @@ function WorldRuntimePreview({
           <div className="editor-runtime-panel">
             <div className="editor-panel-kicker">Bag</div>
             <div className="editor-pill-row">
-              {state.inventory.length === 0 ? (
+              {effectiveState.inventory.length === 0 ? (
                 <span className="editor-runtime-copy">No items yet</span>
               ) : (
-                state.inventory.map((item) => (
+                effectiveState.inventory.map((item) => (
                   <button
                     key={item.id}
                     className="editor-tag"
@@ -798,11 +817,11 @@ function WorldRuntimePreview({
           </div>
         </div>
 
-        {state.activeMiniGame ? (
+        {effectiveState.activeMiniGame ? (
           <div className="editor-mini-game">
             <div className="editor-mini-game-card">
               <div className="editor-panel-kicker">
-                {state.activeMiniGame.label}
+                {effectiveState.activeMiniGame.label}
               </div>
               <div className="editor-runtime-copy">
                 Tap every star to finish the smoke test.
@@ -837,16 +856,16 @@ function WorldRuntimePreview({
                   setState((current) =>
                     current
                       ? miniGameDone
-                        ? runMiniGameCompletedInteraction(
-                            world,
-                            current,
-                            previewUnlockedIds,
-                            {
-                              miniGameId:
-                                current.activeMiniGame?.miniGameId ??
-                                "mini_game",
-                            },
-                          ).state
+                              ? runMiniGameCompletedInteraction(
+                                  world,
+                                  current,
+                                  previewUnlockedIds,
+                                  {
+                                    miniGameId:
+                                      current.activeMiniGame?.miniGameId ??
+                                      "mini_game",
+                                  },
+                                ).state
                         : closeMiniGame(current)
                       : current,
                   );
