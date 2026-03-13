@@ -289,6 +289,13 @@ describe("game world runtime", () => {
 
     const repeated = runUnlockGrantedInteraction(manifest, unlocked.state, ["unlock_garden_banner"]);
     expect(repeated.appliedActions).toEqual([]);
+
+    const serialized = serializePersistentWorldState(unlocked.state);
+    expect(serialized).not.toHaveProperty("processedUnlockIds");
+
+    const restored = restoreWorldRuntimeState(manifest, serialized);
+    const nextSession = runUnlockGrantedInteraction(manifest, restored, ["unlock_garden_banner"]);
+    expect(nextSession.state.lastLine).toBe("A new unlock appears.");
   });
 
   it("launches and closes mini-games", () => {

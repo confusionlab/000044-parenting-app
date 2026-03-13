@@ -86,7 +86,7 @@ function TapStarsMiniGame({
           <Pressable
             onPress={() => {
               if (complete) {
-                onComplete({ miniGameId: descriptor.miniGameId, payload: descriptor.payload });
+                onComplete({ miniGameId: descriptor.miniGameId });
                 return;
               }
               onClose();
@@ -105,7 +105,6 @@ function UnknownMiniGame({
   descriptor,
   accentColor,
   onClose,
-  onComplete,
 }: MiniGameComponentProps) {
   return (
     <View style={styles.overlay}>
@@ -116,9 +115,6 @@ function UnknownMiniGame({
           This mini-game is registered in content, but the app does not have a matching renderer yet.
         </Text>
         <View style={styles.actions}>
-          <Pressable onPress={() => onComplete({ miniGameId: descriptor.miniGameId, payload: descriptor.payload })} style={[styles.button, { backgroundColor: accentColor }]}>
-            <Text style={styles.buttonText}>Complete</Text>
-          </Pressable>
           <Pressable onPress={onClose} style={styles.ghostButton}>
             <Text style={styles.ghostButtonText}>Close</Text>
           </Pressable>

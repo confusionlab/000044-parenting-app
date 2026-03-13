@@ -630,7 +630,6 @@ export function GameWorldRenderer({
     setState((current) =>
       runMiniGameCompletedInteraction(runtimeManifest, current, unlockedIds, {
         miniGameId: completion?.miniGameId ?? current.activeMiniGame?.miniGameId ?? "mini_game",
-        payload: completion?.payload,
       }).state,
     );
   };

@@ -65,7 +65,6 @@ function createPersistentState(
     flags: {},
     revealedObjectIds: [],
     hiddenObjectIds: [],
-    processedUnlockIds: [],
     positions: {},
     inventory: [],
     visitCount: 3,

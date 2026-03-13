@@ -53,7 +53,6 @@ function createBasePersistentState(manifest: CompiledWorldManifest): WorldPersis
     flags: {},
     revealedObjectIds: [],
     hiddenObjectIds: [],
-    processedUnlockIds: [],
     positions,
     inventory: [],
     visitCount: 0,
@@ -164,14 +163,6 @@ function sanitizeObjectIdList(
   return uniqueStrings(values.filter((value): value is string => typeof value === "string" && validObjectIds.has(value)));
 }
 
-function sanitizeUnlockList(values: unknown) {
-  if (!Array.isArray(values)) {
-    return [];
-  }
-
-  return uniqueStrings(values.filter((value): value is string => typeof value === "string"));
-}
-
 export function cloneState(state: WorldRuntimeState): WorldRuntimeState {
   return {
     version: state.version,
@@ -211,7 +202,6 @@ export function createInitialWorldState(
         flags: sanitizeBooleanRecord(persistedState.flags),
         revealedObjectIds: sanitizeObjectIdList(manifest, persistedState.revealedObjectIds),
         hiddenObjectIds: sanitizeObjectIdList(manifest, persistedState.hiddenObjectIds),
-        processedUnlockIds: sanitizeUnlockList(persistedState.processedUnlockIds),
         positions: sanitizePositions(manifest, persistedState.positions, base.positions),
         inventory: sanitizeInventory(persistedState.inventory),
         visitCount:
@@ -227,6 +217,7 @@ export function createInitialWorldState(
   return {
     ...persistent,
     contentRevision: manifest.contentRevision,
+    processedUnlockIds: [],
     presentationSequence: 0,
     lastLine: null,
     lastAnimation: null,
@@ -251,7 +242,6 @@ export function serializePersistentWorldState(state: WorldRuntimeState): WorldPe
     flags: { ...state.flags },
     revealedObjectIds: [...state.revealedObjectIds],
     hiddenObjectIds: [...state.hiddenObjectIds],
-    processedUnlockIds: [...state.processedUnlockIds],
     positions: clonePositions(state.positions),
     inventory: cloneInventory(state.inventory),
     visitCount: state.visitCount,

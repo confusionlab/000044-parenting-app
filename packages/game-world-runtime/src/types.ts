@@ -33,7 +33,6 @@ export type WorldPersistentState = {
   flags: Record<string, boolean>;
   revealedObjectIds: string[];
   hiddenObjectIds: string[];
-  processedUnlockIds: string[];
   positions: Record<string, { x: number; y: number }>;
   inventory: WorldInventoryItem[];
   visitCount: number;
@@ -42,6 +41,7 @@ export type WorldPersistentState = {
 };
 
 export type WorldRuntimeState = WorldPersistentState & {
+  processedUnlockIds: string[];
   presentationSequence: number;
   lastLine: string | null;
   lastAnimation: WorldAnimationCue | null;
@@ -57,5 +57,4 @@ export type LogicResult = {
 
 export type MiniGameCompletion = {
   miniGameId: string;
-  payload?: MiniGamePayload;
 };
