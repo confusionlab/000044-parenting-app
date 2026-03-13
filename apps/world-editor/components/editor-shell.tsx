@@ -4268,9 +4268,9 @@ export function EditorShell() {
             <div className="editor-stack-tight">
               <div className="editor-section-head">
                 <div>
-                  <div className="editor-label">Instance fields</div>
+                  <div className="editor-label">Parameters</div>
                   <div className="editor-inline-card-copy">
-                    These are the per-instance values you can tweak after placing a prefab.
+                    Curated values you want placements or parent-facing tools to control.
                   </div>
                 </div>
                 <Button
@@ -4285,15 +4285,15 @@ export function EditorShell() {
                     }));
                   }}
                 >
-                  Add field
+                  Add parameter
                 </Button>
               </div>
               {prefabDocument.parameters.length === 0 ? (
                 <div className="editor-inline-card">
-                  <div className="editor-inline-card-title">No instance fields yet</div>
+                  <div className="editor-inline-card-title">No parameters yet</div>
                   <p className="editor-inline-card-copy">
-                    Add a field when a placed object needs its own text, theme,
-                    image, color, or toggle value.
+                    Add a parameter when you want to intentionally expose text,
+                    theme, image, or toggle control.
                   </p>
                 </div>
               ) : (
@@ -4909,7 +4909,7 @@ export function EditorShell() {
 
             {parameters.length > 0 ? (
               <div className="editor-stack-tight">
-                <div className="editor-label">Instance fields</div>
+                <div className="editor-label">Parameters</div>
                 {parameters.map((parameter) =>
                   typeof parameter.defaultValue === "boolean" ? (
                     <ToggleField
