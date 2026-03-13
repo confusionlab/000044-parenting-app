@@ -339,10 +339,9 @@ function getObjectStyle(
       dragging || selectedInventoryItemId ? colors.sun : colors.paperStrong,
     padding: spacing.sm,
     justifyContent: "space-between",
-    shadowColor: "#18314a",
-    shadowOpacity: dragging ? 0.24 : 0.18,
-    shadowRadius: dragging ? 16 : 12,
-    shadowOffset: { width: 0, height: 8 },
+    boxShadow: dragging
+      ? "0px 8px 16px rgba(24, 49, 74, 0.24)"
+      : "0px 8px 12px rgba(24, 49, 74, 0.18)",
     elevation: dragging ? 8 : 5,
     opacity: isRiveActor ? 0.92 : 1,
     borderStyle:
@@ -428,7 +427,7 @@ function renderObjectContents(
         />
       ) : null}
       {imageUrl ? (
-        <View pointerEvents="none" style={styles.objectImageWash} />
+        <View style={[styles.objectImageWash, styles.pointerEventsNone]} />
       ) : null}
       <View style={styles.objectChrome}>
         <View style={styles.objectBadgeRow}>
@@ -904,8 +903,8 @@ export function GameWorldRenderer({
         <View style={styles.gestureSurface} />
       </GestureDetector>
       <View
-        pointerEvents="box-none"
         style={[
+          styles.pointerEventsBoxNone,
           styles.world,
           {
             width: runtimeManifest.width,
@@ -916,8 +915,8 @@ export function GameWorldRenderer({
         ]}
       >
         <View
-          pointerEvents="none"
           style={[
+            styles.pointerEventsNone,
             styles.sky,
             {
               backgroundColor: runtimeManifest.background.skyColor,
@@ -941,13 +940,15 @@ export function GameWorldRenderer({
             return (
               <View
                 key={object.id}
-                pointerEvents="none"
-                style={getObjectStyle(
-                  object,
-                  position,
-                  appliesItemMode ? selectedInventoryItemId : null,
-                  isDragging,
-                )}
+                style={[
+                  getObjectStyle(
+                    object,
+                    position,
+                    appliesItemMode ? selectedInventoryItemId : null,
+                    isDragging,
+                  ),
+                  styles.pointerEventsNone,
+                ]}
               >
                 {renderObjectContents(object, badges, hint)}
               </View>
@@ -1051,8 +1052,8 @@ export function GameWorldRenderer({
         })}
         {activeLine ? (
           <View
-            pointerEvents="none"
             style={[
+              styles.pointerEventsNone,
               styles.characterBubble,
               {
                 left: characterPosition.x,
@@ -1064,8 +1065,8 @@ export function GameWorldRenderer({
           </View>
         ) : null}
         <View
-          pointerEvents="none"
           style={[
+            styles.pointerEventsNone,
             styles.characterAnchor,
             {
               left: characterPosition.x - characterRadiusPx,
@@ -1089,7 +1090,7 @@ export function GameWorldRenderer({
         </View>
       </View>
 
-      <View pointerEvents="box-none" style={styles.hudLayer}>
+      <View style={[styles.hudLayer, styles.pointerEventsBoxNone]}>
         <View style={styles.topHud}>
           <View style={styles.chipRow}>
             <View style={styles.chip}>
@@ -1315,10 +1316,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.72)",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#18314a",
-    shadowOpacity: 0.2,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 10 },
+    boxShadow: "0px 10px 14px rgba(24, 49, 74, 0.2)",
     elevation: 8,
   },
   characterCore: {
@@ -1343,6 +1341,12 @@ const styles = StyleSheet.create({
   objectChrome: {
     flex: 1,
     justifyContent: "space-between",
+  },
+  pointerEventsNone: {
+    pointerEvents: "none",
+  },
+  pointerEventsBoxNone: {
+    pointerEvents: "box-none",
   },
   objectBadge: {
     borderRadius: radii.pill,
