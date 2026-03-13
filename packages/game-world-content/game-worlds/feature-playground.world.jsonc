@@ -181,33 +181,14 @@
     {
       "id": "story_lantern",
       "prefabId": "lantern",
-      "x": 1928,
-      "y": 524,
+      "x": 1993,
+      "y": 488,
       "width": null,
       "height": null,
       "parameterValues": {
         "lantern_label": "Demo glow"
       },
       "components": [
-        {
-          "type": "behavior",
-          "id": "story_lantern_line",
-          "trigger": {
-            "type": "tap"
-          },
-          "conditions": [
-            {
-              "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_demo_statue"
-            }
-          ],
-          "actions": [
-            {
-              "type": "show_line",
-              "text": "The feature lantern only wakes up after the demo unlock."
-            }
-          ]
-        },
         {
           "id": "visibility",
           "type": "visibility_rule",
@@ -387,7 +368,17 @@
       "id": "lantern_2",
       "prefabId": "lantern",
       "x": 1843,
-      "y": 433,
+      "y": 434,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": []
+    },
+    {
+      "id": "lantern_3",
+      "prefabId": "lantern",
+      "x": 1959,
+      "y": 748,
       "width": null,
       "height": null,
       "parameterValues": {},

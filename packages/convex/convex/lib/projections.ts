@@ -3,15 +3,8 @@ import {
   getLocalDateKey,
   type DomainEvent,
 } from "@repo/domain";
+import { unlockDefinitions } from "@repo/game-world-content";
 import {
-  getCompiledMaps,
-  getCompiledWorld,
-  getCompiledWorlds,
-  unlockDefinitions,
-} from "@repo/game-world-content";
-import {
-  createInitialWorldState,
-  serializePersistentWorldState,
   type WorldPersistentState,
 } from "@repo/game-world-runtime";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
@@ -44,7 +37,7 @@ type KidWorldStateSnapshot = {
   ownerScopeId: string;
   worldId: string;
   contentRevision: string;
-  state: WorldPersistentState;
+  state: Partial<WorldPersistentState>;
   updatedAt: string;
 };
 
@@ -171,28 +164,17 @@ async function collectKidWorldStates(
 
   return [...childWorldStateDocs, ...sharedWorldStateDocs]
     .map((doc) => {
-      const manifest = getCompiledWorld(doc.worldId);
-      if (!manifest) {
-        return null;
-      }
-
-      const parsed = parseJsonSafely<Partial<WorldPersistentState>>(
-        doc.stateJson,
-        {},
-      );
+      const parsed = parseJsonSafely<Partial<WorldPersistentState>>(doc.stateJson, {});
       return {
         id: doc.id,
         ownerScopeType: doc.ownerScopeType,
         ownerScopeId: doc.ownerScopeId,
         worldId: doc.worldId,
-        contentRevision: manifest.contentRevision,
-        state: serializePersistentWorldState(
-          createInitialWorldState(manifest, parsed),
-        ),
+        contentRevision: doc.contentRevision,
+        state: parsed,
         updatedAt: doc.updatedAt,
       } satisfies KidWorldStateSnapshot;
-    })
-    .filter((value): value is KidWorldStateSnapshot => value !== null);
+    });
 }
 
 export async function loadFamilyGraph(
@@ -373,22 +355,6 @@ export async function buildKidHomeView(
     throw new Error("Child not found.");
   }
 
-  const worldMap = getCompiledMaps()[0] ?? null;
-  const personalWorldId = worldMap?.initialWorldByScope.child ?? "home_base";
-  const sharedWorldId =
-    worldMap?.initialWorldByScope.family_shared ?? "shared_garden";
-  const compiledWorldById = new Map(
-    getCompiledWorlds().map((world) => [world.id, world]),
-  );
-  const availableWorlds = worldMap
-    ? worldMap.nodes
-        .map((node) => compiledWorldById.get(node.worldId) ?? null)
-        .filter((world): world is NonNullable<typeof world> => world !== null)
-    : [
-        getCompiledWorld(personalWorldId),
-        getCompiledWorld(sharedWorldId),
-      ].filter((world): world is NonNullable<typeof world> => world !== null);
-
   return {
     child,
     family: dashboard.family,
@@ -439,10 +405,6 @@ export async function buildKidHomeView(
         windowUsage: 0,
       },
     })),
-    worldMap,
-    availableWorlds,
-    personalWorld: getCompiledWorld(personalWorldId),
-    sharedWorld: getCompiledWorld(sharedWorldId),
     worldStates,
     worldParameterValues: dashboard.worldParameterValues,
     aiProfile: dashboard.aiProfile,

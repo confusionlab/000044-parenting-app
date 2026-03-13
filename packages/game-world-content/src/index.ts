@@ -13,6 +13,10 @@ export function getCompiledMaps(): readonly MapDefinition[] {
   return compiledContent.maps as unknown as readonly MapDefinition[];
 }
 
+export function getPrimaryWorldMap(): MapDefinition | null {
+  return getCompiledMaps()[0] ?? null;
+}
+
 export function getCompiledPrefabs(): readonly PrefabDefinition[] {
   return compiledContent.prefabs as unknown as readonly PrefabDefinition[];
 }
@@ -57,6 +61,32 @@ export function getCompiledWorlds(): readonly CompiledWorldManifest[] {
 export function getCompiledWorld(worldId: string): CompiledWorldManifest | null {
   return (compiledContent.worlds.find((world) => world.id === worldId) ??
     null) as CompiledWorldManifest | null;
+}
+
+export function getPrimaryMapWorlds(): readonly CompiledWorldManifest[] {
+  const worldMap = getPrimaryWorldMap();
+  if (!worldMap) {
+    return [];
+  }
+
+  const compiledWorldById = new Map(
+    getCompiledWorlds().map((world) => [world.id, world]),
+  );
+
+  return worldMap.nodes
+    .map((node) => compiledWorldById.get(node.worldId) ?? null)
+    .filter((world): world is CompiledWorldManifest => world !== null);
+}
+
+export function getInitialWorldForScope(
+  scopeType: "child" | "family_shared",
+): CompiledWorldManifest | null {
+  const worldMap = getPrimaryWorldMap();
+  const defaultWorldId =
+    worldMap?.initialWorldByScope[scopeType] ??
+    (scopeType === "child" ? "home_base" : "shared_garden");
+
+  return getCompiledWorld(defaultWorldId);
 }
 
 export function getScriptPacks(): readonly ScriptPackDefinition[] {

@@ -59,7 +59,7 @@ type GameWorldRendererProps = {
   manifest: CompiledWorldManifest;
   unlockedIds: string[];
   parameterValues?: Record<string, ParameterValue>;
-  initialPersistentState?: WorldPersistentState | null;
+  initialPersistentState?: Partial<WorldPersistentState> | null;
   onNavigate?: (worldId: string) => void;
   onRuntimeStateChange?: (state: WorldRuntimeState) => void;
   onPersistentStateChange?: (state: WorldPersistentState) => void;
@@ -209,7 +209,7 @@ function cancelScheduledFrame(frame: ScheduledFrame | null) {
 function buildInitialWorldState(
   manifest: RuntimeManifest,
   unlockedIds: string[],
-  persistedState?: WorldPersistentState | null,
+  persistedState?: Partial<WorldPersistentState> | null,
 ): WorldRuntimeState {
   const initialState = restoreWorldRuntimeState(
     manifest,

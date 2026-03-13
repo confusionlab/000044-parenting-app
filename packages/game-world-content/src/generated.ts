@@ -1083,7 +1083,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "049663e79ad8",
+      "contentRevision": "38c3155cbb6e",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1621,8 +1621,8 @@ export const compiledContent = {
         {
           "id": "story_lantern",
           "prefabId": "lantern",
-          "x": 1928,
-          "y": 524,
+          "x": 2037,
+          "y": 596,
           "width": 88,
           "height": 132,
           "components": [
@@ -2161,7 +2161,7 @@ export const compiledContent = {
           "id": "lantern_2",
           "prefabId": "lantern",
           "x": 1843,
-          "y": 433,
+          "y": 434,
           "width": 88,
           "height": 132,
           "components": [
@@ -2214,6 +2214,74 @@ export const compiledContent = {
                 {
                   "type": "toggle_state",
                   "targetId": "lantern_2",
+                  "stateKey": "lantern",
+                  "onValue": "lit",
+                  "offValue": "dim"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "lantern_label": "Starlight"
+          }
+        },
+        {
+          "id": "lantern_3",
+          "prefabId": "lantern",
+          "x": 1959,
+          "y": 748,
+          "width": 88,
+          "height": 132,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "lantern",
+                "kind": "image",
+                "color": "#FFC857",
+                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
+              },
+              "width": 110,
+              "height": 132,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "lantern_label",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Toggle light"
+            },
+            {
+              "id": "lantern_state",
+              "type": "state_value",
+              "stateKey": "lantern",
+              "value": "dim"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_lantern",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "lantern_3",
                   "stateKey": "lantern",
                   "onValue": "lit",
                   "offValue": "dim"

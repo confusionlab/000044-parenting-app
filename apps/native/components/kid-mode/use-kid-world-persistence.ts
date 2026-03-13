@@ -7,7 +7,7 @@ type StoredWorldState = {
   ownerScopeType: "child" | "family_shared";
   ownerScopeId: string;
   worldId: string;
-  state: WorldPersistentState;
+  state: Partial<WorldPersistentState>;
   updatedAt: string;
 };
 
@@ -16,6 +16,7 @@ type SaveWorldStateInput = {
   ownerScopeType: "child" | "family_shared";
   ownerScopeId: string;
   worldId: string;
+  contentRevision: string;
   stateJson: string;
 };
 
@@ -29,7 +30,7 @@ type UseKidWorldPersistenceParams = {
 
 type WorldStateSeed = {
   key: string;
-  state: WorldPersistentState;
+  state: Partial<WorldPersistentState>;
   updatedAt: string;
 };
 
@@ -42,7 +43,7 @@ function worldStateCacheKey(
 }
 
 export function syncCachedWorldStates(
-  current: Record<string, WorldPersistentState>,
+  current: Record<string, Partial<WorldPersistentState>>,
   seeds: WorldStateSeed[],
   appliedServerVersions: Record<string, string>,
   pendingTimers: Record<string, ReturnType<typeof setTimeout> | null>,
@@ -58,7 +59,7 @@ export function syncCachedWorldStates(
       (!lastAppliedVersion ||
         seed.updatedAt > lastAppliedVersion ||
         !next[seed.key] ||
-        next[seed.key].contentRevision !== seed.state.contentRevision);
+        next[seed.key]?.contentRevision !== seed.state.contentRevision);
 
     if (!shouldApplyServerState) {
       continue;
@@ -82,13 +83,13 @@ export function useKidWorldPersistence({
   saveWorldState,
   onSaveError,
 }: UseKidWorldPersistenceParams) {
-  const [cachedStates, setCachedStates] = useState<Record<string, WorldPersistentState>>(() =>
+  const [cachedStates, setCachedStates] = useState<Record<string, Partial<WorldPersistentState>>>(() =>
     Object.fromEntries(
       worldStates.map((worldState) => [
         worldStateCacheKey(worldState.ownerScopeType, worldState.ownerScopeId, worldState.worldId),
         worldState.state,
       ]),
-    ) as Record<string, WorldPersistentState>,
+    ) as Record<string, Partial<WorldPersistentState>>,
   );
   const pendingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout> | null>>({});
   const appliedServerVersionRef = useRef<Record<string, string>>(
@@ -188,6 +189,7 @@ export function useKidWorldPersistence({
           ownerScopeType: owner.ownerScopeType,
           ownerScopeId: owner.ownerScopeId,
           worldId: world.id,
+          contentRevision: world.contentRevision,
           stateJson: JSON.stringify(state),
         }).catch((error: unknown) => {
           const message =

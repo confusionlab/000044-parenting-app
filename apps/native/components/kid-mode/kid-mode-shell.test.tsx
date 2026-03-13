@@ -31,6 +31,46 @@ vi.mock("@repo/game-world-renderer-react", () => ({
   GameWorldRenderer: () => <div>World renderer</div>,
   WorldMap: () => <div>World map</div>,
 }));
+vi.mock("@repo/game-world-content", () => ({
+  getInitialWorldForScope: (scopeType: "child" | "family_shared") =>
+    scopeType === "child"
+      ? {
+          id: "home_base",
+          name: "Home Base",
+          mapId: "storybook_map",
+          contentRevision: "home_base_rev",
+          scopeType: "child",
+          width: 100,
+          height: 100,
+          background: {
+            skyColor: "#fff",
+            groundColor: "#eee",
+            accentColor: "#ddd",
+          },
+          objects: [],
+          navigation: [],
+          entryMessageTag: "daily_open",
+        }
+      : {
+          id: "shared_garden",
+          name: "Shared Garden",
+          mapId: "storybook_map",
+          contentRevision: "shared_garden_rev",
+          scopeType: "family_shared",
+          width: 100,
+          height: 100,
+          background: {
+            skyColor: "#fff",
+            groundColor: "#eee",
+            accentColor: "#ddd",
+          },
+          objects: [],
+          navigation: [],
+          entryMessageTag: "daily_open",
+        },
+  getPrimaryMapWorlds: () => [],
+  getPrimaryWorldMap: () => null,
+}));
 vi.mock("@repo/ui-native", () => ({
   AppButton: ({ label }: { label: string }) => <button>{label}</button>,
   Pill: ({ text }: { text: string }) => <div>{text}</div>,
@@ -65,9 +105,6 @@ describe("KidModeShell", () => {
   it("keeps hook order stable across loading and loaded renders", () => {
     const loadedHome = {
       worldStates: [],
-      availableWorlds: [],
-      personalWorld: null,
-      sharedWorld: null,
       sharedUnlockedIds: [],
       unlockedIds: [],
       worldParameterValues: [],
@@ -81,7 +118,6 @@ describe("KidModeShell", () => {
       recentActivity: [],
       activeQuests: [],
       ticketCatalog: [],
-      worldMap: null,
       pointTypes: [],
       todayPointsSummary: {
         total: 0,
@@ -90,13 +126,15 @@ describe("KidModeShell", () => {
       },
     } as const;
 
-    mockUseQuery.mockReturnValueOnce(undefined).mockReturnValue(loadedHome);
+    mockUseQuery.mockReturnValue(undefined);
 
     const view = render(
       <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
     );
 
     expect(screen.getByText("Loading kid mode...")).toBeTruthy();
+
+    mockUseQuery.mockReturnValue(loadedHome);
 
     view.rerender(
       <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,

@@ -1,10 +1,5 @@
 import { createStableId, type PreparedMessage } from "@repo/domain";
-import { getCompiledWorld } from "@repo/game-world-content";
-import {
-  createInitialWorldState,
-  serializePersistentWorldState,
-  type WorldPersistentState,
-} from "@repo/game-world-runtime";
+import type { WorldPersistentState } from "@repo/game-world-runtime";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -49,6 +44,7 @@ export const saveWorldState = mutation({
     ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
     ownerScopeId: v.string(),
     worldId: v.string(),
+    contentRevision: v.string(),
     stateJson: v.string(),
   },
   handler: async (ctx, args) => {
@@ -68,16 +64,8 @@ export const saveWorldState = mutation({
       }
     }
 
-    const manifest = getCompiledWorld(args.worldId);
-    if (!manifest) {
-      throw new Error("World not found.");
-    }
-    if (manifest.scopeType !== args.ownerScopeType) {
-      throw new Error("World scope does not match the requested owner scope.");
-    }
-
     const parsed = parseJsonSafely<Partial<WorldPersistentState>>(args.stateJson, {});
-    const sanitizedState = serializePersistentWorldState(createInitialWorldState(manifest, parsed));
+    const sanitizedStateJson = JSON.stringify(parsed);
     const now = new Date().toISOString();
     const existing = await ctx.db
       .query("worldStates")
@@ -92,8 +80,8 @@ export const saveWorldState = mutation({
 
     if (existing) {
       await ctx.db.patch(existing._id, {
-        contentRevision: manifest.contentRevision,
-        stateJson: JSON.stringify(sanitizedState),
+        contentRevision: args.contentRevision,
+        stateJson: sanitizedStateJson,
         updatedAt: now,
       });
       return {
@@ -110,8 +98,8 @@ export const saveWorldState = mutation({
       ownerScopeType: args.ownerScopeType,
       ownerScopeId: args.ownerScopeId,
       worldId: args.worldId,
-      contentRevision: manifest.contentRevision,
-      stateJson: JSON.stringify(sanitizedState),
+      contentRevision: args.contentRevision,
+      stateJson: sanitizedStateJson,
       createdAt: now,
       updatedAt: now,
     });

@@ -25,6 +25,11 @@ import {
 } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
+import {
+  getInitialWorldForScope,
+  getPrimaryMapWorlds,
+  getPrimaryWorldMap,
+} from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
 import type { WorldPersistentState, WorldRuntimeState } from "@repo/game-world-runtime";
 import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
@@ -57,7 +62,7 @@ const emptyMutableWorldStates: Array<{
   ownerScopeType: "child" | "family_shared";
   ownerScopeId: string;
   worldId: string;
-  state: WorldPersistentState;
+  state: Partial<WorldPersistentState>;
   updatedAt: string;
 }> = [];
 const emptyUnlockedIds: string[] = [];
@@ -204,9 +209,16 @@ export function KidModeShell({
   const [kidError, setKidError] = useState<string | null>(null);
   const [kidRuntimeState, setKidRuntimeState] =
     useState<WorldRuntimeState | null>(null);
-  const availableWorlds = home?.availableWorlds ?? emptyWorldStates;
-  const personalWorld = home?.personalWorld ?? null;
-  const sharedWorld = home?.sharedWorld ?? null;
+  const worldMap = useMemo(() => getPrimaryWorldMap(), []);
+  const availableWorlds = useMemo(
+    () => getPrimaryMapWorlds(),
+    [],
+  );
+  const personalWorld = useMemo(() => getInitialWorldForScope("child"), []);
+  const sharedWorld = useMemo(
+    () => getInitialWorldForScope("family_shared"),
+    [],
+  );
   const worldStates = home?.worldStates ?? emptyMutableWorldStates;
   const worldParameterValues = home?.worldParameterValues ?? emptyWorldStates;
   const preparedMessage = home?.preparedMessage ?? null;
@@ -695,9 +707,9 @@ export function KidModeShell({
                           : "Choose a world."
                       }
                     />
-                    {home.worldMap && kidActiveWorld ? (
+                    {worldMap && kidActiveWorld ? (
                       <WorldMap
-                        map={home.worldMap}
+                        map={worldMap}
                         activeWorldId={kidActiveWorld.id}
                         onSelectWorld={(worldId) => {
                           setKidActiveWorldId(worldId);
