@@ -20,7 +20,11 @@
     },
     {
       "type": "label",
-      "text": "Quest board",
+      "text": {
+        "kind": "parameter",
+        "key": "board_title",
+        "valueType": "text",
+      },
       "tone": "highlight",
     },
     {

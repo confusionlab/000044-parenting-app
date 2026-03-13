@@ -6,6 +6,7 @@ import { SignIn, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 
 import { api } from "@repo/convex";
+import { getExposedWorldParameters } from "@repo/game-world-content";
 import {
   Badge,
   Button,
@@ -19,6 +20,7 @@ import {
 } from "@repo/ui-web";
 
 type Section = "dashboard" | "config" | "approvals" | "history" | "family";
+type ParameterValue = string | number | boolean;
 
 const navItems: Array<{ href: string; label: string; section: Section }> = [
   { href: "/", label: "Dashboard", section: "dashboard" },
@@ -30,6 +32,16 @@ const navItems: Array<{ href: string; label: string; section: Section }> = [
 
 function formatJson(value: unknown) {
   return JSON.stringify(value, null, 2);
+}
+
+const exposedWorldParameters = getExposedWorldParameters();
+
+function getWorldParameterFieldKey(
+  ownerScopeType: "child" | "family_shared",
+  ownerScopeId: string,
+  parameterKey: string,
+) {
+  return `${ownerScopeType}:${ownerScopeId}:${parameterKey}`;
 }
 
 function SectionNav({ section }: { section: Section }) {
@@ -429,7 +441,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const upsertTicket = useMutation(api.config.upsertTicketDefinition);
   const upsertQuest = useMutation(api.config.upsertQuestDefinition);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
-  const saveWorldProfile = useMutation(api.config.saveWorldProfile);
+  const setWorldParameterValue = useMutation(api.config.setWorldParameterValue);
   const archiveEntity = useMutation(api.config.archiveConfigEntity);
   const [pointName, setPointName] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -440,7 +452,9 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const [ticketCost, setTicketCost] = useState("50");
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
-  const [worldPrefs, setWorldPrefs] = useState("mint garden, tiny carnival prizes");
+  const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
+  const [savingWorldParameterKey, setSavingWorldParameterKey] = useState<string | null>(null);
+  const [worldParameterError, setWorldParameterError] = useState<string | null>(null);
 
   if (!data) {
     return <Card title="Loading" subtitle="Pulling config panels..." />;
@@ -450,6 +464,212 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const firstPointType = editable.pointTypes.find((item) => item.status === "active");
   const firstActionCategory = editable.categories.find((item) => item.panelType === "actions" && item.status === "active");
   const firstTicketCategory = editable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
+  const sharedWorldParameters = exposedWorldParameters.filter(
+    (parameter) => parameter.ownerScopeType === "family_shared",
+  );
+  const childWorldParameters = exposedWorldParameters.filter(
+    (parameter) => parameter.ownerScopeType === "child",
+  );
+
+  function getSavedWorldParameterValue(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameterKey: string,
+  ) {
+    return editable.worldParameterValues.find(
+      (entry) =>
+        entry.ownerScopeType === ownerScopeType &&
+        entry.ownerScopeId === ownerScopeId &&
+        entry.parameterKey === parameterKey,
+    )?.value;
+  }
+
+  function getDraftWorldParameterValue(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameter: (typeof exposedWorldParameters)[number],
+  ) {
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameter.key,
+    );
+    return (
+      worldParameterDrafts[fieldKey] ??
+      getSavedWorldParameterValue(ownerScopeType, ownerScopeId, parameter.key) ??
+      parameter.defaultValue
+    );
+  }
+
+  function updateWorldParameterDraft(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameterKey: string,
+    value: ParameterValue,
+  ) {
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameterKey,
+    );
+    setWorldParameterDrafts((current) => ({
+      ...current,
+      [fieldKey]: value,
+    }));
+  }
+
+  async function saveParameterValue(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameter: (typeof exposedWorldParameters)[number],
+  ) {
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameter.key,
+    );
+    const value = getDraftWorldParameterValue(
+      ownerScopeType,
+      ownerScopeId,
+      parameter,
+    );
+    setSavingWorldParameterKey(fieldKey);
+    setWorldParameterError(null);
+    try {
+      await setWorldParameterValue({
+        familyId,
+        ownerScopeType,
+        ownerScopeId,
+        parameterKey: parameter.key,
+        value,
+      });
+      setWorldParameterDrafts((current) => {
+        const next = { ...current };
+        delete next[fieldKey];
+        return next;
+      });
+    } catch (submissionError) {
+      setWorldParameterError(
+        submissionError instanceof Error
+          ? submissionError.message
+          : "Could not save world parameter.",
+      );
+    } finally {
+      setSavingWorldParameterKey(null);
+    }
+  }
+
+  function renderWorldParameterField(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameter: (typeof exposedWorldParameters)[number],
+  ) {
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameter.key,
+    );
+    const value = getDraftWorldParameterValue(
+      ownerScopeType,
+      ownerScopeId,
+      parameter,
+    );
+    const saving = savingWorldParameterKey === fieldKey;
+
+    return (
+      <div
+        key={fieldKey}
+        style={{
+          display: "grid",
+          gap: 10,
+          padding: 12,
+          borderRadius: 18,
+          border: "1px solid var(--color-line)",
+          background: "var(--color-paper-strong)",
+        }}
+      >
+        <div style={{ display: "grid", gap: 4 }}>
+          <strong>{parameter.label}</strong>
+          <span style={{ color: "var(--color-ink-soft)", fontSize: 14 }}>
+            {parameter.valueType === "image"
+              ? "Runtime image URL"
+              : parameter.valueType === "enum"
+                ? "Runtime option"
+                : parameter.valueType === "toggle"
+                  ? "Runtime toggle"
+                  : parameter.valueType === "number"
+                    ? "Runtime number"
+                    : "Runtime text"}
+          </span>
+        </div>
+        {parameter.valueType === "toggle" ? (
+          <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(value)}
+              onChange={(event) =>
+                updateWorldParameterDraft(
+                  ownerScopeType,
+                  ownerScopeId,
+                  parameter.key,
+                  event.target.checked,
+                )
+              }
+            />
+            <span>{Boolean(value) ? "On" : "Off"}</span>
+          </label>
+        ) : parameter.valueType === "enum" ? (
+          <select
+            value={String(value)}
+            onChange={(event) =>
+              updateWorldParameterDraft(
+                ownerScopeType,
+                ownerScopeId,
+                parameter.key,
+                event.target.value,
+              )
+            }
+            style={{
+              borderRadius: 12,
+              border: "1px solid var(--color-line)",
+              padding: "12px 14px",
+              background: "var(--color-paper)",
+              color: "var(--color-ink)",
+            }}
+          >
+            {parameter.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <Input
+            value={String(value)}
+            onChange={(event) =>
+              updateWorldParameterDraft(
+                ownerScopeType,
+                ownerScopeId,
+                parameter.key,
+                parameter.valueType === "number"
+                  ? Number(event.target.value || 0)
+                  : event.target.value,
+              )
+            }
+            placeholder={
+              parameter.valueType === "image" ? "https://..." : parameter.label
+            }
+          />
+        )}
+        <Button
+          onClick={() => void saveParameterValue(ownerScopeType, ownerScopeId, parameter)}
+          disabled={saving}
+        >
+          {saving ? "Saving..." : "Save"}
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <Stack>
@@ -641,22 +861,41 @@ function ConfigSection({ familyId }: { familyId: string }) {
             <Button type="submit">Save AI profile</Button>
           </form>
         </Card>
-        <Card title="World">
-          <form
-            onSubmit={async (event) => {
-              event.preventDefault();
-              await saveWorldProfile({
-                familyId,
-                themedPreferencesJson: formatJson([{ theme: "garden", value: worldPrefs }]),
-                textInputsJson: formatJson([{ key: "board_title", value: "Today's Stars" }]),
-                imageAssetRefsJson: "[]",
-              });
-            }}
-            style={{ display: "grid", gap: 10 }}
-          >
-            <TextArea value={worldPrefs} onChange={(event) => setWorldPrefs(event.target.value)} placeholder="World preferences" />
-            <Button type="submit">Save world profile</Button>
-          </form>
+        <Card title="World Parameters" subtitle="Live values resolve at runtime in kid mode.">
+          <Stack>
+            {worldParameterError ? <Badge tone="danger">{worldParameterError}</Badge> : null}
+            {sharedWorldParameters.length > 0 ? (
+              <div style={{ display: "grid", gap: 10 }}>
+                <strong>Family shared</strong>
+                {sharedWorldParameters.map((parameter) =>
+                  renderWorldParameterField("family_shared", familyId, parameter),
+                )}
+              </div>
+            ) : null}
+            {childWorldParameters.length > 0
+              ? editable.children.map((child) => (
+                  <div
+                    key={child.id}
+                    style={{
+                      display: "grid",
+                      gap: 10,
+                      paddingTop: 10,
+                      borderTop: "1px solid var(--color-line)",
+                    }}
+                  >
+                    <strong>{child.name}</strong>
+                    {childWorldParameters.map((parameter) =>
+                      renderWorldParameterField("child", child.id, parameter),
+                    )}
+                  </div>
+                ))
+              : null}
+            {sharedWorldParameters.length === 0 && childWorldParameters.length === 0 ? (
+              <span style={{ color: "var(--color-ink-soft)" }}>
+                No parent-facing world parameters are authored yet.
+              </span>
+            ) : null}
+          </Stack>
         </Card>
       </Grid>
     </Stack>

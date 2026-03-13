@@ -6,7 +6,15 @@
   "components": [
     {
       "type": "sprite",
-      "asset": { "assetKey": "fountain", "kind": "shape", "color": "#9EE3D5" },
+      "asset": {
+        "assetKey": "fountain",
+        "kind": "shape",
+        "color": {
+          "kind": "parameter",
+          "key": "fountain_color",
+          "valueType": "enum",
+        },
+      },
       "width": 180,
       "height": 160,
     },
@@ -31,10 +39,15 @@
   ],
   "parameters": [
     {
-      "key": "fountain_theme",
-      "label": "Fountain theme",
-      "valueType": "theme",
-      "defaultValue": "mint",
+      "key": "fountain_color",
+      "label": "Fountain color",
+      "valueType": "enum",
+      "defaultValue": "#9EE3D5",
+      "options": [
+        { "value": "#9EE3D5", "label": "Mint" },
+        { "value": "#A8D8FF", "label": "Sky" },
+        { "value": "#FFD6A5", "label": "Peach" },
+      ],
       "ownerScopeType": "family_shared",
     },
   ],

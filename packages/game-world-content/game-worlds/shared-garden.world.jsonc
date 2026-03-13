@@ -17,10 +17,10 @@
       "x": 980,
       "y": 590,
       "parameterValues": {
-        "fountain_theme": "mint",
+        "fountain_color": "#A8D8FF",
       },
       "overrides": {
-        "label": "Wish fountain",
+        "label": null,
         "targetWorldId": null,
         "hiddenUntilUnlockId": null,
       },

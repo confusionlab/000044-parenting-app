@@ -13,7 +13,16 @@
       },
       "width": 110,
       "height": 132,
-      "text": "lantern test",
+      "text": null,
+    },
+    {
+      "type": "label",
+      "text": {
+        "kind": "parameter",
+        "key": "lantern_label",
+        "valueType": "text",
+      },
+      "tone": "highlight",
     },
     {
       "type": "interaction_hotspot",

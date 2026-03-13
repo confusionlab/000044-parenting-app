@@ -2,14 +2,90 @@ import { ownerScopeTypeSchema } from "@repo/domain";
 import { parse } from "jsonc-parser";
 import { z } from "zod";
 
-export const assetRefSchema = z.object({
+export const parameterValueTypeSchema = z.enum([
+  "text",
+  "number",
+  "image",
+  "enum",
+  "toggle",
+]);
+
+export const parameterValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+]);
+
+export const parameterOptionSchema = z.object({
+  value: z.string(),
+  label: z.string(),
+});
+
+export const parameterBindingSchema = z.object({
+  kind: z.literal("parameter"),
+  key: z.string(),
+  valueType: parameterValueTypeSchema,
+});
+
+const textParameterBindingSchema = parameterBindingSchema.extend({
+  valueType: z.literal("text"),
+});
+
+const numberParameterBindingSchema = parameterBindingSchema.extend({
+  valueType: z.literal("number"),
+});
+
+const imageParameterBindingSchema = parameterBindingSchema.extend({
+  valueType: z.literal("image"),
+});
+
+const enumParameterBindingSchema = parameterBindingSchema.extend({
+  valueType: z.literal("enum"),
+});
+
+const toggleParameterBindingSchema = parameterBindingSchema.extend({
+  valueType: z.literal("toggle"),
+});
+
+const bindableTextSchema = z.union([
+  z.string(),
+  z.union([textParameterBindingSchema, enumParameterBindingSchema]),
+]);
+
+const bindableNullableTextSchema = z
+  .union([z.string(), textParameterBindingSchema, enumParameterBindingSchema, z.null()])
+  .default(null);
+
+const bindableNumberSchema = z.union([z.number(), numberParameterBindingSchema]);
+
+const bindableBooleanSchema = z.union([
+  z.boolean(),
+  toggleParameterBindingSchema,
+]);
+
+const bindableColorSchema = z
+  .union([z.string(), textParameterBindingSchema, enumParameterBindingSchema, z.null()])
+  .default(null);
+
+const bindableAssetPublicUrlSchema = z
+  .union([z.string().url(), imageParameterBindingSchema, z.null()])
+  .optional();
+
+const concreteAssetRefSchema = z.object({
   assetKey: z.string(),
   kind: z.enum(["shape", "image", "pattern"]).default("shape"),
   color: z.string().nullable().default(null),
   publicUrl: z.string().url().nullable().optional(),
 });
 
-export const assetManifestEntrySchema = assetRefSchema.extend({
+export const assetRefSchema = z.object({
+  assetKey: z.string(),
+  kind: z.enum(["shape", "image", "pattern"]).default("shape"),
+  color: bindableColorSchema,
+  publicUrl: bindableAssetPublicUrlSchema,
+});
+
+export const assetManifestEntrySchema = concreteAssetRefSchema.extend({
   storageKey: z.string().nullable().optional(),
   contentType: z.string().nullable().optional(),
   uploadedAt: z.string().datetime().optional(),
@@ -17,14 +93,75 @@ export const assetManifestEntrySchema = assetRefSchema.extend({
 
 export const assetManifestSchema = z.array(assetManifestEntrySchema);
 
-export const parameterDefinitionSchema = z.object({
-  key: z.string(),
-  label: z.string(),
-  valueType: z.enum(["text", "theme", "image", "toggle"]),
-  defaultValue: z.union([z.string(), z.boolean()]),
-  exposeToParents: z.boolean().default(true),
-  ownerScopeType: ownerScopeTypeSchema.default("child"),
-});
+export const parameterDefinitionSchema = z
+  .object({
+    key: z.string(),
+    label: z.string(),
+    valueType: parameterValueTypeSchema,
+    defaultValue: parameterValueSchema,
+    options: z.array(parameterOptionSchema).default([]),
+    exposeToParents: z.boolean().default(true),
+    ownerScopeType: ownerScopeTypeSchema.default("child"),
+  })
+  .superRefine((value, context) => {
+    const defaultType = typeof value.defaultValue;
+
+    if (value.valueType === "number" && defaultType !== "number") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Number parameters require a numeric default value.",
+        path: ["defaultValue"],
+      });
+    }
+
+    if (value.valueType === "toggle" && defaultType !== "boolean") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Toggle parameters require a boolean default value.",
+        path: ["defaultValue"],
+      });
+    }
+
+    if (
+      (value.valueType === "text" ||
+        value.valueType === "image" ||
+        value.valueType === "enum") &&
+      defaultType !== "string"
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${value.valueType} parameters require a text default value.`,
+        path: ["defaultValue"],
+      });
+    }
+
+    if (value.valueType === "enum") {
+      if (value.options.length === 0) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enum parameters require at least one option.",
+          path: ["options"],
+        });
+      }
+
+      if (
+        typeof value.defaultValue === "string" &&
+        !value.options.some((option) => option.value === value.defaultValue)
+      ) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Enum default value must match one of the authored options.",
+          path: ["defaultValue"],
+        });
+      }
+    } else if (value.options.length > 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Only enum parameters can define options.",
+        path: ["options"],
+      });
+    }
+  });
 
 export const logicTriggerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("tap"), targetId: z.string() }),
@@ -166,73 +303,96 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("sprite"),
     asset: assetRefSchema,
-    width: z.number().positive(),
-    height: z.number().positive(),
-    text: z.string().nullable().default(null),
+    width: bindableNumberSchema,
+    height: bindableNumberSchema,
+    text: bindableNullableTextSchema,
   }),
   z.object({
     type: z.literal("label"),
-    text: z.string(),
-    tone: z.enum(["soft", "highlight", "warning"]).default("soft"),
+    text: bindableTextSchema,
+    tone: z
+      .union([
+        z.enum(["soft", "highlight", "warning"]).default("soft"),
+        enumParameterBindingSchema,
+      ])
+      .default("soft"),
   }),
   z.object({
     type: z.literal("interaction_hotspot"),
-    label: z.string(),
+    label: bindableTextSchema,
   }),
   z.object({
     type: z.literal("state_toggle"),
-    stateKey: z.string(),
-    onValue: z.string().default("open"),
-    offValue: z.string().default("closed"),
+    stateKey: bindableTextSchema,
+    onValue: bindableTextSchema.default("open"),
+    offValue: bindableTextSchema.default("closed"),
   }),
   z.object({
     type: z.literal("navigation_link"),
-    targetWorldId: z.string(),
-    label: z.string(),
+    targetWorldId: bindableTextSchema,
+    label: bindableTextSchema,
   }),
   z.object({
     type: z.literal("game_world_item_gate"),
-    requiredItemId: z.string(),
-    lockedLine: z.string(),
-    successLine: z.string().nullable().default(null),
+    requiredItemId: bindableTextSchema,
+    lockedLine: bindableTextSchema,
+    successLine: bindableNullableTextSchema,
   }),
   z.object({
     type: z.literal("play_animation"),
-    animationKey: z.string(),
+    animationKey: bindableTextSchema,
   }),
   z.object({
     type: z.literal("rive_actor"),
-    assetKey: z.string(),
-    artboard: z.string().nullable().default(null),
-    stateMachine: z.string().nullable().default(null),
-    animation: z.string().nullable().default(null),
-    fallbackColor: z.string().nullable().default(null),
-    label: z.string().nullable().default(null),
+    assetKey: bindableTextSchema,
+    artboard: bindableNullableTextSchema,
+    stateMachine: bindableNullableTextSchema,
+    animation: bindableNullableTextSchema,
+    fallbackColor: bindableColorSchema,
+    label: bindableNullableTextSchema,
   }),
   z.object({
     type: z.literal("movement_path"),
-    points: z.array(movementPathPointSchema).min(1),
+    points: z
+      .array(
+        movementPathPointSchema.extend({
+          x: bindableNumberSchema,
+          y: bindableNumberSchema,
+          label: bindableNullableTextSchema,
+        }),
+      )
+      .min(1),
   }),
   z.object({
     type: z.literal("draggable"),
-    axis: z.enum(["both", "x", "y"]).default("both"),
-    snapToPath: z.boolean().default(false),
-    pathObjectId: z.string().nullable().default(null),
+    axis: z
+      .union([
+        z.enum(["both", "x", "y"]).default("both"),
+        enumParameterBindingSchema,
+      ])
+      .default("both"),
+    snapToPath: bindableBooleanSchema.default(false),
+    pathObjectId: bindableNullableTextSchema,
   }),
   z.object({
     type: z.literal("audio_cue"),
-    cueKey: z.string(),
-    label: z.string(),
+    cueKey: bindableTextSchema,
+    label: bindableTextSchema,
   }),
   z.object({
     type: z.literal("visibility_rule"),
-    mode: z.enum(["show_when", "hide_when"]).default("show_when"),
+    mode: z
+      .union([
+        z.enum(["show_when", "hide_when"]).default("show_when"),
+        enumParameterBindingSchema,
+      ])
+      .default("show_when"),
     conditions: z.array(logicConditionSchema).min(1),
   }),
   z.object({
     type: z.literal("unlock_binding"),
-    unlockDefinitionId: z.string(),
-    hiddenUntilUnlocked: z.boolean().default(true),
+    unlockDefinitionId: bindableTextSchema,
+    hiddenUntilUnlocked: bindableBooleanSchema.default(true),
   }),
   behaviorComponentSchema,
 ]);
@@ -259,7 +419,7 @@ export const placementSchema = z.object({
   width: z.number().positive().nullable().default(null),
   height: z.number().positive().nullable().default(null),
   parameterValues: z
-    .record(z.string(), z.union([z.string(), z.boolean()]))
+    .record(z.string(), parameterValueSchema)
     .default({}),
   overrides: z.object({
     label: z.string().nullable().default(null),
@@ -388,7 +548,7 @@ export const compiledWorldObjectSchema = z.object({
   height: z.number().positive(),
   components: z.array(prefabComponentSchema),
   states: z.record(z.string(), z.string()).default({}),
-  parameterValues: z.record(z.string(), z.union([z.string(), z.boolean()])),
+  parameterValues: z.record(z.string(), parameterValueSchema),
   hiddenUntilUnlockId: z.string().nullable().default(null),
 });
 
@@ -409,6 +569,9 @@ export const compiledWorldManifestSchema = z.object({
 
 export type AssetRef = z.infer<typeof assetRefSchema>;
 export type AssetManifestEntry = z.infer<typeof assetManifestEntrySchema>;
+export type ParameterValue = z.infer<typeof parameterValueSchema>;
+export type ParameterBinding = z.infer<typeof parameterBindingSchema>;
+export type ParameterOption = z.infer<typeof parameterOptionSchema>;
 export type ParameterDefinition = z.infer<typeof parameterDefinitionSchema>;
 export type PrefabDefinition = z.infer<typeof prefabDefinitionSchema>;
 export type LogicTrigger = z.infer<typeof logicTriggerSchema>;
@@ -421,6 +584,162 @@ export type WorldDefinition = z.infer<typeof worldDefinitionSchema>;
 export type MapDefinition = z.infer<typeof mapDefinitionSchema>;
 export type ScriptPackDefinition = z.infer<typeof scriptPackDefinitionSchema>;
 export type CompiledWorldManifest = z.infer<typeof compiledWorldManifestSchema>;
+
+export type ResolvedParameterValue<T> = T extends {
+  kind: "parameter";
+  valueType: "number";
+}
+  ? number
+  : T extends {
+        kind: "parameter";
+        valueType: "toggle";
+      }
+    ? boolean
+    : T extends { kind: "parameter" }
+      ? string
+      : T extends Array<infer Item>
+        ? Array<ResolvedParameterValue<Item>>
+        : T extends object
+          ? { [Key in keyof T]: ResolvedParameterValue<T[Key]> }
+          : T;
+
+export type MaterializedWorldObject = Omit<
+  CompiledWorldManifest["objects"][number],
+  "components"
+> & {
+  components: ResolvedParameterValue<
+    CompiledWorldManifest["objects"][number]["components"]
+  >;
+};
+
+export type MaterializedWorldManifest = Omit<CompiledWorldManifest, "objects"> & {
+  objects: MaterializedWorldObject[];
+};
+
+export function isParameterBinding(value: unknown): value is ParameterBinding {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    "key" in value &&
+    "valueType" in value &&
+    (value as { kind?: unknown }).kind === "parameter"
+  );
+}
+
+export function buildParameterDefaults(
+  parameters: readonly ParameterDefinition[],
+): Record<string, ParameterValue> {
+  return Object.fromEntries(
+    parameters.map((parameter) => [parameter.key, parameter.defaultValue]),
+  );
+}
+
+function parameterValueMatchesBindingType(
+  value: ParameterValue | undefined,
+  valueType: ParameterBinding["valueType"],
+) {
+  if (valueType === "number") {
+    return typeof value === "number";
+  }
+  if (valueType === "toggle") {
+    return typeof value === "boolean";
+  }
+  return typeof value === "string";
+}
+
+function fallbackParameterValue(
+  valueType: ParameterBinding["valueType"],
+): ParameterValue {
+  switch (valueType) {
+    case "number":
+      return 0;
+    case "toggle":
+      return false;
+    default:
+      return "";
+  }
+}
+
+export function applyParameterOverrides(
+  defaults: Record<string, ParameterValue>,
+  overrides: Record<string, ParameterValue>,
+) {
+  return {
+    ...defaults,
+    ...Object.fromEntries(
+      Object.entries(overrides).filter(([key, value]) =>
+        key in defaults
+          ? typeof defaults[key] === typeof value
+          : false,
+      ),
+    ),
+  };
+}
+
+export function resolveParameterBindings<T>(
+  value: T,
+  parameterValues: Record<string, ParameterValue>,
+): ResolvedParameterValue<T> {
+  if (isParameterBinding(value)) {
+    const resolvedValue = parameterValues[value.key];
+    return (
+      parameterValueMatchesBindingType(resolvedValue, value.valueType)
+        ? resolvedValue
+        : fallbackParameterValue(value.valueType)
+    ) as ResolvedParameterValue<T>;
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) =>
+      resolveParameterBindings(item, parameterValues),
+    ) as ResolvedParameterValue<T>;
+  }
+
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        key,
+        resolveParameterBindings(item, parameterValues),
+      ]),
+    ) as ResolvedParameterValue<T>;
+  }
+
+  return value as ResolvedParameterValue<T>;
+}
+
+export function materializeCompiledWorldObject(
+  object:
+    | CompiledWorldManifest["objects"][number]
+    | MaterializedWorldObject,
+  parameterOverrides: Record<string, ParameterValue> = {},
+): MaterializedWorldObject {
+  const parameterValues = applyParameterOverrides(
+    object.parameterValues,
+    parameterOverrides,
+  );
+
+  return {
+    ...object,
+    parameterValues,
+    components: resolveParameterBindings(
+      object.components,
+      parameterValues,
+    ) as MaterializedWorldObject["components"],
+  };
+}
+
+export function materializeCompiledWorldManifest(
+  manifest: CompiledWorldManifest | MaterializedWorldManifest,
+  parameterOverrides: Record<string, ParameterValue> = {},
+): MaterializedWorldManifest {
+  return {
+    ...manifest,
+    objects: manifest.objects.map((object) =>
+      materializeCompiledWorldObject(object, parameterOverrides),
+    ),
+  };
+}
 
 export function parseJsoncDocument<T>(source: string, schema: z.ZodType<T>): T {
   const parsed = parse(source);

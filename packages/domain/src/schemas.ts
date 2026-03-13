@@ -207,7 +207,7 @@ export const worldParameterValueSchema = z.object({
   ownerScopeType: ownerScopeTypeSchema,
   ownerScopeId: z.string(),
   parameterKey: z.string(),
-  value: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]),
+  value: z.union([z.string(), z.number(), z.boolean()]),
   updatedAt: z.string(),
 });
 

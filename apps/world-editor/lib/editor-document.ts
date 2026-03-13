@@ -469,9 +469,10 @@ export function createParameterDefinition(
 ): ParameterDefinition {
   return parameterDefinitionSchema.parse({
     key: makeUniqueId("parameter", existingKeys),
-    label: "New config field",
+    label: "New parameter",
     valueType: "text",
     defaultValue: "",
+    options: [],
     exposeToParents: true,
     ownerScopeType: "child",
   });

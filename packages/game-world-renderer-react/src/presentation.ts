@@ -1,16 +1,24 @@
 import { colors } from "@repo/design-tokens";
-import type { CompiledWorldManifest } from "@repo/game-world-schema";
+import {
+  materializeCompiledWorldObject,
+  type CompiledWorldManifest,
+  type MaterializedWorldObject,
+} from "@repo/game-world-schema";
 
-type ManifestObject = CompiledWorldManifest["objects"][number];
+type ManifestObject =
+  | CompiledWorldManifest["objects"][number]
+  | MaterializedWorldObject;
+type ResolvedManifestObject = ReturnType<typeof materializeCompiledWorldObject>;
 
 export function getObjectImageUrl(
   manifestObject: ManifestObject,
 ): string | null {
-  const sprite = manifestObject.components.find(
+  const resolvedObject = materializeCompiledWorldObject(manifestObject);
+  const sprite = resolvedObject.components.find(
     (
       component,
     ): component is Extract<
-      ManifestObject["components"][number],
+      ResolvedManifestObject["components"][number],
       { type: "sprite" }
     > => component.type === "sprite",
   );
@@ -22,11 +30,12 @@ export function getObjectImageUrl(
 }
 
 export function getObjectColor(manifestObject: ManifestObject): string {
-  const sprite = manifestObject.components.find(
+  const resolvedObject = materializeCompiledWorldObject(manifestObject);
+  const sprite = resolvedObject.components.find(
     (
       component,
     ): component is Extract<
-      ManifestObject["components"][number],
+      ResolvedManifestObject["components"][number],
       { type: "sprite" }
     > => component.type === "sprite",
   );
@@ -34,11 +43,11 @@ export function getObjectColor(manifestObject: ManifestObject): string {
     return sprite.asset.color;
   }
 
-  const riveActor = manifestObject.components.find(
+  const riveActor = resolvedObject.components.find(
     (
       component,
     ): component is Extract<
-      ManifestObject["components"][number],
+      ResolvedManifestObject["components"][number],
       { type: "rive_actor" }
     > => component.type === "rive_actor",
   );
@@ -46,24 +55,20 @@ export function getObjectColor(manifestObject: ManifestObject): string {
 }
 
 export function getObjectLabel(manifestObject: ManifestObject): string {
-  const explicitLabel = manifestObject.components.find(
+  const resolvedObject = materializeCompiledWorldObject(manifestObject);
+  const explicitLabel = resolvedObject.components.find(
     (component) => component.type === "label",
   );
   if (explicitLabel?.type === "label") {
     return explicitLabel.text;
   }
 
-  const riveActor = manifestObject.components.find(
+  const riveActor = resolvedObject.components.find(
     (component) => component.type === "rive_actor",
   );
   if (riveActor?.type === "rive_actor" && riveActor.label) {
     return riveActor.label;
   }
 
-  const firstTextParameter = Object.values(manifestObject.parameterValues).find(
-    (value) => typeof value === "string",
-  );
-  return typeof firstTextParameter === "string"
-    ? firstTextParameter
-    : manifestObject.id;
+  return manifestObject.id;
 }

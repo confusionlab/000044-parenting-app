@@ -1,4 +1,8 @@
-import type { CompiledWorldManifest, MapDefinition } from "@repo/game-world-schema";
+import {
+  materializeCompiledWorldObject,
+  type CompiledWorldManifest,
+  type MapDefinition,
+} from "@repo/game-world-schema";
 
 import { describe, expect, it } from "vitest";
 
@@ -45,6 +49,27 @@ describe("compileAuthoringGraph", () => {
     const parameterSticker = demo?.objects.find(
       (object) => object.id === "parameter_sticker",
     );
+    const resolvedSticker = parameterSticker
+      ? materializeCompiledWorldObject(parameterSticker)
+      : null;
+    const resolvedFeatureSign = demo?.objects.find((object) => object.id === "feature_sign")
+      ? materializeCompiledWorldObject(
+          demo.objects.find((object) => object.id === "feature_sign")!,
+        )
+      : null;
+    const resolvedQuestBoard = home?.objects.find((object) => object.id === "quest_board")
+      ? materializeCompiledWorldObject(
+          home.objects.find((object) => object.id === "quest_board")!,
+        )
+      : null;
+    const sharedGarden = compiled.worlds.find((world) => world.id === "shared_garden");
+    const resolvedFountain = sharedGarden?.objects.find(
+      (object) => object.id === "main_fountain",
+    )
+      ? materializeCompiledWorldObject(
+          sharedGarden.objects.find((object) => object.id === "main_fountain")!,
+        )
+      : null;
 
     expect(home?.objects.length).toBeGreaterThan(0);
     expect(door?.components.some((component) => component.type === "navigation_link")).toBe(true);
@@ -57,10 +82,59 @@ describe("compileAuthoringGraph", () => {
       sparkles?.components.some((component) => component.type === "visibility_rule"),
     ).toBe(true);
     expect(parameterSticker?.parameterValues).toMatchObject({
-      display_name: "Comet sticker",
-      sticker_art: "storybook://comet-sticker",
-      sparkle_mode: false,
+      sticker_display_name: "Comet sticker",
+      sticker_path_target_x: 1885,
+      sticker_frame_color: "#DDF4FF",
+      sticker_snap_to_path: false,
     });
+    const stickerLabel = resolvedSticker?.components.find(
+      (component) => component.type === "label",
+    );
+    const stickerSprite = resolvedSticker?.components.find(
+      (component) => component.type === "sprite",
+    );
+    const stickerPath = resolvedSticker?.components.find(
+      (component) => component.type === "movement_path",
+    );
+    const stickerDrag = resolvedSticker?.components.find(
+      (component) => component.type === "draggable",
+    );
+    const featureSignLabel = resolvedFeatureSign?.components.find(
+      (component) => component.type === "label",
+    );
+    const questBoardLabel = resolvedQuestBoard?.components.find(
+      (component) => component.type === "label",
+    );
+    const fountainSprite = resolvedFountain?.components.find(
+      (component) => component.type === "sprite",
+    );
+
+    expect(stickerLabel?.type === "label" ? stickerLabel.text : null).toBe(
+      "Comet sticker",
+    );
+    expect(
+      stickerSprite?.type === "sprite" ? stickerSprite.asset.color : null,
+    ).toBe("#DDF4FF");
+    expect(
+      stickerSprite?.type === "sprite" ? stickerSprite.asset.publicUrl : null,
+    ).toContain("data:image/svg+xml,");
+    expect(
+      stickerPath?.type === "movement_path"
+        ? stickerPath.points.find((point) => point.key === "glow")?.x
+        : null,
+    ).toBe(1885);
+    expect(
+      stickerDrag?.type === "draggable" ? stickerDrag.snapToPath : null,
+    ).toBe(false);
+    expect(
+      featureSignLabel?.type === "label" ? featureSignLabel.text : null,
+    ).toBe("Tap every object");
+    expect(
+      questBoardLabel?.type === "label" ? questBoardLabel.text : null,
+    ).toBe("Cozy quests");
+    expect(
+      fountainSprite?.type === "sprite" ? fountainSprite.asset.color : null,
+    ).toBe("#A8D8FF");
     expect(demo?.objects.find((object) => object.id === "cloud_cart")?.components.some((component) => component.type === "draggable")).toBe(true);
     expect(compiled.scriptPacks[0]?.characterId).toBe("spark");
   });

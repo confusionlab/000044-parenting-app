@@ -1,6 +1,7 @@
 import type {
   CompiledWorldManifest,
   MapDefinition,
+  ParameterDefinition,
   PrefabDefinition,
   ScriptPackDefinition,
 } from "@repo/game-world-schema";
@@ -14,6 +15,39 @@ export function getCompiledMaps(): readonly MapDefinition[] {
 
 export function getCompiledPrefabs(): readonly PrefabDefinition[] {
   return compiledContent.prefabs as unknown as readonly PrefabDefinition[];
+}
+
+export type ExposedWorldParameter = ParameterDefinition & {
+  prefabIds: string[];
+};
+
+export function getExposedWorldParameters(): readonly ExposedWorldParameter[] {
+  const catalog = new Map<string, ExposedWorldParameter>();
+
+  for (const prefab of getCompiledPrefabs()) {
+    for (const parameter of prefab.parameters) {
+      if (!parameter.exposeToParents) {
+        continue;
+      }
+
+      const existing = catalog.get(parameter.key);
+      if (existing) {
+        if (!existing.prefabIds.includes(prefab.id)) {
+          existing.prefabIds.push(prefab.id);
+        }
+        continue;
+      }
+
+      catalog.set(parameter.key, {
+        ...parameter,
+        prefabIds: [prefab.id],
+      });
+    }
+  }
+
+  return [...catalog.values()].sort((left, right) =>
+    left.label.localeCompare(right.label),
+  );
 }
 
 export function getCompiledWorlds(): readonly CompiledWorldManifest[] {

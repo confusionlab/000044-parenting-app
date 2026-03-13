@@ -4,10 +4,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  applyParameterOverrides,
   assetRefSchema,
   assetManifestSchema,
+  buildParameterDefaults,
   compiledWorldManifestSchema,
+  isParameterBinding,
   mapDefinitionSchema,
+  materializeCompiledWorldObject,
   parseJsoncDocument,
   prefabDefinitionSchema,
   scriptPackDefinitionSchema,
@@ -20,6 +24,7 @@ import {
   type PrefabDefinition,
   type ScriptPackDefinition,
   type BehaviorTrigger,
+  type ParameterDefinition,
   type WorldDefinition,
   worldDefinitionSchema,
 } from "@repo/game-world-schema";
@@ -113,6 +118,8 @@ function hydratePrefab(
   prefab: PrefabDefinition,
   assetLookup: Map<string, AssetManifestEntry>,
 ): PrefabDefinition {
+  validatePrefabParameters(prefab);
+
   return {
     ...prefab,
     components: prefab.components.map((component) =>
@@ -124,6 +131,66 @@ function hydratePrefab(
         : component,
     ),
   };
+}
+
+function validatePrefabParameters(prefab: PrefabDefinition) {
+  const parameterTypes = new Map(
+    prefab.parameters.map((parameter) => [parameter.key, parameter.valueType]),
+  );
+
+  function visit(value: unknown) {
+    if (!value || typeof value !== "object") {
+      return;
+    }
+
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+
+    if (isParameterBinding(value)) {
+      const authoredType = parameterTypes.get(value.key);
+      if (!authoredType) {
+        throw new Error(
+          `Prefab "${prefab.id}" references missing parameter "${value.key}".`,
+        );
+      }
+      if (authoredType !== value.valueType) {
+        throw new Error(
+          `Prefab "${prefab.id}" binds "${value.key}" as "${value.valueType}" but the parameter is authored as "${authoredType}".`,
+        );
+      }
+      return;
+    }
+
+    Object.values(value).forEach(visit);
+  }
+
+  prefab.components.forEach(visit);
+}
+
+function validateExposedParameterCatalog(prefabs: readonly PrefabDefinition[]) {
+  const parameterByKey = new Map<string, ParameterDefinition>();
+
+  for (const prefab of prefabs) {
+    for (const parameter of prefab.parameters) {
+      if (!parameter.exposeToParents) {
+        continue;
+      }
+
+      const existing = parameterByKey.get(parameter.key);
+      if (!existing) {
+        parameterByKey.set(parameter.key, parameter);
+        continue;
+      }
+
+      if (JSON.stringify(existing) !== JSON.stringify(parameter)) {
+        throw new Error(
+          `Exposed parameter "${parameter.key}" is authored differently across prefabs. Parent-facing parameter keys must stay unique or share the exact same definition.`,
+        );
+      }
+    }
+  }
 }
 
 function compileBehaviorTrigger(
@@ -188,10 +255,14 @@ function extractObjectRules(
 
 function validateMovementTargets(world: CompiledWorldManifest) {
   const objectLookup = new Map(
-    world.objects.map((object) => [object.id, object]),
+    world.objects.map((object) => [
+      object.id,
+      materializeCompiledWorldObject(object),
+    ]),
   );
 
-  for (const object of world.objects) {
+  for (const sourceObject of world.objects) {
+    const object = materializeCompiledWorldObject(sourceObject);
     const draggable = object.components.find(
       (component) => component.type === "draggable",
     );
@@ -274,11 +345,9 @@ function compileWorld(
     });
     const components = [...baseComponents, ...placement.components];
 
-    const parameterValues = Object.fromEntries(
-      prefab.parameters.map((parameter) => [
-        parameter.key,
-        placement.parameterValues[parameter.key] ?? parameter.defaultValue,
-      ]),
+    const parameterValues = applyParameterOverrides(
+      buildParameterDefaults(prefab.parameters),
+      placement.parameterValues,
     );
 
     return {
@@ -409,7 +478,7 @@ export function validateNavigationTargets(bundle: CompiledContentBundle) {
       }
     }
     for (const object of world.objects) {
-      const navigationLink = object.components.find(
+      const navigationLink = materializeCompiledWorldObject(object).components.find(
         (component) => component.type === "navigation_link",
       );
       if (navigationLink && !worldIds.has(navigationLink.targetWorldId)) {
@@ -481,6 +550,7 @@ export async function compileAuthoringGraph() {
   const hydratedPrefabs = prefabs.map((prefab) =>
     hydratePrefab(prefab, assetLookup),
   );
+  validateExposedParameterCatalog(hydratedPrefabs);
   const prefabMap = new Map(
     hydratedPrefabs.map((prefab) => [prefab.id, prefab]),
   );

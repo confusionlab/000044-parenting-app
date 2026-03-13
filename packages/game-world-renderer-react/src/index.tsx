@@ -11,9 +11,13 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { colors, radii, spacing } from "@repo/design-tokens";
-import type {
-  CompiledWorldManifest,
-  MapDefinition,
+import {
+  materializeCompiledWorldObject,
+  type CompiledWorldManifest,
+  type MaterializedWorldManifest,
+  type MaterializedWorldObject,
+  type MapDefinition,
+  type ParameterValue,
 } from "@repo/game-world-schema";
 import {
   applyConfigurableParameters,
@@ -42,7 +46,7 @@ export type { MiniGameComponentProps, MiniGameRegistry } from "./mini-games";
 type GameWorldRendererProps = {
   manifest: CompiledWorldManifest;
   unlockedIds: string[];
-  parameterValues?: Record<string, string | boolean>;
+  parameterValues?: Record<string, ParameterValue>;
   initialPersistentState?: WorldPersistentState | null;
   onNavigate?: (worldId: string) => void;
   onRuntimeStateChange?: (state: WorldRuntimeState) => void;
@@ -73,7 +77,8 @@ type CharacterPosition = {
   y: number;
 };
 
-type WorldObject = CompiledWorldManifest["objects"][number];
+type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
+type WorldObject = MaterializedWorldObject;
 
 const characterBanterLines = [
   "I am just a tiny test friend for now.",
@@ -139,7 +144,7 @@ function clampCharacterPosition(
 }
 
 function serializeParameterValues(
-  parameterValues: Record<string, string | boolean>,
+  parameterValues: Record<string, ParameterValue>,
 ) {
   return JSON.stringify(
     Object.entries(parameterValues).sort(([leftKey], [rightKey]) =>
@@ -156,7 +161,7 @@ function getWorldSessionKey(
 }
 
 function buildInitialWorldState(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   unlockedIds: string[],
   persistedState?: WorldPersistentState | null,
 ): WorldRuntimeState {
@@ -185,14 +190,17 @@ function getDraggableComponent(object: WorldObject) {
 }
 
 function getMovementPathPoints(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   object: WorldObject,
 ) {
   const draggable = getDraggableComponent(object);
   const pathTargetId = draggable?.pathObjectId ?? object.id;
-  const pathTarget = manifest.objects.find(
+  const pathTargetSource = manifest.objects.find(
     (candidate) => candidate.id === pathTargetId,
   );
+  const pathTarget = pathTargetSource
+    ? materializeCompiledWorldObject(pathTargetSource)
+    : null;
   const movementPath = pathTarget?.components.find(
     (component) => component.type === "movement_path",
   );
@@ -213,7 +221,7 @@ function clampObjectPosition(
 function applyDragAxis(
   start: { x: number; y: number },
   candidate: { x: number; y: number },
-  axis: "both" | "x" | "y",
+  axis: string,
 ) {
   switch (axis) {
     case "x":
@@ -226,7 +234,7 @@ function applyDragAxis(
 }
 
 function snapDraggedObjectPosition(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   object: WorldObject,
   candidate: { x: number; y: number },
 ) {
@@ -264,7 +272,7 @@ function snapDraggedObjectPosition(
 }
 
 function objectIsInteractive(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   object: WorldObject,
 ) {
   if (getDraggableComponent(object)) {
@@ -711,7 +719,11 @@ export function GameWorldRenderer({
     panStartRef.current = nextOffset;
   }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
 
-  const visibleObjects = getVisibleObjects(runtimeManifest, state, unlockedIds);
+  const visibleObjects = getVisibleObjects(
+    runtimeManifest,
+    state,
+    unlockedIds,
+  ).map((object) => materializeCompiledWorldObject(object));
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
   const activeAmbientLine = !ambientSequenceDone
     ? (ambientLines[ambientBeatIndex] ?? null)

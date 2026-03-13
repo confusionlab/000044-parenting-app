@@ -17,10 +17,10 @@
       "x": 140,
       "y": 500,
       "parameterValues": {
-        "sign_text": "Try every object",
+        "sign_text": "Tap every object",
       },
       "overrides": {
-        "label": "Feature sign",
+        "label": null,
         "targetWorldId": null,
         "hiddenUntilUnlockId": null,
       },
@@ -90,10 +90,10 @@
       "x": 1460,
       "y": 360,
       "parameterValues": {
-        "banner_text": "Feature flags up",
+        "banner_text": "Flag curtain up",
       },
       "overrides": {
-        "label": "Secret banner",
+        "label": null,
         "targetWorldId": null,
         "hiddenUntilUnlockId": null,
       },
@@ -145,7 +145,7 @@
         "lantern_label": "Demo glow",
       },
       "overrides": {
-        "label": "Feature lantern",
+        "label": null,
         "targetWorldId": null,
         "hiddenUntilUnlockId": "unlock_demo_statue",
       },
@@ -180,12 +180,14 @@
       "x": 1740,
       "y": 760,
       "parameterValues": {
-        "display_name": "Comet sticker",
-        "sticker_art": "storybook://comet-sticker",
-        "sparkle_mode": false,
+        "sticker_display_name": "Comet sticker",
+        "sticker_art": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23DDF4FF%22%2F%3E%3Cpath%20d%3D%22M18%2078c17-3%2030-11%2043-25%209-10%2016-16%2030-25-6%2013-13%2022-24%2032-13%2012-28%2019-49%2023z%22%20fill%3D%22%237FD3FF%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2246%22%20r%3D%2220%22%20fill%3D%22%23FFA94D%22%2F%3E%3Cpath%20d%3D%22M104%2022l6%2011%2012%201-8%208%202%2012-12-6-11%206%202-12-8-8%2012-1z%22%20fill%3D%22%23FFF1C1%22%2F%3E%3C%2Fsvg%3E",
+        "sticker_path_target_x": 1885,
+        "sticker_frame_color": "#DDF4FF",
+        "sticker_snap_to_path": false,
       },
       "overrides": {
-        "label": "Parameter sticker",
+        "label": null,
         "targetWorldId": null,
         "hiddenUntilUnlockId": null,
       },

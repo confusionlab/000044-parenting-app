@@ -28,7 +28,7 @@ describe("game-world renderer presentation", () => {
     expect(getObjectLabel(object)).toBe("Front Door");
   });
 
-  it("falls back to string parameters and sprite color data", () => {
+  it("resolves bound labels and color data from parameter values", () => {
     const object: ManifestObject = {
       id: "tree",
       prefabId: "tree",
@@ -42,17 +42,31 @@ describe("game-world renderer presentation", () => {
           asset: {
             assetKey: "tree-shape",
             kind: "shape",
-            color: "#44aa66",
+            color: {
+              kind: "parameter",
+              key: "tree_color",
+              valueType: "enum",
+            },
           },
           width: 60,
           height: 80,
           text: null,
         },
+        {
+          type: "label",
+          text: {
+            kind: "parameter",
+            key: "display_name",
+            valueType: "text",
+          },
+          tone: "soft",
+        },
       ],
       states: {},
       parameterValues: {
         displayName: "Big Tree",
-        isMagic: true,
+        display_name: "Big Tree",
+        tree_color: "#44aa66",
       },
       hiddenUntilUnlockId: null,
     };
@@ -61,7 +75,7 @@ describe("game-world renderer presentation", () => {
     expect(getObjectColor(object)).toBe("#44aa66");
   });
 
-  it("returns the public URL for image sprites", () => {
+  it("returns the resolved public URL for image sprites", () => {
     const object: ManifestObject = {
       id: "kite",
       prefabId: "kite",
@@ -76,7 +90,11 @@ describe("game-world renderer presentation", () => {
             assetKey: "kite_sprite",
             kind: "image",
             color: "#ddeeff",
-            publicUrl: "https://assets.example.com/sprites/kite.png",
+            publicUrl: {
+              kind: "parameter",
+              key: "kite_art",
+              valueType: "image",
+            },
           },
           width: 72,
           height: 72,
@@ -84,12 +102,33 @@ describe("game-world renderer presentation", () => {
         },
       ],
       states: {},
-      parameterValues: {},
+      parameterValues: {
+        kite_art: "https://assets.example.com/sprites/kite.png",
+      },
       hiddenUntilUnlockId: null,
     };
 
     expect(getObjectImageUrl(object)).toBe(
       "https://assets.example.com/sprites/kite.png",
     );
+  });
+
+  it("falls back to the object id when no label component resolves", () => {
+    const object: ManifestObject = {
+      id: "mystery_object",
+      prefabId: "mystery",
+      x: 0,
+      y: 0,
+      width: 72,
+      height: 72,
+      components: [],
+      states: {},
+      parameterValues: {
+        display_name: "Ignored",
+      },
+      hiddenUntilUnlockId: null,
+    };
+
+    expect(getObjectLabel(object)).toBe("mystery_object");
   });
 });

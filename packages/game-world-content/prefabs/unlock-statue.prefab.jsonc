@@ -9,31 +9,42 @@
       "asset": {
         "assetKey": "unlock_statue",
         "kind": "shape",
-        "color": "#CDB4DB",
+        "color": "#CDB4DB"
       },
       "width": 132,
       "height": 180,
+      "text": null
     },
     {
       "type": "label",
       "text": "Unlock statue",
-      "tone": "soft",
+      "tone": "soft"
     },
     {
       "type": "unlock_binding",
       "unlockDefinitionId": "unlock_demo_statue",
-      "hiddenUntilUnlocked": true,
+      "hiddenUntilUnlocked": true
     },
     {
       "type": "behavior",
       "id": "announce_unlock",
-      "trigger": { "type": "unlock_granted", "unlockDefinitionId": "unlock_demo_statue" },
-      "conditions": [{ "type": "always" }],
-      "actions": [
-        { "type": "show_line", "text": "The demo statue appears because its unlock was granted." }
+      "trigger": {
+        "type": "unlock_granted",
+        "unlockDefinitionId": "unlock_demo_statue"
+      },
+      "conditions": [
+        {
+          "type": "always"
+        }
       ],
-    },
+      "actions": [
+        {
+          "type": "show_line",
+          "text": "The demo statue appears because its unlock was granted."
+        }
+      ]
+    }
   ],
   "parameters": [],
-  "defaultStates": {},
+  "defaultStates": {}
 }

@@ -20,12 +20,12 @@ import {
 import {
   colors,
   radii,
-  shadows,
   spacing,
   typography,
 } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
+import type { ParameterValue } from "@repo/game-world-schema";
 import type { WorldPersistentState, WorldRuntimeState } from "@repo/game-world-runtime";
 import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
@@ -62,7 +62,7 @@ const emptyMutableWorldStates: Array<{
 }> = [];
 const emptyUnlockedIds: string[] = [];
 const emptyAmbientLines: string[] = [];
-const emptyParameterValues: Record<string, string | boolean> = {};
+const emptyParameterValues: Record<string, ParameterValue> = {};
 
 function kidFormatTimestamp(value: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -134,16 +134,12 @@ function kidParameterTextMap(
   entries:
     | Array<{
         parameterKey: string;
-        value: string | number | boolean | string[];
+        value: ParameterValue;
       }>
     | undefined,
 ) {
   return Object.fromEntries(
     (entries ?? [])
-      .filter(
-        (entry): entry is { parameterKey: string; value: string | boolean } =>
-          typeof entry.value === "string" || typeof entry.value === "boolean",
-      )
       .map((entry) => [entry.parameterKey, entry.value]),
   );
 }
@@ -342,7 +338,7 @@ export function KidModeShell({
           )}
         </View>
 
-        <View pointerEvents="box-none" style={styles.kidUiLayer}>
+        <View style={[styles.kidUiLayer, styles.pointerEventsBoxNone]}>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -396,9 +392,9 @@ export function KidModeShell({
               onPress={closeKidPanels}
             />
             <View
-              pointerEvents="box-none"
               style={[
                 styles.kidModalOverlay,
+                styles.pointerEventsBoxNone,
                 {
                   paddingTop: insets.top,
                   paddingBottom: insets.bottom,
@@ -663,9 +659,9 @@ export function KidModeShell({
               onPress={closeKidPanels}
             />
             <View
-              pointerEvents="box-none"
               style={[
                 styles.kidModalOverlay,
+                styles.pointerEventsBoxNone,
                 {
                   paddingTop: insets.top,
                   paddingBottom: insets.bottom,
@@ -746,6 +742,9 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 5,
   },
+  pointerEventsBoxNone: {
+    pointerEvents: "box-none",
+  },
   kidFloatingButton: {
     position: "absolute",
     width: 88,
@@ -757,7 +756,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 2,
-    ...shadows.card,
+    boxShadow: "0px 12px 20px rgba(32, 48, 66, 0.12)",
+    elevation: 5,
   },
   kidMapButton: {
     backgroundColor: "#b7ebff",

@@ -188,7 +188,11 @@
           "asset": {
             "assetKey": "fountain",
             "kind": "shape",
-            "color": "#9EE3D5",
+            "color": {
+              "kind": "parameter",
+              "key": "fountain_color",
+              "valueType": "enum"
+            },
             "publicUrl": null
           },
           "width": 180,
@@ -225,10 +229,24 @@
       ],
       "parameters": [
         {
-          "key": "fountain_theme",
-          "label": "Fountain theme",
-          "valueType": "theme",
-          "defaultValue": "mint",
+          "key": "fountain_color",
+          "label": "Fountain color",
+          "valueType": "enum",
+          "defaultValue": "#9EE3D5",
+          "options": [
+            {
+              "value": "#9EE3D5",
+              "label": "Mint"
+            },
+            {
+              "value": "#A8D8FF",
+              "label": "Sky"
+            },
+            {
+              "value": "#FFD6A5",
+              "label": "Peach"
+            }
+          ],
           "exposeToParents": true,
           "ownerScopeType": "family_shared"
         }
@@ -368,7 +386,16 @@
           },
           "width": 110,
           "height": 132,
-          "text": "lantern test"
+          "text": null
+        },
+        {
+          "type": "label",
+          "text": {
+            "kind": "parameter",
+            "key": "lantern_label",
+            "valueType": "text"
+          },
+          "tone": "highlight"
         },
         {
           "type": "interaction_hotspot",
@@ -407,6 +434,7 @@
           "label": "Lantern label",
           "valueType": "text",
           "defaultValue": "Starlight",
+          "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
@@ -519,10 +547,18 @@
         {
           "type": "sprite",
           "asset": {
-            "assetKey": "parameter_sticker",
-            "kind": "shape",
-            "color": "#FFD9E8",
-            "publicUrl": null
+            "assetKey": "parameter_sticker_art",
+            "kind": "image",
+            "color": {
+              "kind": "parameter",
+              "key": "sticker_frame_color",
+              "valueType": "enum"
+            },
+            "publicUrl": {
+              "kind": "parameter",
+              "key": "sticker_art",
+              "valueType": "image"
+            }
           },
           "width": 144,
           "height": 112,
@@ -530,7 +566,47 @@
         },
         {
           "type": "interaction_hotspot",
-          "label": "Inspect settings"
+          "label": "Drag sticker"
+        },
+        {
+          "type": "label",
+          "text": {
+            "kind": "parameter",
+            "key": "sticker_display_name",
+            "valueType": "text"
+          },
+          "tone": "soft"
+        },
+        {
+          "type": "movement_path",
+          "points": [
+            {
+              "key": "rest",
+              "x": 1740,
+              "y": 760,
+              "label": "Rest"
+            },
+            {
+              "key": "glow",
+              "x": {
+                "kind": "parameter",
+                "key": "sticker_path_target_x",
+                "valueType": "number"
+              },
+              "y": 680,
+              "label": "Glow"
+            }
+          ]
+        },
+        {
+          "type": "draggable",
+          "axis": "both",
+          "snapToPath": {
+            "kind": "parameter",
+            "key": "sticker_snap_to_path",
+            "valueType": "toggle"
+          },
+          "pathObjectId": null
         },
         {
           "type": "behavior",
@@ -546,17 +622,18 @@
           "actions": [
             {
               "type": "show_line",
-              "text": "This sticker prefab is here to demo text, image, and toggle parameters in the editor."
+              "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters."
             }
           ]
         }
       ],
       "parameters": [
         {
-          "key": "display_name",
+          "key": "sticker_display_name",
           "label": "Display name",
           "valueType": "text",
           "defaultValue": "Moon sticker",
+          "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
         },
@@ -564,15 +641,48 @@
           "key": "sticker_art",
           "label": "Sticker art",
           "valueType": "image",
-          "defaultValue": "storybook://moon-sticker",
+          "defaultValue": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23FFE4EC%22%2F%3E%3Ccircle%20cx%3D%2254%22%20cy%3D%2250%22%20r%3D%2226%22%20fill%3D%22%23FFD166%22%2F%3E%3Cpath%20d%3D%22M84%2028c10%208%2016%2019%2016%2032%200%2024-19%2043-43%2043-7%200-14-2-20-5%207%209%2018%2014%2031%2014%2024%200%2044-20%2044-44%200-18-10-33-25-40-4-2-7-2-3%200z%22%20fill%3D%22%23FFF7DF%22%2F%3E%3Ccircle%20cx%3D%2295%22%20cy%3D%2236%22%20r%3D%226%22%20fill%3D%22%23FFF7DF%22%2F%3E%3Ccircle%20cx%3D%22108%22%20cy%3D%2248%22%20r%3D%224%22%20fill%3D%22%23FFF7DF%22%2F%3E%3C%2Fsvg%3E",
+          "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
         },
         {
-          "key": "sparkle_mode",
-          "label": "Sparkle mode",
+          "key": "sticker_path_target_x",
+          "label": "Glow path X",
+          "valueType": "number",
+          "defaultValue": 1900,
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        },
+        {
+          "key": "sticker_frame_color",
+          "label": "Frame color",
+          "valueType": "enum",
+          "defaultValue": "#FFD9E8",
+          "options": [
+            {
+              "value": "#FFD9E8",
+              "label": "Blush"
+            },
+            {
+              "value": "#DDF4FF",
+              "label": "Sky"
+            },
+            {
+              "value": "#DFF7E1",
+              "label": "Mint"
+            }
+          ],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        },
+        {
+          "key": "sticker_snap_to_path",
+          "label": "Snap to path",
           "valueType": "toggle",
           "defaultValue": true,
+          "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
@@ -603,7 +713,11 @@
         },
         {
           "type": "label",
-          "text": "Quest board",
+          "text": {
+            "kind": "parameter",
+            "key": "board_title",
+            "valueType": "text"
+          },
           "tone": "highlight"
         },
         {
@@ -631,6 +745,7 @@
           "label": "Board title",
           "valueType": "text",
           "defaultValue": "Today's Stars",
+          "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
@@ -703,7 +818,11 @@
         },
         {
           "type": "label",
-          "text": "Secret banner",
+          "text": {
+            "kind": "parameter",
+            "key": "banner_text",
+            "valueType": "text"
+          },
           "tone": "highlight"
         },
         {
@@ -722,6 +841,7 @@
           "label": "Banner text",
           "valueType": "text",
           "defaultValue": "Feature flags up",
+          "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
@@ -803,7 +923,11 @@
         },
         {
           "type": "label",
-          "text": "Feature sign",
+          "text": {
+            "kind": "parameter",
+            "key": "sign_text",
+            "valueType": "text"
+          },
           "tone": "highlight"
         },
         {
@@ -831,6 +955,7 @@
           "label": "Sign text",
           "valueType": "text",
           "defaultValue": "Try every object",
+          "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
@@ -914,7 +1039,7 @@
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "eaa81a9c0f9e",
+      "contentRevision": "1983d0dad6ea",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -950,7 +1075,11 @@
             },
             {
               "type": "label",
-              "text": "Feature sign",
+              "text": {
+                "kind": "parameter",
+                "key": "sign_text",
+                "valueType": "text"
+              },
               "tone": "highlight"
             },
             {
@@ -974,7 +1103,7 @@
           ],
           "states": {},
           "parameterValues": {
-            "sign_text": "Try every object"
+            "sign_text": "Tap every object"
           },
           "hiddenUntilUnlockId": null
         },
@@ -1248,7 +1377,11 @@
             },
             {
               "type": "label",
-              "text": "Secret banner",
+              "text": {
+                "kind": "parameter",
+                "key": "banner_text",
+                "valueType": "text"
+              },
               "tone": "highlight"
             },
             {
@@ -1285,7 +1418,7 @@
           ],
           "states": {},
           "parameterValues": {
-            "banner_text": "Feature flags up"
+            "banner_text": "Flag curtain up"
           },
           "hiddenUntilUnlockId": null
         },
@@ -1450,7 +1583,16 @@
               },
               "width": 110,
               "height": 132,
-              "text": "lantern test"
+              "text": null
+            },
+            {
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "lantern_label",
+                "valueType": "text"
+              },
+              "tone": "highlight"
             },
             {
               "type": "interaction_hotspot",
@@ -1587,10 +1729,18 @@
             {
               "type": "sprite",
               "asset": {
-                "assetKey": "parameter_sticker",
-                "kind": "shape",
-                "color": "#FFD9E8",
-                "publicUrl": null
+                "assetKey": "parameter_sticker_art",
+                "kind": "image",
+                "color": {
+                  "kind": "parameter",
+                  "key": "sticker_frame_color",
+                  "valueType": "enum"
+                },
+                "publicUrl": {
+                  "kind": "parameter",
+                  "key": "sticker_art",
+                  "valueType": "image"
+                }
               },
               "width": 144,
               "height": 112,
@@ -1598,7 +1748,47 @@
             },
             {
               "type": "interaction_hotspot",
-              "label": "Inspect settings"
+              "label": "Drag sticker"
+            },
+            {
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "sticker_display_name",
+                "valueType": "text"
+              },
+              "tone": "soft"
+            },
+            {
+              "type": "movement_path",
+              "points": [
+                {
+                  "key": "rest",
+                  "x": 1740,
+                  "y": 760,
+                  "label": "Rest"
+                },
+                {
+                  "key": "glow",
+                  "x": {
+                    "kind": "parameter",
+                    "key": "sticker_path_target_x",
+                    "valueType": "number"
+                  },
+                  "y": 680,
+                  "label": "Glow"
+                }
+              ]
+            },
+            {
+              "type": "draggable",
+              "axis": "both",
+              "snapToPath": {
+                "kind": "parameter",
+                "key": "sticker_snap_to_path",
+                "valueType": "toggle"
+              },
+              "pathObjectId": null
             },
             {
               "type": "behavior",
@@ -1614,16 +1804,18 @@
               "actions": [
                 {
                   "type": "show_line",
-                  "text": "This sticker prefab is here to demo text, image, and toggle parameters in the editor."
+                  "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters."
                 }
               ]
             }
           ],
           "states": {},
           "parameterValues": {
-            "display_name": "Comet sticker",
-            "sticker_art": "storybook://comet-sticker",
-            "sparkle_mode": false
+            "sticker_display_name": "Comet sticker",
+            "sticker_art": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23DDF4FF%22%2F%3E%3Cpath%20d%3D%22M18%2078c17-3%2030-11%2043-25%209-10%2016-16%2030-25-6%2013-13%2022-24%2032-13%2012-28%2019-49%2023z%22%20fill%3D%22%237FD3FF%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2246%22%20r%3D%2220%22%20fill%3D%22%23FFA94D%22%2F%3E%3Cpath%20d%3D%22M104%2022l6%2011%2012%201-8%208%202%2012-12-6-11%206%202-12-8-8%2012-1z%22%20fill%3D%22%23FFF1C1%22%2F%3E%3C%2Fsvg%3E",
+            "sticker_path_target_x": 1885,
+            "sticker_frame_color": "#DDF4FF",
+            "sticker_snap_to_path": false
           },
           "hiddenUntilUnlockId": null
         },
@@ -2141,7 +2333,7 @@
           "actions": [
             {
               "type": "show_line",
-              "text": "This sticker prefab is here to demo text, image, and toggle parameters in the editor."
+              "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters."
             }
           ]
         },
@@ -2270,7 +2462,7 @@
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "51d50c99c299",
+      "contentRevision": "e6ea1cc8f5cc",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2306,7 +2498,11 @@
             },
             {
               "type": "label",
-              "text": "Quest board",
+              "text": {
+                "kind": "parameter",
+                "key": "board_title",
+                "valueType": "text"
+              },
               "tone": "highlight"
             },
             {
@@ -2330,7 +2526,7 @@
           ],
           "states": {},
           "parameterValues": {
-            "board_title": "Today's Stars"
+            "board_title": "Cozy quests"
           },
           "hiddenUntilUnlockId": null
         },
@@ -2437,7 +2633,16 @@
               },
               "width": 110,
               "height": 132,
-              "text": "lantern test"
+              "text": null
+            },
+            {
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "lantern_label",
+                "valueType": "text"
+              },
+              "tone": "highlight"
             },
             {
               "type": "interaction_hotspot",
@@ -2493,7 +2698,7 @@
             "lantern": "dim"
           },
           "parameterValues": {
-            "lantern_label": "Starlight"
+            "lantern_label": "Garden glow"
           },
           "hiddenUntilUnlockId": "unlock_garden_lantern"
         },
@@ -2596,22 +2801,7 @@
           "hiddenUntilUnlockId": null
         }
       ],
-      "navigation": [
-        {
-          "id": "to_shared_garden",
-          "label": "Map to garden",
-          "targetWorldId": "shared_garden",
-          "x": 1480,
-          "y": 280
-        },
-        {
-          "id": "to_feature_lab",
-          "label": "Map to feature lab",
-          "targetWorldId": "feature_playground",
-          "x": 1160,
-          "y": 220
-        }
-      ],
+      "navigation": [],
       "logicRules": [
         {
           "id": "quest_board:check_board",
@@ -2779,7 +2969,7 @@
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "2505615e2ad0",
+      "contentRevision": "b0587c595716",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2802,7 +2992,11 @@
               "asset": {
                 "assetKey": "fountain",
                 "kind": "shape",
-                "color": "#9EE3D5",
+                "color": {
+                  "kind": "parameter",
+                  "key": "fountain_color",
+                  "valueType": "enum"
+                },
                 "publicUrl": null
               },
               "width": 180,
@@ -2839,7 +3033,7 @@
           ],
           "states": {},
           "parameterValues": {
-            "fountain_theme": "mint"
+            "fountain_color": "#A8D8FF"
           },
           "hiddenUntilUnlockId": null
         },

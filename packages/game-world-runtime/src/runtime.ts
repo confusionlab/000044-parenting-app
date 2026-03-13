@@ -1,5 +1,12 @@
+import {
+  materializeCompiledWorldManifest,
+  materializeCompiledWorldObject,
+  type CompiledWorldManifest,
+  type MaterializedWorldManifest,
+  type MaterializedWorldObject,
+  type ParameterValue,
+} from "@repo/game-world-schema";
 import type {
-  CompiledWorldManifest,
   LogicAction,
   LogicCondition,
   LogicRule,
@@ -24,6 +31,8 @@ type RuntimeContext = {
   scopeType: CompiledWorldManifest["scopeType"];
 };
 
+type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
+
 type RuntimeTriggerEvent =
   | { type: "tap"; targetId: string }
   | { type: "enter_world" }
@@ -35,7 +44,7 @@ type RuntimeTriggerEvent =
 const MAX_RUNTIME_EVENTS = 100;
 
 function createRuntimeContext(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   unlockedIds: string[],
 ): RuntimeContext {
   return {
@@ -53,14 +62,15 @@ function hasItem(inventory: WorldInventoryItem[], itemId: string): boolean {
 }
 
 function getObject(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   objectId: string,
-): CompiledWorldManifest["objects"][number] | undefined {
-  return manifest.objects.find((object) => object.id === objectId);
+): MaterializedWorldObject | undefined {
+  const object = manifest.objects.find((item) => item.id === objectId);
+  return object ? materializeCompiledWorldObject(object) : undefined;
 }
 
 function resolveMovementPoint(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   targetId: string,
   pointKey: string,
 ) {
@@ -143,7 +153,7 @@ function matchesTrigger(trigger: LogicTrigger, event: RuntimeTriggerEvent) {
 function applyAction(
   action: LogicAction,
   state: WorldRuntimeState,
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
 ): RuntimeTriggerEvent[] {
   switch (action.type) {
     case "set_state": {
@@ -243,7 +253,7 @@ function applyAction(
 }
 
 function runRulesForEvents(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   events: RuntimeTriggerEvent[],
   context: RuntimeContext,
@@ -292,7 +302,7 @@ function prepareStateForInteraction(state: WorldRuntimeState) {
 }
 
 function applyItemGateFallback(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   objectId: string,
   itemId: string,
@@ -316,10 +326,12 @@ function applyItemGateFallback(
 }
 
 function objectIsVisible(
-  object: CompiledWorldManifest["objects"][number],
+  object: CompiledWorldManifest["objects"][number] | MaterializedWorldObject,
   state: WorldRuntimeState,
   context: RuntimeContext,
 ) {
+  const resolvedObject = materializeCompiledWorldObject(object);
+
   if (state.hiddenObjectIds.includes(object.id)) {
     return false;
   }
@@ -327,13 +339,13 @@ function objectIsVisible(
     return true;
   }
   if (
-    object.hiddenUntilUnlockId &&
-    !hasUnlock(context.unlockedIds, object.hiddenUntilUnlockId)
+    resolvedObject.hiddenUntilUnlockId &&
+    !hasUnlock(context.unlockedIds, resolvedObject.hiddenUntilUnlockId)
   ) {
     return false;
   }
 
-  for (const component of object.components) {
+  for (const component of resolvedObject.components) {
     if (
       component.type === "unlock_binding" &&
       component.hiddenUntilUnlocked &&
@@ -357,26 +369,13 @@ function objectIsVisible(
 
 export function applyConfigurableParameters(
   manifest: CompiledWorldManifest,
-  parameterValues: Record<string, string | boolean>,
-): CompiledWorldManifest {
-  return {
-    ...manifest,
-    objects: manifest.objects.map((object) => ({
-      ...object,
-      parameterValues: {
-        ...object.parameterValues,
-        ...Object.fromEntries(
-          Object.entries(parameterValues).filter(
-            ([key]) => key in object.parameterValues,
-          ),
-        ),
-      },
-    })),
-  };
+  parameterValues: Record<string, ParameterValue>,
+): MaterializedWorldManifest {
+  return materializeCompiledWorldManifest(manifest, parameterValues);
 }
 
 export function getVisibleObjects(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   unlockedIds: string[],
 ) {
@@ -387,7 +386,7 @@ export function getVisibleObjects(
 }
 
 export function runTapInteraction(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   objectId: string,
   unlockedIds: string[],
@@ -404,7 +403,7 @@ export function runTapInteraction(
 }
 
 export function runItemUseInteraction(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   objectId: string,
   itemId: string,
@@ -426,7 +425,7 @@ export function runItemUseInteraction(
 }
 
 export function runEnterWorldInteraction(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   unlockedIds: string[],
   enteredAt = new Date().toISOString(),
@@ -443,7 +442,7 @@ export function runEnterWorldInteraction(
 }
 
 export function runUnlockGrantedInteraction(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   unlockedIds: string[],
   unlockDefinitionIds?: string[],
@@ -467,7 +466,7 @@ export function runUnlockGrantedInteraction(
 }
 
 export function runMiniGameCompletedInteraction(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   state: WorldRuntimeState,
   unlockedIds: string[],
   completion: MiniGameCompletion,
@@ -482,7 +481,7 @@ export function runMiniGameCompletedInteraction(
 }
 
 export function getApplicableRules(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   objectId: string,
 ): LogicRule[] {
   return manifest.logicRules.filter((rule) => {

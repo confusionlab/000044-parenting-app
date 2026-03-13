@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CompiledWorldManifest } from "@repo/game-world-schema";
 
 import {
+  applyConfigurableParameters,
   closeMiniGame,
   createInitialWorldState,
   getVisibleObjects,
@@ -351,6 +352,80 @@ describe("game world runtime", () => {
       palette: "gold",
     });
     expect(closeMiniGame(tapped.state).activeMiniGame).toBeNull();
+  });
+
+  it("applies live parameter overrides before runtime queries read object components", () => {
+    const parameterizedManifest: CompiledWorldManifest = {
+      id: "parameter_lab",
+      mapId: "storybook",
+      name: "Parameter Lab",
+      contentRevision: "parameter_lab_rev",
+      scopeType: "child",
+      width: 640,
+      height: 480,
+      background: manifest.background,
+      objects: [
+        {
+          id: "parameter_sticker",
+          prefabId: "parameter_sticker",
+          x: 20,
+          y: 20,
+          width: 144,
+          height: 112,
+          components: [
+            {
+              type: "label",
+              text: {
+                kind: "parameter",
+                key: "sticker_display_name",
+                valueType: "text",
+              },
+              tone: "soft",
+            },
+            {
+              type: "draggable",
+              axis: "both",
+              snapToPath: {
+                kind: "parameter",
+                key: "sticker_snap_to_path",
+                valueType: "toggle",
+              },
+              pathObjectId: null,
+            },
+          ],
+          states: {},
+          parameterValues: {
+            sticker_display_name: "Moon sticker",
+            sticker_snap_to_path: true,
+          },
+          hiddenUntilUnlockId: null,
+        },
+      ],
+      navigation: [],
+      logicRules: [],
+      entryMessageTag: "daily_open",
+    };
+
+    const resolvedManifest = applyConfigurableParameters(parameterizedManifest, {
+      sticker_display_name: "Comet sticker",
+      sticker_snap_to_path: false,
+    });
+    const [resolvedObject] = getVisibleObjects(
+      resolvedManifest,
+      createInitialWorldState(resolvedManifest),
+      [],
+    );
+    const label = resolvedObject?.components.find(
+      (component) => component.type === "label",
+    );
+    const draggable = resolvedObject?.components.find(
+      (component) => component.type === "draggable",
+    );
+
+    expect(label?.type === "label" ? label.text : null).toBe("Comet sticker");
+    expect(
+      draggable?.type === "draggable" ? draggable.snapToPath : null,
+    ).toBe(false);
   });
 
   it("runs mini-game completion rules and persists the durable state cleanly", () => {

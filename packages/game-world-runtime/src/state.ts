@@ -1,4 +1,7 @@
-import type { CompiledWorldManifest } from "@repo/game-world-schema";
+import type {
+  CompiledWorldManifest,
+  MaterializedWorldManifest,
+} from "@repo/game-world-schema";
 
 import type {
   ActiveMiniGame,
@@ -7,6 +10,7 @@ import type {
 } from "./types";
 
 const WORLD_STATE_VERSION = 1 as const;
+type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
 
 function uniqueStrings(values: string[]) {
   return [...new Set(values)];
@@ -23,7 +27,7 @@ function cloneInventory(items: WorldPersistentState["inventory"]) {
 }
 
 function clampPosition(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   objectId: string,
   candidate: { x: number; y: number },
 ) {
@@ -38,7 +42,7 @@ function clampPosition(
   };
 }
 
-function createBasePersistentState(manifest: CompiledWorldManifest): WorldPersistentState {
+function createBasePersistentState(manifest: RuntimeManifest): WorldPersistentState {
   const states = Object.fromEntries(
     manifest.objects.flatMap((object) => Object.entries(object.states)),
   );
@@ -82,7 +86,7 @@ function sanitizeBooleanRecord(record: unknown): Record<string, boolean> {
 }
 
 function sanitizeTapCountRecord(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   record: unknown,
 ): Record<string, number> {
   if (!record || typeof record !== "object") {
@@ -104,7 +108,7 @@ function sanitizeTapCountRecord(
 }
 
 function sanitizePositions(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   positions: unknown,
   fallback: Record<string, { x: number; y: number }>,
 ) {
@@ -152,7 +156,7 @@ function sanitizeInventory(items: unknown) {
 }
 
 function sanitizeObjectIdList(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   values: unknown,
 ) {
   if (!Array.isArray(values)) {
@@ -187,7 +191,7 @@ export function cloneState(state: WorldRuntimeState): WorldRuntimeState {
 }
 
 export function createInitialWorldState(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   persistedState?: Partial<WorldPersistentState> | null,
 ): WorldRuntimeState {
   const base = createBasePersistentState(manifest);
@@ -228,7 +232,7 @@ export function createInitialWorldState(
 }
 
 export function restoreWorldRuntimeState(
-  manifest: CompiledWorldManifest,
+  manifest: RuntimeManifest,
   persistedState?: Partial<WorldPersistentState> | null,
 ) {
   return createInitialWorldState(manifest, persistedState);

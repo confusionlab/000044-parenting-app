@@ -20,7 +20,11 @@
     },
     {
       "type": "label",
-      "text": "Feature sign",
+      "text": {
+        "kind": "parameter",
+        "key": "sign_text",
+        "valueType": "text",
+      },
       "tone": "highlight",
     },
     {

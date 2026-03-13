@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  materializeCompiledWorldObject,
   parseJsoncDocument,
   prefabDefinitionSchema,
   worldDefinitionSchema,
@@ -98,5 +99,78 @@ describe("game world schema", () => {
       snapToPath: true,
       pathObjectId: null,
     });
+  });
+
+  it("materializes parameter bindings into concrete component values", () => {
+    const object = materializeCompiledWorldObject({
+      id: "parameter_sticker",
+      prefabId: "parameter_sticker",
+      x: 0,
+      y: 0,
+      width: 144,
+      height: 112,
+      components: [
+        {
+          type: "label",
+          text: {
+            kind: "parameter",
+            key: "sticker_display_name",
+            valueType: "text",
+          },
+          tone: "soft",
+        },
+        {
+          type: "draggable",
+          axis: "both",
+          snapToPath: {
+            kind: "parameter",
+            key: "sticker_snap_to_path",
+            valueType: "toggle",
+          },
+          pathObjectId: null,
+        },
+        {
+          type: "movement_path",
+          points: [
+            { key: "rest", x: 0, y: 0, label: null },
+            {
+              key: "glow",
+              x: {
+                kind: "parameter",
+                key: "sticker_path_target_x",
+                valueType: "number",
+              },
+              y: 10,
+              label: null,
+            },
+          ],
+        },
+      ],
+      states: {},
+      parameterValues: {
+        sticker_display_name: "Comet sticker",
+        sticker_snap_to_path: false,
+        sticker_path_target_x: 1885,
+      },
+      hiddenUntilUnlockId: null,
+    });
+
+    const label = object.components.find((component) => component.type === "label");
+    const draggable = object.components.find(
+      (component) => component.type === "draggable",
+    );
+    const movementPath = object.components.find(
+      (component) => component.type === "movement_path",
+    );
+
+    expect(label?.type === "label" ? label.text : null).toBe("Comet sticker");
+    expect(
+      draggable?.type === "draggable" ? draggable.snapToPath : null,
+    ).toBe(false);
+    expect(
+      movementPath?.type === "movement_path"
+        ? movementPath.points.find((point) => point.key === "glow")?.x
+        : null,
+    ).toBe(1885);
   });
 });

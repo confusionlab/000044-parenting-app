@@ -176,7 +176,7 @@ export default defineSchema({
     ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
     ownerScopeId: v.string(),
     parameterKey: v.string(),
-    value: v.union(v.string(), v.number(), v.boolean(), v.array(v.string())),
+    value: v.union(v.string(), v.number(), v.boolean()),
     updatedAt: v.string(),
   })
     .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"])

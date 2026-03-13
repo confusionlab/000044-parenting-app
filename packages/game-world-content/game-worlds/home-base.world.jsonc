@@ -8,7 +8,7 @@
   "background": {
     "skyColor": "#D8F0FF",
     "groundColor": "#F7E9C6",
-    "accentColor": "#9EE3D5",
+    "accentColor": "#9EE3D5"
   },
   "placements": [
     {
@@ -19,14 +19,14 @@
       "width": null,
       "height": null,
       "parameterValues": {
-        "board_title": "Today's Stars",
+        "board_title": "Cozy quests"
       },
       "overrides": {
-        "label": "Quest board",
+        "label": null,
         "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
+        "hiddenUntilUnlockId": null
       },
-      "components": [],
+      "components": []
     },
     {
       "id": "garden_door",
@@ -39,19 +39,30 @@
       "overrides": {
         "label": "Family garden",
         "targetWorldId": "shared_garden",
-        "hiddenUntilUnlockId": null,
+        "hiddenUntilUnlockId": null
       },
       "components": [
         {
           "type": "behavior",
           "id": "go_to_garden",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "state_equals", "stateKey": "door", "value": "open" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "state_equals",
+              "stateKey": "door",
+              "value": "open"
+            }
+          ],
           "actions": [
-            { "type": "open_world", "targetWorldId": "shared_garden" }
+            {
+              "type": "open_world",
+              "targetWorldId": "shared_garden"
+            }
           ]
         }
-      ],
+      ]
     },
     {
       "id": "lantern_unlock",
@@ -61,24 +72,34 @@
       "width": null,
       "height": null,
       "parameterValues": {
-        "lantern_label": "Starlight",
+        "lantern_label": "Garden glow"
       },
       "overrides": {
-        "label": "Garden lantern",
+        "label": null,
         "targetWorldId": null,
-        "hiddenUntilUnlockId": "unlock_garden_lantern",
+        "hiddenUntilUnlockId": "unlock_garden_lantern"
       },
       "components": [
         {
           "type": "behavior",
           "id": "lantern_unlock_line",
-          "trigger": { "type": "tap" },
-          "conditions": [{ "type": "unlock_granted", "unlockDefinitionId": "unlock_garden_lantern" }],
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_garden_lantern"
+            }
+          ],
           "actions": [
-            { "type": "show_line", "text": "The lantern wakes up with a sleepy glow." }
+            {
+              "type": "show_line",
+              "text": "The lantern wakes up with a sleepy glow."
+            }
           ]
         }
-      ],
+      ]
     },
     {
       "id": "music_box",
@@ -91,26 +112,11 @@
       "overrides": {
         "label": "Star music box",
         "targetWorldId": null,
-        "hiddenUntilUnlockId": null,
+        "hiddenUntilUnlockId": null
       },
-      "components": [],
-    },
+      "components": []
+    }
   ],
-  "navigation": [
-    {
-      "id": "to_shared_garden",
-      "label": "Map to garden",
-      "targetWorldId": "shared_garden",
-      "x": 1480,
-      "y": 280,
-    },
-    {
-      "id": "to_feature_lab",
-      "label": "Map to feature lab",
-      "targetWorldId": "feature_playground",
-      "x": 1160,
-      "y": 220,
-    },
-  ],
-  "entryMessageTag": "daily_open",
+  "navigation": [],
+  "entryMessageTag": "daily_open"
 }
