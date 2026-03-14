@@ -57,5 +57,39 @@
       "defaultValue": "Today's Stars",
       "ownerScopeType": "child"
     }
-  ]
+  ],
+  "interactionScript": {
+    "entryBeatId": "quest_board_intro",
+    "beats": [
+      {
+        "id": "quest_board_intro",
+        "type": "branch",
+        "mode": "condition",
+        "routes": [
+          {
+            "id": "quest_board_has_quests",
+            "condition": { "type": "has_active_quests" },
+            "nextBeatId": "quest_board_active_line"
+          },
+          {
+            "id": "quest_board_default",
+            "condition": { "type": "always" },
+            "nextBeatId": "quest_board_default_line"
+          }
+        ]
+      },
+      {
+        "id": "quest_board_active_line",
+        "type": "line",
+        "text": "{{characterName}} sees {{activeQuestCount}} quests waiting for a brave little checkmark.",
+        "nextBeatId": null
+      },
+      {
+        "id": "quest_board_default_line",
+        "type": "line",
+        "text": "This board looks ready for the next adventure to pin itself up.",
+        "nextBeatId": null
+      }
+    ]
+  }
 }

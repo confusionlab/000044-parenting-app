@@ -1,76 +1,230 @@
 import { describe, expect, it } from "vitest";
 
-import type { ScriptPackDefinition } from "@repo/game-world-schema";
+import type {
+  MainCharacterScriptDefinition,
+  PrefabInteractionScriptDefinition,
+} from "@repo/game-world-schema";
 
-import { prepareCharacterMessage } from "./index";
+import { interpolateScriptText, resolveScriptRun } from "./index";
 
-const scriptPack: ScriptPackDefinition = {
-  id: "spark",
-  characterId: "spark",
-  blocksByOccasion: {
-    daily_open: [
-      {
-        type: "literal_pool",
-        id: "hello",
-        lines: [
-          { text: "Hi there.", weight: 1 },
-          { text: "Hello star.", weight: 1 },
-        ],
-        conditions: [{ type: "always" }],
-      },
-      {
-        type: "template_line",
-        id: "quests",
-        template: "You have {{activeQuestCount}} quests today.",
-        conditions: [{ type: "always" }],
-      },
-      {
-        type: "live_stat_block",
-        id: "points",
-        parts: [
-          { type: "text", text: "You earned " },
-          { type: "live_value", key: "points_breakdown_today" },
-          { type: "text", text: " today." },
-        ],
-        conditions: [{ type: "always" }],
-      },
-      {
-        type: "llm_block",
-        id: "note",
-        promptHint: "Be warm",
-        maxSentences: 1,
-        conditions: [{ type: "has_parent_note" }],
-      },
-    ],
+const mainScript: MainCharacterScriptDefinition = {
+  id: "main_character",
+  entryByOccasion: {
+    app_open: "open_intro",
+    character_tap: "tap_intro",
   },
+  beats: [
+    {
+      id: "open_intro",
+      type: "line",
+      text: "Hi {{childName}}. {{characterName}} is here.",
+      nextBeatId: "open_branch",
+    },
+    {
+      id: "open_branch",
+      type: "branch",
+      mode: "condition",
+      routes: [
+        {
+          id: "quests_route",
+          condition: { type: "has_active_quests" },
+          nextBeatId: "quest_line",
+        },
+        {
+          id: "default_route",
+          condition: { type: "always" },
+          nextBeatId: "default_line",
+        },
+      ],
+    },
+    {
+      id: "quest_line",
+      type: "ai_line",
+      prompt: "Write one short line about {{activeQuestCount}} quests.",
+      fallbackText: "You have {{activeQuestCount}} cozy quests waiting.",
+      skipOnFailure: false,
+      nextBeatId: "wrap",
+    },
+    {
+      id: "default_line",
+      type: "line",
+      text: "Your world is ready.",
+      nextBeatId: "wrap",
+    },
+    {
+      id: "wrap",
+      type: "line",
+      text: "Let’s play.",
+      nextBeatId: null,
+    },
+    {
+      id: "tap_intro",
+      type: "branch",
+      mode: "random",
+      routes: [
+        { id: "a", weight: 2, nextBeatId: "tap_line_a" },
+        { id: "b", weight: 1, nextBeatId: "tap_line_b" },
+      ],
+    },
+    {
+      id: "tap_line_a",
+      type: "line",
+      text: "Tap adventure A.",
+      nextBeatId: null,
+    },
+    {
+      id: "tap_line_b",
+      type: "line",
+      text: "Tap adventure B.",
+      nextBeatId: null,
+    },
+  ],
 };
 
-describe("prepareCharacterMessage", () => {
-  it("assembles authored and contextual lines", async () => {
-    const message = await prepareCharacterMessage({
-      scriptPack,
-      context: {
+const prefabScript: PrefabInteractionScriptDefinition = {
+  entryBeatId: "inspect",
+  beats: [
+    {
+      id: "inspect",
+      type: "line",
+      text: "{{characterName}} says this {{prefabId}} looks fun.",
+      nextBeatId: null,
+    },
+  ],
+};
+
+describe("character runtime", () => {
+  it("interpolates variables across authored text", () => {
+    expect(
+      interpolateScriptText("Hi {{childName}} from {{characterName}}.", {
+        version: "v1",
         familyId: "family_1",
         childId: "child_1",
-        characterId: "spark",
         childName: "Luna",
-        reason: "daily_open",
-        generatedAt: "2026-03-05T00:00:00.000Z",
-        activeQuestCount: 3,
-        recentPoints: 20,
+        selectedCharacterId: "spark",
+        characterVariables: {
+          characterName: "Spark",
+        },
+        worldId: "home_base",
+        prefabId: null,
+        occasion: "app_open",
+        activeQuestCount: 2,
+        hasAnyPointsToday: true,
+        totalPointsToday: 12,
+        pointsBreakdownToday: "12 stars",
+        latestActionName: "Brush teeth",
         recentActionNames: ["Brush teeth"],
         recentUnlockName: null,
-        latestParentNote: "You were kind today.",
-        isRepeatOpen: false,
+      }),
+    ).toBe("Hi Luna from Spark.");
+  });
+
+  it("resolves a full occasion run with branching, ai, and convergence", async () => {
+    const run = await resolveScriptRun({
+      runId: "run_1",
+      generatedAt: "2026-03-14T00:00:00.000Z",
+      script: mainScript,
+      context: {
+        version: "v1",
+        familyId: "family_1",
+        childId: "child_1",
+        childName: "Luna",
+        selectedCharacterId: "spark",
+        characterVariables: {
+          characterName: "Spark",
+        },
+        worldId: "home_base",
+        prefabId: null,
+        occasion: "app_open",
+        activeQuestCount: 3,
+        hasAnyPointsToday: true,
+        totalPointsToday: 18,
+        pointsBreakdownToday: "18 stars",
+        latestActionName: "Brush teeth",
+        recentActionNames: ["Brush teeth"],
+        recentUnlockName: "Moon gate",
+      },
+      llmHandler: async ({ prompt }) => `AI:${prompt}`,
+    });
+
+    expect(run?.lines.map((line) => line.text)).toEqual([
+      "Hi Luna. Spark is here.",
+      "AI:Write one short line about 3 quests.",
+      "Let’s play.",
+    ]);
+    expect(run?.trace.map((entry) => entry.beatId)).toEqual([
+      "open_intro",
+      "open_branch",
+      "quest_line",
+      "wrap",
+    ]);
+    expect(run?.trace[1]?.selectedRouteId).toBe("quests_route");
+  });
+
+  it("supports prefab interaction scripts through the main character", async () => {
+    const run = await resolveScriptRun({
+      runId: "run_2",
+      generatedAt: "2026-03-14T00:00:00.000Z",
+      script: prefabScript,
+      context: {
+        version: "v1",
+        familyId: "family_1",
+        childId: "child_1",
+        childName: "Luna",
+        selectedCharacterId: "moss",
+        characterVariables: {
+          characterName: "Moss",
+        },
+        worldId: "home_base",
+        prefabId: "music_box",
+        occasion: "prefab_interaction",
+        activeQuestCount: 0,
+        hasAnyPointsToday: false,
+        totalPointsToday: 0,
+        pointsBreakdownToday: "0 points",
+        latestActionName: null,
+        recentActionNames: [],
+        recentUnlockName: null,
       },
     });
 
-    expect(message.lines.some((line) => line.text.includes("3 quests"))).toBe(true);
-    expect(message.lines.some((line) => line.text.includes("You were kind today."))).toBe(true);
-    expect(message.lines.find((line) => line.id === "points")?.parts).toEqual([
-      { type: "text", text: "You earned " },
-      { type: "live_value", key: "points_breakdown_today" },
-      { type: "text", text: " today." },
+    expect(run?.lines).toEqual([
+      {
+        beatId: "inspect",
+        text: "Moss says this music_box looks fun.",
+        source: "line",
+      },
     ]);
+  });
+
+  it("supports deterministic random branching in tests", async () => {
+    const run = await resolveScriptRun({
+      runId: "run_3",
+      generatedAt: "2026-03-14T00:00:00.000Z",
+      script: mainScript,
+      context: {
+        version: "v1",
+        familyId: "family_1",
+        childId: "child_1",
+        childName: "Luna",
+        selectedCharacterId: "spark",
+        characterVariables: {
+          characterName: "Spark",
+        },
+        worldId: "home_base",
+        prefabId: null,
+        occasion: "character_tap",
+        activeQuestCount: 0,
+        hasAnyPointsToday: false,
+        totalPointsToday: 0,
+        pointsBreakdownToday: "0 points",
+        latestActionName: null,
+        recentActionNames: [],
+        recentUnlockName: null,
+      },
+      randomNumber: () => 0.9,
+    });
+
+    expect(run?.lines[0]?.text).toBe("Tap adventure B.");
   });
 });

@@ -359,6 +359,213 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
 
 export const placementComponentSchema = prefabComponentSchema;
 
+export const scriptOccasionSchema = z.enum([
+  "app_open",
+  "character_tap",
+  "prefab_interaction",
+]);
+
+export const mainCharacterScriptOccasionSchema = z.enum([
+  "app_open",
+  "character_tap",
+]);
+
+export const scriptConditionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("always") }),
+  z.object({ type: z.literal("has_done_action_today") }),
+  z.object({ type: z.literal("has_any_points_today") }),
+  z.object({ type: z.literal("has_active_quests") }),
+  z.object({
+    type: z.literal("prefab_id_is"),
+    prefabId: z.string().min(1),
+  }),
+  z.object({
+    type: z.literal("world_id_is"),
+    worldId: z.string().min(1),
+  }),
+  z.object({ type: z.literal("has_recent_unlock") }),
+]);
+
+const scriptConditionRouteSchema = z.object({
+  id: z.string().min(1),
+  condition: scriptConditionSchema,
+  nextBeatId: z.string().min(1),
+});
+
+const scriptRandomRouteSchema = z.object({
+  id: z.string().min(1),
+  weight: z.number().positive().default(1),
+  nextBeatId: z.string().min(1),
+});
+
+export const scriptBeatSchema = z.union([
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("line"),
+    text: z.string(),
+    nextBeatId: z.string().min(1).nullable().default(null),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("ai_line"),
+    prompt: z.string(),
+    fallbackText: z.string().nullable().default(null),
+    skipOnFailure: z.boolean().default(false),
+    nextBeatId: z.string().min(1).nullable().default(null),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("branch"),
+    mode: z.literal("condition"),
+    routes: z.array(scriptConditionRouteSchema).min(1),
+  }),
+  z.object({
+    id: z.string().min(1),
+    type: z.literal("branch"),
+    mode: z.literal("random"),
+    routes: z.array(scriptRandomRouteSchema).min(1),
+  }),
+]);
+
+type ScriptGraphRefineContext = {
+  addIssue: (issue: {
+    code: "custom";
+    message: string;
+    path?: Array<string | number>;
+  }) => void;
+};
+
+function refineScriptGraph(
+  beats: readonly z.infer<typeof scriptBeatSchema>[],
+  entryBeatIds: readonly string[],
+  ctx: ScriptGraphRefineContext,
+) {
+  const beatIds = new Set<string>();
+  const beatIdList = beats.map((beat) => beat.id);
+
+  for (const [index, beat] of beats.entries()) {
+    if (beatIds.has(beat.id)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Duplicate beat id "${beat.id}".`,
+        path: ["beats", index, "id"],
+      });
+    }
+    beatIds.add(beat.id);
+
+    if (
+      beat.type === "ai_line" &&
+      beat.fallbackText === null &&
+      !beat.skipOnFailure
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "AI beats must provide fallbackText or set skipOnFailure to true.",
+        path: ["beats", index],
+      });
+    }
+  }
+
+  const references: Array<{
+    targetId: string;
+    path: Array<string | number>;
+  }> = [];
+
+  for (const entryBeatId of entryBeatIds) {
+    references.push({
+      targetId: entryBeatId,
+      path: ["entryBeatId"],
+    });
+  }
+
+  for (const [index, beat] of beats.entries()) {
+    if (beat.type === "line" || beat.type === "ai_line") {
+      if (beat.nextBeatId) {
+        references.push({
+          targetId: beat.nextBeatId,
+          path: ["beats", index, "nextBeatId"],
+        });
+      }
+      continue;
+    }
+
+    for (const [routeIndex, route] of beat.routes.entries()) {
+      references.push({
+        targetId: route.nextBeatId,
+        path: ["beats", index, "routes", routeIndex, "nextBeatId"],
+      });
+    }
+  }
+
+  for (const reference of references) {
+    if (!beatIds.has(reference.targetId)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Script references missing beat "${reference.targetId}".`,
+        path: reference.path,
+      });
+    }
+  }
+
+  if (beatIds.size === 0) {
+    return;
+  }
+
+  const edges = new Map<string, string[]>();
+  for (const beat of beats) {
+    const nextIds =
+      beat.type === "line" || beat.type === "ai_line"
+        ? beat.nextBeatId
+          ? [beat.nextBeatId]
+          : []
+        : beat.routes.map((route) => route.nextBeatId);
+    edges.set(beat.id, nextIds);
+  }
+
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+
+  function visit(beatId: string, path: string[]) {
+    if (visiting.has(beatId)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Script graphs must be acyclic in v1. Cycle found through "${beatId}".`,
+        path: ["beats", beatIdList.indexOf(beatId)],
+      });
+      return;
+    }
+    if (visited.has(beatId)) {
+      return;
+    }
+    visiting.add(beatId);
+    for (const nextBeatId of edges.get(beatId) ?? []) {
+      if (!beatIds.has(nextBeatId)) {
+        continue;
+      }
+      visit(nextBeatId, [...path, nextBeatId]);
+    }
+    visiting.delete(beatId);
+    visited.add(beatId);
+  }
+
+  for (const entryBeatId of entryBeatIds) {
+    if (!beatIds.has(entryBeatId)) {
+      continue;
+    }
+    visit(entryBeatId, [entryBeatId]);
+  }
+}
+
+export const prefabInteractionScriptSchema = z
+  .object({
+    entryBeatId: z.string().min(1),
+    beats: z.array(scriptBeatSchema).min(1),
+  })
+  .superRefine((script, ctx) => {
+    refineScriptGraph(script.beats, [script.entryBeatId], ctx);
+  });
+
 export const prefabDefinitionSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -366,6 +573,7 @@ export const prefabDefinitionSchema = z.object({
   defaultHeight: z.number().positive(),
   components: z.array(prefabComponentSchema),
   parameters: z.array(parameterDefinitionSchema).default([]),
+  interactionScript: prefabInteractionScriptSchema.nullable().default(null),
 });
 
 export const placementSchema = z.object({
@@ -425,71 +633,26 @@ export const mapDefinitionSchema = z.object({
   nodes: z.array(mapNodeSchema),
 });
 
-export const scriptConditionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("always") }),
-  z.object({ type: z.literal("has_recent_unlock") }),
-  z.object({ type: z.literal("has_parent_note") }),
-  z.object({ type: z.literal("repeat_open") }),
-]);
-
-export const liveValueKeySchema = z.enum([
-  "child_name",
-  "active_quest_count",
-  "total_points_today",
-  "points_breakdown_today",
-  "featured_point_amount_today",
-  "featured_point_type_name_today",
-]);
-
-export const scriptInlinePartSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("text"),
-    text: z.string(),
-  }),
-  z.object({
-    type: z.literal("live_value"),
-    key: liveValueKeySchema,
-  }),
-]);
-
-export const scriptBlockSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("literal_pool"),
+export const mainCharacterScriptDefinitionSchema = z
+  .object({
     id: z.string(),
-    lines: z.array(
-      z.object({
-        text: z.string(),
-        weight: z.number().positive().default(1),
-      }),
-    ),
-    conditions: z.array(scriptConditionSchema).default([{ type: "always" }]),
-  }),
-  z.object({
-    type: z.literal("template_line"),
-    id: z.string(),
-    template: z.string(),
-    conditions: z.array(scriptConditionSchema).default([{ type: "always" }]),
-  }),
-  z.object({
-    type: z.literal("live_stat_block"),
-    id: z.string(),
-    parts: z.array(scriptInlinePartSchema).min(1),
-    conditions: z.array(scriptConditionSchema).default([{ type: "always" }]),
-  }),
-  z.object({
-    type: z.literal("llm_block"),
-    id: z.string(),
-    promptHint: z.string(),
-    maxSentences: z.number().int().positive().default(2),
-    conditions: z.array(scriptConditionSchema).default([{ type: "always" }]),
-  }),
-]);
-
-export const scriptPackDefinitionSchema = z.object({
-  id: z.string(),
-  characterId: z.string(),
-  blocksByOccasion: z.record(z.string(), z.array(scriptBlockSchema)),
-});
+    entryByOccasion: z
+      .object({
+        app_open: z.string().min(1).optional(),
+        character_tap: z.string().min(1).optional(),
+      })
+      .refine(
+        (value) => Boolean(value.app_open || value.character_tap),
+        "At least one main-character occasion entry is required.",
+      ),
+    beats: z.array(scriptBeatSchema).min(1),
+  })
+  .superRefine((script, ctx) => {
+    const entryBeatIds = Object.values(script.entryByOccasion).filter(
+      (entryBeatId): entryBeatId is string => typeof entryBeatId === "string",
+    );
+    refineScriptGraph(script.beats, entryBeatIds, ctx);
+  });
 
 export const characterMotionPresetSchema = z.enum([
   "bouncy",
@@ -565,7 +728,18 @@ export type LogicAction = z.infer<typeof logicActionSchema>;
 export type BehaviorComponent = z.infer<typeof behaviorComponentSchema>;
 export type WorldDefinition = z.infer<typeof worldDefinitionSchema>;
 export type MapDefinition = z.infer<typeof mapDefinitionSchema>;
-export type ScriptPackDefinition = z.infer<typeof scriptPackDefinitionSchema>;
+export type ScriptOccasion = z.infer<typeof scriptOccasionSchema>;
+export type MainCharacterScriptOccasion = z.infer<
+  typeof mainCharacterScriptOccasionSchema
+>;
+export type ScriptCondition = z.infer<typeof scriptConditionSchema>;
+export type ScriptBeat = z.infer<typeof scriptBeatSchema>;
+export type PrefabInteractionScriptDefinition = z.infer<
+  typeof prefabInteractionScriptSchema
+>;
+export type MainCharacterScriptDefinition = z.infer<
+  typeof mainCharacterScriptDefinitionSchema
+>;
 export type CharacterDefinition = z.infer<typeof characterDefinitionSchema>;
 export type CompiledWorldManifest = z.infer<typeof compiledWorldManifestSchema>;
 

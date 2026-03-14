@@ -15,21 +15,21 @@ import {
   getWorldObjectMovementPathComponent,
   getWorldObjectNavigationLinkComponent,
   isParameterBinding,
+  mainCharacterScriptDefinitionSchema,
   mapDefinitionSchema,
   materializeCompiledWorldObject,
   mergePrefabComponents,
   prefabDefinitionSchema,
   resolveParameterBindings,
-  scriptPackDefinitionSchema,
   type CompiledWorldManifest,
   type CharacterDefinition,
+  type MainCharacterScriptDefinition,
   type AssetManifestEntry,
   type AssetRef,
   type LogicAction,
   type LogicCondition,
   type MapDefinition,
   type PrefabDefinition,
-  type ScriptPackDefinition,
   type ParameterDefinition,
   type WorldDefinition,
   worldDefinitionSchema,
@@ -44,7 +44,7 @@ const sourceDirs = {
   prefabs: path.join(packageRoot, "prefabs"),
   worlds: path.join(packageRoot, "game-worlds"),
   characters: path.join(packageRoot, "characters"),
-  character: path.join(packageRoot, "character"),
+  scripts: path.join(packageRoot, "scripts"),
   manifests: path.join(packageRoot, "manifests"),
   compiled: path.join(packageRoot, "compiled"),
   generated: path.join(packageRoot, "src", "generated.ts"),
@@ -55,7 +55,7 @@ export type CompiledContentBundle = {
   prefabs: PrefabDefinition[];
   worlds: CompiledWorldManifest[];
   characters: CharacterDefinition[];
-  scriptPacks: ScriptPackDefinition[];
+  scripts: MainCharacterScriptDefinition[];
 };
 
 async function readJsoncFiles<T>(
@@ -626,7 +626,7 @@ export const compiledAssets = ${JSON.stringify(assets, null, 2)} as const;
 }
 
 export async function compileAuthoringGraph() {
-  const [maps, prefabs, worlds, characters, scriptPacks, assets] =
+  const [maps, prefabs, worlds, characters, scripts, assets] =
     await Promise.all([
       readJsoncFiles<MapDefinition>(sourceDirs.maps, mapDefinitionSchema),
       readJsoncFiles<PrefabDefinition>(
@@ -638,9 +638,9 @@ export async function compileAuthoringGraph() {
         sourceDirs.characters,
         characterDefinitionSchema,
       ),
-      readJsoncFiles<ScriptPackDefinition>(
-        sourceDirs.character,
-        scriptPackDefinitionSchema,
+      readJsoncFiles<MainCharacterScriptDefinition>(
+        sourceDirs.scripts,
+        mainCharacterScriptDefinitionSchema,
       ),
       readAssetManifest(),
     ]);
@@ -660,7 +660,7 @@ export async function compileAuthoringGraph() {
     prefabs: hydratedPrefabs,
     worlds: compiledWorlds,
     characters,
-    scriptPacks,
+    scripts,
   };
 
   validateNavigationTargets(bundle);

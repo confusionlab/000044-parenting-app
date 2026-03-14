@@ -14,11 +14,13 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock("convex/react", () => ({
+  useAction: () => vi.fn(),
   useMutation: () => vi.fn(),
   useQuery: vi.fn(),
 }));
 vi.mock("@repo/convex", () => ({
   api: {
+    characterNode: { resolveOccasionRun: "resolveOccasionRun" },
     kid: { kidHome: "kidHome", saveWorldState: "saveWorldState" },
     media: { getMediaUrlMap: "getMediaUrlMap" },
     events: {
@@ -113,7 +115,6 @@ describe("KidModeShell", () => {
       sharedUnlockedIds: [],
       unlockedIds: [],
       worldParameterValues: [],
-      preparedMessage: null,
       child: {
         avatarEmoji: "🙂",
         name: "Luna",

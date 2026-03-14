@@ -120,6 +120,45 @@ describe("game world schema", () => {
     });
   });
 
+  it("parses prefab interaction scripts with graph beats", () => {
+    const prefab = parseJsoncDocument(
+      `{
+        "id": "fountain",
+        "name": "Fountain",
+        "defaultWidth": 180,
+        "defaultHeight": 160,
+        "components": [],
+        "interactionScript": {
+          "entryBeatId": "intro",
+          "beats": [
+            {
+              "id": "intro",
+              "type": "branch",
+              "mode": "condition",
+              "routes": [
+                {
+                  "id": "default_route",
+                  "condition": { "type": "always" },
+                  "nextBeatId": "wrap"
+                }
+              ]
+            },
+            {
+              "id": "wrap",
+              "type": "line",
+              "text": "Hello {{childName}}",
+              "nextBeatId": null
+            }
+          ]
+        }
+      }`,
+      prefabDefinitionSchema,
+    );
+
+    expect(prefab.interactionScript?.entryBeatId).toBe("intro");
+    expect(prefab.interactionScript?.beats[0]?.type).toBe("branch");
+  });
+
   it("parses collision prefab components", () => {
     const prefab = parseJsoncDocument(
       `{

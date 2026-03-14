@@ -57,5 +57,48 @@
       "defaultValue": "Try every object",
       "ownerScopeType": "child"
     }
-  ]
+  ],
+  "interactionScript": {
+    "entryBeatId": "sign_intro",
+    "beats": [
+      {
+        "id": "sign_intro",
+        "type": "line",
+        "text": "{{characterName}} says this sign always looks extra official.",
+        "nextBeatId": "sign_world_branch"
+      },
+      {
+        "id": "sign_world_branch",
+        "type": "branch",
+        "mode": "condition",
+        "routes": [
+          {
+            "id": "feature_playground",
+            "condition": {
+              "type": "world_id_is",
+              "worldId": "feature_playground"
+            },
+            "nextBeatId": "sign_feature_line"
+          },
+          {
+            "id": "default_sign",
+            "condition": { "type": "always" },
+            "nextBeatId": "sign_default_line"
+          }
+        ]
+      },
+      {
+        "id": "sign_feature_line",
+        "type": "line",
+        "text": "This one is practically shouting, \"Try every object here.\"",
+        "nextBeatId": null
+      },
+      {
+        "id": "sign_default_line",
+        "type": "line",
+        "text": "A good sign makes the whole place feel ready.",
+        "nextBeatId": null
+      }
+    ]
+  }
 }

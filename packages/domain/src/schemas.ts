@@ -401,30 +401,6 @@ export const unlockGrantedEventSchema = z.object({
   questCompletedEventId: z.string(),
 });
 
-export const preparedCharacterMessageGeneratedEventSchema = z.object({
-  kind: z.literal("prepared_character_message_generated"),
-  eventId: z.string(),
-  familyId: z.string(),
-  childId: z.string(),
-  characterId: z.string(),
-  occurredAt: z.string(),
-  messageId: z.string(),
-  preparationReason: z.string(),
-  contextVersion: z.string(),
-  expiresAt: z.string().nullable().default(null),
-});
-
-export const characterMessageServedEventSchema = z.object({
-  kind: z.literal("character_message_served"),
-  eventId: z.string(),
-  familyId: z.string(),
-  childId: z.string(),
-  characterId: z.string(),
-  occurredAt: z.string(),
-  messageId: z.string(),
-  sessionId: z.string(),
-});
-
 export const domainEventSchema = z.discriminatedUnion("kind", [
   actionLoggedEventSchema,
   actionVoidedEventSchema,
@@ -438,48 +414,7 @@ export const domainEventSchema = z.discriminatedUnion("kind", [
   ticketPurchasedEventSchema,
   questCompletedEventSchema,
   unlockGrantedEventSchema,
-  preparedCharacterMessageGeneratedEventSchema,
-  characterMessageServedEventSchema,
 ]);
-
-export const preparedMessagePartSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("text"),
-    text: z.string(),
-  }),
-  z.object({
-    type: z.literal("live_value"),
-    key: z.enum([
-      "child_name",
-      "active_quest_count",
-      "total_points_today",
-      "points_breakdown_today",
-      "featured_point_amount_today",
-      "featured_point_type_name_today",
-    ]),
-  }),
-]);
-
-export const preparedMessageSchema = z.object({
-  messageId: z.string(),
-  familyId: z.string(),
-  childId: z.string(),
-  characterId: z.string(),
-  reason: z.string(),
-  lines: z.array(
-    z.object({
-      id: z.string(),
-      text: z.string(),
-      parts: z.array(preparedMessagePartSchema).default([]),
-      tone: z
-        .enum(["neutral", "celebration", "encouragement"])
-        .default("neutral"),
-    }),
-  ),
-  badges: z.array(z.string()).default([]),
-  generatedAt: z.string(),
-  expiresAt: z.string().nullable().default(null),
-});
 
 export type Family = z.infer<typeof familySchema>;
 export type FamilyMembership = z.infer<typeof familyMembershipSchema>;
@@ -509,4 +444,3 @@ export type TicketPurchasedEvent = z.infer<typeof ticketPurchasedEventSchema>;
 export type QuestCompletedEvent = z.infer<typeof questCompletedEventSchema>;
 export type DomainEvent = z.infer<typeof domainEventSchema>;
 export type RateLimitPolicy = z.infer<typeof rateLimitPolicySchema>;
-export type PreparedMessage = z.infer<typeof preparedMessageSchema>;

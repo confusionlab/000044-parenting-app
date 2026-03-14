@@ -1,240 +1,279 @@
-import { createStableId, type PreparedMessage } from "@repo/domain";
-import type { ScriptPackDefinition } from "@repo/game-world-schema";
+import type {
+  MainCharacterScriptDefinition,
+  MainCharacterScriptOccasion,
+  PrefabInteractionScriptDefinition,
+  ScriptBeat,
+  ScriptCondition,
+} from "@repo/game-world-schema";
 
-type ScriptCondition =
-  | { type: "always" }
-  | { type: "has_recent_unlock" }
-  | { type: "has_parent_note" }
-  | { type: "repeat_open" };
-
-type ScriptBlock =
-  | {
-      type: "literal_pool";
-      id: string;
-      lines: readonly {
-        text: string;
-        weight: number;
-      }[];
-      conditions: readonly ScriptCondition[];
-    }
-  | {
-      type: "template_line";
-      id: string;
-      template: string;
-      conditions: readonly ScriptCondition[];
-    }
-  | {
-      type: "live_stat_block";
-      id: string;
-      parts: readonly (
-        | {
-            type: "text";
-            text: string;
-          }
-        | {
-            type: "live_value";
-            key:
-              | "child_name"
-              | "active_quest_count"
-              | "total_points_today"
-              | "points_breakdown_today"
-              | "featured_point_amount_today"
-              | "featured_point_type_name_today";
-          }
-      )[];
-      conditions: readonly ScriptCondition[];
-    }
-  | {
-      type: "llm_block";
-      id: string;
-      promptHint: string;
-      maxSentences: number;
-      conditions: readonly ScriptCondition[];
-    };
-
-export type ScriptPackInput = {
-  id: string;
-  characterId: string;
-  blocksByOccasion: Record<string, readonly ScriptBlock[]>;
-};
-
-export type CharacterContext = {
+export type ScriptContext = {
+  version: "v1";
   familyId: string;
   childId: string;
-  characterId: string;
   childName: string;
-  reason: string;
-  generatedAt: string;
+  selectedCharacterId: string;
+  characterVariables: Record<string, string>;
+  worldId: string | null;
+  prefabId: string | null;
+  occasion: MainCharacterScriptOccasion | "prefab_interaction";
   activeQuestCount: number;
-  recentPoints: number;
+  hasAnyPointsToday: boolean;
+  totalPointsToday: number;
+  pointsBreakdownToday: string;
+  latestActionName: string | null;
   recentActionNames: string[];
   recentUnlockName: string | null;
-  latestParentNote: string | null;
-  isRepeatOpen: boolean;
 };
 
-export type LlmBlockHandler = (input: {
-  promptHint: string;
-  context: CharacterContext;
-  maxSentences: number;
-}) => Promise<string>;
+export type ResolvedScriptLine = {
+  beatId: string;
+  text: string;
+  source: "line" | "ai_line";
+};
 
-function seedFromContext(context: CharacterContext, blockId: string): number {
-  return Array.from(
-    `${context.childId}:${context.reason}:${context.generatedAt.slice(0, 10)}:${blockId}`,
-  ).reduce((sum, char) => sum + char.charCodeAt(0), 0);
+export type ResolvedScriptTrace = Array<{
+  beatId: string;
+  type: ScriptBeat["type"];
+  selectedRouteId?: string;
+}>;
+
+export type ResolvedScriptRun = {
+  runId: string;
+  occasion: ScriptContext["occasion"];
+  status: "completed";
+  generatedAt: string;
+  lines: ResolvedScriptLine[];
+  trace: ResolvedScriptTrace;
+};
+
+export type AiLineHandler = (input: {
+  prompt: string;
+  context: ScriptContext;
+}) => Promise<string | null>;
+
+type ScriptSource =
+  | MainCharacterScriptDefinition
+  | PrefabInteractionScriptDefinition;
+
+type ResolveScriptRunInput = {
+  runId: string;
+  generatedAt: string;
+  script: ScriptSource;
+  context: ScriptContext;
+  llmHandler?: AiLineHandler;
+  randomNumber?: () => number;
+};
+
+function isMainCharacterScriptDefinition(
+  script: ScriptSource,
+): script is MainCharacterScriptDefinition {
+  return "entryByOccasion" in script;
 }
 
-function blockApplies(
-  conditions: readonly ScriptCondition[],
-  context: CharacterContext,
-): boolean {
-  return conditions.every((condition) => {
-    switch (condition.type) {
-      case "always":
-        return true;
-      case "has_recent_unlock":
-        return Boolean(context.recentUnlockName);
-      case "has_parent_note":
-        return Boolean(context.latestParentNote);
-      case "repeat_open":
-        return context.isRepeatOpen;
-      default:
-        return false;
+function getEntryBeatId(
+  script: ScriptSource,
+  occasion: ScriptContext["occasion"],
+): string | null {
+  if (isMainCharacterScriptDefinition(script)) {
+    if (occasion === "prefab_interaction") {
+      return null;
     }
-  });
+    return script.entryByOccasion[occasion] ?? null;
+  }
+  if (occasion !== "prefab_interaction") {
+    return null;
+  }
+  return script.entryBeatId;
 }
 
-function applyTemplate(template: string, context: CharacterContext): string {
-  return template
-    .replaceAll("{{childName}}", context.childName)
-    .replaceAll("{{activeQuestCount}}", String(context.activeQuestCount))
-    .replaceAll("{{recentPoints}}", String(context.recentPoints))
-    .replaceAll("{{unlockName}}", context.recentUnlockName ?? "a new wonder");
+function buildVariableMap(context: ScriptContext) {
+  return {
+    childName: context.childName,
+    selectedCharacterId: context.selectedCharacterId,
+    characterName:
+      context.characterVariables.characterName ?? context.selectedCharacterId,
+    worldId: context.worldId ?? "",
+    prefabId: context.prefabId ?? "",
+    activeQuestCount: String(context.activeQuestCount),
+    hasAnyPointsToday: context.hasAnyPointsToday ? "true" : "false",
+    totalPointsToday: String(context.totalPointsToday),
+    pointsBreakdownToday: context.pointsBreakdownToday,
+    latestActionName: context.latestActionName ?? "",
+    recentActionNames: context.recentActionNames.join(", "),
+    recentUnlockName: context.recentUnlockName ?? "",
+    ...context.characterVariables,
+  } satisfies Record<string, string>;
 }
 
-async function renderBlock(
-  block: ScriptBlock,
-  context: CharacterContext,
-  llmHandler?: LlmBlockHandler,
-): Promise<PreparedMessage["lines"][number] | null> {
-  if (!blockApplies(block.conditions, context)) {
+export function interpolateScriptText(
+  template: string,
+  context: ScriptContext,
+): string {
+  const variables: Record<string, string> = buildVariableMap(context);
+  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_match, token) =>
+    variables[token] ?? "",
+  );
+}
+
+function evaluateCondition(
+  condition: ScriptCondition,
+  context: ScriptContext,
+): boolean {
+  switch (condition.type) {
+    case "always":
+      return true;
+    case "has_done_action_today":
+      return Boolean(context.latestActionName || context.recentActionNames[0]);
+    case "has_any_points_today":
+      return context.hasAnyPointsToday || context.totalPointsToday > 0;
+    case "has_active_quests":
+      return context.activeQuestCount > 0;
+    case "prefab_id_is":
+      return context.prefabId === condition.prefabId;
+    case "world_id_is":
+      return context.worldId === condition.worldId;
+    case "has_recent_unlock":
+      return Boolean(context.recentUnlockName);
+    default:
+      return false;
+  }
+}
+
+function chooseWeightedRouteIndex(
+  weights: readonly number[],
+  randomNumber: () => number,
+) {
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  if (totalWeight <= 0) {
+    return 0;
+  }
+  let cursor = randomNumber() * totalWeight;
+  for (const [index, weight] of weights.entries()) {
+    cursor -= weight;
+    if (cursor < 0) {
+      return index;
+    }
+  }
+  return Math.max(0, weights.length - 1);
+}
+
+export async function resolveScriptRun(
+  input: ResolveScriptRunInput,
+): Promise<ResolvedScriptRun | null> {
+  const entryBeatId = getEntryBeatId(input.script, input.context.occasion);
+  if (!entryBeatId) {
     return null;
   }
 
-  switch (block.type) {
-    case "literal_pool": {
-      const totalWeight = block.lines.reduce((sum: number, line) => sum + line.weight, 0);
-      const seed = seedFromContext(context, block.id) % totalWeight;
-      let rolling = 0;
-      for (const line of block.lines) {
-        rolling += line.weight;
-        if (seed < rolling) {
-          return {
-            id: block.id,
-            text: line.text,
-            parts: [{ type: "text", text: line.text }],
-            tone: "neutral",
-          };
-        }
-      }
-      const text = block.lines[0]?.text;
-      return text
-        ? {
-            id: block.id,
-            text,
-            parts: [{ type: "text", text }],
-            tone: "neutral",
-          }
-        : null;
-    }
-    case "template_line": {
-      const text = applyTemplate(block.template, context);
-      return {
-        id: block.id,
-        text,
-        parts: [{ type: "text", text }],
-        tone: "neutral",
-      };
-    }
-    case "live_stat_block":
-      return {
-        id: block.id,
-        text: block.parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
-        parts: [...block.parts],
-        tone: "neutral",
-      };
-    case "llm_block": {
-      if (llmHandler) {
-        const text = await llmHandler({
-          promptHint: block.promptHint,
-          context,
-          maxSentences: block.maxSentences,
-        });
-        return {
-          id: block.id,
-          text,
-          parts: [{ type: "text", text }],
-          tone: "neutral",
-        };
-      }
-      if (context.latestParentNote) {
-        const text = `Your grown-up noticed: ${context.latestParentNote}`;
-        return {
-          id: block.id,
-          text,
-          parts: [{ type: "text", text }],
-          tone: "neutral",
-        };
-      }
-      return null;
-    }
-    default:
-      return null;
+  const beatById = new Map(input.script.beats.map((beat) => [beat.id, beat]));
+  const entryBeat = beatById.get(entryBeatId);
+  if (!entryBeat) {
+    throw new Error(`Missing entry beat "${entryBeatId}".`);
   }
-}
 
-export async function prepareCharacterMessage(params: {
-  scriptPack: ScriptPackInput | ScriptPackDefinition;
-  context: CharacterContext;
-  llmHandler?: LlmBlockHandler;
-}): Promise<PreparedMessage> {
-  const blocks = params.scriptPack.blocksByOccasion[params.context.reason] ?? [];
-  const lines: PreparedMessage["lines"] = [];
+  const lines: ResolvedScriptLine[] = [];
+  const trace: ResolvedScriptTrace = [];
+  const visited = new Set<string>();
+  const randomNumber = input.randomNumber ?? Math.random;
+  let currentBeat: ScriptBeat | undefined = entryBeat;
 
-  for (const block of blocks) {
-    const line = await renderBlock(block, params.context, params.llmHandler);
-    if (!line) {
+  while (currentBeat) {
+    if (visited.has(currentBeat.id)) {
+      throw new Error(
+        `Scripts must be acyclic in v1. Beat "${currentBeat.id}" was visited twice.`,
+      );
+    }
+    visited.add(currentBeat.id);
+
+    if (currentBeat.type === "line") {
+      const text = interpolateScriptText(currentBeat.text, input.context)
+        .replace(/\s{2,}/g, " ")
+        .trim();
+      if (text) {
+        lines.push({
+          beatId: currentBeat.id,
+          text,
+          source: "line",
+        });
+      }
+      trace.push({ beatId: currentBeat.id, type: currentBeat.type });
+      currentBeat = currentBeat.nextBeatId
+        ? beatById.get(currentBeat.nextBeatId)
+        : undefined;
       continue;
     }
-    const tone: PreparedMessage["lines"][number]["tone"] =
-      block.id.includes("unlock") || block.id.includes("hello")
-        ? "celebration"
-        : params.context.latestParentNote
-          ? "encouragement"
-          : "neutral";
-    lines.push({ ...line, tone });
-  }
 
-  if (lines.length === 0) {
-    const text = `Hi ${params.context.childName}. Your world is ready whenever you are.`;
-    lines.push({
-      id: "fallback",
-      text,
-      parts: [{ type: "text", text }],
-      tone: "neutral",
+    if (currentBeat.type === "ai_line") {
+      const prompt = interpolateScriptText(currentBeat.prompt, input.context).trim();
+      const fallbackText = currentBeat.fallbackText
+        ? interpolateScriptText(currentBeat.fallbackText, input.context).trim()
+        : "";
+      const aiText = prompt && input.llmHandler
+        ? await input.llmHandler({
+            prompt,
+            context: input.context,
+          })
+        : null;
+      const text = (aiText ?? fallbackText).trim();
+      if (!text && !currentBeat.skipOnFailure) {
+        throw new Error(
+          `AI beat "${currentBeat.id}" did not resolve and cannot be skipped.`,
+        );
+      }
+      if (text) {
+        lines.push({
+          beatId: currentBeat.id,
+          text,
+          source: "ai_line",
+        });
+      }
+      trace.push({ beatId: currentBeat.id, type: currentBeat.type });
+      currentBeat = currentBeat.nextBeatId
+        ? beatById.get(currentBeat.nextBeatId)
+        : undefined;
+      continue;
+    }
+
+    if (currentBeat.mode === "condition") {
+      const route = currentBeat.routes.find((candidate) =>
+        evaluateCondition(candidate.condition, input.context),
+      );
+      if (!route) {
+        throw new Error(
+          `Condition branch "${currentBeat.id}" did not match any route.`,
+        );
+      }
+      trace.push({
+        beatId: currentBeat.id,
+        type: currentBeat.type,
+        selectedRouteId: route.id,
+      });
+      currentBeat = beatById.get(route.nextBeatId);
+      continue;
+    }
+
+    const routeIndex = chooseWeightedRouteIndex(
+      currentBeat.routes.map((route) => route.weight),
+      randomNumber,
+    );
+    const route = currentBeat.routes[routeIndex];
+    if (!route) {
+      throw new Error(`Random branch "${currentBeat.id}" has no routes.`);
+    }
+    trace.push({
+      beatId: currentBeat.id,
+      type: currentBeat.type,
+      selectedRouteId: route.id,
     });
+    currentBeat = beatById.get(route.nextBeatId);
   }
 
   return {
-    messageId: createStableId("msg"),
-    familyId: params.context.familyId,
-    childId: params.context.childId,
-    characterId: params.context.characterId,
-    reason: params.context.reason,
+    runId: input.runId,
+    occasion: input.context.occasion,
+    status: "completed",
+    generatedAt: input.generatedAt,
     lines,
-    badges: params.context.recentUnlockName ? ["unlock"] : [],
-    generatedAt: params.context.generatedAt,
-    expiresAt: null,
+    trace,
   };
 }

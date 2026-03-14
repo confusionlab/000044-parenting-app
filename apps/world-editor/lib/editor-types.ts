@@ -2,9 +2,9 @@ import type {
   AssetManifestEntry,
   CharacterDefinition,
   CompiledWorldManifest,
+  MainCharacterScriptDefinition,
   MapDefinition,
   PrefabDefinition,
-  ScriptPackDefinition,
 } from "@repo/game-world-schema";
 
 export type EditorFileKind =
@@ -12,7 +12,7 @@ export type EditorFileKind =
   | "prefab"
   | "world"
   | "character"
-  | "scriptPack";
+  | "script";
 
 export type EditorFileEntry = {
   kind: EditorFileKind;
@@ -32,7 +32,7 @@ export type CompiledContentBundle = {
   prefabs: PrefabDefinition[];
   worlds: CompiledWorldManifest[];
   characters: CharacterDefinition[];
-  scriptPacks: ScriptPackDefinition[];
+  scripts: MainCharacterScriptDefinition[];
 };
 
 export type ContentIndexResponse = {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -24,7 +24,6 @@ import {
   typography,
 } from "@repo/design-tokens";
 import { api } from "@repo/convex";
-import type { PreparedMessage } from "@repo/domain";
 import {
   getCharacterDefinition,
   getCompiledAssets,
@@ -47,24 +46,6 @@ import { getNativeEnvStatus } from "../../lib/env";
 import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
 import { useKidWorldCues } from "./use-kid-world-cues";
 import { useKidWorldPersistence } from "./use-kid-world-persistence";
-
-type KidMessageRenderHome = {
-  child: { name: string };
-  activeQuests: { questDefinitionId: string }[];
-  pointTypes: { id: string; name: string }[];
-  todayPointsSummary: {
-    total: number;
-    byPointType: {
-      pointTypeId: string;
-      pointTypeName: string;
-      amount: number;
-    }[];
-    featured: {
-      pointTypeName: string;
-      amount: number;
-    } | null;
-  };
-};
 
 const emptyWorldStates = [] as const;
 const emptyMutableWorldStates: Array<{
@@ -105,6 +86,20 @@ const kidCharacterMotion: CharacterJumpMotionConfig = {
   shadowOpacityDrop: 0.1,
 };
 
+type ScriptOccasion = "app_open" | "character_tap" | "prefab_interaction";
+
+type SpeechRun = {
+  runId: string;
+  occasion: ScriptOccasion;
+  status: "completed";
+  generatedAt: string;
+  lines: Array<{
+    beatId: string;
+    text: string;
+    source: "line" | "ai_line";
+  }>;
+};
+
 function kidFormatTimestamp(value: string) {
   return new Intl.DateTimeFormat(undefined, {
     dateStyle: "medium",
@@ -112,59 +107,10 @@ function kidFormatTimestamp(value: string) {
   }).format(new Date(value));
 }
 
-function kidFormatList(items: string[]) {
-  if (items.length <= 1) {
-    return items[0] ?? "0 points";
-  }
-  if (items.length === 2) {
-    return `${items[0]} and ${items[1]}`;
-  }
-  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
-}
-
-function kidFormatPointsBreakdownToday(home: KidMessageRenderHome) {
-  const entries = home.todayPointsSummary.byPointType.map(
-    (entry) => `${entry.amount} ${entry.pointTypeName}`,
-  );
-  return kidFormatList(entries);
-}
-
-function kidResolveMessageLine(
-  line: PreparedMessage["lines"][number],
-  home: KidMessageRenderHome,
+function kidGetPointTypeLabel(
+  home: { pointTypes: Array<{ id: string; name: string }> },
+  pointTypeId: string,
 ) {
-  const parts = line.parts ?? [];
-  if (!parts.length) {
-    return line.text;
-  }
-  return parts
-    .map((part) => {
-      if (part.type === "text") {
-        return part.text;
-      }
-      switch (part.key) {
-        case "child_name":
-          return home.child.name;
-        case "active_quest_count":
-          return String(home.activeQuests.length);
-        case "total_points_today":
-          return String(home.todayPointsSummary.total);
-        case "points_breakdown_today":
-          return kidFormatPointsBreakdownToday(home);
-        case "featured_point_amount_today":
-          return String(home.todayPointsSummary.featured?.amount ?? 0);
-        case "featured_point_type_name_today":
-          return home.todayPointsSummary.featured?.pointTypeName ?? "points";
-        default:
-          return "";
-      }
-    })
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function kidGetPointTypeLabel(home: KidMessageRenderHome, pointTypeId: string) {
   return (
     home.pointTypes.find((pointType) => pointType.id === pointTypeId)?.name ??
     pointTypeId
@@ -232,6 +178,7 @@ export function KidModeShell({
 }) {
   const insets = useSafeAreaInsets();
   const home = useQuery(api.kid.kidHome, { familyId, childId });
+  const resolveOccasionRun = useAction(api.characterNode.resolveOccasionRun);
   const saveWorldState = useMutation(api.kid.saveWorldState);
   const requestTicketPurchase = useMutation(api.events.requestTicketPurchase);
   const submitActionRequest = useMutation(api.events.submitChildActionRequest);
@@ -245,6 +192,12 @@ export function KidModeShell({
   const [kidError, setKidError] = useState<string | null>(null);
   const [kidRuntimeState, setKidRuntimeState] =
     useState<WorldRuntimeState | null>(null);
+  const [activeSpeechRun, setActiveSpeechRun] = useState<SpeechRun | null>(null);
+  const [latestSpeechRun, setLatestSpeechRun] = useState<SpeechRun | null>(null);
+  const [pendingSpeechOccasion, setPendingSpeechOccasion] =
+    useState<ScriptOccasion | null>(null);
+  const speechRequestTokenRef = useRef(0);
+  const hasRequestedAppOpenRef = useRef<string | null>(null);
   const worldMap = useMemo(() => getPrimaryWorldMap(), []);
   const availableWorlds = useMemo(
     () => getPrimaryMapWorlds(),
@@ -257,7 +210,6 @@ export function KidModeShell({
   );
   const worldStates = home?.worldStates ?? emptyMutableWorldStates;
   const worldParameterValues = home?.worldParameterValues ?? emptyWorldStates;
-  const preparedMessage = home?.preparedMessage ?? null;
   const selectedCharacter = useMemo(
     () =>
       getCharacterDefinition(home?.child.selectedCharacterId ?? "") ??
@@ -381,11 +333,8 @@ export function KidModeShell({
     [childId, familyId, mediaUrlMap, worldParameterValues],
   );
   const kidAmbientLines = useMemo(
-    () =>
-      preparedMessage && home
-        ? preparedMessage.lines.map((line) => kidResolveMessageLine(line, home))
-        : emptyAmbientLines,
-    [home, preparedMessage],
+    () => activeSpeechRun?.lines.map((line) => line.text) ?? emptyAmbientLines,
+    [activeSpeechRun],
   );
 
   const closeKidPanels = useCallback(() => {
@@ -405,6 +354,70 @@ export function KidModeShell({
     },
     [kidActiveWorld, persistWorldState],
   );
+  const requestSpeechRun = useCallback(
+    async (occasion: ScriptOccasion, options?: { prefabId?: string | null }) => {
+      if (!home || !kidActiveWorld) {
+        return;
+      }
+      if (pendingSpeechOccasion || activeSpeechRun) {
+        return;
+      }
+
+      const requestToken = speechRequestTokenRef.current + 1;
+      speechRequestTokenRef.current = requestToken;
+      setPendingSpeechOccasion(occasion);
+
+      try {
+        const run = (await resolveOccasionRun({
+          familyId,
+          childId,
+          occasion,
+          worldId: kidActiveWorld.id,
+          prefabId: options?.prefabId ?? undefined,
+        })) as SpeechRun | null;
+        if (speechRequestTokenRef.current !== requestToken) {
+          return;
+        }
+        setPendingSpeechOccasion(null);
+        if (!run || run.lines.length === 0) {
+          return;
+        }
+        setActiveSpeechRun(run);
+        setLatestSpeechRun(run);
+      } catch (speechError) {
+        if (speechRequestTokenRef.current !== requestToken) {
+          return;
+        }
+        setPendingSpeechOccasion(null);
+        setKidError(
+          speechError instanceof Error
+            ? speechError.message
+            : "Could not load character lines.",
+        );
+      }
+    },
+    [
+      activeSpeechRun,
+      childId,
+      familyId,
+      home,
+      kidActiveWorld,
+      pendingSpeechOccasion,
+      resolveOccasionRun,
+    ],
+  );
+
+  useEffect(() => {
+    if (!home || !kidActiveWorld) {
+      return;
+    }
+    const requestKey = `${home.child.id}:${familyId}`;
+    if (hasRequestedAppOpenRef.current === requestKey) {
+      return;
+    }
+    hasRequestedAppOpenRef.current = requestKey;
+    void requestSpeechRun("app_open");
+  }, [home, kidActiveWorld, requestSpeechRun]);
 
   if (!home) {
     return <KidLoadingScreen label="Loading kid mode..." />;
@@ -433,6 +446,15 @@ export function KidModeShell({
               ambientLines={kidAmbientLines}
               characterMotion={kidCharacterMotion}
               characterDefinition={selectedCharacter}
+              onCharacterTap={() => {
+                void requestSpeechRun("character_tap");
+              }}
+              onObjectTap={({ prefabId }) => {
+                void requestSpeechRun("prefab_interaction", { prefabId });
+              }}
+              onAmbientSequenceDone={() => {
+                setActiveSpeechRun(null);
+              }}
             />
           ) : (
             <KidLoadingScreen label="Loading world..." />
@@ -651,20 +673,18 @@ export function KidModeShell({
                               <Pill key={entry.id} text={entry.title} />
                             ))}
                           </View>
-                          {home.preparedMessage ? (
+                          {latestSpeechRun ? (
                             <View style={styles.kidMessageBlock}>
                               <Text style={styles.kidListSubtitle}>
-                                Spark says hi •{" "}
-                                {kidFormatTimestamp(
-                                  home.preparedMessage.generatedAt,
-                                )}
+                                {selectedCharacter?.name ?? "Character"} •{" "}
+                                {kidFormatTimestamp(latestSpeechRun.generatedAt)}
                               </Text>
-                              {home.preparedMessage.lines.map((line) => (
+                              {latestSpeechRun.lines.map((line) => (
                                 <Text
-                                  key={line.id}
+                                  key={line.beatId}
                                   style={styles.kidMessageLine}
                                 >
-                                  {kidResolveMessageLine(line, home)}
+                                  {line.text}
                                 </Text>
                               ))}
                             </View>

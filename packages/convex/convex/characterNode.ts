@@ -1,13 +1,24 @@
 "use node";
 
-import { prepareCharacterMessage } from "@repo/character-runtime";
-import { getScriptPack } from "@repo/game-world-content";
-import { internalAction } from "./_generated/server";
+import { createStableId } from "@repo/domain";
+import {
+  resolveScriptRun,
+  type ResolvedScriptRun,
+  type ScriptContext,
+} from "@repo/character-runtime";
+import {
+  getCompiledPrefabs,
+  getMainCharacterScript,
+} from "@repo/game-world-content";
+import { action } from "./_generated/server";
 import { v } from "convex/values";
 
-import { internal } from "./_generated/api";
+import { api } from "./_generated/api";
 
-async function maybeGenerateLlmLine(promptHint: string, input: string): Promise<string | null> {
+async function maybeGenerateAiLine(
+  prompt: string,
+  context: ScriptContext,
+): Promise<string | null> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     return null;
@@ -25,11 +36,23 @@ async function maybeGenerateLlmLine(promptHint: string, input: string): Promise<
         {
           role: "system",
           content:
-            "You write one short child-safe line. Keep facts grounded in the given context. No markdown.",
+            "You write one short child-safe line for a main character in a parenting game. Stay grounded in the supplied context. No markdown.",
         },
         {
           role: "user",
-          content: `${promptHint}\n\n${input}`,
+          content: [
+            `Prompt recipe: ${prompt}`,
+            `Child name: ${context.childName}`,
+            `Character name: ${context.characterVariables.characterName ?? context.selectedCharacterId}`,
+            `World id: ${context.worldId ?? "none"}`,
+            `Prefab id: ${context.prefabId ?? "none"}`,
+            `Latest action: ${context.latestActionName ?? "none"}`,
+            `Recent actions: ${context.recentActionNames.join(", ") || "none"}`,
+            `Recent unlock: ${context.recentUnlockName ?? "none"}`,
+            `Total points today: ${context.totalPointsToday}`,
+            `Points breakdown today: ${context.pointsBreakdownToday}`,
+            `Active quest count: ${context.activeQuestCount}`,
+          ].join("\n"),
         },
       ],
     }),
@@ -37,56 +60,70 @@ async function maybeGenerateLlmLine(promptHint: string, input: string): Promise<
   if (!response.ok) {
     return null;
   }
+
   const json = (await response.json()) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
   return json.choices?.[0]?.message?.content?.trim() ?? null;
 }
 
-export const prepareScheduledMessage = internalAction({
+export const resolveOccasionRun = action({
   args: {
-    jobId: v.string(),
-    token: v.number(),
+    familyId: v.string(),
+    childId: v.string(),
+    occasion: v.union(
+      v.literal("app_open"),
+      v.literal("character_tap"),
+      v.literal("prefab_interaction"),
+    ),
+    worldId: v.optional(v.string()),
+    prefabId: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    const job = await ctx.runQuery(internal.character.getJob, { jobId: args.jobId });
-    if (!job || job.token !== args.token) {
-      return { skipped: true };
+  handler: async (
+    ctx,
+    args,
+  ): Promise<ResolvedScriptRun | null> => {
+    if (args.occasion === "prefab_interaction" && !args.prefabId) {
+      throw new Error("Prefab interaction runs require a prefabId.");
     }
-    const context = await ctx.runQuery(internal.character.preparationContext, {
-      familyId: job.familyId,
-      childId: job.childId,
-      reason: job.reason,
-    });
-    const scriptPack =
-      getScriptPack(context.characterId) ?? getScriptPack("spark");
-    if (!scriptPack) {
-      return { skipped: true };
+
+    const context: ScriptContext = await ctx.runQuery(
+      api.character.occasionContext,
+      args,
+    );
+    const generatedAt = new Date().toISOString();
+
+    if (args.occasion === "prefab_interaction") {
+      const prefab = getCompiledPrefabs().find(
+        (candidate) => candidate.id === args.prefabId,
+      );
+      const interactionScript = prefab?.interactionScript ?? null;
+      if (!interactionScript) {
+        return null;
+      }
+
+      return resolveScriptRun({
+        runId: createStableId("run"),
+        generatedAt,
+        script: interactionScript,
+        context,
+        llmHandler: ({ prompt, context: aiContext }) =>
+          maybeGenerateAiLine(prompt, aiContext),
+      });
     }
-    const message = await prepareCharacterMessage({
-      scriptPack,
+
+    const script = getMainCharacterScript();
+    if (!script) {
+      return null;
+    }
+
+    return resolveScriptRun({
+      runId: createStableId("run"),
+      generatedAt,
+      script,
       context,
-      llmHandler: async ({ promptHint, context: llmContext }) => {
-        const composed = [
-          `Child name: ${llmContext.childName}`,
-          `Recent actions: ${llmContext.recentActionNames.join(", ") || "none"}`,
-          `Recent unlock: ${llmContext.recentUnlockName ?? "none"}`,
-          `Parent note: ${llmContext.latestParentNote ?? "none"}`,
-        ].join("\n");
-        return (await maybeGenerateLlmLine(promptHint, composed)) ??
-          `Your grown-up noticed: ${llmContext.latestParentNote}`;
-      },
+      llmHandler: ({ prompt, context: aiContext }) =>
+        maybeGenerateAiLine(prompt, aiContext),
     });
-    await ctx.runMutation(internal.character.savePreparedMessage, {
-      familyId: job.familyId,
-      childId: job.childId,
-      characterId: job.characterId,
-      reason: job.reason,
-      linesJson: JSON.stringify(message.lines),
-      badgesJson: JSON.stringify(message.badges),
-      contextVersion: `${job.childId}:${job.reason}:${job.token}`,
-      generatedAt: message.generatedAt,
-    });
-    return { ok: true };
   },
 });

@@ -235,40 +235,4 @@ export default defineSchema({
     .index("by_family_kind", ["familyId", "kind"])
     .index("by_family_child", ["familyId", "childId"])
     .index("by_family_idempotency", ["familyId", "idempotencyKey"]),
-  preparedMessages: defineTable({
-    messageId: v.string(),
-    familyId: v.string(),
-    childId: v.string(),
-    characterId: v.string(),
-    reason: v.string(),
-    linesJson: v.string(),
-    badgesJson: v.string(),
-    contextVersion: v.string(),
-    generatedAt: v.string(),
-    expiresAt: v.optional(v.string()),
-    replacedAt: v.optional(v.string()),
-  })
-    .index("by_message_id", ["messageId"])
-    .index("by_family_child_character_reason", [
-      "familyId",
-      "childId",
-      "characterId",
-      "reason",
-    ]),
-  messagePreparationJobs: defineTable({
-    id: v.string(),
-    familyId: v.string(),
-    childId: v.string(),
-    characterId: v.string(),
-    reason: v.string(),
-    token: v.number(),
-    requestedAt: v.string(),
-  })
-    .index("by_child_character_reason", [
-      "familyId",
-      "childId",
-      "characterId",
-      "reason",
-    ])
-    .index("by_domain_id", ["id"]),
 });

@@ -2,10 +2,10 @@ import type {
   AssetManifestEntry,
   CharacterDefinition,
   CompiledWorldManifest,
+  MainCharacterScriptDefinition,
   MapDefinition,
   ParameterDefinition,
   PrefabDefinition,
-  ScriptPackDefinition,
 } from "@repo/game-world-schema";
 
 import { compiledAssets, compiledContent } from "./generated";
@@ -114,16 +114,19 @@ export function getInitialWorldForScope(
   return getCompiledWorld(defaultWorldId);
 }
 
-export function getScriptPacks(): readonly ScriptPackDefinition[] {
+export function getScripts(): readonly MainCharacterScriptDefinition[] {
   return ((compiledContent as unknown as {
-    scriptPacks?: readonly ScriptPackDefinition[];
+    scripts?: readonly MainCharacterScriptDefinition[];
   })
-    .scriptPacks ?? []) as readonly ScriptPackDefinition[];
+    .scripts ?? []) as readonly MainCharacterScriptDefinition[];
 }
 
-export function getScriptPack(characterId: string): ScriptPackDefinition | null {
-  return (compiledContent.scriptPacks.find((pack) => pack.characterId === characterId) ??
-    null) as ScriptPackDefinition | null;
+export function getMainCharacterScript(
+  scriptId = "main_character",
+): MainCharacterScriptDefinition | null {
+  return (getScripts().find((script) => script.id === scriptId) ??
+    getScripts()[0] ??
+    null) as MainCharacterScriptDefinition | null;
 }
 
 export { compiledAssets, compiledContent, unlockDefinitions };

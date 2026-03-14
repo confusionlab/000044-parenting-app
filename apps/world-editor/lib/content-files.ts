@@ -18,7 +18,7 @@ const fileGroups: Array<{
   { dir: "prefabs", kind: "prefab", suffix: ".prefab.jsonc" },
   { dir: "game-worlds", kind: "world", suffix: ".world.jsonc" },
   { dir: "characters", kind: "character", suffix: ".character.jsonc" },
-  { dir: "character", kind: "scriptPack", suffix: ".script.jsonc" },
+  { dir: "scripts", kind: "script", suffix: ".script.jsonc" },
 ];
 
 const writableDirectories = new Set(fileGroups.map((group) => group.dir));
@@ -109,7 +109,7 @@ export async function readCompiledBundle(): Promise<CompiledContentBundle> {
       prefabs: parsed.prefabs ?? [],
       worlds: parsed.worlds ?? [],
       characters: parsed.characters ?? [],
-      scriptPacks: parsed.scriptPacks ?? [],
+      scripts: parsed.scripts ?? [],
       compiledAt: stat.mtime.toISOString(),
     };
   } catch {
@@ -119,7 +119,7 @@ export async function readCompiledBundle(): Promise<CompiledContentBundle> {
       prefabs: [],
       worlds: [],
       characters: [],
-      scriptPacks: [],
+      scripts: [],
     };
   }
 }

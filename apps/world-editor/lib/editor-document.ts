@@ -6,20 +6,24 @@ import {
   characterSpeechBubbleToneSchema,
   logicActionSchema,
   logicConditionSchema,
+  mainCharacterScriptDefinitionSchema,
+  mainCharacterScriptOccasionSchema,
   mapDefinitionSchema,
   prefabComponentSchema,
   prefabDefinitionSchema,
-  scriptPackDefinitionSchema,
   parameterDefinitionSchema,
+  scriptConditionSchema,
   worldDefinitionSchema,
   type BehaviorComponent,
   type BehaviorTrigger,
   type CharacterDefinition,
   type LogicAction,
   type LogicCondition,
+  type MainCharacterScriptDefinition,
   type MapDefinition,
   type PrefabDefinition,
-  type ScriptPackDefinition,
+  type ScriptBeat,
+  type ScriptCondition,
   type WorldDefinition,
 } from "@repo/game-world-schema";
 import { parseJsoncDocument } from "@repo/game-world-schema/jsonc";
@@ -31,7 +35,7 @@ export type EditorDocumentByKind = {
   prefab: PrefabDefinition;
   world: WorldDefinition;
   character: CharacterDefinition;
-  scriptPack: ScriptPackDefinition;
+  script: MainCharacterScriptDefinition;
 };
 
 export type EditorDocument = EditorDocumentByKind[EditorFileKind];
@@ -41,9 +45,7 @@ export type WorldNavigationItem = WorldDefinition["navigation"][number];
 export type MapNode = MapDefinition["nodes"][number];
 export type PrefabComponent = PrefabDefinition["components"][number];
 export type ParameterDefinition = PrefabDefinition["parameters"][number];
-export type ScriptBlock =
-  ScriptPackDefinition["blocksByOccasion"][string][number];
-export type ScriptCondition = ScriptBlock["conditions"][number];
+export type ScriptRoute = Extract<ScriptBeat, { type: "branch" }>["routes"][number];
 
 export const scopeTypeOptions = ["child", "family_shared"] as const;
 export const logicTriggerTypeOptions = [
@@ -87,26 +89,22 @@ export const prefabComponentTypeOptions = [
   "visibility_rule",
   "behavior",
 ] as const;
-export const scriptBlockTypeOptions = [
-  "literal_pool",
-  "template_line",
-  "live_stat_block",
-  "llm_block",
+export const scriptBeatTypeOptions = [
+  "line",
+  "ai_line",
+  "branch_condition",
+  "branch_random",
 ] as const;
 export const scriptConditionTypeOptions = [
   "always",
+  "has_done_action_today",
+  "has_any_points_today",
+  "has_active_quests",
+  "prefab_id_is",
+  "world_id_is",
   "has_recent_unlock",
-  "has_parent_note",
-  "repeat_open",
 ] as const;
-export const liveValueOptions = [
-  "child_name",
-  "active_quest_count",
-  "total_points_today",
-  "points_breakdown_today",
-  "featured_point_amount_today",
-  "featured_point_type_name_today",
-] as const;
+export const scriptOccasionOptions = mainCharacterScriptOccasionSchema.options;
 export const characterMotionPresetOptions = characterMotionPresetSchema.options;
 export const characterSpeechBubbleToneOptions =
   characterSpeechBubbleToneSchema.options;
@@ -136,10 +134,10 @@ export function parseEditorDocument<K extends EditorFileKind>(
         source,
         characterDefinitionSchema,
       ) as EditorDocumentByKind[K];
-    case "scriptPack":
+    case "script":
       return parseJsoncDocument(
         source,
-        scriptPackDefinitionSchema,
+        mainCharacterScriptDefinitionSchema,
       ) as EditorDocumentByKind[K];
     default:
       throw new Error(`Unsupported editor file kind "${String(kind)}".`);
@@ -155,7 +153,7 @@ export function serializeEditorDocument<K extends EditorFileKind>(
     case "prefab":
     case "world":
     case "character":
-    case "scriptPack":
+    case "script":
       return `${JSON.stringify(document, null, 2)}\n`;
     default:
       throw new Error(`Unsupported editor file kind "${String(kind)}".`);
@@ -475,57 +473,87 @@ export function createParameterDefinition(
 export function createScriptCondition(
   type: (typeof scriptConditionTypeOptions)[number],
 ): ScriptCondition {
-  return { type };
+  switch (type) {
+    case "always":
+    case "has_done_action_today":
+    case "has_any_points_today":
+    case "has_active_quests":
+    case "has_recent_unlock":
+      return scriptConditionSchema.parse({ type });
+    case "prefab_id_is":
+      return scriptConditionSchema.parse({
+        type,
+        prefabId: "prefab_id",
+      });
+    case "world_id_is":
+      return scriptConditionSchema.parse({
+        type,
+        worldId: "world_id",
+      });
+    default:
+      return scriptConditionSchema.parse({ type: "always" });
+  }
 }
 
-export function createScriptBlock(
-  type: (typeof scriptBlockTypeOptions)[number],
+export function createScriptBeat(
+  type: (typeof scriptBeatTypeOptions)[number],
   existingIds: string[],
-): ScriptBlock {
+): ScriptBeat {
   const id = makeUniqueId(type, existingIds);
   switch (type) {
-    case "literal_pool":
+    case "line":
       return {
-        type,
         id,
-        lines: [
-          { text: "Hi, bright star.", weight: 1 },
-          { text: "Another cozy line.", weight: 1 },
+        type: "line",
+        text: "A warm authored line.",
+        nextBeatId: null,
+      };
+    case "ai_line":
+      return {
+        id,
+        type: "ai_line",
+        prompt: "Write one short child-safe line about {{latestActionName}}.",
+        fallbackText: "Something bright happened today.",
+        skipOnFailure: false,
+        nextBeatId: null,
+      };
+    case "branch_condition":
+      return {
+        id,
+        type: "branch",
+        mode: "condition",
+        routes: [
+          {
+            id: "default_route",
+            condition: createScriptCondition("always"),
+            nextBeatId: makeUniqueId("next_line", [...existingIds, id]),
+          },
         ],
-        conditions: [createScriptCondition("always")],
       };
-    case "template_line":
+    case "branch_random":
       return {
-        type,
         id,
-        template: "A new line with {{token}}.",
-        conditions: [createScriptCondition("always")],
-      };
-    case "live_stat_block":
-      return {
-        type,
-        id,
-        parts: [
-          { type: "text", text: "You earned " },
-          { type: "live_value", key: "total_points_today" },
-          { type: "text", text: " points." },
+        type: "branch",
+        mode: "random",
+        routes: [
+          {
+            id: "route_a",
+            weight: 1,
+            nextBeatId: makeUniqueId("next_line", [...existingIds, id]),
+          },
+          {
+            id: "route_b",
+            weight: 1,
+            nextBeatId: makeUniqueId("alt_line", [...existingIds, id, "next_line"]),
+          },
         ],
-        conditions: [createScriptCondition("always")],
-      };
-    case "llm_block":
-      return {
-        type,
-        id,
-        promptHint: "Write one warm sentence.",
-        maxSentences: 1,
-        conditions: [createScriptCondition("always")],
       };
     default:
       return {
-        type: "template_line",
         id,
-        template: "A new line with {{token}}.",
-        conditions: [createScriptCondition("always")],
+        type: "line",
+        text: "A warm authored line.",
+        nextBeatId: null,
       };
   }
 }

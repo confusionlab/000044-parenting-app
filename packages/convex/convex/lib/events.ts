@@ -9,7 +9,6 @@ import {
 } from "@repo/domain";
 
 import type { MutationCtx } from "../_generated/server";
-import { internal } from "../_generated/api";
 import { buildDashboardView, loadFamilyGraph } from "./projections";
 
 async function hasEventIdempotencyKey(
@@ -175,56 +174,6 @@ export async function materializeProgression(ctx: MutationCtx, familyId: string)
   }
 }
 
-export async function scheduleMessagePreparation(
-  ctx: MutationCtx,
-  params: { familyId: string; childId: string; reason: string },
-) {
-  const child = await ctx.db
-    .query("children")
-    .withIndex("by_domain_id", (query) => query.eq("id", params.childId))
-    .unique();
-  if (!child || child.familyId !== params.familyId) {
-    throw new Error("Child not found.");
-  }
-  const existing = await ctx.db
-    .query("messagePreparationJobs")
-    .withIndex("by_child_character_reason", (query) =>
-      query
-        .eq("familyId", params.familyId)
-        .eq("childId", params.childId)
-        .eq("characterId", child.selectedCharacterId)
-        .eq("reason", params.reason),
-    )
-    .unique();
-  const token = (existing?.token ?? 0) + 1;
-  const now = new Date().toISOString();
-  let jobId = existing?.id;
-  if (existing) {
-    await ctx.db.patch(existing._id, {
-      token,
-      requestedAt: now,
-    });
-  } else {
-    jobId = createStableId("prep");
-    await ctx.db.insert("messagePreparationJobs", {
-      id: jobId,
-      familyId: params.familyId,
-      childId: params.childId,
-      characterId: child.selectedCharacterId,
-      reason: params.reason,
-      token,
-      requestedAt: now,
-    });
-  }
-  if (!jobId) {
-    throw new Error("Message preparation job could not be created.");
-  }
-  await ctx.scheduler.runAfter(2000, internal.characterNode.prepareScheduledMessage, {
-    jobId,
-    token,
-  });
-}
-
 export function resolvePointType(pointTypes: PointType[], pointTypeId: string) {
   const pointType = pointTypes.find((item) => item.id === pointTypeId);
   if (!pointType) {
@@ -297,11 +246,6 @@ export async function logActionForChildren(ctx: MutationCtx, params: {
         noteType: "shout_out",
         noteText: params.noteText,
         actorMembershipId: params.actorMembershipId,
-      });
-      await scheduleMessagePreparation(ctx, {
-        familyId: params.familyId,
-        childId: child.id,
-        reason: "daily_open",
       });
     }
   }

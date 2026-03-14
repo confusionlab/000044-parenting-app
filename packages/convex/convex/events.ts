@@ -8,7 +8,6 @@ import {
   logActionForChildren,
   materializeProgression,
   resolveTicket,
-  scheduleMessagePreparation,
 } from "./lib/events";
 import { buildDashboardView, loadFamilyGraph } from "./lib/projections";
 
@@ -152,11 +151,6 @@ export const logParentNote = mutation({
         noteText: args.noteText,
         actorMembershipId: membership.id,
       });
-      await scheduleMessagePreparation(ctx, {
-        familyId: args.familyId,
-        childId,
-        reason: "daily_open",
-      });
     }
     return { ok: true };
   },
@@ -264,11 +258,6 @@ export const approveTicketRequest = mutation({
         costPoints: number;
       },
     });
-    await scheduleMessagePreparation(ctx, {
-      familyId: args.familyId,
-      childId: request.childId!,
-      reason: "ticket_reaction",
-    });
     return { ok: true };
   },
 });
@@ -308,11 +297,6 @@ export const purchaseTicket = mutation({
           dashboard.pointTypes.find((item) => item.id === ticket.pointTypeId)?.name ?? "Points",
         costPoints: ticket.costPoints,
       },
-    });
-    await scheduleMessagePreparation(ctx, {
-      familyId: args.familyId,
-      childId: args.childId,
-      reason: "ticket_reaction",
     });
     return { ok: true };
   },
@@ -367,11 +351,6 @@ export const recordKidSessionOpen = mutation({
       occurredAt: new Date().toISOString(),
       localDate,
       sessionSequence: count + 1,
-    });
-    await scheduleMessagePreparation(ctx, {
-      familyId: args.familyId,
-      childId: args.childId,
-      reason: "daily_open",
     });
     await materializeProgression(ctx, args.familyId);
     return { ok: true };

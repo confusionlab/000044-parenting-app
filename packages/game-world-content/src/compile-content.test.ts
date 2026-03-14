@@ -34,7 +34,7 @@ function createBundle(maps: MapDefinition[], worlds: CompiledWorldManifest[]): C
     prefabs: [],
     worlds,
     characters: [],
-    scriptPacks: [],
+    scripts: [],
   };
 }
 
@@ -153,7 +153,11 @@ describe("compileAuthoringGraph", () => {
     expect(compiled.characters.some((character) => character.id === "spark")).toBe(
       true,
     );
-    expect(compiled.scriptPacks[0]?.characterId).toBe("spark");
+    expect(compiled.scripts[0]?.id).toBe("main_character");
+    expect(
+      compiled.prefabs.find((prefab) => prefab.id === "music_box")?.interactionScript
+        ?.entryBeatId,
+    ).toBe("music_intro");
   });
 
   it("rejects duplicate map nodes for the same world", () => {

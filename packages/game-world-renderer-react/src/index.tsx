@@ -85,6 +85,9 @@ type GameWorldRendererProps = {
   ambientLines?: string[];
   characterMotion?: CharacterJumpMotionConfig;
   characterDefinition?: CharacterDefinition | null;
+  onCharacterTap?: () => void;
+  onObjectTap?: (payload: { objectId: string; prefabId: string }) => void;
+  onAmbientSequenceDone?: () => void;
 };
 
 type WorldMapProps = {
@@ -115,11 +118,6 @@ type ScheduledFrame =
 type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
 type WorldObject = MaterializedWorldObject;
 
-const characterBanterLines = [
-  "I am just a tiny test friend for now.",
-  "Tap the world and I will wander through the story with you.",
-  "One day I will be a real ripe character.",
-] as const;
 const characterSizePx = 78;
 const characterRadiusPx = characterSizePx / 2;
 const characterShadowWidthPx = 44;
@@ -482,6 +480,9 @@ export function GameWorldRenderer({
   ambientLines = [],
   characterMotion,
   characterDefinition = null,
+  onCharacterTap,
+  onObjectTap,
+  onAmbientSequenceDone,
 }: GameWorldRendererProps) {
   const parameterValuesKey = serializeParameterValues(parameterValues);
   const ambientLinesKey = JSON.stringify(ambientLines);
@@ -541,7 +542,6 @@ export function GameWorldRenderer({
   const [ambientSequenceDone, setAmbientSequenceDone] = useState(
     ambientLines.length === 0,
   );
-  const [banterIndex, setBanterIndex] = useState<number | null>(null);
   const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<
     string | null
   >(null);
@@ -576,6 +576,7 @@ export function GameWorldRenderer({
   > | null>(null);
   const characterFollowFrameRef = useRef<ScheduledFrame | null>(null);
   const lastNavigationTokenRef = useRef<number | null>(null);
+  const previousAmbientDoneRef = useRef(ambientLines.length === 0);
 
   const needsStateReset =
     worldSessionKeyRef.current !== worldSessionKey ||
@@ -669,8 +670,18 @@ export function GameWorldRenderer({
   useEffect(() => {
     setAmbientBeatIndex(0);
     setAmbientSequenceDone(ambientLines.length === 0);
-    setBanterIndex(null);
   }, [ambientLines.length, ambientLinesKey, manifest.id]);
+
+  useEffect(() => {
+    if (
+      !previousAmbientDoneRef.current &&
+      ambientSequenceDone &&
+      ambientLines.length > 0
+    ) {
+      onAmbientSequenceDone?.();
+    }
+    previousAmbientDoneRef.current = ambientSequenceDone;
+  }, [ambientLines.length, ambientSequenceDone, onAmbientSequenceDone]);
 
   const getCharacterTargetForOffset = (nextOffset: WorldOffset) =>
     clampCharacterPosition(
@@ -867,9 +878,7 @@ export function GameWorldRenderer({
   const activeAmbientLine = !ambientSequenceDone
     ? (ambientLines[ambientBeatIndex] ?? null)
     : null;
-  const activeBanterLine =
-    banterIndex === null ? null : (characterBanterLines[banterIndex] ?? null);
-  const activeLine = latestLineEffect?.text ?? activeAmbientLine ?? activeBanterLine;
+  const activeLine = latestLineEffect?.text ?? activeAmbientLine;
   const selectedInventoryLabel =
     effectiveState.inventory.find((item) => item.id === selectedInventoryItemId)
       ?.label ?? selectedInventoryItemId;
@@ -892,7 +901,6 @@ export function GameWorldRenderer({
     }
 
     setAmbientSequenceDone(true);
-    setBanterIndex(null);
   };
 
   const handleCharacterTap = () => {
@@ -900,10 +908,10 @@ export function GameWorldRenderer({
       advanceAmbientDialogue();
       return;
     }
-
-    setBanterIndex((current) =>
-      current === null ? 0 : (current + 1) % characterBanterLines.length,
-    );
+    if (latestLineEffect) {
+      return;
+    }
+    onCharacterTap?.();
   };
 
   const commitInteractionResult = (nextState: WorldRuntimeState) => {
@@ -922,16 +930,16 @@ export function GameWorldRenderer({
     onNavigate?.(latestNavigationEffect.targetWorldId);
   }, [latestNavigationEffect, onNavigate]);
 
-  const handleObjectTap = (objectId: string) => {
+  const handleObjectTap = (object: WorldObject) => {
     const result = selectedInventoryItemId
       ? runItemUseInteraction(
           runtimeManifest,
           effectiveState,
-          objectId,
+          object.id,
           selectedInventoryItemId,
           unlockedIds,
         )
-      : runTapInteraction(runtimeManifest, effectiveState, objectId, unlockedIds);
+      : runTapInteraction(runtimeManifest, effectiveState, object.id, unlockedIds);
 
     if (selectedInventoryItemId) {
       setSelectedInventoryItemId((current) =>
@@ -942,6 +950,10 @@ export function GameWorldRenderer({
     }
 
     commitInteractionResult(result.state);
+    onObjectTap?.({
+      objectId: object.id,
+      prefabId: object.prefabId,
+    });
   };
 
   const handleMiniGameComplete = (completion?: MiniGameCompletion) => {
@@ -1159,7 +1171,7 @@ export function GameWorldRenderer({
               if (!success) {
                 return;
               }
-              handleObjectTap(object.id);
+              handleObjectTap(object);
             });
 
           const gesture = draggable

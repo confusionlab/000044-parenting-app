@@ -92,7 +92,8 @@ export const compiledContent = {
           "pathObjectId": null
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     },
     {
       "id": "demo_gate",
@@ -183,7 +184,8 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     },
     {
       "id": "fountain",
@@ -260,7 +262,51 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "family_shared"
         }
-      ]
+      ],
+      "interactionScript": {
+        "entryBeatId": "fountain_intro",
+        "beats": [
+          {
+            "id": "fountain_intro",
+            "type": "line",
+            "text": "{{characterName}} hears the fountain making a soft splashy song.",
+            "nextBeatId": "fountain_points_branch"
+          },
+          {
+            "id": "fountain_points_branch",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "fountain_points",
+                "condition": {
+                  "type": "has_any_points_today"
+                },
+                "nextBeatId": "fountain_points_line"
+              },
+              {
+                "id": "fountain_default",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "fountain_default_line"
+              }
+            ]
+          },
+          {
+            "id": "fountain_points_line",
+            "type": "line",
+            "text": "It sounds proud of today’s sparkle: {{pointsBreakdownToday}}.",
+            "nextBeatId": null
+          },
+          {
+            "id": "fountain_default_line",
+            "type": "line",
+            "text": "Maybe it is saving up one good wish for later.",
+            "nextBeatId": null
+          }
+        ]
+      }
     },
     {
       "id": "gate_sparkles",
@@ -333,7 +379,8 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     },
     {
       "id": "key_pedestal",
@@ -388,7 +435,8 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     },
     {
       "id": "lantern",
@@ -461,7 +509,51 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ]
+      ],
+      "interactionScript": {
+        "entryBeatId": "lantern_intro",
+        "beats": [
+          {
+            "id": "lantern_intro",
+            "type": "line",
+            "text": "{{characterName}} sees the lantern blink between cozy and brave.",
+            "nextBeatId": "lantern_unlock_branch"
+          },
+          {
+            "id": "lantern_unlock_branch",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "lantern_unlock",
+                "condition": {
+                  "type": "has_recent_unlock"
+                },
+                "nextBeatId": "lantern_unlock_line"
+              },
+              {
+                "id": "lantern_default",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "lantern_default_line"
+              }
+            ]
+          },
+          {
+            "id": "lantern_unlock_line",
+            "type": "line",
+            "text": "It is glowing like it heard about {{recentUnlockName}} already.",
+            "nextBeatId": null
+          },
+          {
+            "id": "lantern_default_line",
+            "type": "line",
+            "text": "A little light can make the whole path feel friendlier.",
+            "nextBeatId": null
+          }
+        ]
+      }
     },
     {
       "id": "music_box",
@@ -552,7 +644,55 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": {
+        "entryBeatId": "music_intro",
+        "beats": [
+          {
+            "id": "music_intro",
+            "type": "line",
+            "text": "{{characterName}} loves how the {{prefabId}} starts with a tiny chime.",
+            "nextBeatId": "music_random_branch"
+          },
+          {
+            "id": "music_random_branch",
+            "type": "branch",
+            "mode": "random",
+            "routes": [
+              {
+                "id": "music_route_ai",
+                "weight": 1,
+                "nextBeatId": "music_ai"
+              },
+              {
+                "id": "music_route_line",
+                "weight": 2,
+                "nextBeatId": "music_line"
+              }
+            ]
+          },
+          {
+            "id": "music_ai",
+            "type": "ai_line",
+            "prompt": "Write one short child-safe line from {{characterName}} about a magical music box opening a tiny star game.",
+            "fallbackText": "It sounds like a tiny treasure chest full of twinkly notes.",
+            "skipOnFailure": false,
+            "nextBeatId": "music_wrap"
+          },
+          {
+            "id": "music_line",
+            "type": "line",
+            "text": "That tune feels like it is sprinkling stars right into the air.",
+            "nextBeatId": "music_wrap"
+          },
+          {
+            "id": "music_wrap",
+            "type": "line",
+            "text": "If we listen closely, we might catch the next sparkle too.",
+            "nextBeatId": null
+          }
+        ]
+      }
     },
     {
       "id": "parameter_sticker",
@@ -706,7 +846,8 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ]
+      ],
+      "interactionScript": null
     },
     {
       "id": "quest_board",
@@ -770,7 +911,45 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ]
+      ],
+      "interactionScript": {
+        "entryBeatId": "quest_board_intro",
+        "beats": [
+          {
+            "id": "quest_board_intro",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "quest_board_has_quests",
+                "condition": {
+                  "type": "has_active_quests"
+                },
+                "nextBeatId": "quest_board_active_line"
+              },
+              {
+                "id": "quest_board_default",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "quest_board_default_line"
+              }
+            ]
+          },
+          {
+            "id": "quest_board_active_line",
+            "type": "line",
+            "text": "{{characterName}} sees {{activeQuestCount}} quests waiting for a brave little checkmark.",
+            "nextBeatId": null
+          },
+          {
+            "id": "quest_board_default_line",
+            "type": "line",
+            "text": "This board looks ready for the next adventure to pin itself up.",
+            "nextBeatId": null
+          }
+        ]
+      }
     },
     {
       "id": "river_friend",
@@ -813,7 +992,41 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": {
+        "entryBeatId": "river_intro",
+        "beats": [
+          {
+            "id": "river_intro",
+            "type": "branch",
+            "mode": "random",
+            "routes": [
+              {
+                "id": "river_route_wave",
+                "weight": 1,
+                "nextBeatId": "river_wave_line"
+              },
+              {
+                "id": "river_route_giggle",
+                "weight": 1,
+                "nextBeatId": "river_giggle_line"
+              }
+            ]
+          },
+          {
+            "id": "river_wave_line",
+            "type": "line",
+            "text": "{{characterName}} thinks that wave looked extra wiggly today.",
+            "nextBeatId": null
+          },
+          {
+            "id": "river_giggle_line",
+            "type": "line",
+            "text": "That little wiggle almost feels like a hello just for us.",
+            "nextBeatId": null
+          }
+        ]
+      }
     },
     {
       "id": "secret_banner",
@@ -859,7 +1072,8 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ]
+      ],
+      "interactionScript": null
     },
     {
       "id": "unlock_statue",
@@ -916,7 +1130,8 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     },
     {
       "id": "wall_block",
@@ -952,7 +1167,8 @@ export const compiledContent = {
           "margin": 14
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     },
     {
       "id": "welcome_sign",
@@ -1016,7 +1232,52 @@ export const compiledContent = {
           "exposeToParents": true,
           "ownerScopeType": "child"
         }
-      ]
+      ],
+      "interactionScript": {
+        "entryBeatId": "sign_intro",
+        "beats": [
+          {
+            "id": "sign_intro",
+            "type": "line",
+            "text": "{{characterName}} says this sign always looks extra official.",
+            "nextBeatId": "sign_world_branch"
+          },
+          {
+            "id": "sign_world_branch",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "feature_playground",
+                "condition": {
+                  "type": "world_id_is",
+                  "worldId": "feature_playground"
+                },
+                "nextBeatId": "sign_feature_line"
+              },
+              {
+                "id": "default_sign",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "sign_default_line"
+              }
+            ]
+          },
+          {
+            "id": "sign_feature_line",
+            "type": "line",
+            "text": "This one is practically shouting, \"Try every object here.\"",
+            "nextBeatId": null
+          },
+          {
+            "id": "sign_default_line",
+            "type": "line",
+            "text": "A good sign makes the whole place feel ready.",
+            "nextBeatId": null
+          }
+        ]
+      }
     },
     {
       "id": "world_controller",
@@ -1024,7 +1285,8 @@ export const compiledContent = {
       "defaultWidth": 1,
       "defaultHeight": 1,
       "components": [],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     },
     {
       "id": "world_door",
@@ -1088,7 +1350,8 @@ export const compiledContent = {
           ]
         }
       ],
-      "parameters": []
+      "parameters": [],
+      "interactionScript": null
     }
   ],
   "worlds": [
@@ -2783,89 +3046,161 @@ export const compiledContent = {
       }
     }
   ],
-  "scriptPacks": [
+  "scripts": [
     {
-      "id": "spark",
-      "characterId": "spark",
-      "blocksByOccasion": {
-        "daily_open": [
-          {
-            "type": "literal_pool",
-            "id": "hello",
-            "lines": [
-              {
-                "text": "Hi, bright star.",
-                "weight": 2
+      "id": "main_character",
+      "entryByOccasion": {
+        "app_open": "open_intro",
+        "character_tap": "tap_intro"
+      },
+      "beats": [
+        {
+          "id": "open_intro",
+          "type": "line",
+          "text": "Hi {{childName}}. {{characterName}} is ready to wander with you.",
+          "nextBeatId": "open_action_branch"
+        },
+        {
+          "id": "open_action_branch",
+          "type": "branch",
+          "mode": "condition",
+          "routes": [
+            {
+              "id": "action_today",
+              "condition": {
+                "type": "has_done_action_today"
               },
-              {
-                "text": "Welcome back, adventure pal.",
-                "weight": 1
-              }
-            ],
-            "conditions": [
-              {
-                "type": "always"
-              }
-            ]
-          },
-          {
-            "type": "template_line",
-            "id": "quest_count",
-            "template": "You have {{activeQuestCount}} quests shining right now.",
-            "conditions": [
-              {
-                "type": "always"
-              }
-            ]
-          },
-          {
-            "type": "live_stat_block",
-            "id": "points_summary",
-            "parts": [
-              {
-                "type": "text",
-                "text": "You earned "
-              },
-              {
-                "type": "live_value",
-                "key": "points_breakdown_today"
-              },
-              {
-                "type": "text",
-                "text": " today."
-              }
-            ],
-            "conditions": [
-              {
-                "type": "always"
-              }
-            ]
-          },
-          {
-            "type": "llm_block",
-            "id": "personal_note",
-            "promptHint": "Turn the latest family-safe context into one warm sentence.",
-            "maxSentences": 1,
-            "conditions": [
-              {
-                "type": "has_parent_note"
-              }
-            ]
-          }
-        ],
-        "unlock_reaction": [
-          {
-            "type": "template_line",
-            "id": "unlock_reaction",
-            "template": "A new wonder arrived: {{unlockName}}.",
-            "conditions": [
-              {
+              "nextBeatId": "open_action_ai"
+            },
+            {
+              "id": "recent_unlock",
+              "condition": {
                 "type": "has_recent_unlock"
-              }
-            ]
-          }
-        ]
-      }
+              },
+              "nextBeatId": "open_unlock_line"
+            },
+            {
+              "id": "default_open",
+              "condition": {
+                "type": "always"
+              },
+              "nextBeatId": "open_default_line"
+            }
+          ]
+        },
+        {
+          "id": "open_action_ai",
+          "type": "ai_line",
+          "prompt": "Write one short playful line from {{characterName}} about {{childName}} doing {{latestActionName}} today.",
+          "fallbackText": "I heard you already did {{latestActionName}} today. That is a bright start.",
+          "skipOnFailure": false,
+          "nextBeatId": "open_status_branch"
+        },
+        {
+          "id": "open_unlock_line",
+          "type": "line",
+          "text": "A new wonder popped in: {{recentUnlockName}}.",
+          "nextBeatId": "open_status_branch"
+        },
+        {
+          "id": "open_default_line",
+          "type": "line",
+          "text": "Everything is calm and ready whenever you want to play.",
+          "nextBeatId": "open_status_branch"
+        },
+        {
+          "id": "open_status_branch",
+          "type": "branch",
+          "mode": "condition",
+          "routes": [
+            {
+              "id": "has_quests",
+              "condition": {
+                "type": "has_active_quests"
+              },
+              "nextBeatId": "open_quest_line"
+            },
+            {
+              "id": "has_points",
+              "condition": {
+                "type": "has_any_points_today"
+              },
+              "nextBeatId": "open_points_line"
+            },
+            {
+              "id": "wrap_now",
+              "condition": {
+                "type": "always"
+              },
+              "nextBeatId": "open_wrap"
+            }
+          ]
+        },
+        {
+          "id": "open_quest_line",
+          "type": "line",
+          "text": "You have {{activeQuestCount}} quests glowing right now.",
+          "nextBeatId": "open_wrap"
+        },
+        {
+          "id": "open_points_line",
+          "type": "line",
+          "text": "Today already sparkled with {{pointsBreakdownToday}}.",
+          "nextBeatId": "open_wrap"
+        },
+        {
+          "id": "open_wrap",
+          "type": "line",
+          "text": "Let’s explore.",
+          "nextBeatId": null
+        },
+        {
+          "id": "tap_intro",
+          "type": "branch",
+          "mode": "random",
+          "routes": [
+            {
+              "id": "tap_route_story",
+              "weight": 2,
+              "nextBeatId": "tap_story_line"
+            },
+            {
+              "id": "tap_route_cozy",
+              "weight": 1,
+              "nextBeatId": "tap_cozy_line"
+            },
+            {
+              "id": "tap_route_points",
+              "weight": 1,
+              "nextBeatId": "tap_points_line"
+            }
+          ]
+        },
+        {
+          "id": "tap_story_line",
+          "type": "line",
+          "text": "{{characterName}} thinks there is a tiny surprise hiding somewhere.",
+          "nextBeatId": "tap_wrap"
+        },
+        {
+          "id": "tap_cozy_line",
+          "type": "line",
+          "text": "Let’s look for the coziest corner in this world.",
+          "nextBeatId": "tap_wrap"
+        },
+        {
+          "id": "tap_points_line",
+          "type": "line",
+          "text": "I want to see what kind of sparkle {{pointsBreakdownToday}} can unlock next.",
+          "nextBeatId": "tap_wrap"
+        },
+        {
+          "id": "tap_wrap",
+          "type": "line",
+          "text": "Pick somewhere fun and I’ll come along.",
+          "nextBeatId": null
+        }
+      ]
     }
   ]
 } as const;

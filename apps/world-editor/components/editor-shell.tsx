@@ -35,7 +35,9 @@ import {
   type ParameterBinding,
   type ParameterValue,
   type PrefabDefinition,
-  type ScriptPackDefinition,
+  type MainCharacterScriptDefinition,
+  type ScriptBeat,
+  type ScriptCondition,
   type WorldDefinition,
 } from "@repo/game-world-schema";
 import {
@@ -64,8 +66,8 @@ import {
   createLogicCondition,
   createMapNode,
   createPrefabComponent,
-  createScriptBlock,
   createScriptCondition,
+  createScriptBeat,
   createParameterDefinition,
   createWorldPlacement,
   characterMotionPresetOptions,
@@ -74,19 +76,17 @@ import {
   logicActionTypeOptions,
   logicConditionTypeOptions,
   logicTriggerTypeOptions,
-  liveValueOptions,
   makeUniqueId,
   parseEditorDocument,
   prefabComponentTypeOptions,
   scopeTypeOptions,
-  scriptBlockTypeOptions,
+  scriptBeatTypeOptions,
   scriptConditionTypeOptions,
+  scriptOccasionOptions,
   serializeEditorDocument,
   type EditorDocument,
   type EditorDocumentByKind,
   type PrefabComponent,
-  type ScriptBlock,
-  type ScriptCondition,
   type ParameterDefinition,
   type WorldPlacement,
 } from "../lib/editor-document";
@@ -105,45 +105,38 @@ const FILE_KIND_ORDER: EditorFileKind[] = [
   "map",
   "character",
   "prefab",
-  "scriptPack",
+  "script",
 ];
 
 type BehaviorComponent = Extract<PrefabComponent, { type: "behavior" }>;
 
 type SelectionKey = string;
-type ScriptBlockType = (typeof scriptBlockTypeOptions)[number];
+type ScriptBeatType = (typeof scriptBeatTypeOptions)[number];
 
-const SCRIPT_BLOCK_TYPE_META: Record<
-  ScriptBlockType,
+const SCRIPT_BEAT_TYPE_META: Record<
+  ScriptBeatType,
   {
     label: string;
     description: string;
   }
 > = {
-  literal_pool: {
-    label: "Line pool",
-    description: "Pick one of several authored lines.",
+  line: {
+    label: "Line",
+    description: "One authored line with variables.",
   },
-  template_line: {
-    label: "Template sentence",
-    description: "One sentence with placeholders.",
-  },
-  live_stat_block: {
-    label: "Dynamic sentence",
-    description: "Mix fixed text and live values.",
-  },
-  llm_block: {
+  ai_line: {
     label: "AI line",
-    description: "Generate a short line from a prompt.",
+    description: "Generate one line on demand from a prompt recipe.",
+  },
+  branch_condition: {
+    label: "Condition branch",
+    description: "Choose exactly one next beat from authored conditions.",
+  },
+  branch_random: {
+    label: "Random branch",
+    description: "Choose exactly one next beat by weight.",
   },
 };
-
-const SCRIPT_TEMPLATE_TOKENS = [
-  "{{childName}}",
-  "{{activeQuestCount}}",
-  "{{recentPoints}}",
-  "{{unlockName}}",
-] as const;
 
 const EDITOR_CHROME_UTILITY_BUTTON_STYLE: CSSProperties = {
   background: "#171d24",
@@ -170,19 +163,20 @@ const numberParameterTypes = ["number"] as const;
 const toggleParameterTypes = ["toggle"] as const;
 type ParameterValueType = ParameterDefinition["valueType"];
 
-function convertScriptBlockType(
-  block: ScriptBlock,
-  nextType: ScriptBlockType,
-): ScriptBlock {
-  if (block.type === nextType) {
-    return block;
+function convertScriptBeatType(
+  beat: ScriptBeat,
+  nextType: ScriptBeatType,
+): ScriptBeat {
+  const currentType =
+    beat.type === "branch" ? `branch_${beat.mode}` : beat.type;
+  if (currentType === nextType) {
+    return beat;
   }
 
-  const nextBlock = createScriptBlock(nextType, []);
+  const nextBeat = createScriptBeat(nextType, []);
   return {
-    ...nextBlock,
-    id: block.id,
-    conditions: block.conditions,
+    ...nextBeat,
+    id: beat.id,
   };
 }
 
@@ -620,17 +614,121 @@ function describeComponent(component: PrefabComponent) {
   }
 }
 
-function describeScriptBlock(block: ScriptBlock) {
-  switch (block.type) {
-    case "literal_pool":
-      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.lines.length} lines`;
-    case "template_line":
-      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.template}`;
-    case "live_stat_block":
-      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.parts.length} parts`;
-    case "llm_block":
-      return `${SCRIPT_BLOCK_TYPE_META[block.type].label} • ${block.promptHint}`;
+function getScriptBeatTypeKey(beat: ScriptBeat): ScriptBeatType {
+  return beat.type === "branch" ? `branch_${beat.mode}` : beat.type;
+}
+
+function describeScriptBeat(beat: ScriptBeat) {
+  switch (beat.type) {
+    case "line":
+      return `${SCRIPT_BEAT_TYPE_META.line.label} • ${beat.text}`;
+    case "ai_line":
+      return `${SCRIPT_BEAT_TYPE_META.ai_line.label} • ${beat.prompt}`;
+    case "branch":
+      return `${SCRIPT_BEAT_TYPE_META[getScriptBeatTypeKey(beat)].label} • ${beat.routes.length} routes`;
   }
+}
+
+function renameScriptBeatReferences(
+  script: MainCharacterScriptDefinition,
+  previousBeatId: string,
+  nextBeatId: string,
+): MainCharacterScriptDefinition {
+  if (!previousBeatId || previousBeatId === nextBeatId) {
+    return script;
+  }
+
+  return {
+    ...script,
+    entryByOccasion: Object.fromEntries(
+      Object.entries(script.entryByOccasion).map(([occasion, beatId]) => [
+        occasion,
+        beatId === previousBeatId ? nextBeatId : beatId,
+      ]),
+    ),
+    beats: script.beats.map((beat) => {
+      const renamedBeat = beat.id === previousBeatId ? { ...beat, id: nextBeatId } : beat;
+      if (renamedBeat.type === "line" || renamedBeat.type === "ai_line") {
+        return {
+          ...renamedBeat,
+          nextBeatId:
+            renamedBeat.nextBeatId === previousBeatId
+              ? nextBeatId
+              : renamedBeat.nextBeatId,
+        };
+      }
+      if (renamedBeat.mode === "condition") {
+        return {
+          ...renamedBeat,
+          routes: renamedBeat.routes.map((route) => ({
+            ...route,
+            nextBeatId:
+              route.nextBeatId === previousBeatId
+                ? nextBeatId
+                : route.nextBeatId,
+          })),
+        };
+      }
+      return {
+        ...renamedBeat,
+        routes: renamedBeat.routes.map((route) => ({
+          ...route,
+          nextBeatId:
+            route.nextBeatId === previousBeatId ? nextBeatId : route.nextBeatId,
+        })),
+      };
+    }),
+  };
+}
+
+function renamePrefabInteractionBeatReferences(
+  interactionScript: NonNullable<PrefabDefinition["interactionScript"]>,
+  previousBeatId: string,
+  nextBeatId: string,
+): NonNullable<PrefabDefinition["interactionScript"]> {
+  if (!previousBeatId || previousBeatId === nextBeatId) {
+    return interactionScript;
+  }
+
+  return {
+    ...interactionScript,
+    entryBeatId:
+      interactionScript.entryBeatId === previousBeatId
+        ? nextBeatId
+        : interactionScript.entryBeatId,
+    beats: interactionScript.beats.map((beat) => {
+      const renamedBeat = beat.id === previousBeatId ? { ...beat, id: nextBeatId } : beat;
+      if (renamedBeat.type === "line" || renamedBeat.type === "ai_line") {
+        return {
+          ...renamedBeat,
+          nextBeatId:
+            renamedBeat.nextBeatId === previousBeatId
+              ? nextBeatId
+              : renamedBeat.nextBeatId,
+        };
+      }
+      if (renamedBeat.mode === "condition") {
+        return {
+          ...renamedBeat,
+          routes: renamedBeat.routes.map((route) => ({
+            ...route,
+            nextBeatId:
+              route.nextBeatId === previousBeatId
+                ? nextBeatId
+                : route.nextBeatId,
+          })),
+        };
+      }
+      return {
+        ...renamedBeat,
+        routes: renamedBeat.routes.map((route) => ({
+          ...route,
+          nextBeatId:
+            route.nextBeatId === previousBeatId ? nextBeatId : route.nextBeatId,
+        })),
+      };
+    }),
+  };
 }
 
 function EmptyState({ title, body }: { title: string; body?: string }) {
@@ -3304,7 +3402,7 @@ function ScriptConditionEditor({
   return (
     <div className="editor-inline-card">
       <div className="editor-inline-card-head">
-        <div className="editor-inline-card-title">Block condition</div>
+        <div className="editor-inline-card-title">Condition</div>
         <Button tone="ghost" onClick={onDelete}>
           Remove
         </Button>
@@ -3324,28 +3422,55 @@ function ScriptConditionEditor({
           label: formatTitle(option),
         }))}
       />
+      {condition.type === "prefab_id_is" ? (
+        <TextField
+          label="Prefab ID"
+          value={condition.prefabId}
+          onChange={(value) => onChange({ ...condition, prefabId: value })}
+        />
+      ) : null}
+      {condition.type === "world_id_is" ? (
+        <TextField
+          label="World ID"
+          value={condition.worldId}
+          onChange={(value) => onChange({ ...condition, worldId: value })}
+        />
+      ) : null}
     </div>
   );
 }
 
-function ScriptBlockEditor({
-  block,
+function ScriptBeatEditor({
+  beat,
+  availableBeatIds,
   onChange,
   onDelete,
 }: {
-  block: ScriptBlock;
-  onChange: (block: ScriptBlock) => void;
+  beat: ScriptBeat;
+  availableBeatIds: string[];
+  onChange: (beat: ScriptBeat) => void;
   onDelete: () => void;
 }) {
+  const beatType = getScriptBeatTypeKey(beat);
+  const nextBeatOptions = [
+    { value: "", label: "End run" },
+    ...availableBeatIds
+      .filter((candidateId) => candidateId !== beat.id)
+      .map((candidateId) => ({
+        value: candidateId,
+        label: candidateId,
+      })),
+  ];
+
   return (
     <div className="editor-stack">
       <div className="editor-inline-card-head">
         <div>
           <div className="editor-inline-card-title">
-            {SCRIPT_BLOCK_TYPE_META[block.type].label}
+            {SCRIPT_BEAT_TYPE_META[beatType].label}
           </div>
           <p className="editor-inline-card-copy">
-            {SCRIPT_BLOCK_TYPE_META[block.type].description}
+            {SCRIPT_BEAT_TYPE_META[beatType].description}
           </p>
         </div>
         <Button tone="ghost" onClick={onDelete}>
@@ -3355,265 +3480,289 @@ function ScriptBlockEditor({
 
       <div className="editor-two-column">
         <TextField
-          label="ID"
-          value={block.id}
-          onChange={(value) => onChange({ ...block, id: value })}
+          label="Beat ID"
+          value={beat.id}
+          onChange={(value) => onChange({ ...beat, id: value })}
         />
         <SelectField
           label="Type"
-          value={block.type}
+          value={beatType}
           onChange={(value) =>
-            onChange(convertScriptBlockType(block, value as ScriptBlockType))
+            onChange(convertScriptBeatType(beat, value as ScriptBeatType))
           }
-          options={scriptBlockTypeOptions.map((option) => ({
+          options={scriptBeatTypeOptions.map((option) => ({
             value: option,
-            label: SCRIPT_BLOCK_TYPE_META[option].label,
+            label: SCRIPT_BEAT_TYPE_META[option].label,
           }))}
         />
       </div>
 
-      {block.type === "literal_pool" ? (
-        <div className="editor-stack-tight">
-          <div className="editor-section-head">
-            <div className="editor-label">Lines</div>
-            <Button
-              tone="ghost"
-              onClick={() =>
-                onChange({
-                  ...block,
-                  lines: [...block.lines, { text: "New line", weight: 1 }],
-                })
-              }
-            >
-              Add option
-            </Button>
-          </div>
-          {block.lines.map((line, index) => (
-            <div key={`${line.text}-${index}`} className="editor-inline-card">
-              <div className="editor-two-column">
-                <TextAreaField
-                  label={`Option ${index + 1}`}
-                  value={line.text}
-                  onChange={(value) =>
-                    onChange({
-                      ...block,
-                      lines: block.lines.map((item, lineIndex) =>
-                        lineIndex === index ? { ...item, text: value } : item,
-                      ),
-                    })
-                  }
-                  rows={2}
-                />
-                <NumberField
-                  label="Weight"
-                  value={line.weight}
-                  min={1}
-                  onChange={(value) =>
-                    onChange({
-                      ...block,
-                      lines: block.lines.map((item, lineIndex) =>
-                        lineIndex === index ? { ...item, weight: value } : item,
-                      ),
-                    })
-                  }
-                />
-              </div>
-              <Button
-                tone="ghost"
-                onClick={() =>
-                  onChange({
-                    ...block,
-                    lines: block.lines.filter(
-                      (_, lineIndex) => lineIndex !== index,
-                    ),
-                  })
-                }
-              >
-                Remove line
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {block.type === "template_line" ? (
-        <div className="editor-stack-tight">
+      {beat.type === "line" ? (
+        <div className="editor-two-column">
           <TextAreaField
-            label="Sentence template"
-            value={block.template}
-            onChange={(value) => onChange({ ...block, template: value })}
+            label="Text"
+            value={beat.text}
+            onChange={(value) => onChange({ ...beat, text: value })}
             rows={3}
           />
-          <div className="editor-stack-tight">
-            <div className="editor-label">Available placeholders</div>
-            <div className="editor-chip-grid">
-              {SCRIPT_TEMPLATE_TOKENS.map((token) => (
-                <span key={token} className="editor-pill">
-                  {token}
-                </span>
-              ))}
-            </div>
+          <SelectField
+            label="Next beat"
+            value={beat.nextBeatId ?? ""}
+            onChange={(value) =>
+              onChange({ ...beat, nextBeatId: value || null })
+            }
+            options={nextBeatOptions}
+          />
+        </div>
+      ) : null}
+
+      {beat.type === "ai_line" ? (
+        <div className="editor-stack-tight">
+          <div className="editor-two-column">
+            <TextAreaField
+              label="Prompt recipe"
+              value={beat.prompt}
+              onChange={(value) => onChange({ ...beat, prompt: value })}
+              rows={3}
+            />
+            <SelectField
+              label="Next beat"
+              value={beat.nextBeatId ?? ""}
+              onChange={(value) =>
+                onChange({ ...beat, nextBeatId: value || null })
+              }
+              options={nextBeatOptions}
+            />
+          </div>
+          <div className="editor-two-column">
+            <TextAreaField
+              label="Fallback text"
+              value={beat.fallbackText ?? ""}
+              onChange={(value) =>
+                onChange({ ...beat, fallbackText: value || null })
+              }
+              rows={2}
+            />
+            <ToggleField
+              label="Skip on failure"
+              value={beat.skipOnFailure}
+              onChange={(value) => onChange({ ...beat, skipOnFailure: value })}
+            />
           </div>
         </div>
       ) : null}
 
-      {block.type === "live_stat_block" ? (
+      {beat.type === "branch" ? (
         <div className="editor-stack-tight">
           <div className="editor-section-head">
-            <div>
-              <div className="editor-label">Sentence parts</div>
-              <p className="editor-inline-card-copy">
-                Mix fixed text and live values.
-              </p>
-            </div>
-            <div className="editor-pill-row">
+            <div className="editor-label">Routes</div>
+            {beat.mode === "condition" ? (
               <Button
                 tone="ghost"
                 onClick={() =>
                   onChange({
-                    ...block,
-                    parts: [...block.parts, { type: "text", text: "New text" }],
-                  })
-                }
-              >
-                Add fixed text
-              </Button>
-              <Button
-                tone="ghost"
-                onClick={() =>
-                  onChange({
-                    ...block,
-                    parts: [
-                      ...block.parts,
-                      { type: "live_value", key: "total_points_today" },
+                    ...beat,
+                    routes: [
+                      ...beat.routes,
+                      {
+                        id: makeUniqueId(
+                          "route",
+                          beat.routes.map((route) => route.id),
+                        ),
+                        condition: createScriptCondition("always"),
+                        nextBeatId:
+                          availableBeatIds.find((candidateId) => candidateId !== beat.id) ??
+                          beat.id,
+                      },
                     ],
                   })
                 }
               >
-                Add live value
+                Add route
               </Button>
-            </div>
+            ) : (
+              <Button
+                tone="ghost"
+                onClick={() =>
+                  onChange({
+                    ...beat,
+                    routes: [
+                      ...beat.routes,
+                      {
+                        id: makeUniqueId(
+                          "route",
+                          beat.routes.map((route) => route.id),
+                        ),
+                        weight: 1,
+                        nextBeatId:
+                          availableBeatIds.find((candidateId) => candidateId !== beat.id) ??
+                          beat.id,
+                      },
+                    ],
+                  })
+                }
+              >
+                Add route
+              </Button>
+            )}
           </div>
-          {block.parts.map((part, index) => (
-            <div key={`${part.type}-${index}`} className="editor-inline-card">
-              <div className="editor-inline-card-head">
-                <div className="editor-inline-card-title">
-                  {part.type === "text" ? "Fixed text" : "Live value"}
+
+          {beat.mode === "condition"
+            ? beat.routes.map((route, routeIndex) => (
+                <div key={`${route.id}-${routeIndex}`} className="editor-inline-card">
+                  <div className="editor-inline-card-head">
+                    <div className="editor-inline-card-title">
+                      Route {routeIndex + 1}
+                    </div>
+                    <Button
+                      tone="ghost"
+                      onClick={() =>
+                        onChange({
+                          ...beat,
+                          routes: beat.routes.filter(
+                            (_, index) => index !== routeIndex,
+                          ),
+                        })
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+
+                  <div className="editor-two-column">
+                    <TextField
+                      label="Route ID"
+                      value={route.id}
+                      onChange={(value) =>
+                        onChange({
+                          ...beat,
+                          routes: beat.routes.map((item, index) =>
+                            index === routeIndex ? { ...item, id: value } : item,
+                          ),
+                        })
+                      }
+                    />
+                    <SelectField
+                      label="Next beat"
+                      value={route.nextBeatId}
+                      onChange={(value) =>
+                        onChange({
+                          ...beat,
+                          routes: beat.routes.map((item, index) =>
+                            index === routeIndex
+                              ? { ...item, nextBeatId: value }
+                              : item,
+                          ),
+                        })
+                      }
+                      options={availableBeatIds
+                        .filter((candidateId) => candidateId !== beat.id)
+                        .map((candidateId) => ({
+                          value: candidateId,
+                          label: candidateId,
+                        }))}
+                    />
+                  </div>
+
+                  <ScriptConditionEditor
+                    condition={route.condition}
+                    onChange={(condition) =>
+                      onChange({
+                        ...beat,
+                        routes: beat.routes.map((item, index) =>
+                          index === routeIndex ? { ...item, condition } : item,
+                        ),
+                      })
+                    }
+                    onDelete={() =>
+                      onChange({
+                        ...beat,
+                        routes: beat.routes.map((item, index) =>
+                          index === routeIndex
+                            ? {
+                                ...item,
+                                condition: createScriptCondition("always"),
+                              }
+                            : item,
+                        ),
+                      })
+                    }
+                  />
                 </div>
-                <Button
-                  tone="ghost"
-                  onClick={() =>
-                    onChange({
-                      ...block,
-                      parts: block.parts.filter(
-                        (_, partIndex) => partIndex !== index,
-                      ),
-                    })
-                  }
-                >
-                  Remove
-                </Button>
-              </div>
-              {part.type === "text" ? (
-                <TextAreaField
-                  label="Text"
-                  value={part.text}
-                  onChange={(value) =>
-                    onChange({
-                      ...block,
-                      parts: block.parts.map((item, partIndex) =>
-                        partIndex === index ? { ...item, text: value } : item,
-                      ),
-                    })
-                  }
-                  rows={2}
-                />
-              ) : (
-                <SelectField
-                  label="Live value"
-                  value={part.key}
-                  onChange={(value) =>
-                    onChange({
-                      ...block,
-                      parts: block.parts.map((item, partIndex) =>
-                        partIndex === index
-                          ? {
-                              ...item,
-                              key: value as (typeof liveValueOptions)[number],
-                            }
-                          : item,
-                      ),
-                    })
-                  }
-                  options={liveValueOptions.map((option) => ({
-                    value: option,
-                    label: formatTitle(option),
-                  }))}
-                />
-              )}
-            </div>
-          ))}
+              ))
+            : beat.routes.map((route, routeIndex) => (
+                <div key={`${route.id}-${routeIndex}`} className="editor-inline-card">
+                  <div className="editor-inline-card-head">
+                    <div className="editor-inline-card-title">
+                      Route {routeIndex + 1}
+                    </div>
+                    <Button
+                      tone="ghost"
+                      onClick={() =>
+                        onChange({
+                          ...beat,
+                          routes: beat.routes.filter(
+                            (_, index) => index !== routeIndex,
+                          ),
+                        })
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+
+                  <div className="editor-two-column">
+                    <TextField
+                      label="Route ID"
+                      value={route.id}
+                      onChange={(value) =>
+                        onChange({
+                          ...beat,
+                          routes: beat.routes.map((item, index) =>
+                            index === routeIndex ? { ...item, id: value } : item,
+                          ),
+                        })
+                      }
+                    />
+                    <SelectField
+                      label="Next beat"
+                      value={route.nextBeatId}
+                      onChange={(value) =>
+                        onChange({
+                          ...beat,
+                          routes: beat.routes.map((item, index) =>
+                            index === routeIndex
+                              ? { ...item, nextBeatId: value }
+                              : item,
+                          ),
+                        })
+                      }
+                      options={availableBeatIds
+                        .filter((candidateId) => candidateId !== beat.id)
+                        .map((candidateId) => ({
+                          value: candidateId,
+                          label: candidateId,
+                        }))}
+                    />
+                  </div>
+
+                  <NumberField
+                    label="Weight"
+                    value={route.weight}
+                    min={1}
+                    onChange={(value) =>
+                      onChange({
+                        ...beat,
+                        routes: beat.routes.map((item, index) =>
+                          index === routeIndex ? { ...item, weight: value } : item,
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              ))}
         </div>
       ) : null}
-
-      {block.type === "llm_block" ? (
-        <div className="editor-two-column">
-          <TextAreaField
-            label="Prompt"
-            value={block.promptHint}
-            onChange={(value) => onChange({ ...block, promptHint: value })}
-            rows={3}
-          />
-          <NumberField
-            label="Max"
-            value={block.maxSentences}
-            min={1}
-            onChange={(value) => onChange({ ...block, maxSentences: value })}
-          />
-        </div>
-      ) : null}
-
-      <div className="editor-stack-tight">
-        <div className="editor-section-head">
-          <div className="editor-label">Conditions</div>
-          <Button
-            tone="ghost"
-            onClick={() =>
-              onChange({
-                ...block,
-                conditions: [
-                  ...block.conditions,
-                  createScriptCondition("always"),
-                ],
-              })
-            }
-          >
-            Add condition
-          </Button>
-        </div>
-        {block.conditions.map((condition, index) => (
-          <ScriptConditionEditor
-            key={`${condition.type}-${index}`}
-            condition={condition}
-            onChange={(nextCondition) =>
-              onChange({
-                ...block,
-                conditions: block.conditions.map((item, itemIndex) =>
-                  itemIndex === index ? nextCondition : item,
-                ),
-              })
-            }
-            onDelete={() =>
-              onChange({
-                ...block,
-                conditions: block.conditions.filter(
-                  (_, itemIndex) => itemIndex !== index,
-                ),
-              })
-            }
-          />
-        ))}
-      </div>
     </div>
   );
 }
@@ -3668,16 +3817,8 @@ function selectionExists(
       }
       return false;
     }
-    case "scriptPack": {
-      const scriptPack = document as ScriptPackDefinition;
-      if (selection === "script:root") {
-        return true;
-      }
-      if (selection.startsWith("script:occasion:")) {
-        const occasion = selection.replace("script:occasion:", "");
-        return occasion in scriptPack.blocksByOccasion;
-      }
-      return false;
+    case "script": {
+      return selection === "script:root";
     }
     default:
       return true;
@@ -4173,7 +4314,7 @@ export function EditorShell() {
     prefabs: [],
     worlds: [],
     characters: [],
-    scriptPacks: [],
+    scripts: [],
   });
   const [assets, setAssets] = useState<AssetManifestEntry[]>([]);
   const [managedAssets, setManagedAssets] = useState<ManagedAssetCatalogEntry[]>(
@@ -4212,7 +4353,7 @@ export function EditorShell() {
   const prefabSlot = useEditorDocumentSlot("prefab");
   const mapSlot = useEditorDocumentSlot("map");
   const characterSlot = useEditorDocumentSlot("character");
-  const scriptSlot = useEditorDocumentSlot("scriptPack");
+  const scriptSlot = useEditorDocumentSlot("script");
 
   useEffect(() => {
     void (async () => {
@@ -4326,7 +4467,7 @@ export function EditorShell() {
     [files],
   );
   const scriptFiles = useMemo(
-    () => files.filter((file) => file.kind === "scriptPack"),
+    () => files.filter((file) => file.kind === "script"),
     [files],
   );
   const characterFiles = useMemo(
@@ -4464,7 +4605,7 @@ export function EditorShell() {
   useEffect(() => {
     if (
       scriptDocument &&
-      !selectionExists("scriptPack", scriptDocument, scriptSelection)
+      !selectionExists("script", scriptDocument, scriptSelection)
     ) {
       setScriptSelection("script:root");
     }
@@ -4514,8 +4655,10 @@ export function EditorShell() {
     mapSlot.commitDocument(updater(mapDocument), nextStatus);
   }
 
-  function updateScriptPack(
-    updater: (scriptPack: ScriptPackDefinition) => ScriptPackDefinition,
+  function updateScript(
+    updater: (
+      scriptDocument: MainCharacterScriptDefinition,
+    ) => MainCharacterScriptDefinition,
     nextStatus?: string,
   ) {
     if (!scriptDocument) {
@@ -4618,7 +4761,7 @@ export function EditorShell() {
     }
     if (
       !confirmSlotSwitch(
-        scriptSlot.currentFile?.file.label ?? "this script pack",
+        scriptSlot.currentFile?.file.label ?? "this script",
         scriptSlot.dirty,
       )
     ) {
@@ -4647,7 +4790,7 @@ export function EditorShell() {
       case "character":
         selectCharacterPath(nextPath);
         break;
-      case "scriptPack":
+      case "script":
         selectScriptPath(nextPath);
         break;
     }
@@ -4794,7 +4937,7 @@ export function EditorShell() {
           />
           <SummaryTile
             label="Script packs"
-            value={String(compiled.scriptPacks.length)}
+            value={String(compiled.scripts.length)}
           />
         </div>
         <div className="editor-stack-tight">
@@ -5056,6 +5199,171 @@ export function EditorShell() {
                     }
                   />
                 ))
+              )}
+            </div>
+
+            <div className="editor-stack-tight editor-inspector-section">
+              <div className="editor-section-head editor-inspector-section-head">
+                <div>
+                  <div className="editor-label editor-inspector-section-title">
+                    Character interaction
+                  </div>
+                  <div className="editor-inline-card-copy">
+                    Optional `prefab_interaction` script for the main character.
+                  </div>
+                </div>
+                {prefabDocument.interactionScript ? (
+                  <Button
+                    tone="ghost"
+                    onClick={() =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        interactionScript: null,
+                      }))
+                    }
+                  >
+                    Remove script
+                  </Button>
+                ) : (
+                  <Button
+                    tone="ghost"
+                    onClick={() =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        interactionScript: {
+                          entryBeatId: "interaction_intro",
+                          beats: [
+                            {
+                              id: "interaction_intro",
+                              type: "line",
+                              text: "{{characterName}} notices the {{prefabId}}.",
+                              nextBeatId: null,
+                            },
+                          ],
+                        },
+                      }))
+                    }
+                  >
+                    Add script
+                  </Button>
+                )}
+              </div>
+
+              {!prefabDocument.interactionScript ? (
+                <div className="editor-inline-card">
+                  <div className="editor-inline-card-title">No interaction script</div>
+                </div>
+              ) : (
+                <>
+                  <SelectField
+                    label="Entry beat"
+                    value={prefabDocument.interactionScript.entryBeatId}
+                    onChange={(value) =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        interactionScript: prefab.interactionScript
+                          ? {
+                              ...prefab.interactionScript,
+                              entryBeatId: value,
+                            }
+                          : null,
+                      }))
+                    }
+                    options={prefabDocument.interactionScript.beats.map((beat) => ({
+                      value: beat.id,
+                      label: beat.id,
+                    }))}
+                  />
+
+                  <div className="editor-stack-tight">
+                    <div className="editor-label">Add beat</div>
+                    <div className="editor-chip-grid">
+                      {scriptBeatTypeOptions.map((beatType) => (
+                        <button
+                          key={beatType}
+                          className="editor-tag"
+                          onClick={() =>
+                            updatePrefab((prefab) => ({
+                              ...prefab,
+                              interactionScript: prefab.interactionScript
+                                ? {
+                                    ...prefab.interactionScript,
+                                    beats: [
+                                      ...prefab.interactionScript.beats,
+                                      createScriptBeat(
+                                        beatType,
+                                        prefab.interactionScript.beats.map(
+                                          (beat) => beat.id,
+                                        ),
+                                      ),
+                                    ],
+                                  }
+                                : null,
+                            }))
+                          }
+                          type="button"
+                        >
+                          {SCRIPT_BEAT_TYPE_META[beatType].label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {prefabDocument.interactionScript!.beats.map((beat, index) => (
+                    <div key={`${beat.id}-${index}`} className="editor-inline-card">
+                      <div className="editor-section-head">
+                        <div>
+                          <div className="editor-panel-kicker">Beat {index + 1}</div>
+                          <div className="editor-inline-card-copy">
+                            {describeScriptBeat(beat)}
+                          </div>
+                        </div>
+                      </div>
+                      <ScriptBeatEditor
+                        beat={beat}
+                        availableBeatIds={prefabDocument.interactionScript!.beats.map(
+                          (item) => item.id,
+                        )}
+                        onChange={(nextBeat) =>
+                          updatePrefab((prefab) => {
+                            if (!prefab.interactionScript) {
+                              return prefab;
+                            }
+                            const nextInteractionScript =
+                              renamePrefabInteractionBeatReferences(
+                                {
+                                  ...prefab.interactionScript,
+                                  beats: prefab.interactionScript.beats.map(
+                                    (item, itemIndex) =>
+                                      itemIndex === index ? nextBeat : item,
+                                  ),
+                                },
+                                beat.id,
+                                nextBeat.id,
+                              );
+                            return {
+                              ...prefab,
+                              interactionScript: nextInteractionScript,
+                            };
+                          })
+                        }
+                        onDelete={() =>
+                          updatePrefab((prefab) => ({
+                            ...prefab,
+                            interactionScript: prefab.interactionScript
+                              ? {
+                                  ...prefab.interactionScript,
+                                  beats: prefab.interactionScript.beats.filter(
+                                    (_, itemIndex) => itemIndex !== index,
+                                  ),
+                                }
+                              : null,
+                          }))
+                        }
+                      />
+                    </div>
+                  ))}
+                </>
               )}
             </div>
           </div>
@@ -6277,93 +6585,68 @@ export function EditorShell() {
     if (!scriptDocument) {
       return (
         <Panel title="Script" className="editor-panel-fill editor-panel-scroll">
-          <EmptyState
-            title="No script pack selected"
-            body="Open a script pack."
-          />
+          <EmptyState title="No script selected" body="Open a script file." />
         </Panel>
       );
     }
 
-    if (scriptSelection === "script:root") {
-      return (
-        <Panel
-          title={scriptDocument.characterId || scriptDocument.id || "Script"}
-          subtitle="Pack"
-          className="editor-panel-fill editor-panel-scroll"
-        >
-          <div className="editor-stack">
-            <div className="editor-two-column">
-              <TextField
-                label="ID"
-                value={scriptDocument.id}
-                onChange={(value) =>
-                  updateScriptPack((scriptPack) => ({
-                    ...scriptPack,
-                    id: value,
-                  }))
-                }
-              />
-              <TextField
-                label="Character"
-                value={scriptDocument.characterId}
-                onChange={(value) =>
-                  updateScriptPack((scriptPack) => ({
-                    ...scriptPack,
-                    characterId: value,
-                  }))
-                }
-              />
-            </div>
-          </div>
-        </Panel>
-      );
-    }
-
-    const occasion = scriptSelection.replace("script:occasion:", "");
-    const blocks = scriptDocument.blocksByOccasion[occasion] ?? null;
-    if (!blocks) {
-      return null;
-    }
+    const scriptedOccasions = scriptOccasionOptions.filter(
+      (occasion) => Boolean(scriptDocument.entryByOccasion[occasion]),
+    );
     return (
       <Panel
-        title={occasion}
-        subtitle="Occasion"
+        title={scriptDocument.id || "Script"}
+        subtitle="Graph overview"
         className="editor-panel-fill editor-panel-scroll"
       >
         <div className="editor-stack">
           <div className="editor-two-column">
-            <SummaryTile label="Occasion" value={occasion} />
-            <SummaryTile label="Beats" value={String(blocks.length)} />
+            <SummaryTile label="Occasions" value={String(scriptedOccasions.length)} />
+            <SummaryTile label="Beats" value={String(scriptDocument.beats.length)} />
           </div>
           <div className="editor-inline-card">
-            <div className="editor-inline-card-title">Template vs dynamic</div>
+            <div className="editor-inline-card-title">Occasion entries</div>
+            <div className="editor-pill-row">
+              {scriptOccasionOptions.map((occasion) => (
+                <span key={occasion} className="editor-pill">
+                  {occasion}: {scriptDocument.entryByOccasion[occasion] ?? "not set"}
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="editor-inline-card">
+            <div className="editor-inline-card-title">Variables</div>
             <p className="editor-inline-card-copy">
-              Templates swap placeholders. Dynamic blocks mix fixed text with
-              live values.
+              All text-bearing fields support variables. Common tokens are
+              shared across line text, AI prompts, and fallbacks.
             </p>
-          </div>
-          <div className="editor-board-grid">
-            {scriptBlockTypeOptions.map((blockType) => (
-              <article key={blockType} className="editor-board-card">
-                <header>
-                  <strong>{SCRIPT_BLOCK_TYPE_META[blockType].label}</strong>
-                </header>
-                <p className="editor-inline-card-copy">
-                  {SCRIPT_BLOCK_TYPE_META[blockType].description}
-                </p>
-              </article>
-            ))}
-          </div>
-          <div className="editor-stack-tight">
-            <div className="editor-label">Placeholders</div>
             <div className="editor-chip-grid">
-              {SCRIPT_TEMPLATE_TOKENS.map((token) => (
+              {[
+                "{{childName}}",
+                "{{characterName}}",
+                "{{activeQuestCount}}",
+                "{{latestActionName}}",
+                "{{totalPointsToday}}",
+                "{{pointsBreakdownToday}}",
+                "{{recentUnlockName}}",
+                "{{worldId}}",
+                "{{prefabId}}",
+              ].map((token) => (
                 <span key={token} className="editor-pill">
                   {token}
                 </span>
               ))}
             </div>
+          </div>
+          <div className="editor-stack">
+            {scriptDocument.beats.map((beat) => (
+              <div key={beat.id} className="editor-inline-card">
+                <div className="editor-inline-card-title">{beat.id}</div>
+                <div className="editor-inline-card-copy">
+                  {describeScriptBeat(beat)}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </Panel>
@@ -6859,184 +7142,107 @@ export function EditorShell() {
     if (!scriptDocument) {
       return (
         <Panel title="Script" className="editor-panel-fill editor-panel-scroll">
-          <EmptyState title="No script pack file" body="Open a script pack." />
+          <EmptyState title="No script file" body="Open a script file." />
         </Panel>
       );
     }
 
-    if (scriptSelection === "script:root") {
-      return (
-        <Panel
-          title="Occasions"
-          className="editor-panel-fill editor-panel-scroll"
-        >
-          <div className="editor-stack">
-            <div className="editor-section-head">
-              <div className="editor-inline-card-copy">
-                One list per occasion.
-              </div>
-              <Button
-                tone="ghost"
-                onClick={() => {
-                  const nextOccasion = makeUniqueId(
-                    "occasion",
-                    Object.keys(scriptDocument.blocksByOccasion),
-                  );
-                  updateScriptPack((scriptPack) => ({
-                    ...scriptPack,
-                    blocksByOccasion: {
-                      ...scriptPack.blocksByOccasion,
-                      [nextOccasion]: [],
-                    },
-                  }));
-                  setScriptSelection(`script:occasion:${nextOccasion}`);
-                }}
-              >
-                Add occasion
-              </Button>
-            </div>
-            <div className="editor-board-grid">
-              {Object.entries(scriptDocument.blocksByOccasion).map(
-                ([occasion, blocks]) => (
-                  <article key={occasion} className="editor-board-card">
-                    <header>
-                      <strong>{occasion}</strong>
-                      <span>{blocks.length} beats</span>
-                    </header>
-                    <div className="editor-inline-actions">
-                      <Button
-                        tone="ghost"
-                        onClick={() =>
-                          setScriptSelection(`script:occasion:${occasion}`)
-                        }
-                      >
-                        Open occasion
-                      </Button>
-                    </div>
-                  </article>
-                ),
-              )}
-            </div>
-          </div>
-        </Panel>
-      );
-    }
-
-    const selectedOccasion = scriptSelection.replace("script:occasion:", "");
-    const blocks = scriptDocument.blocksByOccasion[selectedOccasion] ?? null;
-
-    if (!blocks) {
-      return (
-        <Panel
-          title="Occasion"
-          className="editor-panel-fill editor-panel-scroll"
-        >
-          <EmptyState title="No occasion yet" body="Add one to start." />
-        </Panel>
-      );
-    }
+    const availableBeatIds = scriptDocument.beats.map((beat) => beat.id);
 
     return (
       <Panel
-        title={selectedOccasion}
-        subtitle="Occasion"
+        title={scriptDocument.id || "Script"}
+        subtitle="Main character script"
         className="editor-panel-fill editor-panel-scroll"
       >
         <div className="editor-stack">
-          <div className="editor-section-head">
-            <div>
-              <div className="editor-panel-kicker">Config</div>
-            </div>
-            <div className="editor-inline-actions">
-              <Badge tone="sky">{blocks.length} beats</Badge>
-              <Button
-                tone="ghost"
-                onClick={() => {
-                  updateScriptPack((scriptPack) => {
-                    const nextBlocks = { ...scriptPack.blocksByOccasion };
-                    delete nextBlocks[selectedOccasion];
-                    return { ...scriptPack, blocksByOccasion: nextBlocks };
-                  });
-                  setScriptSelection("script:root");
-                }}
-              >
-                Delete occasion
-              </Button>
-            </div>
-          </div>
           <div className="editor-two-column">
             <TextField
-              label="Occasion key"
-              value={selectedOccasion}
+              label="Script ID"
+              value={scriptDocument.id}
               onChange={(value) =>
-                updateScriptPack((scriptPack) => {
-                  const nextOccasionKey = value || selectedOccasion;
-                  const nextBlocks = { ...scriptPack.blocksByOccasion };
-                  const currentBlocks = nextBlocks[selectedOccasion] ?? [];
-                  delete nextBlocks[selectedOccasion];
-                  nextBlocks[nextOccasionKey] = currentBlocks;
-                  if (nextOccasionKey !== selectedOccasion) {
-                    setScriptSelection(`script:occasion:${nextOccasionKey}`);
-                  }
-                  return { ...scriptPack, blocksByOccasion: nextBlocks };
-                })
-              }
-            />
-            <TextField
-              label="Character"
-              value={scriptDocument.characterId}
-              onChange={(value) =>
-                updateScriptPack((scriptPack) => ({
-                  ...scriptPack,
-                  characterId: value,
+                updateScript((script) => ({
+                  ...script,
+                  id: value,
                 }))
               }
             />
+            <SummaryTile label="Shared beats" value={String(scriptDocument.beats.length)} />
           </div>
 
           <div className="editor-stack-tight">
-            <div className="editor-label">Add block</div>
+            <div className="editor-label">Occasion entries</div>
+            <div className="editor-two-column">
+              {scriptOccasionOptions.map((occasion) => (
+                <SelectField
+                  key={occasion}
+                  label={formatTitle(occasion)}
+                  value={scriptDocument.entryByOccasion[occasion] ?? ""}
+                  onChange={(value) =>
+                    updateScript((script) => ({
+                      ...script,
+                      entryByOccasion: {
+                        ...script.entryByOccasion,
+                        [occasion]: value || undefined,
+                      },
+                    }))
+                  }
+                  options={[
+                    { value: "", label: "Not set" },
+                    ...availableBeatIds.map((beatId) => ({
+                      value: beatId,
+                      label: beatId,
+                    })),
+                  ]}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="editor-inline-card">
+            <div className="editor-inline-card-title">Prefab interactions</div>
+            <p className="editor-inline-card-copy">
+              `prefab_interaction` lives inside each prefab file. This tab is for the shared
+              `app_open` and `character_tap` graph.
+            </p>
+          </div>
+
+          <div className="editor-stack-tight">
+            <div className="editor-label">Add beat</div>
             <div className="editor-chip-grid">
-              {scriptBlockTypeOptions.map((blockType) => (
+              {scriptBeatTypeOptions.map((beatType) => (
                 <button
-                  key={blockType}
+                  key={beatType}
                   className="editor-tag"
                   onClick={() => {
-                    const nextBlock = createScriptBlock(
-                      blockType,
-                      blocks.map((block) => block.id),
+                    const nextBeat = createScriptBeat(
+                      beatType,
+                      scriptDocument.beats.map((beat) => beat.id),
                     );
-                    updateScriptPack((scriptPack) => ({
-                      ...scriptPack,
-                      blocksByOccasion: {
-                        ...scriptPack.blocksByOccasion,
-                        [selectedOccasion]: [
-                          ...(scriptPack.blocksByOccasion[selectedOccasion] ??
-                            []),
-                          nextBlock,
-                        ],
-                      },
+                    updateScript((script) => ({
+                      ...script,
+                      beats: [...script.beats, nextBeat],
                     }));
                   }}
                   type="button"
                 >
-                  {SCRIPT_BLOCK_TYPE_META[blockType].label}
+                  {SCRIPT_BEAT_TYPE_META[beatType].label}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="editor-stack">
-            {blocks.map((block, index) => (
+            {scriptDocument.beats.map((beat, index) => (
               <div
-                key={`${selectedOccasion}-${block.id}-${index}`}
+                key={`${beat.id}-${index}`}
                 className="editor-inline-card"
               >
                 <div className="editor-section-head">
                   <div>
                     <div className="editor-panel-kicker">Beat {index + 1}</div>
                     <div className="editor-inline-card-copy">
-                      {describeScriptBlock(block)}
+                      {describeScriptBeat(beat)}
                     </div>
                   </div>
                   <div className="editor-inline-actions">
@@ -7046,21 +7252,15 @@ export function EditorShell() {
                         if (index === 0) {
                           return;
                         }
-                        updateScriptPack((scriptPack) => {
-                          const nextBlocks = [
-                            ...(scriptPack.blocksByOccasion[selectedOccasion] ??
-                              []),
-                          ];
-                          [nextBlocks[index - 1], nextBlocks[index]] = [
-                            nextBlocks[index],
-                            nextBlocks[index - 1],
+                        updateScript((script) => {
+                          const nextBeats = [...script.beats];
+                          [nextBeats[index - 1], nextBeats[index]] = [
+                            nextBeats[index],
+                            nextBeats[index - 1],
                           ];
                           return {
-                            ...scriptPack,
-                            blocksByOccasion: {
-                              ...scriptPack.blocksByOccasion,
-                              [selectedOccasion]: nextBlocks,
-                            },
+                            ...script,
+                            beats: nextBeats,
                           };
                         });
                       }}
@@ -7070,24 +7270,18 @@ export function EditorShell() {
                     <Button
                       tone="ghost"
                       onClick={() => {
-                        if (index === blocks.length - 1) {
+                        if (index === scriptDocument.beats.length - 1) {
                           return;
                         }
-                        updateScriptPack((scriptPack) => {
-                          const nextBlocks = [
-                            ...(scriptPack.blocksByOccasion[selectedOccasion] ??
-                              []),
-                          ];
-                          [nextBlocks[index], nextBlocks[index + 1]] = [
-                            nextBlocks[index + 1],
-                            nextBlocks[index],
+                        updateScript((script) => {
+                          const nextBeats = [...script.beats];
+                          [nextBeats[index], nextBeats[index + 1]] = [
+                            nextBeats[index + 1],
+                            nextBeats[index],
                           ];
                           return {
-                            ...scriptPack,
-                            blocksByOccasion: {
-                              ...scriptPack.blocksByOccasion,
-                              [selectedOccasion]: nextBlocks,
-                            },
+                            ...script,
+                            beats: nextBeats,
                           };
                         });
                       }}
@@ -7097,30 +7291,31 @@ export function EditorShell() {
                   </div>
                 </div>
 
-                <ScriptBlockEditor
-                  block={block}
-                  onChange={(nextBlock) =>
-                    updateScriptPack((scriptPack) => ({
-                      ...scriptPack,
-                      blocksByOccasion: {
-                        ...scriptPack.blocksByOccasion,
-                        [selectedOccasion]: scriptPack.blocksByOccasion[
-                          selectedOccasion
-                        ]!.map((item, itemIndex) =>
-                          itemIndex === index ? nextBlock : item,
-                        ),
-                      },
-                    }))
+                <ScriptBeatEditor
+                  beat={beat}
+                  availableBeatIds={availableBeatIds}
+                  onChange={(nextBeat) =>
+                    updateScript((script) => {
+                      const updatedBeats = script.beats.map((item, itemIndex) =>
+                        itemIndex === index ? nextBeat : item,
+                      );
+                      const nextScript = {
+                        ...script,
+                        beats: updatedBeats,
+                      };
+                      return renameScriptBeatReferences(
+                        nextScript,
+                        beat.id,
+                        nextBeat.id,
+                      );
+                    })
                   }
                   onDelete={() =>
-                    updateScriptPack((scriptPack) => ({
-                      ...scriptPack,
-                      blocksByOccasion: {
-                        ...scriptPack.blocksByOccasion,
-                        [selectedOccasion]: scriptPack.blocksByOccasion[
-                          selectedOccasion
-                        ]!.filter((_, itemIndex) => itemIndex !== index),
-                      },
+                    updateScript((script) => ({
+                      ...script,
+                      beats: script.beats.filter(
+                        (_, itemIndex) => itemIndex !== index,
+                      ),
                     }))
                   }
                 />

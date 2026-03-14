@@ -18,9 +18,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@repo/domain": "workspace:*",
-    "@repo/game-world-schema": "workspace:*",
-    "zod": "^4.1.5"
+    "@repo/game-world-schema": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*"
