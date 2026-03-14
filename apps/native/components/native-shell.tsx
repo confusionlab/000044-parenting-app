@@ -39,7 +39,7 @@ import type {
   ResolvedPrivateImageMedia,
   TicketDefinition,
 } from "@repo/domain";
-import { getExposedWorldParameters } from "@repo/game-world-content";
+import { getCharacterDefinitions, getExposedWorldParameters } from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
@@ -86,6 +86,14 @@ const rateLimitUnitOptions = [
   { value: "week", label: "Week" },
   { value: "month", label: "Month" },
 ] as const;
+const characterDefinitions = getCharacterDefinitions();
+const characterDefinitionById = new Map(
+  characterDefinitions.map((character) => [character.id, character]),
+);
+const characterOptions = characterDefinitions.map((character) => ({
+  value: character.id,
+  label: character.name,
+}));
 const exposedWorldParameters = getExposedWorldParameters();
 
 function getWorldParameterFieldKey(
@@ -884,6 +892,7 @@ function ConfigSection({
   const upsertQuest = useMutation(api.config.upsertQuestDefinition);
   const reorderConfigEntities = useMutation(api.config.reorderConfigEntities);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
+  const setChildCharacter = useMutation(api.families.setChildCharacter);
   const setWorldParameterValue = useMutation(api.config.setWorldParameterValue);
   const clearWorldParameterValue = useMutation(api.config.clearWorldParameterValue);
   const generateImageUploadUrl = useMutation(api.media.generateImageUploadUrl);
@@ -893,6 +902,9 @@ function ConfigSection({
   const [activeTab, setActiveTab] = useState<ConfigTab>("actions");
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
+  const [childCharacterDrafts, setChildCharacterDrafts] = useState<Record<string, string>>({});
+  const [aiProfilePending, setAiProfilePending] = useState(false);
+  const [aiProfileError, setAiProfileError] = useState<string | null>(null);
   const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
   const [savingWorldParameterKey, setSavingWorldParameterKey] = useState<string | null>(null);
   const [uploadingWorldParameterKey, setUploadingWorldParameterKey] = useState<string | null>(null);
@@ -972,11 +984,41 @@ function ConfigSection({
   const ticketRows = ticketRowsOverride ?? derivedTicketRows;
   const pointItems = pointItemsOverride ?? derivedPointItems;
   const questItems = questItemsOverride ?? derivedQuestItems;
+  const savedAiTone = editable?.aiProfile?.tonePrefs.join(", ") ?? "";
+  const childCharacterSignature =
+    editable?.children
+      .map((child) => `${child.id}:${child.selectedCharacterId}`)
+      .join("|") ?? "";
 
   useEffect(() => {
     setHasPendingChanges(hasPendingChanges);
     return () => setHasPendingChanges(false);
   }, [hasPendingChanges, setHasPendingChanges]);
+
+  useEffect(() => {
+    setAiTone(savedAiTone);
+  }, [savedAiTone]);
+
+  useEffect(() => {
+    if (!childCharacterSignature) {
+      setChildCharacterDrafts({});
+      return;
+    }
+
+    const nextDrafts = childCharacterSignature
+      .split("|")
+      .reduce<Record<string, string>>((drafts, entry) => {
+        const separatorIndex = entry.indexOf(":");
+        if (separatorIndex <= 0) {
+          return drafts;
+        }
+        const childId = entry.slice(0, separatorIndex);
+        const selectedCharacterId = entry.slice(separatorIndex + 1);
+        drafts[childId] = selectedCharacterId;
+        return drafts;
+      }, {});
+    setChildCharacterDrafts(nextDrafts);
+  }, [childCharacterSignature]);
 
   useEffect(() => {
     setActionRowsOverride(null);
@@ -1006,6 +1048,48 @@ function ConfigSection({
   function normalizeOptionalText(value: string) {
     const trimmed = value.trim();
     return trimmed.length > 0 ? trimmed : undefined;
+  }
+
+  async function handleSaveAiProfile() {
+    if (aiProfilePending) {
+      return;
+    }
+
+    setAiProfilePending(true);
+    setAiProfileError(null);
+    try {
+      await saveAiProfile({
+        familyId,
+        tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
+        communicationPrefs: ["short"],
+        childContext: [],
+        specialDaysJson: "[]",
+        safetyStatus: "approved",
+      });
+
+      const changedChildren = loadedEditable.children.filter((child) => {
+        const nextCharacterId =
+          childCharacterDrafts[child.id] ?? child.selectedCharacterId;
+        return nextCharacterId !== child.selectedCharacterId;
+      });
+
+      await Promise.all(
+        changedChildren.map((child) =>
+          setChildCharacter({
+            familyId,
+            childId: child.id,
+            selectedCharacterId:
+              childCharacterDrafts[child.id] ?? child.selectedCharacterId,
+          }),
+        ),
+      );
+    } catch (error) {
+      setAiProfileError(
+        error instanceof Error ? error.message : "Couldn't save the AI profile.",
+      );
+    } finally {
+      setAiProfilePending(false);
+    }
   }
 
   function getSavedWorldParameterValue(
@@ -2133,18 +2217,52 @@ function ConfigSection({
           <Surface tone="sky">
             <SectionHeading title="AI profile" caption="Short tone hints for the character runtime." />
             <LabeledInput value={aiTone} onChangeText={setAiTone} placeholder="Tone hints" multiline />
+            {characterOptions.length > 0 ? (
+              <View style={styles.aiCharacterList}>
+                {loadedEditable.children.map((child) => {
+                  const selectedCharacterId =
+                    childCharacterDrafts[child.id] ?? child.selectedCharacterId;
+                  const selectedCharacter =
+                    characterDefinitionById.get(selectedCharacterId) ?? null;
+
+                  return (
+                    <View key={child.id} style={styles.aiCharacterRow}>
+                      <View style={styles.aiCharacterMeta}>
+                        <Text style={styles.listTitle}>
+                          {child.avatarEmoji} {child.name}
+                        </Text>
+                        <Text style={styles.listSubtitle}>
+                          {selectedCharacter?.description ??
+                            "Pick the guide for kid mode."}
+                        </Text>
+                      </View>
+                      <SelectField
+                        value={selectedCharacterId}
+                        options={characterOptions}
+                        onChange={(value) =>
+                          setChildCharacterDrafts((current) => ({
+                            ...current,
+                            [child.id]: value,
+                          }))
+                        }
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <Text style={styles.listSubtitle}>
+                No character options are available yet.
+              </Text>
+            )}
+            {aiProfileError ? (
+              <Text style={styles.errorText}>{aiProfileError}</Text>
+            ) : null}
             <AppButton
-              label="Save AI profile"
-              onPress={() =>
-                saveAiProfile({
-                  familyId,
-                  tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
-                  communicationPrefs: ["short"],
-                  childContext: [],
-                  specialDaysJson: "[]",
-                  safetyStatus: "approved",
-                })
-              }
+              label={aiProfilePending ? "Saving..." : "Save AI profile"}
+              onPress={() => {
+                void handleSaveAiProfile();
+              }}
             />
           </Surface>
         </ScrollView>
@@ -3301,6 +3419,15 @@ const styles = StyleSheet.create({
   listSubtitle: {
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
+  },
+  aiCharacterList: {
+    gap: spacing.md,
+  },
+  aiCharacterRow: {
+    gap: spacing.sm,
+  },
+  aiCharacterMeta: {
+    gap: 2,
   },
   selectionRow: {
     flexDirection: "row",

@@ -167,7 +167,7 @@ function KidLoadingScreen({ label }: { label: string }) {
   );
 }
 
-export function KidModeShell({
+function KidModeShellSession({
   familyId,
   childId,
   onExit,
@@ -197,6 +197,9 @@ export function KidModeShell({
   const [pendingSpeechOccasion, setPendingSpeechOccasion] =
     useState<ScriptOccasion | null>(null);
   const speechRequestTokenRef = useRef(0);
+  const speechOwnerKeyRef = useRef(`${familyId}:${childId}`);
+  const speechOwnerKey = `${familyId}:${childId}`;
+  speechOwnerKeyRef.current = speechOwnerKey;
   const hasRequestedAppOpenRef = useRef<string | null>(null);
   const worldMap = useMemo(() => getPrimaryWorldMap(), []);
   const availableWorlds = useMemo(
@@ -355,46 +358,60 @@ export function KidModeShell({
     [kidActiveWorld, persistWorldState],
   );
   const requestSpeechRun = useCallback(
-    async (occasion: ScriptOccasion, options?: { prefabId?: string | null }) => {
+    (occasion: ScriptOccasion, options?: { prefabId?: string | null }) => {
       if (!home || !kidActiveWorld) {
-        return;
+        return false;
+      }
+      const requestOwnerKey = speechOwnerKey;
+      if (speechOwnerKeyRef.current !== requestOwnerKey) {
+        return false;
       }
       if (pendingSpeechOccasion || activeSpeechRun) {
-        return;
+        return false;
       }
 
       const requestToken = speechRequestTokenRef.current + 1;
       speechRequestTokenRef.current = requestToken;
       setPendingSpeechOccasion(occasion);
 
-      try {
-        const run = (await resolveOccasionRun({
-          familyId,
-          childId,
-          occasion,
-          worldId: kidActiveWorld.id,
-          prefabId: options?.prefabId ?? undefined,
-        })) as SpeechRun | null;
-        if (speechRequestTokenRef.current !== requestToken) {
-          return;
+      void (async () => {
+        try {
+          const run = (await resolveOccasionRun({
+            familyId,
+            childId,
+            occasion,
+            worldId: kidActiveWorld.id,
+            prefabId: options?.prefabId ?? undefined,
+          })) as SpeechRun | null;
+          if (speechOwnerKeyRef.current !== requestOwnerKey) {
+            return;
+          }
+          if (speechRequestTokenRef.current !== requestToken) {
+            return;
+          }
+          setPendingSpeechOccasion(null);
+          if (!run || run.lines.length === 0) {
+            return;
+          }
+          setActiveSpeechRun(run);
+          setLatestSpeechRun(run);
+        } catch (speechError) {
+          if (speechRequestTokenRef.current !== requestToken) {
+            return;
+          }
+          if (speechOwnerKeyRef.current !== requestOwnerKey) {
+            return;
+          }
+          setPendingSpeechOccasion(null);
+          setKidError(
+            speechError instanceof Error
+              ? speechError.message
+              : "Could not load character lines.",
+          );
         }
-        setPendingSpeechOccasion(null);
-        if (!run || run.lines.length === 0) {
-          return;
-        }
-        setActiveSpeechRun(run);
-        setLatestSpeechRun(run);
-      } catch (speechError) {
-        if (speechRequestTokenRef.current !== requestToken) {
-          return;
-        }
-        setPendingSpeechOccasion(null);
-        setKidError(
-          speechError instanceof Error
-            ? speechError.message
-            : "Could not load character lines.",
-        );
-      }
+      })();
+
+      return true;
     },
     [
       activeSpeechRun,
@@ -408,6 +425,14 @@ export function KidModeShell({
   );
 
   useEffect(() => {
+    speechRequestTokenRef.current += 1;
+    hasRequestedAppOpenRef.current = null;
+    setPendingSpeechOccasion(null);
+    setActiveSpeechRun(null);
+    setLatestSpeechRun(null);
+  }, [familyId, childId]);
+
+  useEffect(() => {
     if (!home || !kidActiveWorld) {
       return;
     }
@@ -415,8 +440,9 @@ export function KidModeShell({
     if (hasRequestedAppOpenRef.current === requestKey) {
       return;
     }
-    hasRequestedAppOpenRef.current = requestKey;
-    void requestSpeechRun("app_open");
+    if (requestSpeechRun("app_open")) {
+      hasRequestedAppOpenRef.current = requestKey;
+    }
   }, [home, kidActiveWorld, requestSpeechRun]);
 
   if (!home) {
@@ -838,6 +864,25 @@ export function KidModeShell({
         </Modal>
       </View>
     </SafeAreaView>
+  );
+}
+
+export function KidModeShell({
+  familyId,
+  childId,
+  onExit,
+}: {
+  familyId: string;
+  childId: string;
+  onExit: () => void;
+}) {
+  return (
+    <KidModeShellSession
+      key={`${familyId}:${childId}`}
+      familyId={familyId}
+      childId={childId}
+      onExit={onExit}
+    />
   );
 }
 

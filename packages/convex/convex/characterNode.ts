@@ -7,8 +7,9 @@ import {
   type ScriptContext,
 } from "@repo/character-runtime";
 import {
-  getCompiledPrefabs,
+  getCompiledWorld,
   getMainCharacterScript,
+  getPrefabInteractionScriptForWorld,
 } from "@repo/game-world-content";
 import { action } from "./_generated/server";
 import { v } from "convex/values";
@@ -86,6 +87,9 @@ export const resolveOccasionRun = action({
     if (args.occasion === "prefab_interaction" && !args.prefabId) {
       throw new Error("Prefab interaction runs require a prefabId.");
     }
+    if (args.occasion === "prefab_interaction" && !args.worldId) {
+      throw new Error("Prefab interaction runs require a worldId.");
+    }
 
     const context: ScriptContext = await ctx.runQuery(
       api.character.occasionContext,
@@ -94,10 +98,24 @@ export const resolveOccasionRun = action({
     const generatedAt = new Date().toISOString();
 
     if (args.occasion === "prefab_interaction") {
-      const prefab = getCompiledPrefabs().find(
-        (candidate) => candidate.id === args.prefabId,
-      );
-      const interactionScript = prefab?.interactionScript ?? null;
+      const worldId = args.worldId;
+      const prefabId = args.prefabId;
+      if (!worldId || !prefabId) {
+        throw new Error(
+          "Prefab interaction runs require both worldId and prefabId.",
+        );
+      }
+      const world = getCompiledWorld(worldId);
+      if (!world) {
+        throw new Error(`World "${worldId}" was not found.`);
+      }
+      if (!world.objects.some((object) => object.prefabId === prefabId)) {
+        throw new Error(
+          `Prefab "${prefabId}" is not present in world "${worldId}".`,
+        );
+      }
+
+      const interactionScript = getPrefabInteractionScriptForWorld(worldId, prefabId);
       if (!interactionScript) {
         return null;
       }

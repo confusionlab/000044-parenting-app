@@ -32,10 +32,6 @@
         }
       ],
       "actions": [
-        {
-          "type": "show_line",
-          "text": "The river friend wiggles like a Rive actor even in fallback mode."
-        }
       ]
     }
   ],

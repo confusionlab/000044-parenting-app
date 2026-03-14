@@ -731,6 +731,30 @@ function renamePrefabInteractionBeatReferences(
   };
 }
 
+function createScriptBeatInsertions(
+  beatType: ScriptBeatType,
+  existingBeatIds: string[],
+): ScriptBeat[] {
+  const nextBeat = createScriptBeat(beatType, existingBeatIds);
+  if (nextBeat.type !== "branch") {
+    return [nextBeat];
+  }
+
+  const placeholderIds = Array.from(
+    new Set(nextBeat.routes.map((route) => route.nextBeatId)),
+  ).filter((beatId) => !existingBeatIds.includes(beatId));
+
+  return [
+    nextBeat,
+    ...placeholderIds.map((placeholderId) => ({
+      id: placeholderId,
+      type: "line" as const,
+      text: "New branch line.",
+      nextBeatId: null,
+    })),
+  ];
+}
+
 function EmptyState({ title, body }: { title: string; body?: string }) {
   return (
     <div className="editor-empty-state">
@@ -5290,7 +5314,7 @@ export function EditorShell() {
                                     ...prefab.interactionScript,
                                     beats: [
                                       ...prefab.interactionScript.beats,
-                                      createScriptBeat(
+                                      ...createScriptBeatInsertions(
                                         beatType,
                                         prefab.interactionScript.beats.map(
                                           (beat) => beat.id,
@@ -7215,13 +7239,13 @@ export function EditorShell() {
                   key={beatType}
                   className="editor-tag"
                   onClick={() => {
-                    const nextBeat = createScriptBeat(
+                    const nextBeats = createScriptBeatInsertions(
                       beatType,
                       scriptDocument.beats.map((beat) => beat.id),
                     );
                     updateScript((script) => ({
                       ...script,
-                      beats: [...script.beats, nextBeat],
+                      beats: [...script.beats, ...nextBeats],
                     }));
                   }}
                   type="button"

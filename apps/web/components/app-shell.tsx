@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { SignIn, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 
 import { api } from "@repo/convex";
-import { getExposedWorldParameters } from "@repo/game-world-content";
+import { getCharacterDefinitions, getExposedWorldParameters } from "@repo/game-world-content";
 import type { ResolvedPrivateImageMedia } from "@repo/domain";
 import {
   Badge,
@@ -36,6 +36,14 @@ function formatJson(value: unknown) {
 }
 
 const exposedWorldParameters = getExposedWorldParameters();
+const characterDefinitions = getCharacterDefinitions();
+const characterDefinitionById = new Map(
+  characterDefinitions.map((character) => [character.id, character]),
+);
+const characterOptions = characterDefinitions.map((character) => ({
+  value: character.id,
+  label: character.name,
+}));
 
 function getWorldParameterFieldKey(
   ownerScopeType: "child" | "family_shared",
@@ -446,6 +454,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const upsertTicket = useMutation(api.config.upsertTicketDefinition);
   const upsertQuest = useMutation(api.config.upsertQuestDefinition);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
+  const setChildCharacter = useMutation(api.families.setChildCharacter);
   const setWorldParameterValue = useMutation(api.config.setWorldParameterValue);
   const clearWorldParameterValue = useMutation(api.config.clearWorldParameterValue);
   const archiveEntity = useMutation(api.config.archiveConfigEntity);
@@ -461,19 +470,53 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const [ticketCost, setTicketCost] = useState("50");
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
+  const [childCharacterDrafts, setChildCharacterDrafts] = useState<Record<string, string>>({});
+  const [aiProfilePending, setAiProfilePending] = useState(false);
+  const [aiProfileError, setAiProfileError] = useState<string | null>(null);
   const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
   const [savingWorldParameterKey, setSavingWorldParameterKey] = useState<string | null>(null);
   const [uploadingWorldParameterKey, setUploadingWorldParameterKey] = useState<string | null>(null);
   const [worldParameterError, setWorldParameterError] = useState<string | null>(null);
+  const editable = data?.editable;
+  const savedAiTone = editable?.aiProfile?.tonePrefs.join(", ") ?? "";
+  const childCharacterSignature =
+    editable?.children
+      .map((child) => `${child.id}:${child.selectedCharacterId}`)
+      .join("|") ?? "";
 
-  if (!data) {
+  useEffect(() => {
+    setAiTone(savedAiTone);
+  }, [savedAiTone]);
+
+  useEffect(() => {
+    if (!childCharacterSignature) {
+      setChildCharacterDrafts({});
+      return;
+    }
+
+    const nextDrafts = childCharacterSignature
+      .split("|")
+      .reduce<Record<string, string>>((drafts, entry) => {
+        const separatorIndex = entry.indexOf(":");
+        if (separatorIndex <= 0) {
+          return drafts;
+        }
+        const childId = entry.slice(0, separatorIndex);
+        const selectedCharacterId = entry.slice(separatorIndex + 1);
+        drafts[childId] = selectedCharacterId;
+        return drafts;
+      }, {});
+    setChildCharacterDrafts(nextDrafts);
+  }, [childCharacterSignature]);
+
+  if (!data || !editable) {
     return <Card title="Loading" subtitle="Pulling config panels..." />;
   }
+  const loadedEditable = editable;
 
-  const editable = data.editable;
-  const firstPointType = editable.pointTypes.find((item) => item.status === "active");
-  const firstActionCategory = editable.categories.find((item) => item.panelType === "actions" && item.status === "active");
-  const firstTicketCategory = editable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
+  const firstPointType = loadedEditable.pointTypes.find((item) => item.status === "active");
+  const firstActionCategory = loadedEditable.categories.find((item) => item.panelType === "actions" && item.status === "active");
+  const firstTicketCategory = loadedEditable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
   const sharedWorldParameters = exposedWorldParameters.filter(
     (parameter) => parameter.ownerScopeType === "family_shared",
   );
@@ -481,12 +524,54 @@ function ConfigSection({ familyId }: { familyId: string }) {
     (parameter) => parameter.ownerScopeType === "child",
   );
 
+  async function handleSaveAiProfile() {
+    if (aiProfilePending) {
+      return;
+    }
+
+    setAiProfilePending(true);
+    setAiProfileError(null);
+    try {
+      await saveAiProfile({
+        familyId,
+        tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
+        communicationPrefs: ["short"],
+        childContext: [],
+        specialDaysJson: "[]",
+        safetyStatus: "approved",
+      });
+
+      const changedChildren = loadedEditable.children.filter((child) => {
+        const nextCharacterId =
+          childCharacterDrafts[child.id] ?? child.selectedCharacterId;
+        return nextCharacterId !== child.selectedCharacterId;
+      });
+
+      await Promise.all(
+        changedChildren.map((child) =>
+          setChildCharacter({
+            familyId,
+            childId: child.id,
+            selectedCharacterId:
+              childCharacterDrafts[child.id] ?? child.selectedCharacterId,
+          }),
+        ),
+      );
+    } catch (error) {
+      setAiProfileError(
+        error instanceof Error ? error.message : "Couldn't save the AI profile.",
+      );
+    } finally {
+      setAiProfilePending(false);
+    }
+  }
+
   function getSavedWorldParameterValue(
     ownerScopeType: "child" | "family_shared",
     ownerScopeId: string,
     parameterKey: string,
   ) {
-    return editable.worldParameterValues.find(
+    return loadedEditable.worldParameterValues.find(
       (entry) =>
         entry.ownerScopeType === ownerScopeType &&
         entry.ownerScopeId === ownerScopeId &&
@@ -1069,19 +1154,72 @@ function ConfigSection({ familyId }: { familyId: string }) {
           <form
             onSubmit={async (event) => {
               event.preventDefault();
-              await saveAiProfile({
-                familyId,
-                tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
-                communicationPrefs: ["short"],
-                childContext: [],
-                specialDaysJson: "[]",
-                safetyStatus: "approved",
-              });
+              await handleSaveAiProfile();
             }}
             style={{ display: "grid", gap: 10 }}
           >
             <TextArea value={aiTone} onChange={(event) => setAiTone(event.target.value)} placeholder="Tone hints" />
-            <Button type="submit">Save AI profile</Button>
+            {characterOptions.length > 0 ? (
+              <div style={{ display: "grid", gap: 12 }}>
+                {editable.children.map((child) => {
+                  const selectedCharacterId =
+                    childCharacterDrafts[child.id] ?? child.selectedCharacterId;
+                  const selectedCharacter =
+                    characterDefinitionById.get(selectedCharacterId) ?? null;
+
+                  return (
+                    <label
+                      key={child.id}
+                      style={{
+                        display: "grid",
+                        gap: 6,
+                        padding: 12,
+                        borderRadius: "var(--radius-md)",
+                        border: "1px solid var(--color-line)",
+                        background: "var(--color-paper-strong)",
+                      }}
+                    >
+                      <strong>
+                        {child.avatarEmoji} {child.name}
+                      </strong>
+                      <span style={{ color: "var(--color-ink-soft)", fontSize: 14 }}>
+                        {selectedCharacter?.description ?? "Pick the guide for kid mode."}
+                      </span>
+                      <select
+                        value={selectedCharacterId}
+                        onChange={(event) =>
+                          setChildCharacterDrafts((current) => ({
+                            ...current,
+                            [child.id]: event.target.value,
+                          }))
+                        }
+                        style={{
+                          width: "100%",
+                          borderRadius: "var(--radius-md)",
+                          border: "1px solid var(--color-line)",
+                          padding: "12px 14px",
+                          fontSize: 14,
+                          color: "var(--color-ink)",
+                          background: "var(--color-paper-strong)",
+                        }}
+                      >
+                        {characterOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <Badge tone="sand">No character options are available yet.</Badge>
+            )}
+            {aiProfileError ? <Badge tone="danger">{aiProfileError}</Badge> : null}
+            <Button type="submit" disabled={aiProfilePending}>
+              {aiProfilePending ? "Saving..." : "Save AI profile"}
+            </Button>
           </form>
         </Card>
         <Card title="World Parameters" subtitle="Live values resolve at runtime in kid mode.">

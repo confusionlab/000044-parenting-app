@@ -42,10 +42,6 @@
         }
       ],
       "actions": [
-        {
-          "type": "show_line",
-          "text": "Five shiny quests are ready to glow."
-        }
       ]
     }
   ],

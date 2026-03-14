@@ -1,4 +1,5 @@
 import { createInviteCode, createStableId } from "@repo/domain";
+import { getCharacterDefinition } from "@repo/game-world-content";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -383,6 +384,36 @@ export const addChild = mutation({
     }
 
     return { childId };
+  },
+});
+
+export const setChildCharacter = mutation({
+  args: {
+    familyId: v.string(),
+    childId: v.string(),
+    selectedCharacterId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const child = await ctx.db
+      .query("children")
+      .withIndex("by_domain_id", (query) => query.eq("id", args.childId))
+      .unique();
+    if (!child || child.familyId !== args.familyId) {
+      throw new Error("Child not found.");
+    }
+    if (!getCharacterDefinition(args.selectedCharacterId)) {
+      throw new Error("Character not found.");
+    }
+
+    await ctx.db.patch(child._id, {
+      selectedCharacterId: args.selectedCharacterId,
+    });
+
+    return {
+      childId: args.childId,
+      selectedCharacterId: args.selectedCharacterId,
+    };
   },
 });
 

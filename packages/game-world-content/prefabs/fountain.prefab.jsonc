@@ -42,10 +42,6 @@
         }
       ],
       "actions": [
-        {
-          "type": "show_line",
-          "text": "The fountain splashes a team-up hello."
-        }
       ]
     }
   ],

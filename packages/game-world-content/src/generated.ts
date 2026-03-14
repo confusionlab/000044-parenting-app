@@ -231,12 +231,7 @@ export const compiledContent = {
               "type": "always"
             }
           ],
-          "actions": [
-            {
-              "type": "show_line",
-              "text": "The fountain splashes a team-up hello."
-            }
-          ]
+          "actions": []
         }
       ],
       "parameters": [
@@ -608,10 +603,6 @@ export const compiledContent = {
                 "starCount": 4,
                 "palette": "gold"
               }
-            },
-            {
-              "type": "show_line",
-              "text": "The music box opens a tiny star-catching game."
             }
           ]
         },
@@ -893,12 +884,7 @@ export const compiledContent = {
               "type": "always"
             }
           ],
-          "actions": [
-            {
-              "type": "show_line",
-              "text": "Five shiny quests are ready to glow."
-            }
-          ]
+          "actions": []
         }
       ],
       "parameters": [
@@ -984,12 +970,7 @@ export const compiledContent = {
               "scopeType": "child"
             }
           ],
-          "actions": [
-            {
-              "type": "show_line",
-              "text": "The river friend wiggles like a Rive actor even in fallback mode."
-            }
-          ]
+          "actions": []
         }
       ],
       "parameters": [],
@@ -1214,12 +1195,7 @@ export const compiledContent = {
               "type": "always"
             }
           ],
-          "actions": [
-            {
-              "type": "show_line",
-              "text": "This world is wired to test every object trick in one place."
-            }
-          ]
+          "actions": []
         }
       ],
       "parameters": [
@@ -1359,7 +1335,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "31e3946df06d",
+      "contentRevision": "4e3da6d36022",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1415,12 +1391,7 @@ export const compiledContent = {
                   "type": "always"
                 }
               ],
-              "actions": [
-                {
-                  "type": "show_line",
-                  "text": "This world is wired to test every object trick in one place."
-                }
-              ]
+              "actions": []
             }
           ],
           "parameterValues": {
@@ -1833,10 +1804,6 @@ export const compiledContent = {
                     "starCount": 4,
                     "palette": "gold"
                   }
-                },
-                {
-                  "type": "show_line",
-                  "text": "The music box opens a tiny star-catching game."
                 }
               ]
             },
@@ -1906,12 +1873,7 @@ export const compiledContent = {
                   "scopeType": "child"
                 }
               ],
-              "actions": [
-                {
-                  "type": "show_line",
-                  "text": "The river friend wiggles like a Rive actor even in fallback mode."
-                }
-              ]
+              "actions": []
             },
             {
               "type": "behavior",
@@ -2587,7 +2549,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "3acb886f8740",
+      "contentRevision": "c05519a13c7e",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2643,12 +2605,7 @@ export const compiledContent = {
                   "type": "always"
                 }
               ],
-              "actions": [
-                {
-                  "type": "show_line",
-                  "text": "Five shiny quests are ready to glow."
-                }
-              ]
+              "actions": []
             }
           ],
           "parameterValues": {
@@ -2797,10 +2754,6 @@ export const compiledContent = {
                     "starCount": 4,
                     "palette": "gold"
                   }
-                },
-                {
-                  "type": "show_line",
-                  "text": "The music box opens a tiny star-catching game."
                 }
               ]
             },
@@ -2843,7 +2796,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "cd7c63eabf4b",
+      "contentRevision": "b371c16bdbc3",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2899,12 +2852,7 @@ export const compiledContent = {
                   "type": "always"
                 }
               ],
-              "actions": [
-                {
-                  "type": "show_line",
-                  "text": "The fountain splashes a team-up hello."
-                }
-              ]
+              "actions": []
             }
           ],
           "parameterValues": {

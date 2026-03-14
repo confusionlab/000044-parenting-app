@@ -42,10 +42,6 @@
         }
       ],
       "actions": [
-        {
-          "type": "show_line",
-          "text": "This world is wired to test every object trick in one place."
-        }
       ]
     }
   ],

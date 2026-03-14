@@ -6,6 +6,7 @@ import type {
   MapDefinition,
   ParameterDefinition,
   PrefabDefinition,
+  PrefabInteractionScriptDefinition,
 } from "@repo/game-world-schema";
 
 import { compiledAssets, compiledContent } from "./generated";
@@ -127,6 +128,22 @@ export function getMainCharacterScript(
   return (getScripts().find((script) => script.id === scriptId) ??
     getScripts()[0] ??
     null) as MainCharacterScriptDefinition | null;
+}
+
+export function getPrefabInteractionScriptForWorld(
+  worldId: string,
+  prefabId: string,
+): PrefabInteractionScriptDefinition | null {
+  const world = getCompiledWorld(worldId);
+  if (!world) {
+    return null;
+  }
+  if (!world.objects.some((object) => object.prefabId === prefabId)) {
+    return null;
+  }
+
+  const prefab = getCompiledPrefabs().find((candidate) => candidate.id === prefabId);
+  return (prefab?.interactionScript ?? null) as PrefabInteractionScriptDefinition | null;
 }
 
 export { compiledAssets, compiledContent, unlockDefinitions };

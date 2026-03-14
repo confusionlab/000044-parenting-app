@@ -50,10 +50,6 @@
             "starCount": 4,
             "palette": "gold"
           }
-        },
-        {
-          "type": "show_line",
-          "text": "The music box opens a tiny star-catching game."
         }
       ]
     },
