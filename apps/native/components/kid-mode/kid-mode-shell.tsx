@@ -21,7 +21,6 @@ import {
   colors,
   radii,
   spacing,
-  typography,
 } from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import {
@@ -40,7 +39,7 @@ import {
   WorldMap,
   type CharacterJumpMotionConfig,
 } from "@repo/game-world-renderer-react";
-import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
+import { AppButton, SectionHeading, Surface } from "@repo/ui-native";
 
 import { getNativeEnvStatus } from "../../lib/env";
 import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
@@ -100,13 +99,6 @@ type SpeechRun = {
   }>;
 };
 
-function kidFormatTimestamp(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
 function kidGetPointTypeLabel(
   home: { pointTypes: Array<{ id: string; name: string }> },
   pointTypeId: string,
@@ -115,6 +107,16 @@ function kidGetPointTypeLabel(
     home.pointTypes.find((pointType) => pointType.id === pointTypeId)?.name ??
     pointTypeId
   );
+}
+
+function kidFormatPointAmount(
+  home: { pointTypes: Array<{ id: string; name: string }> },
+  pointTypeId: string,
+  amount: number,
+  options?: { showPlus?: boolean },
+) {
+  const prefix = options?.showPlus ? "+" : "";
+  return `${prefix}${amount} ${kidGetPointTypeLabel(home, pointTypeId)}`;
 }
 
 function kidParameterTextMap(
@@ -193,7 +195,6 @@ function KidModeShellSession({
   const [kidRuntimeState, setKidRuntimeState] =
     useState<WorldRuntimeState | null>(null);
   const [activeSpeechRun, setActiveSpeechRun] = useState<SpeechRun | null>(null);
-  const [latestSpeechRun, setLatestSpeechRun] = useState<SpeechRun | null>(null);
   const [pendingSpeechOccasion, setPendingSpeechOccasion] =
     useState<ScriptOccasion | null>(null);
   const speechRequestTokenRef = useRef(0);
@@ -339,6 +340,35 @@ function KidModeShellSession({
     () => activeSpeechRun?.lines.map((line) => line.text) ?? emptyAmbientLines,
     [activeSpeechRun],
   );
+  const kidPointBalances = useMemo(() => {
+    if (!home) {
+      return [] as Array<{
+        pointTypeId: string;
+        pointTypeName: string;
+        value: number;
+      }>;
+    }
+
+    const seen = new Set<string>();
+    const pointTypeBalances = home.pointTypes.map((pointType) => {
+      seen.add(pointType.id);
+      return {
+        pointTypeId: pointType.id,
+        pointTypeName: pointType.name,
+        value: home.balances[pointType.id] ?? 0,
+      };
+    });
+
+    const fallbackBalances = Object.entries(home.balances)
+      .filter(([pointTypeId]) => !seen.has(pointTypeId))
+      .map(([pointTypeId, value]) => ({
+        pointTypeId,
+        pointTypeName: kidGetPointTypeLabel(home, pointTypeId),
+        value,
+      }));
+
+    return [...pointTypeBalances, ...fallbackBalances];
+  }, [home]);
 
   const closeKidPanels = useCallback(() => {
     setKidShowUiPanel(false);
@@ -394,7 +424,6 @@ function KidModeShellSession({
             return;
           }
           setActiveSpeechRun(run);
-          setLatestSpeechRun(run);
         } catch (speechError) {
           if (speechRequestTokenRef.current !== requestToken) {
             return;
@@ -429,7 +458,6 @@ function KidModeShellSession({
     hasRequestedAppOpenRef.current = null;
     setPendingSpeechOccasion(null);
     setActiveSpeechRun(null);
-    setLatestSpeechRun(null);
   }, [familyId, childId]);
 
   useEffect(() => {
@@ -553,26 +581,20 @@ function KidModeShellSession({
               <View style={styles.kidFullscreenPanel}>
                 <View style={styles.kidFullscreenHeader}>
                   <Pressable
-                    onPress={closeKidPanels}
-                    style={styles.kidHeaderButton}
-                  >
-                    <Text style={styles.kidHeaderButtonLabel}>Close</Text>
-                  </Pressable>
-                  <View style={styles.kidFullscreenHeaderText}>
-                    <Text style={styles.kidHeaderEyebrow}>
-                      {home.child.avatarEmoji} {home.child.name}
-                    </Text>
-                    <Text style={styles.kidFullscreenTitle}>Kid UI</Text>
-                  </View>
-                  <Pressable
                     onPress={() => {
                       setKidShowExitPrompt((current) => !current);
                       setKidExitPin("");
                       setKidError(null);
                     }}
-                    style={[styles.kidHeaderButton, styles.kidExitButton]}
+                    style={styles.kidHeaderButton}
                   >
-                    <Text style={styles.kidExitButtonLabel}>Parent exit</Text>
+                    <Text style={styles.kidHeaderButtonLabel}>Parent mode</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={closeKidPanels}
+                    style={[styles.kidHeaderButton, styles.kidCloseButton]}
+                  >
+                    <Text style={styles.kidCloseButtonLabel}>Close</Text>
                   </Pressable>
                 </View>
 
@@ -583,7 +605,7 @@ function KidModeShellSession({
                     {kidShowExitPrompt ? (
                       <Surface tone="sand">
                         <SectionHeading
-                          title="Parent exit"
+                          title="Parent mode"
                           caption="Leave kid mode or switch children."
                         />
                         <KidLabeledInput
@@ -627,163 +649,203 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "actions" ? (
-                      <Surface tone="grass">
-                        <SectionHeading
-                          title="Actions"
-                          caption="Ask for credit on real-life wins."
-                        />
-                        <View style={styles.kidCardGrid}>
-                          {home.availableActions.map((action) => (
-                            <Surface
-                              key={action.id}
-                              tone={
-                                action.availability.allowed ? "paper" : "sand"
-                              }
-                            >
-                              <SectionHeading
-                                title={action.name}
-                                caption={`+${action.pointsAwarded} pts`}
-                              />
-                              <Text style={styles.kidListSubtitle}>
-                                {action.availability.allowed
-                                  ? "Ask for credit"
-                                  : "Wait until the limit resets"}
-                              </Text>
-                              <AppButton
-                                label={
-                                  action.availability.allowed
-                                    ? "Ask parent"
-                                    : "Wait"
-                                }
+                      <View style={styles.kidPanelSection}>
+                        <Text style={styles.kidPanelTitle}>Actions</Text>
+                        <View style={styles.kidPanelList}>
+                          {home.availableActions.length ? (
+                            home.availableActions.map((action) => (
+                              <Surface
+                                key={action.id}
                                 tone={
-                                  action.availability.allowed
-                                    ? "secondary"
-                                    : "ghost"
+                                  action.availability.allowed ? "paper" : "sand"
                                 }
-                                onPress={() =>
-                                  submitActionRequest({
-                                    familyId,
-                                    childId,
-                                    actionDefinitionId: action.id,
-                                  })
-                                }
-                              />
-                            </Surface>
-                          ))}
+                              >
+                                <View style={styles.kidInlineCardRow}>
+                                  <View style={styles.kidInlineCardMeta}>
+                                    <Text style={styles.kidInlineCardTitle}>
+                                      {action.name}
+                                    </Text>
+                                    <Text style={styles.kidInlineCardValue}>
+                                      {kidFormatPointAmount(
+                                        home,
+                                        action.pointTypeId,
+                                        action.pointsAwarded,
+                                        { showPlus: true },
+                                      )}
+                                    </Text>
+                                  </View>
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    disabled={!action.availability.allowed}
+                                    onPress={() =>
+                                      submitActionRequest({
+                                        familyId,
+                                        childId,
+                                        actionDefinitionId: action.id,
+                                      })
+                                    }
+                                    style={[
+                                      styles.kidInlineCardButton,
+                                      action.availability.allowed
+                                        ? styles.kidInlineCardButtonReady
+                                        : styles.kidInlineCardButtonDisabled,
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.kidInlineCardButtonLabel,
+                                        action.availability.allowed
+                                          ? null
+                                          : styles.kidInlineCardButtonLabelDisabled,
+                                      ]}
+                                    >
+                                      {action.availability.allowed ? "Done" : "Wait"}
+                                    </Text>
+                                  </Pressable>
+                                </View>
+                              </Surface>
+                            ))
+                          ) : (
+                            <Text style={styles.kidEmptyStateText}>
+                              No actions right now.
+                            </Text>
+                          )}
                         </View>
-                      </Surface>
+                      </View>
                     ) : null}
 
                     {kidPanel === "points" ? (
-                      <Surface tone="paper">
-                        <SectionHeading
-                          title="Points"
-                          caption="Balances and recent wins."
-                        />
-                        <View style={styles.kidSectionStack}>
-                          <View style={styles.kidBadgeRow}>
-                            {Object.entries(home.balances).map(
-                              ([pointTypeId, value]) => (
-                                <Pill
-                                  key={pointTypeId}
-                                  text={`${kidGetPointTypeLabel(home, pointTypeId)}: ${value}`}
-                                />
-                              ),
-                            )}
-                          </View>
-                          <Text style={styles.kidListSubtitle}>
-                            Recent activity
-                          </Text>
-                          <View style={styles.kidBadgeRow}>
-                            {home.recentActivity.map((entry) => (
-                              <Pill key={entry.id} text={entry.title} />
-                            ))}
-                          </View>
-                          {latestSpeechRun ? (
-                            <View style={styles.kidMessageBlock}>
-                              <Text style={styles.kidListSubtitle}>
-                                {selectedCharacter?.name ?? "Character"} •{" "}
-                                {kidFormatTimestamp(latestSpeechRun.generatedAt)}
-                              </Text>
-                              {latestSpeechRun.lines.map((line) => (
-                                <Text
-                                  key={line.beatId}
-                                  style={styles.kidMessageLine}
-                                >
-                                  {line.text}
+                      <View style={styles.kidPanelSection}>
+                        <Text style={styles.kidPanelTitle}>Points</Text>
+                        <View style={styles.kidBalanceList}>
+                          {kidPointBalances.length ? (
+                            kidPointBalances.map((balance) => (
+                              <View
+                                key={balance.pointTypeId}
+                                style={styles.kidBalanceCard}
+                              >
+                                <Text style={styles.kidBalanceCardLabel}>
+                                  {balance.pointTypeName}
                                 </Text>
-                              ))}
-                            </View>
-                          ) : null}
+                                <Text style={styles.kidBalanceCardValue}>
+                                  {balance.value}
+                                </Text>
+                              </View>
+                            ))
+                          ) : (
+                            <Text style={styles.kidEmptyStateText}>
+                              No points yet.
+                            </Text>
+                          )}
                         </View>
-                      </Surface>
+                      </View>
                     ) : null}
 
                     {kidPanel === "quests" ? (
-                      <Surface tone="paper">
-                        <SectionHeading
-                          title="Quests"
-                          caption="Current adventures in progress."
-                        />
-                        <View style={styles.kidList}>
-                          {home.activeQuests.map((quest) => (
-                            <View
-                              key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`}
-                              style={styles.kidListRow}
-                            >
-                              <View style={styles.kidListMeta}>
-                                <Text style={styles.kidListTitle}>
-                                  {quest.questName}
-                                </Text>
-                                <Text style={styles.kidListSubtitle}>
-                                  {quest.progressLabel}
-                                </Text>
+                      <View style={styles.kidPanelSection}>
+                        <Text style={styles.kidPanelTitle}>Quests</Text>
+                        <View style={styles.kidPanelList}>
+                          {home.activeQuests.length ? (
+                            home.activeQuests.map((quest) => (
+                              <View
+                                key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`}
+                                style={styles.kidQuestCard}
+                              >
+                                <View style={styles.kidQuestMeta}>
+                                  <Text style={styles.kidQuestTitle}>
+                                    {quest.questName}
+                                  </Text>
+                                  <Text style={styles.kidQuestProgress}>
+                                    {quest.progressLabel}
+                                  </Text>
+                                </View>
+                                <View style={styles.kidQuestScaleBadge}>
+                                  <Text style={styles.kidQuestScaleText}>
+                                    {quest.scale}
+                                  </Text>
+                                </View>
                               </View>
-                              <Pill text={quest.scale} />
-                            </View>
-                          ))}
+                            ))
+                          ) : (
+                            <Text style={styles.kidEmptyStateText}>
+                              No quests right now.
+                            </Text>
+                          )}
                         </View>
-                      </Surface>
+                      </View>
                     ) : null}
 
                     {kidPanel === "tickets" ? (
-                      <Surface tone="paper">
-                        <SectionHeading
-                          title="Tickets"
-                          caption="Things you can ask for with points."
-                        />
-                        <View style={styles.kidCardGrid}>
-                          {home.ticketCatalog.map((ticket) => (
-                            <Surface
-                              key={ticket.id}
-                              tone={ticket.affordable ? "sand" : "paper"}
-                            >
-                              <SectionHeading
-                                title={ticket.name}
-                                caption={`${ticket.costPoints} pts`}
-                              />
-                              <Text style={styles.kidListSubtitle}>
-                                {ticket.affordable
-                                  ? "Can ask now"
-                                  : "Not enough points yet"}
-                              </Text>
-                              <AppButton
-                                label={
-                                  ticket.affordable ? "Ask parent" : "Locked"
-                                }
-                                tone={ticket.affordable ? "secondary" : "ghost"}
-                                onPress={() =>
-                                  requestTicketPurchase({
-                                    familyId,
-                                    childId,
-                                    ticketDefinitionId: ticket.id,
-                                  })
-                                }
-                              />
-                            </Surface>
-                          ))}
+                      <View style={styles.kidPanelSection}>
+                        <Text style={styles.kidPanelTitle}>Tickets</Text>
+                        <View style={styles.kidPanelList}>
+                          {home.ticketCatalog.length ? (
+                            home.ticketCatalog.map((ticket) => {
+                              const canRequest =
+                                ticket.affordable && ticket.availability.allowed;
+                              const ticketButtonLabel = canRequest
+                                ? "Ask Parent"
+                                : ticket.affordable
+                                  ? "Wait"
+                                  : "Locked";
+
+                              return (
+                                <Surface
+                                  key={ticket.id}
+                                  tone={canRequest ? "sand" : "paper"}
+                                >
+                                  <View style={styles.kidInlineCardRow}>
+                                    <View style={styles.kidInlineCardMeta}>
+                                      <Text style={styles.kidInlineCardTitle}>
+                                        {ticket.name}
+                                      </Text>
+                                      <Text style={styles.kidInlineCardValue}>
+                                        {kidFormatPointAmount(
+                                          home,
+                                          ticket.pointTypeId,
+                                          ticket.costPoints,
+                                        )}
+                                      </Text>
+                                    </View>
+                                    <Pressable
+                                      accessibilityRole="button"
+                                      disabled={!canRequest}
+                                      onPress={() =>
+                                        requestTicketPurchase({
+                                          familyId,
+                                          childId,
+                                          ticketDefinitionId: ticket.id,
+                                        })
+                                      }
+                                      style={[
+                                        styles.kidInlineCardButton,
+                                        canRequest
+                                          ? styles.kidInlineCardButtonReady
+                                          : styles.kidInlineCardButtonDisabled,
+                                      ]}
+                                    >
+                                      <Text
+                                        style={[
+                                          styles.kidInlineCardButtonLabel,
+                                          canRequest
+                                            ? null
+                                            : styles.kidInlineCardButtonLabelDisabled,
+                                        ]}
+                                      >
+                                        {ticketButtonLabel}
+                                      </Text>
+                                    </Pressable>
+                                  </View>
+                                </Surface>
+                              );
+                            })
+                          ) : (
+                            <Text style={styles.kidEmptyStateText}>
+                              No tickets right now.
+                            </Text>
+                          )}
                         </View>
-                      </Surface>
+                      </View>
                     ) : null}
                   </ScrollView>
 
@@ -817,19 +879,15 @@ function KidModeShellSession({
             >
               <View style={styles.kidFullscreenPanel}>
                 <View style={styles.kidFullscreenHeader}>
+                  <View style={styles.kidMapHeaderText}>
+                    <Text style={styles.kidMapHeaderTitle}>Map</Text>
+                  </View>
                   <Pressable
                     onPress={closeKidPanels}
-                    style={styles.kidHeaderButton}
+                    style={[styles.kidHeaderButton, styles.kidCloseButton]}
                   >
-                    <Text style={styles.kidHeaderButtonLabel}>Close</Text>
+                    <Text style={styles.kidCloseButtonLabel}>Close</Text>
                   </Pressable>
-                  <View style={styles.kidFullscreenHeaderText}>
-                    <Text style={styles.kidHeaderEyebrow}>
-                      {home.child.avatarEmoji} {home.child.name}
-                    </Text>
-                    <Text style={styles.kidFullscreenTitle}>Map</Text>
-                  </View>
-                  <View style={styles.kidHeaderSpacer} />
                 </View>
 
                 <ScrollView contentContainerStyle={styles.kidFullscreenContent}>
@@ -913,9 +971,9 @@ const styles = StyleSheet.create({
   },
   kidFloatingButton: {
     position: "absolute",
-    width: 88,
-    height: 88,
-    borderRadius: 28,
+    width: 96,
+    height: 96,
+    borderRadius: 30,
     backgroundColor: "#ffe27a",
     borderWidth: 2,
     borderColor: "#18314a",
@@ -930,13 +988,13 @@ const styles = StyleSheet.create({
   },
   kidFloatingButtonIcon: {
     color: "#18314a",
-    fontSize: 28,
-    lineHeight: 28,
+    fontSize: 32,
+    lineHeight: 32,
     fontWeight: "800",
   },
   kidFloatingButtonLabel: {
     color: "#18314a",
-    fontSize: typography.small.fontSize,
+    fontSize: 16,
     fontWeight: "800",
     letterSpacing: 0.2,
   },
@@ -972,26 +1030,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#f2e6cf",
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: 48,
+    justifyContent: "center",
   },
   kidHeaderButtonLabel: {
     color: "#18314a",
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-  },
-  kidHeaderEyebrow: {
-    color: "#7a6948",
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-  },
-  kidFullscreenHeaderText: {
-    flex: 1,
-    gap: 2,
-  },
-  kidFullscreenTitle: {
-    color: "#18314a",
-    fontSize: 28,
+    fontSize: 16,
     fontWeight: "800",
   },
   kidFullscreenBody: {
@@ -999,19 +1043,28 @@ const styles = StyleSheet.create({
   },
   kidFullscreenContent: {
     padding: spacing.lg,
-    gap: spacing.md,
+    gap: spacing.lg,
     paddingBottom: spacing.xl,
   },
-  kidExitButton: {
+  kidCloseButton: {
     backgroundColor: colors.ink,
+    minHeight: 64,
+    minWidth: 128,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
-  kidExitButtonLabel: {
+  kidCloseButtonLabel: {
     color: colors.paperStrong,
-    fontSize: typography.small.fontSize,
+    fontSize: 22,
     fontWeight: "800",
   },
-  kidHeaderSpacer: {
-    width: 92,
+  kidMapHeaderText: {
+    flex: 1,
+  },
+  kidMapHeaderTitle: {
+    color: "#18314a",
+    fontSize: 34,
+    fontWeight: "800",
   },
   kidInput: {
     borderWidth: 1,
@@ -1021,60 +1074,147 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     backgroundColor: colors.paperStrong,
     color: colors.ink,
-    minHeight: 48,
+    minHeight: 52,
+    fontSize: 18,
   },
   kidErrorText: {
     color: colors.danger,
     fontWeight: "700",
+    fontSize: 16,
   },
   kidActionRow: {
     flexDirection: "row",
     gap: spacing.sm,
     flexWrap: "wrap",
   },
-  kidCardGrid: {
+  kidPanelSection: {
     gap: spacing.md,
   },
-  kidSectionStack: {
-    gap: spacing.md,
-  },
-  kidBadgeRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    flexWrap: "wrap",
-  },
-  kidMessageBlock: {
-    gap: spacing.sm,
-  },
-  kidMessageLine: {
+  kidPanelTitle: {
     color: colors.ink,
-    fontSize: typography.body.fontSize,
-    lineHeight: 22,
-    fontWeight: "600",
+    fontSize: 40,
+    lineHeight: 44,
+    fontWeight: "800",
+    letterSpacing: -0.8,
   },
-  kidList: {
-    gap: spacing.sm,
+  kidPanelList: {
+    gap: spacing.md,
   },
-  kidListRow: {
+  kidInlineCardRow: {
     flexDirection: "row",
     gap: spacing.md,
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
   },
-  kidListMeta: {
-    gap: 2,
+  kidInlineCardMeta: {
+    gap: 4,
     flex: 1,
   },
-  kidListTitle: {
+  kidInlineCardTitle: {
     color: colors.ink,
+    fontWeight: "800",
+    fontSize: 28,
+    lineHeight: 32,
+  },
+  kidInlineCardValue: {
+    color: colors.inkSoft,
+    fontSize: 20,
+    lineHeight: 24,
     fontWeight: "700",
-    fontSize: typography.body.fontSize,
+  },
+  kidInlineCardButton: {
+    minWidth: 118,
+    minHeight: 64,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  kidInlineCardButtonReady: {
+    backgroundColor: colors.sun,
+  },
+  kidInlineCardButtonDisabled: {
+    backgroundColor: "#f2e6cf",
+  },
+  kidInlineCardButtonLabel: {
+    color: colors.ink,
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  kidInlineCardButtonLabelDisabled: {
+    color: colors.inkSoft,
+  },
+  kidBalanceList: {
+    gap: spacing.md,
+  },
+  kidBalanceCard: {
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    gap: spacing.sm,
+  },
+  kidBalanceCardLabel: {
+    color: colors.inkSoft,
+    fontSize: 22,
+    fontWeight: "700",
+  },
+  kidBalanceCardValue: {
+    color: colors.ink,
+    fontSize: 56,
+    lineHeight: 60,
+    fontWeight: "900",
+    letterSpacing: -1,
+  },
+  kidQuestCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.md,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  kidQuestMeta: {
+    gap: 4,
+    flex: 1,
+  },
+  kidQuestTitle: {
+    color: colors.ink,
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: "800",
+  },
+  kidQuestProgress: {
+    color: colors.inkSoft,
+    fontSize: 19,
+    lineHeight: 24,
+    fontWeight: "700",
+  },
+  kidQuestScaleBadge: {
+    borderRadius: radii.pill,
+    backgroundColor: colors.sky,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  kidQuestScaleText: {
+    color: colors.ink,
+    fontSize: 16,
+    fontWeight: "800",
+    textTransform: "capitalize",
+  },
+  kidEmptyStateText: {
+    color: colors.inkSoft,
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: "700",
   },
   kidListSubtitle: {
     color: colors.inkSoft,
-    fontSize: typography.small.fontSize,
+    fontSize: 18,
+    lineHeight: 24,
   },
 });

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
+import { colors, radii, shadows, spacing } from "@repo/design-tokens";
 
 export type KidPanel = "actions" | "points" | "quests" | "tickets";
 
@@ -51,14 +51,14 @@ const styles = StyleSheet.create({
   },
   kidBottomNavButton: {
     flex: 1,
-    minHeight: 72,
+    minHeight: 84,
     borderRadius: 24,
     backgroundColor: "#f2e6cf",
     borderWidth: 1,
     borderColor: "#dfcfb3",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.xs,
     ...shadows.card,
   },
   kidBottomNavButtonActive: {
@@ -67,8 +67,10 @@ const styles = StyleSheet.create({
   },
   kidBottomNavLabel: {
     color: colors.inkSoft,
-    fontSize: typography.body.fontSize,
+    fontSize: 18,
+    lineHeight: 22,
     fontWeight: "800",
+    letterSpacing: -0.2,
   },
   kidBottomNavLabelActive: {
     color: "#18314a",
