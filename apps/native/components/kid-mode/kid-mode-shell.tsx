@@ -436,7 +436,7 @@ function KidModeShellSession({
       key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`,
       questName: quest.questName,
       progressLabel: quest.progressLabel,
-      detail: null,
+      detail: quest.unlockName ? `Reward: ${quest.unlockName}` : null,
     }),
   );
   const kidPlannedQuests: KidQuestCardItem[] = (home?.plannedQuests ?? []).map(
@@ -444,7 +444,7 @@ function KidModeShellSession({
       key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}-${quest.queuePosition}`,
       questName: quest.questName,
       progressLabel: quest.progressLabel,
-      detail: null,
+      detail: quest.unlockName ? `Reward: ${quest.unlockName}` : null,
     }),
   );
   const kidCompletedQuests: KidQuestCardItem[] = (

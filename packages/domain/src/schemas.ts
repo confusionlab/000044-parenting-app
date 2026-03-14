@@ -157,6 +157,7 @@ export const questQueueEntrySchema = z.object({
   ownerScopeType: ownerScopeTypeSchema,
   ownerScopeId: z.string(),
   questDefinitionId: z.string(),
+  assignedUnlockDefinitionId: z.string(),
   position: z.number().int().nonnegative(),
   activationRule: z.enum(["manual", "queue_order"]).default("queue_order"),
   manualPriorityOverride: z

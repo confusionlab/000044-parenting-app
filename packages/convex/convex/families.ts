@@ -4,6 +4,10 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import { v } from "convex/values";
 
 import { getDraftConfigVersion, getPublishedConfigVersion } from "./lib/config";
+import {
+  assignUnlockDefinitionToQueueEntry,
+  resolveQueueEntryState,
+} from "./lib/quest-queue";
 import { requireFamilyMembership, requireMembership } from "./lib/auth";
 import { asChild, asFamily } from "./lib/serializers";
 import { hashPin } from "./lib/security";
@@ -167,6 +171,21 @@ async function seedDefaults(
     sortOrder: 1,
   });
   for (const [index, childId] of params.childIds.entries()) {
+    const childState = await resolveQueueEntryState(ctx, {
+      familyId: params.familyId,
+      configVersionId: params.configVersionId,
+      ownerScopeType: "child",
+      ownerScopeId: childId,
+      desiredState: "active",
+    });
+    const childAssignedUnlockDefinitionId =
+      await assignUnlockDefinitionToQueueEntry(ctx, {
+        familyId: params.familyId,
+        configVersionId: params.configVersionId,
+        ownerScopeType: "child",
+        ownerScopeId: childId,
+        questDefinitionId: personalQuest,
+      });
     await ctx.db.insert("questQueueEntries", {
       id: createStableId("queue"),
       familyId: params.familyId,
@@ -174,12 +193,29 @@ async function seedDefaults(
       ownerScopeType: "child",
       ownerScopeId: childId,
       questDefinitionId: personalQuest,
+      assignedUnlockDefinitionId: childAssignedUnlockDefinitionId,
       position: index,
       activationRule: "queue_order",
-      activatedAt: new Date().toISOString(),
-      state: "active",
+      activatedAt:
+        childState === "active" ? new Date().toISOString() : undefined,
+      state: childState,
     });
   }
+  const familyState = await resolveQueueEntryState(ctx, {
+    familyId: params.familyId,
+    configVersionId: params.configVersionId,
+    ownerScopeType: "family_shared",
+    ownerScopeId: params.familyId,
+    desiredState: "active",
+  });
+  const familyAssignedUnlockDefinitionId =
+    await assignUnlockDefinitionToQueueEntry(ctx, {
+      familyId: params.familyId,
+      configVersionId: params.configVersionId,
+      ownerScopeType: "family_shared",
+      ownerScopeId: params.familyId,
+      questDefinitionId: familyQuest,
+    });
   await ctx.db.insert("questQueueEntries", {
     id: createStableId("queue"),
     familyId: params.familyId,
@@ -187,10 +223,12 @@ async function seedDefaults(
     ownerScopeType: "family_shared",
     ownerScopeId: params.familyId,
     questDefinitionId: familyQuest,
+    assignedUnlockDefinitionId: familyAssignedUnlockDefinitionId,
     position: 0,
     activationRule: "queue_order",
-    activatedAt: new Date().toISOString(),
-    state: "active",
+    activatedAt:
+      familyState === "active" ? new Date().toISOString() : undefined,
+    state: familyState,
   });
   await ctx.db.insert("aiProfiles", {
     id: createStableId("ai"),
@@ -393,6 +431,21 @@ export const addChild = mutation({
         )
         .first();
       if (quest) {
+        const queueState = await resolveQueueEntryState(ctx, {
+          familyId: args.familyId,
+          configVersionId: version!.id,
+          ownerScopeType: "child",
+          ownerScopeId: childId,
+          desiredState: "active",
+        });
+        const assignedUnlockDefinitionId =
+          await assignUnlockDefinitionToQueueEntry(ctx, {
+            familyId: args.familyId,
+            configVersionId: version!.id,
+            ownerScopeType: "child",
+            ownerScopeId: childId,
+            questDefinitionId: quest.id,
+          });
         await ctx.db.insert("questQueueEntries", {
           id: createStableId("queue"),
           familyId: args.familyId,
@@ -400,10 +453,12 @@ export const addChild = mutation({
           ownerScopeType: "child",
           ownerScopeId: childId,
           questDefinitionId: quest.id,
+          assignedUnlockDefinitionId,
           position: siblings.length,
           activationRule: "queue_order",
-          activatedAt: new Date().toISOString(),
-          state: "active",
+          activatedAt:
+            queueState === "active" ? new Date().toISOString() : undefined,
+          state: queueState,
         });
       }
     }

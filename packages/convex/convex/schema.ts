@@ -138,6 +138,7 @@ export default defineSchema({
     ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
     ownerScopeId: v.string(),
     questDefinitionId: v.string(),
+    assignedUnlockDefinitionId: v.string(),
     position: v.number(),
     activationRule: v.union(v.literal("manual"), v.literal("queue_order")),
     manualPriorityOverride: v.optional(v.number()),

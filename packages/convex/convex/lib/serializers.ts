@@ -104,6 +104,7 @@ export function asQuestQueueEntry(
 ): QuestQueueEntry {
   return questQueueEntrySchema.parse({
     ...doc,
+    assignedUnlockDefinitionId: doc.assignedUnlockDefinitionId,
     manualPriorityOverride: doc.manualPriorityOverride ?? null,
     activatedAt: doc.activatedAt ?? null,
   });

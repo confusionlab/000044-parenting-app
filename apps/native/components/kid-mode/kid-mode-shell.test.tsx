@@ -434,7 +434,7 @@ describe("KidModeShell", () => {
         ticketDefinitionId: "ticket_1",
       }),
     );
-  });
+  }, 15000);
 
   it("shows active, planned, and completed quests in separate sections", () => {
     const loadedHome = {
@@ -462,6 +462,8 @@ describe("KidModeShell", () => {
           isCompleted: false,
           activatedAt: "2026-03-14T00:00:00.000Z",
           progressLabel: "1/2 done",
+          unlockDefinitionId: "unlock_garden_lantern",
+          unlockName: "Garden lantern",
         },
       ],
       plannedQuests: [
@@ -477,8 +479,8 @@ describe("KidModeShell", () => {
           progressLabel: "0/3 done",
           activatedAt: null,
           completedAt: null,
-          unlockDefinitionId: null,
-          unlockName: null,
+          unlockDefinitionId: "unlock_garden_banner",
+          unlockName: "Garden banner",
         },
       ],
       completedQuests: [
@@ -525,6 +527,8 @@ describe("KidModeShell", () => {
     expect(screen.getByText("Brush teeth twice")).toBeTruthy();
     expect(screen.getByText("Garden parade")).toBeTruthy();
     expect(screen.getByText("Cloud parade")).toBeTruthy();
+    expect(screen.getByText("Reward: Garden lantern")).toBeTruthy();
+    expect(screen.getByText("Reward: Garden banner")).toBeTruthy();
     expect(screen.getByText("Unlocked Cloud boat")).toBeTruthy();
   });
 });

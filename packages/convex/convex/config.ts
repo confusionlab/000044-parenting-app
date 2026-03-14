@@ -1,5 +1,6 @@
 import { createStableId } from "@repo/domain";
 import { mutation, query, type MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 
 import {
@@ -8,6 +9,11 @@ import {
   getPublishedConfigVersion,
 } from "./lib/config";
 import { requireFamilyMembership } from "./lib/auth";
+import {
+  activateNextQueuedQuest,
+  assignUnlockDefinitionToQueueEntry,
+  resolveQueueEntryState,
+} from "./lib/quest-queue";
 import { loadFamilyGraph } from "./lib/projections";
 
 async function getVersionedDoc(
@@ -374,23 +380,60 @@ export const upsertQuestQueueEntry = mutation({
     await requireFamilyMembership(ctx, args.familyId);
     const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("queue");
-    const existing = args.id
-      ? await getVersionedDoc(
+    const existing: Doc<"questQueueEntries"> | null = args.id
+      ? ((await getVersionedDoc(
           ctx,
           "questQueueEntries",
           args.familyId,
           draft.id,
           args.id,
-        )
+        )) as Doc<"questQueueEntries"> | null)
       : null;
+    const nextState = await resolveQueueEntryState(ctx, {
+      familyId: args.familyId,
+      configVersionId: draft.id,
+      ownerScopeType: args.ownerScopeType,
+      ownerScopeId: args.ownerScopeId,
+      desiredState: args.state,
+      excludeQueueEntryId: existing?.id,
+    });
+    const assignedUnlockDefinitionId =
+      existing &&
+      typeof existing.assignedUnlockDefinitionId === "string" &&
+      existing.ownerScopeType === args.ownerScopeType &&
+      existing.ownerScopeId === args.ownerScopeId &&
+      existing.questDefinitionId === args.questDefinitionId
+        ? existing.assignedUnlockDefinitionId
+        : await assignUnlockDefinitionToQueueEntry(ctx, {
+            familyId: args.familyId,
+            configVersionId: draft.id,
+            ownerScopeType: args.ownerScopeType,
+            ownerScopeId: args.ownerScopeId,
+            questDefinitionId: args.questDefinitionId,
+            excludeQueueEntryId: existing?.id,
+          });
     if (existing) {
       await ctx.db.patch(existing._id, {
         ownerScopeType: args.ownerScopeType,
         ownerScopeId: args.ownerScopeId,
         questDefinitionId: args.questDefinitionId,
+        assignedUnlockDefinitionId,
         position: args.position,
-        state: args.state,
+        activatedAt:
+          nextState === "active"
+            ? existing.activatedAt ?? new Date().toISOString()
+            : undefined,
+        state: nextState,
       });
+      if (existing.state === "active" && nextState !== "active") {
+        await activateNextQueuedQuest(
+          ctx,
+          args.familyId,
+          draft.id,
+          existing.ownerScopeType,
+          existing.ownerScopeId,
+        );
+      }
     } else {
       await ctx.db.insert("questQueueEntries", {
         id,
@@ -399,11 +442,12 @@ export const upsertQuestQueueEntry = mutation({
         ownerScopeType: args.ownerScopeType,
         ownerScopeId: args.ownerScopeId,
         questDefinitionId: args.questDefinitionId,
+        assignedUnlockDefinitionId,
         position: args.position,
         activationRule: "queue_order",
         activatedAt:
-          args.state === "active" ? new Date().toISOString() : undefined,
-        state: args.state,
+          nextState === "active" ? new Date().toISOString() : undefined,
+        state: nextState,
       });
     }
     return { id };

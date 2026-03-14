@@ -46,6 +46,8 @@ export type QuestProgress = {
   activatedAt: string;
   questName: string;
   progressLabel: string;
+  unlockDefinitionId: string | null;
+  unlockName: string | null;
 };
 
 export type QuestBookEntry = {
@@ -360,54 +362,6 @@ function describeQuestProgress(
   return `${currentValue}/${quest.templateParams.targetCount} done`;
 }
 
-function compareUnlockDefinitions(
-  left: UnlockDefinition,
-  right: UnlockDefinition,
-): number {
-  if (left.sortOrder !== right.sortOrder) {
-    return left.sortOrder - right.sortOrder;
-  }
-  return left.id.localeCompare(right.id);
-}
-
-function selectUnlockDefinition(
-  quest: QuestDefinition,
-  unlockDefinitions: readonly UnlockDefinition[],
-  grantedUnlockIds: ReadonlySet<string>,
-): string | null {
-  const eligible = unlockDefinitions
-    .filter(
-      (unlock) =>
-        unlock.status === "active" &&
-        unlock.ownerScopeType === quest.scopeType,
-    )
-    .sort(compareUnlockDefinitions);
-
-  const themedEligible =
-    quest.preferredTheme === null
-      ? eligible
-      : eligible.filter((unlock) => unlock.theme === quest.preferredTheme);
-
-  const findFirstAvailable = (candidates: UnlockDefinition[]) => {
-    for (const unlock of candidates) {
-      if (grantedUnlockIds.has(unlock.id)) {
-        continue;
-      }
-      if (
-        unlock.requiresUnlockIds.some(
-          (unlockId) => !grantedUnlockIds.has(unlockId),
-        )
-      ) {
-        continue;
-      }
-      return unlock.id;
-    }
-    return null;
-  };
-
-  return findFirstAvailable(themedEligible) ?? findFirstAvailable(eligible);
-}
-
 function compareEventsByTime(left: DomainEvent, right: DomainEvent): number {
   if (left.occurredAt !== right.occurredAt) {
     return left.occurredAt.localeCompare(right.occurredAt);
@@ -605,9 +559,7 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       event.snapshot.ticketDefinitionId === definition.id,
   );
 
-  const { unlockedIdsByOwner, unlockedSetsByOwner } = buildUnlockedIdsByOwner(
-    input.events,
-  );
+  const { unlockedIdsByOwner } = buildUnlockedIdsByOwner(input.events);
   const completedQuestEventByKey = new Map<
     string,
     Extract<DomainEvent, { kind: "quest_completed" }>
@@ -634,9 +586,6 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
   const activeQuestProgress: QuestProgress[] = [];
   const questBookEntries: QuestBookEntry[] = [];
   const completionCandidates: CompletionCandidate[] = [];
-  const provisionalUnlocksByOwner: Record<string, Set<string>> = Object.fromEntries(
-    Object.entries(unlockedSetsByOwner).map(([key, value]) => [key, new Set(value)]),
-  );
   const unlockById = new Map(
     input.unlockDefinitions.map((unlock) => [unlock.id, unlock] as const),
   );
@@ -671,6 +620,13 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       completedEvent !== null
         ? (unlockByQuestCompletedEventId.get(completedEvent.eventId) ?? null)
         : null;
+    const pairedUnlockDefinitionId =
+      grantedUnlockEvent?.unlockDefinitionId ??
+      queueEntry.assignedUnlockDefinitionId;
+    const pairedUnlockName =
+      (pairedUnlockDefinitionId
+        ? (unlockById.get(pairedUnlockDefinitionId)?.name ?? null)
+        : null) ?? null;
 
     const matchingActions = filterQuestEvents(activeActions, ownerScope, familyChildIds);
     const currentValue =
@@ -699,11 +655,8 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       progressLabel,
       activatedAt: queueEntry.activatedAt ?? null,
       completedAt: completedEvent?.occurredAt ?? null,
-      unlockDefinitionId: grantedUnlockEvent?.unlockDefinitionId ?? null,
-      unlockName:
-        (grantedUnlockEvent?.unlockDefinitionId
-          ? (unlockById.get(grantedUnlockEvent.unlockDefinitionId)?.name ?? null)
-          : null) ?? null,
+      unlockDefinitionId: pairedUnlockDefinitionId,
+      unlockName: pairedUnlockName,
     });
 
     if (queueEntry.state !== "active") {
@@ -720,24 +673,16 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       activatedAt: queueEntry.activatedAt ?? input.nowIso,
       questName: quest.name,
       progressLabel,
+      unlockDefinitionId: pairedUnlockDefinitionId,
+      unlockName: pairedUnlockName,
     });
 
     if (isCompleted && !completedQuestEventByKey.has(completionKey)) {
-      const ownerUnlockKey = ownerKey(ownerScope);
-      provisionalUnlocksByOwner[ownerUnlockKey] ??= new Set<string>();
-      const unlockDefinitionId = selectUnlockDefinition(
-        quest,
-        input.unlockDefinitions,
-        provisionalUnlocksByOwner[ownerUnlockKey]!,
-      );
-      if (unlockDefinitionId) {
-        provisionalUnlocksByOwner[ownerUnlockKey]!.add(unlockDefinitionId);
-      }
       completionCandidates.push({
         ownerScopeType: ownerScope.ownerScopeType,
         ownerScopeId: ownerScope.ownerScopeId,
         questDefinitionId: quest.id,
-        unlockDefinitionId,
+        unlockDefinitionId: queueEntry.assignedUnlockDefinitionId,
       });
     }
   }

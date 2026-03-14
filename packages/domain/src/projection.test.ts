@@ -104,6 +104,7 @@ const queueEntries: QuestQueueEntry[] = [
     ownerScopeType: "child",
     ownerScopeId: "child_1",
     questDefinitionId: "quest_1",
+    assignedUnlockDefinitionId: "unlock_1",
     position: 0,
     activationRule: "manual",
     manualPriorityOverride: null,
@@ -140,14 +141,14 @@ const unlockDefinitions: UnlockDefinition[] = [
   {
     id: "unlock_3",
     name: "Cloud boat",
-    ownerScopeType: "family_shared",
+    ownerScopeType: "child",
     status: "active",
-    sortOrder: 10,
-    requiresUnlockIds: [],
+    sortOrder: 30,
+    requiresUnlockIds: ["unlock_1"],
     theme: "garden",
-    worldId: "shared_garden",
+    worldId: "home_base",
     objectIds: ["cloud_boat"],
-    narrativeCopy: "A cloud boat drifts into the shared garden.",
+    narrativeCopy: "A cloud boat drifts over the child garden.",
   },
   {
     id: "unlock_4",
@@ -160,6 +161,42 @@ const unlockDefinitions: UnlockDefinition[] = [
     worldId: "shared_garden",
     objectIds: ["garden_ribbon"],
     narrativeCopy: "A soft ribbon flutters near the fountain.",
+  },
+  {
+    id: "unlock_5",
+    name: "Music box",
+    ownerScopeType: "child",
+    status: "active",
+    sortOrder: 40,
+    requiresUnlockIds: ["unlock_1"],
+    theme: "home",
+    worldId: "home_base",
+    objectIds: ["music_box"],
+    narrativeCopy: "A tiny music box starts to sing.",
+  },
+  {
+    id: "unlock_6",
+    name: "Cloud boat",
+    ownerScopeType: "family_shared",
+    status: "active",
+    sortOrder: 10,
+    requiresUnlockIds: [],
+    theme: "garden",
+    worldId: "shared_garden",
+    objectIds: ["cloud_boat"],
+    narrativeCopy: "A cloud boat drifts into the shared garden.",
+  },
+  {
+    id: "unlock_7",
+    name: "Firefly jar",
+    ownerScopeType: "child",
+    status: "active",
+    sortOrder: 50,
+    requiresUnlockIds: ["unlock_1"],
+    theme: "home",
+    worldId: "home_base",
+    objectIds: ["firefly_jar"],
+    narrativeCopy: "A glowing jar of fireflies appears.",
   },
 ];
 
@@ -323,6 +360,7 @@ describe("buildFamilyProjection", () => {
         ...queueEntries[0]!,
         id: "queue_2",
         questDefinitionId: "quest_2",
+        assignedUnlockDefinitionId: "unlock_3",
         position: 1,
         activatedAt: null,
         state: "queued",
@@ -331,6 +369,7 @@ describe("buildFamilyProjection", () => {
         ...queueEntries[0]!,
         id: "queue_3",
         questDefinitionId: "quest_3",
+        assignedUnlockDefinitionId: "unlock_5",
         position: 2,
         activatedAt: "2026-03-02T00:00:00.000Z",
         state: "completed",
@@ -339,6 +378,7 @@ describe("buildFamilyProjection", () => {
         ...queueEntries[0]!,
         id: "queue_4",
         questDefinitionId: "quest_4",
+        assignedUnlockDefinitionId: "unlock_7",
         position: 3,
         activatedAt: null,
         state: "canceled",
@@ -366,7 +406,7 @@ describe("buildFamilyProjection", () => {
         ownerScopeType: "child",
         ownerScopeId: "child_1",
         occurredAt: "2026-03-04T09:00:01.000Z",
-        unlockDefinitionId: "unlock_3",
+        unlockDefinitionId: "unlock_5",
         questCompletedEventId: "event_quest_3_completed",
       },
     ];
@@ -400,24 +440,28 @@ describe("buildFamilyProjection", () => {
     ).toMatchObject({
       state: "queued",
       progressLabel: "0/2 done",
+      unlockDefinitionId: "unlock_3",
+      unlockName: "Cloud boat",
     });
     expect(
       projection.questBookEntries.find((entry) => entry.questDefinitionId === "quest_3"),
     ).toMatchObject({
       state: "completed",
       completedAt: "2026-03-04T09:00:00.000Z",
-      unlockDefinitionId: "unlock_3",
-      unlockName: "Cloud boat",
+      unlockDefinitionId: "unlock_5",
+      unlockName: "Music box",
     });
     expect(
       projection.questBookEntries.find((entry) => entry.questDefinitionId === "quest_4"),
     ).toMatchObject({
       state: "canceled",
       completedAt: null,
+      unlockDefinitionId: "unlock_7",
+      unlockName: "Firefly jar",
     });
   });
 
-  it("keeps unlock selection inside the matching owner scope and softly prefers theme", () => {
+  it("uses the queue entry's paired unlock for family quests", () => {
     const familyQuest: QuestDefinition = {
       ...questDefinitions[0]!,
       id: "quest_family_small",
@@ -432,6 +476,7 @@ describe("buildFamilyProjection", () => {
       ownerScopeType: "family_shared",
       ownerScopeId: family.id,
       questDefinitionId: familyQuest.id,
+      assignedUnlockDefinitionId: "unlock_4",
       position: 0,
       state: "active",
     };
@@ -497,35 +542,48 @@ describe("buildFamilyProjection", () => {
     });
   });
 
-  it("falls back to the next scoped reward when no preferred-theme reward is available", () => {
-    const childQuest: QuestDefinition = {
-      ...questDefinitions[0]!,
-      id: "quest_child_garden",
-      name: "Garden practice",
-      preferredTheme: "garden",
+  it("allows the same quest definition to pair differently for different child queues", () => {
+    const secondChild: ChildProfile = {
+      ...children[0]!,
+      id: "child_2",
+      name: "Sol",
+      sortOrder: 1,
     };
-    const childQueueEntry: QuestQueueEntry = {
-      ...queueEntries[0]!,
-      id: "queue_child_garden",
-      questDefinitionId: childQuest.id,
-    };
-
+    const childQueueEntries: QuestQueueEntry[] = [
+      {
+        ...queueEntries[0]!,
+        id: "queue_child_1",
+        ownerScopeId: "child_1",
+        assignedUnlockDefinitionId: "unlock_1",
+      },
+      {
+        ...queueEntries[0]!,
+        id: "queue_child_2",
+        ownerScopeId: "child_2",
+        assignedUnlockDefinitionId: "unlock_3",
+      },
+    ];
     const projection = buildFamilyProjection({
       family,
-      children,
+      children: [...children, secondChild],
       pointTypes,
       actionDefinitions,
       ticketDefinitions,
-      questDefinitions: [childQuest],
-      questQueueEntries: [childQueueEntry],
+      questDefinitions,
+      questQueueEntries: childQueueEntries,
       events: makeEvents(),
       unlockDefinitions,
       nowIso: "2026-03-03T18:00:00.000Z",
     });
 
-    expect(projection.completionCandidates[0]).toMatchObject({
-      questDefinitionId: "quest_child_garden",
-      unlockDefinitionId: "unlock_1",
-    });
+    expect(
+      projection.questBookEntries.map((entry) => ({
+        ownerScopeId: entry.ownerScopeId,
+        unlockDefinitionId: entry.unlockDefinitionId,
+      })),
+    ).toEqual([
+      { ownerScopeId: "child_1", unlockDefinitionId: "unlock_1" },
+      { ownerScopeId: "child_2", unlockDefinitionId: "unlock_3" },
+    ]);
   });
 });

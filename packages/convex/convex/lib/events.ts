@@ -10,6 +10,7 @@ import {
 import type { FamilyProjection } from "@repo/domain";
 
 import type { MutationCtx } from "../_generated/server";
+import { activateNextQueuedQuest } from "./quest-queue";
 import { buildDashboardView, loadFamilyGraph } from "./projections";
 
 async function hasEventIdempotencyKey(
@@ -79,34 +80,6 @@ function makeActionEvent(params: {
       categoryId: params.action.categoryId,
     },
   };
-}
-
-async function activateNextQueuedQuest(
-  ctx: MutationCtx,
-  familyId: string,
-  configVersionId: string,
-  ownerScopeType: "child" | "family_shared",
-  ownerScopeId: string,
-) {
-  const queued = await ctx.db
-    .query("questQueueEntries")
-    .withIndex("by_family_owner", (query) =>
-      query.eq("familyId", familyId).eq("ownerScopeType", ownerScopeType).eq("ownerScopeId", ownerScopeId),
-    )
-    .collect();
-  const activeCount = queued.filter((entry) => entry.configVersionId === configVersionId && entry.state === "active").length;
-  if (activeCount >= 5) {
-    return;
-  }
-  const next = queued
-    .filter((entry) => entry.configVersionId === configVersionId && entry.state === "queued")
-    .sort((left, right) => left.position - right.position)[0];
-  if (next) {
-    await ctx.db.patch(next._id, {
-      state: "active",
-      activatedAt: new Date().toISOString(),
-    });
-  }
 }
 
 export function assertCompletionCandidatesHaveUnlocks(
