@@ -131,43 +131,28 @@ export const questTemplateParamsSchema = z.object({
   retroactive: z.boolean().default(false),
 });
 
-export const questDefinitionSchema = z.object({
-  id: z.string(),
-  familyId: z.string(),
-  name: z.string().min(1),
-  scopeType: ownerScopeTypeSchema,
-  templateType: questTemplateTypeSchema,
-  templateParams: questTemplateParamsSchema,
-  sourceType: z.enum(["parent_created", "system_generated_default"]),
-  preferredTheme: z.string().nullable().default(null),
-  status: entityStatusSchema.default("active"),
-  sortOrder: z.number().int().nonnegative().default(0),
-});
-
-export const questQueueStateSchema = z.enum([
+export const questStateSchema = z.enum([
   "queued",
   "active",
   "completed",
   "canceled",
 ]);
 
-export const questQueueEntrySchema = z.object({
+export const questSchema = z.object({
   id: z.string(),
   familyId: z.string(),
   ownerScopeType: ownerScopeTypeSchema,
   ownerScopeId: z.string(),
-  questDefinitionId: z.string(),
+  name: z.string().min(1),
+  templateType: questTemplateTypeSchema,
+  templateParams: questTemplateParamsSchema,
+  sourceType: z.enum(["parent_created", "system_generated_default"]),
+  preferredTheme: z.string().nullable().default(null),
   assignedUnlockDefinitionId: z.string(),
   position: z.number().int().nonnegative(),
-  activationRule: z.enum(["manual", "queue_order"]).default("queue_order"),
-  manualPriorityOverride: z
-    .number()
-    .int()
-    .nonnegative()
-    .nullable()
-    .default(null),
+  createdAt: z.string(),
   activatedAt: z.string().nullable().default(null),
-  state: questQueueStateSchema.default("queued"),
+  state: questStateSchema.default("queued"),
 });
 
 export const aiPersonalizationProfileSchema = z.object({
@@ -268,9 +253,9 @@ export const ticketSnapshotSchema = z.object({
 });
 
 export const questSnapshotSchema = z.object({
-  questDefinitionId: z.string(),
+  questId: z.string(),
   questName: z.string(),
-  scopeType: ownerScopeTypeSchema,
+  ownerScopeType: ownerScopeTypeSchema,
 });
 
 export const actionLoggedEventSchema = z.object({
@@ -433,8 +418,7 @@ export type CatalogCategory = z.infer<typeof catalogCategorySchema>;
 export type PointType = z.infer<typeof pointTypeSchema>;
 export type ActionDefinition = z.infer<typeof actionDefinitionSchema>;
 export type TicketDefinition = z.infer<typeof ticketDefinitionSchema>;
-export type QuestDefinition = z.infer<typeof questDefinitionSchema>;
-export type QuestQueueEntry = z.infer<typeof questQueueEntrySchema>;
+export type Quest = z.infer<typeof questSchema>;
 export type AiPersonalizationProfile = z.infer<
   typeof aiPersonalizationProfileSchema
 >;

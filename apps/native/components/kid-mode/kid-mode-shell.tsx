@@ -433,7 +433,7 @@ function KidModeShellSession({
   }, [home]);
   const kidActiveQuests: KidQuestCardItem[] = (home?.activeQuests ?? []).map(
     (quest) => ({
-      key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`,
+      key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`,
       questName: quest.questName,
       progressLabel: quest.progressLabel,
       detail: quest.unlockName ? `Reward: ${quest.unlockName}` : null,
@@ -441,7 +441,7 @@ function KidModeShellSession({
   );
   const kidPlannedQuests: KidQuestCardItem[] = (home?.plannedQuests ?? []).map(
     (quest) => ({
-      key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}-${quest.queuePosition}`,
+      key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-${quest.queuePosition}`,
       questName: quest.questName,
       progressLabel: quest.progressLabel,
       detail: quest.unlockName ? `Reward: ${quest.unlockName}` : null,
@@ -450,7 +450,7 @@ function KidModeShellSession({
   const kidCompletedQuests: KidQuestCardItem[] = (
     home?.completedQuests ?? []
   ).map((quest) => ({
-    key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}-${quest.completedAt ?? "completed"}`,
+    key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-${quest.completedAt ?? "completed"}`,
     questName: quest.questName,
     progressLabel: quest.progressLabel,
     detail: quest.unlockName ? `Unlocked ${quest.unlockName}` : "Quest complete",

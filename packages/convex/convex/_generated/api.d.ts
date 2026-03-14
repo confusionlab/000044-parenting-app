@@ -20,6 +20,7 @@ import type * as lib_clerk from "../lib/clerk.js";
 import type * as lib_config from "../lib/config.js";
 import type * as lib_events from "../lib/events.js";
 import type * as lib_projections from "../lib/projections.js";
+import type * as lib_quest_queue from "../lib/quest_queue.js";
 import type * as lib_security from "../lib/security.js";
 import type * as lib_serializers from "../lib/serializers.js";
 import type * as media from "../media.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   "lib/config": typeof lib_config;
   "lib/events": typeof lib_events;
   "lib/projections": typeof lib_projections;
+  "lib/quest_queue": typeof lib_quest_queue;
   "lib/security": typeof lib_security;
   "lib/serializers": typeof lib_serializers;
   media: typeof media;

@@ -35,7 +35,7 @@ import type {
   ActionDefinition,
   CatalogCategory,
   PointType,
-  QuestDefinition,
+  Quest,
   ResolvedPrivateImageMedia,
   TicketDefinition,
 } from "@repo/domain";
@@ -67,7 +67,7 @@ const questScopeOptions = [
   { value: "child", label: "Child" },
   { value: "family_shared", label: "Family" },
 ] as const;
-const questTemplateOptions: Array<{ value: QuestDefinition["templateType"]; label: string }> = [
+const questTemplateOptions: Array<{ value: Quest["templateType"]; label: string }> = [
   { value: "action_count", label: "Action count" },
   { value: "point_total_by_type", label: "Point total" },
   { value: "streak_by_action", label: "Action streak" },
@@ -212,6 +212,22 @@ function buildReorderEntries<TItem>(rows: Array<CatalogListRow<TItem & { id: str
   }
 
   return entries;
+}
+
+function compareQuestItems(
+  left: Pick<Quest, "ownerScopeType" | "ownerScopeId" | "position" | "id">,
+  right: Pick<Quest, "ownerScopeType" | "ownerScopeId" | "position" | "id">,
+) {
+  if (left.ownerScopeType !== right.ownerScopeType) {
+    return left.ownerScopeType.localeCompare(right.ownerScopeType);
+  }
+  if (left.ownerScopeId !== right.ownerScopeId) {
+    return left.ownerScopeId.localeCompare(right.ownerScopeId);
+  }
+  if (left.position !== right.position) {
+    return left.position - right.position;
+  }
+  return left.id.localeCompare(right.id);
 }
 
 function parseShellModeState(value: string | null): ShellModeState {
@@ -521,7 +537,7 @@ function DashboardSection({
         <SectionHeading title="Active quests" caption="Published personal and family-shared quests." />
         <View style={styles.list}>
           {dashboard.activeQuests.map((quest) => (
-            <View key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`} style={styles.listRow}>
+            <View key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`} style={styles.listRow}>
               <View style={{ gap: 2, flex: 1 }}>
                 <Text style={styles.listTitle}>{quest.questName}</Text>
                 <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
@@ -869,20 +885,23 @@ function ConfigSection({
         kind: "quest";
         id: string;
         name: string;
-        scopeType: "child" | "family_shared";
-        templateType: QuestDefinition["templateType"];
-        templateParams: QuestDefinition["templateParams"];
+        ownerScopeType: "child" | "family_shared";
+        ownerScopeId: string;
+        templateType: Quest["templateType"];
+        templateParams: Quest["templateParams"];
         sourceType: "parent_created" | "system_generated_default";
         preferredTheme: string | null;
-        sortOrder: number;
-        status: "active" | "archived";
+        position: number;
+        state: Quest["state"];
       };
   const data = useQuery(api.config.editorState, { familyId });
   const upsertPointType = useMutation(api.config.upsertPointType);
   const upsertCategory = useMutation(api.config.upsertCategory);
   const upsertAction = useMutation(api.config.upsertActionDefinition);
   const upsertTicket = useMutation(api.config.upsertTicketDefinition);
-  const upsertQuest = useMutation(api.config.upsertQuestDefinition);
+  const upsertQuest = useMutation(api.config.upsertQuest);
+  const reorderQuests = useMutation(api.config.reorderQuests);
+  const cancelQuest = useMutation(api.config.cancelQuest);
   const reorderConfigEntities = useMutation(api.config.reorderConfigEntities);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const setChildCharacter = useMutation(api.families.setChildCharacter);
@@ -915,7 +934,8 @@ function ConfigSection({
   const [editRateLimitMaxCount, setEditRateLimitMaxCount] = useState(1);
   const [editRateLimitUnit, setEditRateLimitUnit] = useState<"day" | "week" | "month">("day");
   const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">("child");
-  const [editTemplateType, setEditTemplateType] = useState<QuestDefinition["templateType"]>("action_count");
+  const [editTemplateType, setEditTemplateType] = useState<Quest["templateType"]>("action_count");
+  const [editQuestOwnerScopeId, setEditQuestOwnerScopeId] = useState("family");
   const [editQuestActionDefinitionId, setEditQuestActionDefinitionId] = useState("none");
   const [editQuestPointTypeId, setEditQuestPointTypeId] = useState("none");
   const [editQuestTargetCount, setEditQuestTargetCount] = useState(1);
@@ -926,7 +946,7 @@ function ConfigSection({
   const [actionRowsOverride, setActionRowsOverride] = useState<Array<CatalogListRow<ActionDefinition>> | null>(null);
   const [ticketRowsOverride, setTicketRowsOverride] = useState<Array<CatalogListRow<TicketDefinition>> | null>(null);
   const [pointItemsOverride, setPointItemsOverride] = useState<PointType[] | null>(null);
-  const [questItemsOverride, setQuestItemsOverride] = useState<QuestDefinition[] | null>(null);
+  const [questItemsOverride, setQuestItemsOverride] = useState<Quest[] | null>(null);
   const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
   const editable = data?.editable;
   const firstPointType = editable?.pointTypes.find((item) => item.status === "active");
@@ -947,11 +967,13 @@ function ConfigSection({
   const activeActions = editable?.actionDefinitions.filter((item) => item.status === "active") ?? [];
   const activeTickets = editable?.ticketDefinitions.filter((item) => item.status === "active") ?? [];
   const activePointTypes = editable?.pointTypes.filter((item) => item.status === "active") ?? [];
-  const activeQuests = editable?.questDefinitions.filter((item) => item.status === "active") ?? [];
+  const openQuests =
+    editable?.quests.filter(
+      (item) => item.state === "active" || item.state === "queued",
+    ) ?? [];
   const archivedActions = editable?.actionDefinitions.filter((item) => item.status === "archived") ?? [];
   const archivedTickets = editable?.ticketDefinitions.filter((item) => item.status === "archived") ?? [];
   const archivedPointTypes = editable?.pointTypes.filter((item) => item.status === "archived") ?? [];
-  const archivedQuests = editable?.questDefinitions.filter((item) => item.status === "archived") ?? [];
   const sharedWorldParameters = exposedWorldParameters.filter(
     (parameter) => parameter.ownerScopeType === "family_shared",
   );
@@ -967,11 +989,13 @@ function ConfigSection({
     ...activeTickets.map((item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`),
   ].join("|");
   const pointSignature = activePointTypes.map((item) => `${item.id}:${item.sortOrder}`).join("|");
-  const questSignature = activeQuests.map((item) => `${item.id}:${item.sortOrder}`).join("|");
+  const questSignature = openQuests
+    .map((item) => `${item.id}:${item.ownerScopeType}:${item.ownerScopeId}:${item.position}:${item.state}`)
+    .join("|");
   const derivedActionRows = buildCatalogRows(actionCategories, activeActions, (item) => `${item.pointsAwarded} pt`);
   const derivedTicketRows = buildCatalogRows(ticketCategories, activeTickets, (item) => `${item.costPoints} pt`);
   const derivedPointItems = [...activePointTypes].sort((left, right) => left.sortOrder - right.sortOrder);
-  const derivedQuestItems = [...activeQuests].sort((left, right) => left.sortOrder - right.sortOrder);
+  const derivedQuestItems = [...openQuests].sort(compareQuestItems);
   const actionRows = actionRowsOverride ?? derivedActionRows;
   const ticketRows = ticketRowsOverride ?? derivedTicketRows;
   const pointItems = pointItemsOverride ?? derivedPointItems;
@@ -1036,6 +1060,25 @@ function ConfigSection({
     );
   }
   const loadedEditable = editable;
+  const childQuestOwnerOptions = loadedEditable.children.map((child) => ({
+    value: child.id,
+    label: child.name,
+  }));
+  const defaultChildQuestOwnerId =
+    loadedEditable.children[0]?.id ?? "none";
+
+  function describeQuestOwner(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+  ) {
+    if (ownerScopeType === "family_shared") {
+      return "Family";
+    }
+    return (
+      loadedEditable.children.find((child) => child.id === ownerScopeId)?.name ??
+      "Child"
+    );
+  }
 
   function normalizeOptionalText(value: string) {
     const trimmed = value.trim();
@@ -1533,7 +1576,7 @@ function ConfigSection({
     };
   }
 
-  function loadQuestTemplateParams(params: QuestDefinition["templateParams"] | unknown) {
+  function loadQuestTemplateParams(params: Quest["templateParams"] | unknown) {
     if (!isRecord(params)) {
       setEditQuestActionDefinitionId(firstActionDefinition?.id ?? "none");
       setEditQuestPointTypeId("none");
@@ -1571,6 +1614,7 @@ function ConfigSection({
     setEditValue(10);
     loadRateLimitEditor({ type: "none" });
     setEditScopeType("child");
+    setEditQuestOwnerScopeId(defaultChildQuestOwnerId);
     setEditTemplateType("action_count");
     loadQuestTemplateParams({
       actionDefinitionId: firstActionDefinition?.id ?? null,
@@ -1623,11 +1667,17 @@ function ConfigSection({
       return;
     }
 
-    setEditScopeType(target.scopeType);
+    setEditScopeType(target.ownerScopeType);
+    setEditQuestOwnerScopeId(
+      target.ownerScopeType === "child"
+        ? target.ownerScopeId
+        : defaultChildQuestOwnerId,
+    );
     setEditTemplateType(target.templateType);
     loadQuestTemplateParams(target.templateParams);
     if (hasSingleChild) {
       setEditScopeType("child");
+      setEditQuestOwnerScopeId(defaultChildQuestOwnerId);
     }
   }
 
@@ -1660,7 +1710,14 @@ function ConfigSection({
         await upsertQuest({
           familyId,
           name: trimmedName,
-          scopeType: hasSingleChild ? "child" : editScopeType,
+          ownerScopeType: hasSingleChild ? "child" : editScopeType,
+          ownerScopeId:
+            (hasSingleChild ? defaultChildQuestOwnerId : editQuestOwnerScopeId) !==
+            "none"
+              ? hasSingleChild
+                ? defaultChildQuestOwnerId
+                : editQuestOwnerScopeId
+              : undefined,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
           sourceType: "parent_created",
@@ -1754,11 +1811,19 @@ function ConfigSection({
           familyId,
           id: editTarget.id,
           name: trimmedName,
-          scopeType: hasSingleChild ? "child" : editScopeType,
+          ownerScopeType: hasSingleChild ? "child" : editScopeType,
+          ownerScopeId:
+            (hasSingleChild ? defaultChildQuestOwnerId : editQuestOwnerScopeId) !==
+            "none"
+              ? hasSingleChild
+                ? defaultChildQuestOwnerId
+                : editQuestOwnerScopeId
+              : undefined,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
           sourceType: editTarget.sourceType,
           preferredTheme: editTarget.preferredTheme ?? undefined,
+          position: editTarget.position,
         });
       }
       setEditTarget(null);
@@ -1783,16 +1848,21 @@ function ConfigSection({
         ? "actionDefinitions"
         : editTarget.kind === "ticket"
           ? "ticketDefinitions"
-          : editTarget.kind === "point"
-            ? "pointTypes"
-            : "questDefinitions";
+          : "pointTypes";
 
-    await setConfigEntityStatus({
-      familyId,
-      entityType,
-      id: editTarget.id,
-      status: editTarget.status === "archived" ? "active" : "archived",
-    });
+    if (editTarget.kind === "quest") {
+      await cancelQuest({
+        familyId,
+        questId: editTarget.id,
+      });
+    } else {
+      await setConfigEntityStatus({
+        familyId,
+        entityType,
+        id: editTarget.id,
+        status: editTarget.status === "archived" ? "active" : "archived",
+      });
+    }
     setEditTarget(null);
     setEditName("");
     setEditError(null);
@@ -1886,7 +1956,24 @@ function ConfigSection({
                 <SelectField
                   value={editScopeType}
                   options={[...questScopeOptions]}
-                  onChange={(value) => setEditScopeType(value as "child" | "family_shared")}
+                  onChange={(value) => {
+                    const nextScopeType = value as "child" | "family_shared";
+                    setEditScopeType(nextScopeType);
+                    if (nextScopeType === "child") {
+                      setEditQuestOwnerScopeId(defaultChildQuestOwnerId);
+                    }
+                  }}
+                />
+              </View>
+            ) : null}
+
+            {editScopeType === "child" ? (
+              <View style={styles.editFieldStack}>
+                <Text style={styles.editFieldLabel}>Child</Text>
+                <SelectField
+                  value={editQuestOwnerScopeId}
+                  options={childQuestOwnerOptions}
+                  onChange={setEditQuestOwnerScopeId}
                 />
               </View>
             ) : null}
@@ -1896,7 +1983,7 @@ function ConfigSection({
               <SelectField
                 value={editTemplateType}
                 options={questTemplateOptions}
-                onChange={(value) => setEditTemplateType(value as QuestDefinition["templateType"])}
+                onChange={(value) => setEditTemplateType(value as Quest["templateType"])}
               />
             </View>
 
@@ -1971,17 +2058,38 @@ function ConfigSection({
   }
 
   async function handleQuestReorder(fromIndex: number, toIndex: number) {
-    const nextItems = moveArrayItem(questItems, fromIndex, toIndex).map((item, index) => ({
-      ...item,
-      sortOrder: index,
-    }));
+    const movedQuest = questItems[fromIndex];
+    const targetQuest = questItems[toIndex];
+    if (!movedQuest || !targetQuest) {
+      return;
+    }
+    if (
+      movedQuest.ownerScopeType !== targetQuest.ownerScopeType ||
+      movedQuest.ownerScopeId !== targetQuest.ownerScopeId
+    ) {
+      setQuestItemsOverride(null);
+      return;
+    }
+
+    const reorderedItems = moveArrayItem(questItems, fromIndex, toIndex);
+    const nextItems = reorderedItems.map((item) => ({ ...item }));
+    let nextPosition = 0;
+    for (const item of nextItems) {
+      if (
+        item.ownerScopeType === movedQuest.ownerScopeType &&
+        item.ownerScopeId === movedQuest.ownerScopeId
+      ) {
+        item.position = nextPosition;
+        nextPosition += 1;
+      }
+    }
+    nextItems.sort(compareQuestItems);
     setQuestItemsOverride(nextItems);
-    await reorderConfigEntities({
+    await reorderQuests({
       familyId,
-      entityType: "questDefinitions",
       entries: nextItems.map((item) => ({
         id: item.id,
-        sortOrder: item.sortOrder,
+        position: item.position,
       })),
     });
   }
@@ -2158,27 +2266,27 @@ function ConfigSection({
         <ReorderableConfigGroup
           title="Quests"
           items={questItems}
-          archivedItems={archivedQuests}
           minHeight={configViewportHeight}
           bottomInset={configFabBottomOffset + 88}
           onDragStateChange={setIsDraggingConfigItem}
           getKey={(item) => item.id}
           getTitle={(item) => item.name}
           getSubtitle={(item) =>
-            item.scopeType === "family_shared" ? "Family quest" : "Child quest"
+            `${describeQuestOwner(item.ownerScopeType, item.ownerScopeId)} · ${item.state}`
           }
           onSelect={(item) =>
             openEditModal({
               kind: "quest",
               id: item.id,
               name: item.name,
-              scopeType: item.scopeType,
+              ownerScopeType: item.ownerScopeType,
+              ownerScopeId: item.ownerScopeId,
               templateType: item.templateType,
               templateParams: item.templateParams,
               sourceType: item.sourceType,
               preferredTheme: item.preferredTheme,
-              sortOrder: item.sortOrder,
-              status: item.status,
+              position: item.position,
+              state: item.state,
             })
           }
           onReordered={handleQuestReorder}
@@ -2429,16 +2537,28 @@ function ConfigSection({
                   onPress={() => void handleEditStatusToggle()}
                   style={[
                     styles.editStatusButton,
-                    editTarget.status === "archived" ? styles.editRestoreButton : styles.editArchiveButton,
+                    editTarget.kind === "quest"
+                      ? styles.editArchiveButton
+                      : editTarget.status === "archived"
+                        ? styles.editRestoreButton
+                        : styles.editArchiveButton,
                   ]}
                 >
                   <Text
                     style={[
                       styles.editStatusButtonLabel,
-                      editTarget.status === "archived" ? styles.editRestoreButtonLabel : styles.editArchiveButtonLabel,
+                      editTarget.kind === "quest"
+                        ? styles.editArchiveButtonLabel
+                        : editTarget.status === "archived"
+                          ? styles.editRestoreButtonLabel
+                          : styles.editArchiveButtonLabel,
                     ]}
                   >
-                    {editTarget.status === "archived" ? "Restore" : "Archive"}
+                    {editTarget.kind === "quest"
+                      ? "Cancel quest"
+                      : editTarget.status === "archived"
+                        ? "Restore"
+                        : "Archive"}
                   </Text>
                 </Pressable>
               ) : null}

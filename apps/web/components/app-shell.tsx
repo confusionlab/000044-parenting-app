@@ -266,7 +266,7 @@ function DashboardSection({ familyId }: { familyId: string }) {
         <Card title="Active quests">
           <Stack>
             {dashboard.activeQuests.slice(0, 8).map((quest) => (
-              <div key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`}>
+              <div key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`}>
                 <strong>{quest.questName}</strong>
                 <div style={{ color: "var(--color-ink-soft)" }}>{quest.progressLabel}</div>
               </div>
@@ -452,7 +452,8 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const upsertCategory = useMutation(api.config.upsertCategory);
   const upsertAction = useMutation(api.config.upsertActionDefinition);
   const upsertTicket = useMutation(api.config.upsertTicketDefinition);
-  const upsertQuest = useMutation(api.config.upsertQuestDefinition);
+  const upsertQuest = useMutation(api.config.upsertQuest);
+  const cancelQuest = useMutation(api.config.cancelQuest);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const setChildCharacter = useMutation(api.families.setChildCharacter);
   const setWorldParameterValue = useMutation(api.config.setWorldParameterValue);
@@ -517,12 +518,26 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const firstPointType = loadedEditable.pointTypes.find((item) => item.status === "active");
   const firstActionCategory = loadedEditable.categories.find((item) => item.panelType === "actions" && item.status === "active");
   const firstTicketCategory = loadedEditable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
+  const defaultQuestOwnerId = loadedEditable.children[0]?.id ?? null;
   const sharedWorldParameters = exposedWorldParameters.filter(
     (parameter) => parameter.ownerScopeType === "family_shared",
   );
   const childWorldParameters = exposedWorldParameters.filter(
     (parameter) => parameter.ownerScopeType === "child",
   );
+
+  function describeQuestOwner(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+  ) {
+    if (ownerScopeType === "family_shared") {
+      return "Family";
+    }
+    return (
+      loadedEditable.children.find((child) => child.id === ownerScopeId)?.name ??
+      "Child"
+    );
+  }
 
   async function handleSaveAiProfile() {
     if (aiProfilePending) {
@@ -1110,13 +1125,14 @@ function ConfigSection({ familyId }: { familyId: string }) {
             onSubmit={async (event) => {
               event.preventDefault();
               const action = editable.actionDefinitions.find((item) => item.status === "active");
-              if (!action) {
+              if (!action || !defaultQuestOwnerId) {
                 return;
               }
               await upsertQuest({
                 familyId,
                 name: questName,
-                scopeType: "child",
+                ownerScopeType: "child",
+                ownerScopeId: defaultQuestOwnerId,
                 templateType: "action_count",
                 templateParamsJson: formatJson({
                   actionDefinitionId: action.id,
@@ -1138,12 +1154,16 @@ function ConfigSection({ familyId }: { familyId: string }) {
             <Button type="submit">Add quest</Button>
           </form>
           <Stack>
-            {editable.questDefinitions.map((quest) => (
+            {editable.quests.map((quest) => (
               <div key={quest.id} style={{ display: "flex", justifyContent: "space-between" }}>
-                <span>{quest.name}</span>
-                <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "questDefinitions", id: quest.id })}>
-                  Archive
-                </Button>
+                <span>
+                  {quest.name} · {describeQuestOwner(quest.ownerScopeType, quest.ownerScopeId)} · {quest.state}
+                </span>
+                {quest.state === "active" || quest.state === "queued" ? (
+                  <Button tone="ghost" onClick={() => cancelQuest({ familyId, questId: quest.id })}>
+                    Cancel
+                  </Button>
+                ) : null}
               </div>
             ))}
           </Stack>

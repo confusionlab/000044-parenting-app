@@ -16,8 +16,7 @@ import {
   asEvent,
   asFamily,
   asPointType,
-  asQuestDefinition,
-  asQuestQueueEntry,
+  asQuest,
   asTicketDefinition,
   asWorldProfile,
   asWorldParameterValue,
@@ -121,10 +120,7 @@ async function collectConfigRows<T>(
     | "pointTypes"
     | "actionDefinitions"
     | "ticketDefinitions"
-    | "questDefinitions"
-    | "questQueueEntries"
-    | "aiProfiles"
-    | "worldProfiles",
+    | "aiProfiles",
   familyId: string,
   configVersionId: string,
 ): Promise<T[]> {
@@ -206,7 +202,6 @@ export async function loadFamilyGraph(
     actionDocs,
     ticketDocs,
     questDocs,
-    queueDocs,
     aiDocs,
     worldDocs,
     parameterDocs,
@@ -240,30 +235,22 @@ export async function loadFamilyGraph(
       familyId,
       configVersion.id,
     ),
-    collectConfigRows<Record<string, unknown>>(
-      ctx,
-      "questDefinitions",
-      familyId,
-      configVersion.id,
-    ),
-    collectConfigRows<Record<string, unknown>>(
-      ctx,
-      "questQueueEntries",
-      familyId,
-      configVersion.id,
-    ),
+    ctx.db
+      .query("quests")
+      .withIndex("by_family", (query) => query.eq("familyId", familyId))
+      .collect(),
     collectConfigRows<Record<string, unknown>>(
       ctx,
       "aiProfiles",
       familyId,
       configVersion.id,
     ),
-    collectConfigRows<Record<string, unknown>>(
-      ctx,
-      "worldProfiles",
-      familyId,
-      configVersion.id,
-    ),
+    ctx.db
+      .query("worldProfiles")
+      .withIndex("by_family_version", (query) =>
+        query.eq("familyId", familyId).eq("configVersionId", configVersion.id),
+      )
+      .collect(),
     ctx.db
       .query("worldParameterValues")
       .withIndex("by_family_parameter", (query) =>
@@ -291,10 +278,20 @@ export async function loadFamilyGraph(
   const ticketDefinitions = ticketDocs
     .map((doc) => asTicketDefinition(doc))
     .sort((left, right) => left.sortOrder - right.sortOrder);
-  const questDefinitions = questDocs
-    .map((doc) => asQuestDefinition(doc))
-    .sort((left, right) => left.sortOrder - right.sortOrder);
-  const questQueueEntries = queueDocs.map((doc) => asQuestQueueEntry(doc));
+  const quests = questDocs
+    .map((doc) => asQuest(doc))
+    .sort((left, right) => {
+      if (left.ownerScopeType !== right.ownerScopeType) {
+        return left.ownerScopeType.localeCompare(right.ownerScopeType);
+      }
+      if (left.ownerScopeId !== right.ownerScopeId) {
+        return left.ownerScopeId.localeCompare(right.ownerScopeId);
+      }
+      if (left.position !== right.position) {
+        return left.position - right.position;
+      }
+      return left.id.localeCompare(right.id);
+    });
   const aiProfile = aiDocs[0] ? asAiProfile(aiDocs[0]) : null;
   const worldProfile = worldDocs[0] ? asWorldProfile(worldDocs[0]) : null;
   const worldParameterValues = parameterDocs.map((doc) =>
@@ -310,8 +307,7 @@ export async function loadFamilyGraph(
     pointTypes,
     actionDefinitions,
     ticketDefinitions,
-    questDefinitions,
-    questQueueEntries,
+    quests,
     aiProfile,
     worldProfile,
     worldParameterValues,
@@ -330,8 +326,7 @@ export async function buildDashboardView(
     pointTypes: graph.pointTypes,
     actionDefinitions: graph.actionDefinitions,
     ticketDefinitions: graph.ticketDefinitions,
-    questDefinitions: graph.questDefinitions,
-    questQueueEntries: graph.questQueueEntries,
+    quests: graph.quests,
     events: graph.events,
     unlockDefinitions,
     nowIso: new Date().toISOString(),
@@ -437,6 +432,5 @@ export async function buildKidHomeView(
     worldStates,
     worldParameterValues: dashboard.worldParameterValues,
     aiProfile: dashboard.aiProfile,
-    worldProfile: dashboard.worldProfile,
   };
 }

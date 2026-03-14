@@ -455,7 +455,7 @@ describe("KidModeShell", () => {
         {
           ownerScopeType: "child",
           ownerScopeId: "child_1",
-          questDefinitionId: "quest_1",
+          questId: "quest_1",
           questName: "Brush teeth twice",
           currentValue: 1,
           targetValue: 2,
@@ -470,7 +470,7 @@ describe("KidModeShell", () => {
         {
           ownerScopeType: "child",
           ownerScopeId: "child_1",
-          questDefinitionId: "quest_2",
+          questId: "quest_2",
           queuePosition: 1,
           state: "queued",
           questName: "Garden parade",
@@ -487,7 +487,7 @@ describe("KidModeShell", () => {
         {
           ownerScopeType: "child",
           ownerScopeId: "child_1",
-          questDefinitionId: "quest_3",
+          questId: "quest_3",
           queuePosition: 2,
           state: "completed",
           questName: "Cloud parade",

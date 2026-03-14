@@ -3,11 +3,11 @@ import { getCharacterDefinition } from "@repo/game-world-content";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 
-import { getDraftConfigVersion, getPublishedConfigVersion } from "./lib/config";
+import { getDraftConfigVersion } from "./lib/config";
 import {
-  assignUnlockDefinitionToQueueEntry,
-  resolveQueueEntryState,
-} from "./lib/quest-queue";
+  resolveQuestState,
+  selectAssignedUnlockDefinitionId,
+} from "./lib/quest_queue";
 import { requireFamilyMembership, requireMembership } from "./lib/auth";
 import { asChild, asFamily } from "./lib/serializers";
 import { hashPin } from "./lib/security";
@@ -29,9 +29,6 @@ async function seedDefaults(
   const helpCookAction = createStableId("action");
   const dessertTicket = createStableId("ticket");
   const movieTicket = createStableId("ticket");
-  const personalQuest = createStableId("quest");
-  const familyQuest = createStableId("quest");
-
   await ctx.db.insert("categories", {
     id: actionsCategory,
     familyId: params.familyId,
@@ -128,33 +125,74 @@ async function seedDefaults(
     status: "active",
     sortOrder: 1,
   });
-  await ctx.db.insert("questDefinitions", {
-    id: personalQuest,
+  for (const childId of params.childIds) {
+    const questId = createStableId("quest");
+    const childState = await resolveQuestState(ctx, {
+      familyId: params.familyId,
+      ownerScopeType: "child",
+      ownerScopeId: childId,
+      desiredState: "active",
+    });
+    const childAssignedUnlockDefinitionId =
+      await selectAssignedUnlockDefinitionId(ctx, {
+        familyId: params.familyId,
+        quest: {
+          id: questId,
+          ownerScopeType: "child",
+          ownerScopeId: childId,
+          preferredTheme: "home",
+        },
+      });
+    const createdAt = new Date().toISOString();
+    await ctx.db.insert("quests", {
+      id: questId,
+      familyId: params.familyId,
+      ownerScopeType: "child",
+      ownerScopeId: childId,
+      name: "Brush teeth twice",
+      templateType: "action_count",
+      templateParamsJson: JSON.stringify({
+        actionDefinitionId: brushTeethAction,
+        pointTypeId: null,
+        targetCount: 2,
+        durationDays: null,
+        startAt: null,
+        endAt: null,
+        retroactive: false,
+      }),
+      sourceType: "system_generated_default",
+      preferredTheme: "home",
+      assignedUnlockDefinitionId: childAssignedUnlockDefinitionId,
+      position: 0,
+      createdAt,
+      activatedAt: childState === "active" ? createdAt : undefined,
+      state: childState,
+    });
+  }
+  const familyQuestId = createStableId("quest");
+  const familyState = await resolveQuestState(ctx, {
     familyId: params.familyId,
-    configVersionId: params.configVersionId,
-    name: "Brush teeth twice",
-    scopeType: "child",
-    templateType: "action_count",
-    templateParamsJson: JSON.stringify({
-      actionDefinitionId: brushTeethAction,
-      pointTypeId: null,
-      targetCount: 2,
-      durationDays: null,
-      startAt: null,
-      endAt: null,
-      retroactive: false,
-    }),
-    sourceType: "system_generated_default",
-    preferredTheme: "home",
-    status: "active",
-    sortOrder: 0,
+    ownerScopeType: "family_shared",
+    ownerScopeId: params.familyId,
+    desiredState: "active",
   });
-  await ctx.db.insert("questDefinitions", {
-    id: familyQuest,
+  const familyAssignedUnlockDefinitionId =
+    await selectAssignedUnlockDefinitionId(ctx, {
+      familyId: params.familyId,
+      quest: {
+        id: familyQuestId,
+        ownerScopeType: "family_shared",
+        ownerScopeId: params.familyId,
+        preferredTheme: "garden",
+      },
+    });
+  const familyCreatedAt = new Date().toISOString();
+  await ctx.db.insert("quests", {
+    id: familyQuestId,
     familyId: params.familyId,
-    configVersionId: params.configVersionId,
+    ownerScopeType: "family_shared",
+    ownerScopeId: params.familyId,
     name: "Cook together three times",
-    scopeType: "family_shared",
     templateType: "co_action_count",
     templateParamsJson: JSON.stringify({
       actionDefinitionId: helpCookAction,
@@ -167,67 +205,10 @@ async function seedDefaults(
     }),
     sourceType: "system_generated_default",
     preferredTheme: "garden",
-    status: "active",
-    sortOrder: 1,
-  });
-  for (const [index, childId] of params.childIds.entries()) {
-    const childState = await resolveQueueEntryState(ctx, {
-      familyId: params.familyId,
-      configVersionId: params.configVersionId,
-      ownerScopeType: "child",
-      ownerScopeId: childId,
-      desiredState: "active",
-    });
-    const childAssignedUnlockDefinitionId =
-      await assignUnlockDefinitionToQueueEntry(ctx, {
-        familyId: params.familyId,
-        configVersionId: params.configVersionId,
-        ownerScopeType: "child",
-        ownerScopeId: childId,
-        questDefinitionId: personalQuest,
-      });
-    await ctx.db.insert("questQueueEntries", {
-      id: createStableId("queue"),
-      familyId: params.familyId,
-      configVersionId: params.configVersionId,
-      ownerScopeType: "child",
-      ownerScopeId: childId,
-      questDefinitionId: personalQuest,
-      assignedUnlockDefinitionId: childAssignedUnlockDefinitionId,
-      position: index,
-      activationRule: "queue_order",
-      activatedAt:
-        childState === "active" ? new Date().toISOString() : undefined,
-      state: childState,
-    });
-  }
-  const familyState = await resolveQueueEntryState(ctx, {
-    familyId: params.familyId,
-    configVersionId: params.configVersionId,
-    ownerScopeType: "family_shared",
-    ownerScopeId: params.familyId,
-    desiredState: "active",
-  });
-  const familyAssignedUnlockDefinitionId =
-    await assignUnlockDefinitionToQueueEntry(ctx, {
-      familyId: params.familyId,
-      configVersionId: params.configVersionId,
-      ownerScopeType: "family_shared",
-      ownerScopeId: params.familyId,
-      questDefinitionId: familyQuest,
-    });
-  await ctx.db.insert("questQueueEntries", {
-    id: createStableId("queue"),
-    familyId: params.familyId,
-    configVersionId: params.configVersionId,
-    ownerScopeType: "family_shared",
-    ownerScopeId: params.familyId,
-    questDefinitionId: familyQuest,
     assignedUnlockDefinitionId: familyAssignedUnlockDefinitionId,
     position: 0,
-    activationRule: "queue_order",
-    activatedAt:
-      familyState === "active" ? new Date().toISOString() : undefined,
+    createdAt: familyCreatedAt,
+    activatedAt: familyState === "active" ? familyCreatedAt : undefined,
     state: familyState,
   });
   await ctx.db.insert("aiProfiles", {
@@ -239,15 +220,6 @@ async function seedDefaults(
     childContextJson: JSON.stringify([]),
     specialDaysJson: JSON.stringify([]),
     safetyStatus: "approved",
-    updatedAt: new Date().toISOString(),
-  });
-  await ctx.db.insert("worldProfiles", {
-    id: createStableId("world_profile"),
-    familyId: params.familyId,
-    configVersionId: params.configVersionId,
-    themedPreferencesJson: JSON.stringify([{ theme: "garden", value: "mint" }]),
-    textInputsJson: JSON.stringify([{ key: "board_title", value: "Today's Stars" }]),
-    imageAssetRefsJson: JSON.stringify([]),
     updatedAt: new Date().toISOString(),
   });
 }
@@ -419,49 +391,6 @@ export const addChild = mutation({
       .withIndex("by_family", (query) => query.eq("familyId", args.familyId))
       .collect();
     const childId = await insertChild(ctx, args.familyId, args.name, siblings.length);
-
-    const published = await getPublishedConfigVersion(ctx, args.familyId);
-    const draft = await getDraftConfigVersion(ctx, args.familyId);
-    const versions = [published, draft].filter(Boolean);
-    for (const version of versions) {
-      const quest = await ctx.db
-        .query("questDefinitions")
-        .withIndex("by_family_version", (query) =>
-          query.eq("familyId", args.familyId).eq("configVersionId", version!.id),
-        )
-        .first();
-      if (quest) {
-        const queueState = await resolveQueueEntryState(ctx, {
-          familyId: args.familyId,
-          configVersionId: version!.id,
-          ownerScopeType: "child",
-          ownerScopeId: childId,
-          desiredState: "active",
-        });
-        const assignedUnlockDefinitionId =
-          await assignUnlockDefinitionToQueueEntry(ctx, {
-            familyId: args.familyId,
-            configVersionId: version!.id,
-            ownerScopeType: "child",
-            ownerScopeId: childId,
-            questDefinitionId: quest.id,
-          });
-        await ctx.db.insert("questQueueEntries", {
-          id: createStableId("queue"),
-          familyId: args.familyId,
-          configVersionId: version!.id,
-          ownerScopeType: "child",
-          ownerScopeId: childId,
-          questDefinitionId: quest.id,
-          assignedUnlockDefinitionId,
-          position: siblings.length,
-          activationRule: "queue_order",
-          activatedAt:
-            queueState === "active" ? new Date().toISOString() : undefined,
-          state: queueState,
-        });
-      }
-    }
 
     return { childId };
   },

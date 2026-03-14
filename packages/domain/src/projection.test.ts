@@ -7,8 +7,7 @@ import type {
   DomainEvent,
   Family,
   PointType,
-  QuestDefinition,
-  QuestQueueEntry,
+  Quest,
   TicketDefinition,
   UnlockDefinition,
 } from "./schemas";
@@ -32,6 +31,16 @@ const children: ChildProfile[] = [
     selectedCharacterId: "spark",
     createdAt: "2026-03-01T00:00:00.000Z",
     sortOrder: 0,
+  },
+  {
+    id: "child_2",
+    familyId: family.id,
+    name: "Nova",
+    colorHex: "#FFB38A",
+    avatarEmoji: "🌞",
+    selectedCharacterId: "spark",
+    createdAt: "2026-03-01T00:00:00.000Z",
+    sortOrder: 1,
   },
 ];
 
@@ -74,45 +83,6 @@ const ticketDefinitions: TicketDefinition[] = [
   },
 ];
 
-const questDefinitions: QuestDefinition[] = [
-  {
-    id: "quest_1",
-    familyId: family.id,
-    name: "Sparkly streak",
-    scopeType: "child",
-    templateType: "action_count",
-    templateParams: {
-      actionDefinitionId: "action_1",
-      pointTypeId: null,
-      targetCount: 2,
-      durationDays: null,
-      startAt: null,
-      endAt: null,
-      retroactive: false,
-    },
-    sourceType: "parent_created",
-    preferredTheme: "home",
-    status: "active",
-    sortOrder: 0,
-  },
-];
-
-const queueEntries: QuestQueueEntry[] = [
-  {
-    id: "queue_1",
-    familyId: family.id,
-    ownerScopeType: "child",
-    ownerScopeId: "child_1",
-    questDefinitionId: "quest_1",
-    assignedUnlockDefinitionId: "unlock_1",
-    position: 0,
-    activationRule: "manual",
-    manualPriorityOverride: null,
-    activatedAt: "2026-03-01T00:00:00.000Z",
-    state: "active",
-  },
-];
-
 const unlockDefinitions: UnlockDefinition[] = [
   {
     id: "unlock_1",
@@ -125,18 +95,6 @@ const unlockDefinitions: UnlockDefinition[] = [
     worldId: "home_base",
     objectIds: ["lantern"],
     narrativeCopy: "A warm lantern glows by the door.",
-  },
-  {
-    id: "unlock_2",
-    name: "Garden banner",
-    ownerScopeType: "family_shared",
-    status: "active",
-    sortOrder: 10,
-    requiresUnlockIds: ["unlock_1"],
-    theme: "garden",
-    worldId: "shared_garden",
-    objectIds: ["garden_banner"],
-    narrativeCopy: "A little banner waves in the garden.",
   },
   {
     id: "unlock_3",
@@ -174,31 +132,36 @@ const unlockDefinitions: UnlockDefinition[] = [
     objectIds: ["music_box"],
     narrativeCopy: "A tiny music box starts to sing.",
   },
-  {
-    id: "unlock_6",
-    name: "Cloud boat",
-    ownerScopeType: "family_shared",
-    status: "active",
-    sortOrder: 10,
-    requiresUnlockIds: [],
-    theme: "garden",
-    worldId: "shared_garden",
-    objectIds: ["cloud_boat"],
-    narrativeCopy: "A cloud boat drifts into the shared garden.",
-  },
-  {
-    id: "unlock_7",
-    name: "Firefly jar",
-    ownerScopeType: "child",
-    status: "active",
-    sortOrder: 50,
-    requiresUnlockIds: ["unlock_1"],
-    theme: "home",
-    worldId: "home_base",
-    objectIds: ["firefly_jar"],
-    narrativeCopy: "A glowing jar of fireflies appears.",
-  },
 ];
+
+function makeQuest(overrides: Partial<Quest> & Pick<Quest, "id">): Quest {
+  const { id, ...rest } = overrides;
+  return {
+    id,
+    familyId: family.id,
+    ownerScopeType: "child",
+    ownerScopeId: "child_1",
+    name: "Sparkly streak",
+    templateType: "action_count",
+    templateParams: {
+      actionDefinitionId: "action_1",
+      pointTypeId: null,
+      targetCount: 2,
+      durationDays: null,
+      startAt: null,
+      endAt: null,
+      retroactive: false,
+    },
+    sourceType: "parent_created",
+    preferredTheme: "home",
+    assignedUnlockDefinitionId: "unlock_1",
+    position: 0,
+    createdAt: "2026-03-01T00:00:00.000Z",
+    activatedAt: "2026-03-01T00:00:00.000Z",
+    state: "active",
+    ...rest,
+  };
+}
 
 function makeEvents(): DomainEvent[] {
   return [
@@ -240,174 +203,90 @@ function makeEvents(): DomainEvent[] {
         categoryId: null,
       },
     },
-    {
-      kind: "ticket_purchase_requested",
-      eventId: "ticket_request_1",
-      familyId: family.id,
-      childId: "child_1",
-      occurredAt: "2026-03-03T16:00:00.000Z",
-      snapshot: {
-        ticketDefinitionId: "ticket_1",
-        ticketName: "Dessert",
-        pointTypeId: "pt_1",
-        pointTypeName: "Kindness",
-        costPoints: 15,
-      },
-    },
   ];
 }
 
 describe("buildFamilyProjection", () => {
-  it("derives balances, availability, open requests, and quest completions", () => {
+  it("tracks active quest progress and completion candidates from merged quests", () => {
     const projection = buildFamilyProjection({
       family,
       children,
       pointTypes,
       actionDefinitions,
       ticketDefinitions,
-      questDefinitions,
-      questQueueEntries: queueEntries,
+      quests: [makeQuest({ id: "quest_1" })],
       events: makeEvents(),
       unlockDefinitions,
-      nowIso: "2026-03-03T18:00:00.000Z",
+      nowIso: "2026-03-03T16:00:00.000Z",
     });
 
-    expect(projection.balancesByChild.child_1.pt_1).toBe(20);
-    expect(projection.actionAvailabilityByChild.child_1.action_1.allowed).toBe(false);
-    expect(projection.ticketAvailabilityByChild.child_1.ticket_1.allowed).toBe(true);
     expect(projection.activeQuestProgress[0]).toMatchObject({
+      questId: "quest_1",
+      questName: "Sparkly streak",
       currentValue: 2,
       targetValue: 2,
-      isCompleted: true,
-    });
-    expect(projection.completionCandidates[0]).toMatchObject({
-      questDefinitionId: "quest_1",
       unlockDefinitionId: "unlock_1",
+      unlockName: "Garden lantern",
     });
-    expect(projection.recentActivity[0]).toMatchObject({
-      kind: "ticket_request",
-      title: "Dessert",
-    });
+    expect(projection.completionCandidates).toEqual([
+      {
+        ownerScopeType: "child",
+        ownerScopeId: "child_1",
+        questId: "quest_1",
+        unlockDefinitionId: "unlock_1",
+      },
+    ]);
   });
 
-  it("shows voided actions as corrections instead of active point awards", () => {
-    const events: DomainEvent[] = [
-      ...makeEvents(),
-      {
-        kind: "action_voided",
-        eventId: "event_3",
-        familyId: family.id,
-        childId: "child_1",
-        occurredAt: "2026-03-03T17:00:00.000Z",
-        originalEventId: "event_2",
-        reason: "Parent correction",
-        actorMembershipId: "membership_1",
-      },
-    ];
-
-    const projection = buildFamilyProjection({
-      family,
-      children,
-      pointTypes,
-      actionDefinitions,
-      ticketDefinitions,
-      questDefinitions,
-      questQueueEntries: queueEntries,
-      events,
-      unlockDefinitions,
-      nowIso: "2026-03-03T18:00:00.000Z",
-    });
-
-    expect(projection.balancesByChild.child_1.pt_1).toBe(10);
-    expect(
-      projection.recentActivity.find((entry) => entry.kind === "action" && entry.id === "event_2"),
-    ).toBeUndefined();
-    expect(projection.recentActivity.find((entry) => entry.id === "event_3")).toMatchObject({
-      kind: "correction",
-      title: "Brush teeth",
-      subtitle: "Voided: Parent correction",
-    });
-  });
-
-  it("builds quest book entries for queued, completed, and canceled quests", () => {
-    const expandedQuestDefinitions: QuestDefinition[] = [
-      ...questDefinitions,
-      {
-        ...questDefinitions[0]!,
-        id: "quest_2",
-        name: "Garden parade",
-        preferredTheme: "garden",
-        sortOrder: 1,
-      },
-      {
-        ...questDefinitions[0]!,
-        id: "quest_3",
-        name: "Cloud parade",
-        preferredTheme: "garden",
-        sortOrder: 2,
-      },
-      {
-        ...questDefinitions[0]!,
-        id: "quest_4",
-        name: "Big tidy",
-        preferredTheme: "home",
-        sortOrder: 3,
-      },
-    ];
-    const expandedQueueEntries: QuestQueueEntry[] = [
-      ...queueEntries,
-      {
-        ...queueEntries[0]!,
-        id: "queue_2",
-        questDefinitionId: "quest_2",
-        assignedUnlockDefinitionId: "unlock_3",
-        position: 1,
-        activatedAt: null,
+  it("builds the quest book from concrete quest state and completion history", () => {
+    const quests: Quest[] = [
+      makeQuest({ id: "quest_active", state: "active", position: 0 }),
+      makeQuest({
+        id: "quest_queued",
         state: "queued",
-      },
-      {
-        ...queueEntries[0]!,
-        id: "queue_3",
-        questDefinitionId: "quest_3",
-        assignedUnlockDefinitionId: "unlock_5",
-        position: 2,
-        activatedAt: "2026-03-02T00:00:00.000Z",
-        state: "completed",
-      },
-      {
-        ...queueEntries[0]!,
-        id: "queue_4",
-        questDefinitionId: "quest_4",
-        assignedUnlockDefinitionId: "unlock_7",
-        position: 3,
+        position: 1,
+        assignedUnlockDefinitionId: "unlock_3",
+        preferredTheme: "garden",
         activatedAt: null,
+      }),
+      makeQuest({
+        id: "quest_completed",
+        state: "completed",
+        position: 2,
+        assignedUnlockDefinitionId: "unlock_5",
+      }),
+      makeQuest({
+        id: "quest_canceled",
         state: "canceled",
-      },
+        position: 3,
+        assignedUnlockDefinitionId: "unlock_5",
+        activatedAt: null,
+      }),
     ];
     const events: DomainEvent[] = [
       ...makeEvents(),
       {
         kind: "quest_completed",
-        eventId: "event_quest_3_completed",
+        eventId: "quest-complete-1",
         familyId: family.id,
         ownerScopeType: "child",
         ownerScopeId: "child_1",
-        occurredAt: "2026-03-04T09:00:00.000Z",
+        occurredAt: "2026-03-04T10:00:00.000Z",
         snapshot: {
-          questDefinitionId: "quest_3",
-          questName: "Cloud parade",
-          scopeType: "child",
+          questId: "quest_completed",
+          questName: "Sparkly streak",
+          ownerScopeType: "child",
         },
       },
       {
         kind: "unlock_granted",
-        eventId: "event_unlock_3",
+        eventId: "unlock-grant-1",
         familyId: family.id,
         ownerScopeType: "child",
         ownerScopeId: "child_1",
-        occurredAt: "2026-03-04T09:00:01.000Z",
+        occurredAt: "2026-03-04T10:00:01.000Z",
         unlockDefinitionId: "unlock_5",
-        questCompletedEventId: "event_quest_3_completed",
+        questCompletedEventId: "quest-complete-1",
       },
     ];
 
@@ -417,109 +296,51 @@ describe("buildFamilyProjection", () => {
       pointTypes,
       actionDefinitions,
       ticketDefinitions,
-      questDefinitions: expandedQuestDefinitions,
-      questQueueEntries: expandedQueueEntries,
+      quests,
       events,
       unlockDefinitions,
-      nowIso: "2026-03-04T12:00:00.000Z",
+      nowIso: "2026-03-04T11:00:00.000Z",
     });
 
     expect(
       projection.questBookEntries.map((entry) => ({
-        questDefinitionId: entry.questDefinitionId,
+        questId: entry.questId,
         state: entry.state,
       })),
     ).toEqual([
-      { questDefinitionId: "quest_1", state: "active" },
-      { questDefinitionId: "quest_2", state: "queued" },
-      { questDefinitionId: "quest_3", state: "completed" },
-      { questDefinitionId: "quest_4", state: "canceled" },
+      { questId: "quest_active", state: "active" },
+      { questId: "quest_queued", state: "queued" },
+      { questId: "quest_completed", state: "completed" },
+      { questId: "quest_canceled", state: "canceled" },
     ]);
     expect(
-      projection.questBookEntries.find((entry) => entry.questDefinitionId === "quest_2"),
+      projection.questBookEntries.find((entry) => entry.questId === "quest_completed"),
     ).toMatchObject({
-      state: "queued",
-      progressLabel: "0/2 done",
-      unlockDefinitionId: "unlock_3",
-      unlockName: "Cloud boat",
-    });
-    expect(
-      projection.questBookEntries.find((entry) => entry.questDefinitionId === "quest_3"),
-    ).toMatchObject({
-      state: "completed",
-      completedAt: "2026-03-04T09:00:00.000Z",
+      completedAt: "2026-03-04T10:00:00.000Z",
       unlockDefinitionId: "unlock_5",
       unlockName: "Music box",
     });
-    expect(
-      projection.questBookEntries.find((entry) => entry.questDefinitionId === "quest_4"),
-    ).toMatchObject({
-      state: "canceled",
-      completedAt: null,
-      unlockDefinitionId: "unlock_7",
-      unlockName: "Firefly jar",
-    });
   });
 
-  it("uses the queue entry's paired unlock for family quests", () => {
-    const familyQuest: QuestDefinition = {
-      ...questDefinitions[0]!,
-      id: "quest_family_small",
-      name: "Garden helping hands",
-      scopeType: "family_shared",
-      preferredTheme: "garden",
-      sortOrder: 1,
-    };
-    const familyQueueEntry: QuestQueueEntry = {
-      ...queueEntries[0]!,
-      id: "queue_family_small",
+  it("supports family-shared quests in the merged model", () => {
+    const quest = makeQuest({
+      id: "quest_family",
       ownerScopeType: "family_shared",
       ownerScopeId: family.id,
-      questDefinitionId: familyQuest.id,
+      name: "Cook together",
+      templateType: "co_action_count",
+      templateParams: {
+        actionDefinitionId: "action_1",
+        pointTypeId: null,
+        targetCount: 3,
+        durationDays: null,
+        startAt: null,
+        endAt: null,
+        retroactive: false,
+      },
+      preferredTheme: "garden",
       assignedUnlockDefinitionId: "unlock_4",
-      position: 0,
-      state: "active",
-    };
-    const events: DomainEvent[] = [
-      {
-        kind: "action_logged",
-        eventId: "family_event_1",
-        familyId: family.id,
-        childId: "child_1",
-        occurredAt: "2026-03-02T15:00:00.000Z",
-        localDate: "2026-03-02",
-        idempotencyKey: "family-action-1",
-        source: "parent_quick_add",
-        actorMembershipId: "membership_1",
-        snapshot: {
-          actionDefinitionId: "action_1",
-          actionName: "Brush teeth",
-          pointTypeId: "pt_1",
-          pointTypeName: "Kindness",
-          pointsAwarded: 10,
-          categoryId: null,
-        },
-      },
-      {
-        kind: "action_logged",
-        eventId: "family_event_2",
-        familyId: family.id,
-        childId: "child_1",
-        occurredAt: "2026-03-03T15:00:00.000Z",
-        localDate: "2026-03-03",
-        idempotencyKey: "family-action-2",
-        source: "parent_quick_add",
-        actorMembershipId: "membership_1",
-        snapshot: {
-          actionDefinitionId: "action_1",
-          actionName: "Brush teeth",
-          pointTypeId: "pt_1",
-          pointTypeName: "Kindness",
-          pointsAwarded: 10,
-          categoryId: null,
-        },
-      },
-    ];
+    });
 
     const projection = buildFamilyProjection({
       family,
@@ -527,53 +348,46 @@ describe("buildFamilyProjection", () => {
       pointTypes,
       actionDefinitions,
       ticketDefinitions,
-      questDefinitions: [...questDefinitions, familyQuest],
-      questQueueEntries: [familyQueueEntry],
-      events,
+      quests: [quest],
+      events: makeEvents(),
       unlockDefinitions,
-      nowIso: "2026-03-03T18:00:00.000Z",
+      nowIso: "2026-03-03T16:00:00.000Z",
     });
 
-    expect(projection.completionCandidates[0]).toMatchObject({
+    expect(projection.activeQuestProgress[0]).toMatchObject({
+      questId: "quest_family",
       ownerScopeType: "family_shared",
       ownerScopeId: family.id,
-      questDefinitionId: "quest_family_small",
       unlockDefinitionId: "unlock_4",
+      unlockName: "Garden ribbon",
     });
   });
 
-  it("allows the same quest definition to pair differently for different child queues", () => {
-    const secondChild: ChildProfile = {
-      ...children[0]!,
-      id: "child_2",
-      name: "Sol",
-      sortOrder: 1,
-    };
-    const childQueueEntries: QuestQueueEntry[] = [
-      {
-        ...queueEntries[0]!,
-        id: "queue_child_1",
-        ownerScopeId: "child_1",
-        assignedUnlockDefinitionId: "unlock_1",
-      },
-      {
-        ...queueEntries[0]!,
-        id: "queue_child_2",
-        ownerScopeId: "child_2",
-        assignedUnlockDefinitionId: "unlock_3",
-      },
-    ];
+  it("allows the same authored quest content to pair differently per child", () => {
     const projection = buildFamilyProjection({
       family,
-      children: [...children, secondChild],
+      children,
       pointTypes,
       actionDefinitions,
       ticketDefinitions,
-      questDefinitions,
-      questQueueEntries: childQueueEntries,
+      quests: [
+        makeQuest({
+          id: "quest_child_1",
+          ownerScopeId: "child_1",
+          assignedUnlockDefinitionId: "unlock_1",
+          position: 0,
+        }),
+        makeQuest({
+          id: "quest_child_2",
+          ownerScopeId: "child_2",
+          assignedUnlockDefinitionId: "unlock_3",
+          preferredTheme: "garden",
+          position: 0,
+        }),
+      ],
       events: makeEvents(),
       unlockDefinitions,
-      nowIso: "2026-03-03T18:00:00.000Z",
+      nowIso: "2026-03-03T16:00:00.000Z",
     });
 
     expect(

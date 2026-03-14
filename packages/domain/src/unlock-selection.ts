@@ -1,4 +1,4 @@
-import type { QuestDefinition, UnlockDefinition } from "./schemas";
+import type { Quest, UnlockDefinition } from "./schemas";
 
 export function compareUnlockDefinitions(
   left: UnlockDefinition,
@@ -11,7 +11,7 @@ export function compareUnlockDefinitions(
 }
 
 export function selectNextUnlockDefinitionId(
-  quest: QuestDefinition,
+  quest: Pick<Quest, "id" | "ownerScopeType" | "preferredTheme">,
   unlockDefinitions: readonly UnlockDefinition[],
   reservedUnlockIds: ReadonlySet<string>,
 ): string | null {
@@ -19,7 +19,7 @@ export function selectNextUnlockDefinitionId(
     .filter(
       (unlock) =>
         unlock.status === "active" &&
-        unlock.ownerScopeType === quest.scopeType,
+        unlock.ownerScopeType === quest.ownerScopeType,
     )
     .sort(compareUnlockDefinitions);
 

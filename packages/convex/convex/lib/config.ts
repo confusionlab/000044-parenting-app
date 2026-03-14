@@ -7,10 +7,7 @@ const CONFIG_TABLES = [
   "pointTypes",
   "actionDefinitions",
   "ticketDefinitions",
-  "questDefinitions",
-  "questQueueEntries",
   "aiProfiles",
-  "worldProfiles",
 ] as const;
 
 type ConfigTableName = (typeof CONFIG_TABLES)[number];

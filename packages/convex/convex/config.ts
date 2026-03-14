@@ -1,6 +1,5 @@
 import { createStableId } from "@repo/domain";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 
 import {
@@ -11,9 +10,9 @@ import {
 import { requireFamilyMembership } from "./lib/auth";
 import {
   activateNextQueuedQuest,
-  assignUnlockDefinitionToQueueEntry,
-  resolveQueueEntryState,
-} from "./lib/quest-queue";
+  resolveQuestState,
+  selectAssignedUnlockDefinitionId,
+} from "./lib/quest_queue";
 import { loadFamilyGraph } from "./lib/projections";
 
 async function getVersionedDoc(
@@ -22,9 +21,7 @@ async function getVersionedDoc(
     | "categories"
     | "pointTypes"
     | "actionDefinitions"
-    | "ticketDefinitions"
-    | "questDefinitions"
-    | "questQueueEntries",
+    | "ticketDefinitions",
   familyId: string,
   configVersionId: string,
   id: string,
@@ -36,6 +33,67 @@ async function getVersionedDoc(
     )
     .collect();
   return rows.find((row) => row.id === id) ?? null;
+}
+
+async function getQuestDoc(
+  ctx: MutationCtx,
+  params: {
+    familyId: string;
+    id: string;
+  },
+) {
+  return ctx.db
+    .query("quests")
+    .withIndex("by_family_id", (query) =>
+      query.eq("familyId", params.familyId).eq("id", params.id),
+    )
+    .unique();
+}
+
+async function resolveQuestOwner(
+  ctx: MutationCtx,
+  params: {
+    familyId: string;
+    ownerScopeType: "child" | "family_shared";
+    ownerScopeId?: string;
+  },
+) {
+  if (params.ownerScopeType === "family_shared") {
+    return params.familyId;
+  }
+  if (!params.ownerScopeId) {
+    throw new Error("Child quests require a child owner.");
+  }
+  const ownerScopeId = params.ownerScopeId;
+  const child = await ctx.db
+    .query("children")
+    .withIndex("by_domain_id", (query) => query.eq("id", ownerScopeId))
+    .unique();
+  if (!child || child.familyId !== params.familyId) {
+    throw new Error("Child not found.");
+  }
+  return child.id;
+}
+
+async function getNextQuestPosition(
+  ctx: MutationCtx,
+  familyId: string,
+  ownerScopeType: "child" | "family_shared",
+  ownerScopeId: string,
+) {
+  const quests = await ctx.db
+    .query("quests")
+    .withIndex("by_family_owner", (query) =>
+      query
+        .eq("familyId", familyId)
+        .eq("ownerScopeType", ownerScopeType)
+        .eq("ownerScopeId", ownerScopeId),
+    )
+    .collect();
+  return quests.reduce(
+    (maxPosition, quest) => Math.max(maxPosition, quest.position),
+    -1,
+  ) + 1;
 }
 
 export const editorState = query({
@@ -250,12 +308,13 @@ export const upsertTicketDefinition = mutation({
   },
 });
 
-export const upsertQuestDefinition = mutation({
+export const upsertQuest = mutation({
   args: {
     familyId: v.string(),
     id: v.optional(v.string()),
     name: v.string(),
-    scopeType: v.union(v.literal("child"), v.literal("family_shared")),
+    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
+    ownerScopeId: v.optional(v.string()),
     templateType: v.string(),
     templateParamsJson: v.string(),
     sourceType: v.union(
@@ -263,52 +322,112 @@ export const upsertQuestDefinition = mutation({
       v.literal("system_generated_default"),
     ),
     preferredTheme: v.optional(v.string()),
-    sortOrder: v.optional(v.number()),
+    position: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
-    const draft = await ensureDraftConfigVersion(ctx, args.familyId);
     const id = args.id ?? createStableId("quest");
+    const ownerScopeId = await resolveQuestOwner(ctx, {
+      familyId: args.familyId,
+      ownerScopeType: args.ownerScopeType,
+      ownerScopeId: args.ownerScopeId,
+    });
     const existing = args.id
-      ? await getVersionedDoc(
-          ctx,
-          "questDefinitions",
-          args.familyId,
-          draft.id,
-          args.id,
-        )
+      ? await getQuestDoc(ctx, {
+          familyId: args.familyId,
+          id: args.id,
+        })
       : null;
-    const existingSortOrder =
-      (existing as { sortOrder?: number } | null)?.sortOrder ?? 0;
+    const ownerChanged =
+      !!existing &&
+      (existing.ownerScopeType !== args.ownerScopeType ||
+        existing.ownerScopeId !== ownerScopeId);
+    const nextState = await resolveQuestState(ctx, {
+      familyId: args.familyId,
+      ownerScopeType: args.ownerScopeType,
+      ownerScopeId,
+      desiredState: existing?.state ?? "active",
+      excludeQuestId: existing?.id,
+    });
+    const assignedUnlockDefinitionId =
+      existing &&
+      existing.ownerScopeType === args.ownerScopeType &&
+      existing.ownerScopeId === ownerScopeId
+        ? existing.assignedUnlockDefinitionId
+        : await selectAssignedUnlockDefinitionId(ctx, {
+            familyId: args.familyId,
+            quest: {
+              id,
+              ownerScopeType: args.ownerScopeType,
+              ownerScopeId,
+              preferredTheme: args.preferredTheme ?? null,
+            },
+            excludeQuestId: existing?.id,
+          });
+
     if (existing) {
+      const nextPosition = ownerChanged
+        ? await getNextQuestPosition(
+            ctx,
+            args.familyId,
+            args.ownerScopeType,
+            ownerScopeId,
+          )
+        : (args.position ?? existing.position);
       await ctx.db.patch(existing._id, {
         name: args.name,
-        scopeType: args.scopeType,
+        ownerScopeType: args.ownerScopeType,
+        ownerScopeId,
         templateType: args.templateType,
         templateParamsJson: args.templateParamsJson,
         sourceType: args.sourceType,
         preferredTheme: args.preferredTheme,
-        sortOrder: args.sortOrder ?? existingSortOrder,
+        assignedUnlockDefinitionId,
+        position: nextPosition,
+        activatedAt:
+          nextState === "active"
+            ? existing.activatedAt ?? new Date().toISOString()
+            : undefined,
+        state: nextState,
       });
+      if (
+        existing.state === "active" &&
+        (nextState !== "active" ||
+          existing.ownerScopeType !== args.ownerScopeType ||
+          existing.ownerScopeId !== ownerScopeId)
+      ) {
+        await activateNextQueuedQuest(
+          ctx,
+          args.familyId,
+          existing.ownerScopeType,
+          existing.ownerScopeId,
+        );
+      }
     } else {
-      const questDefinitions = await ctx.db
-        .query("questDefinitions")
-        .withIndex("by_family_version", (query) =>
-          query.eq("familyId", args.familyId).eq("configVersionId", draft.id),
-        )
-        .collect();
-      await ctx.db.insert("questDefinitions", {
+      const createdAt = new Date().toISOString();
+      const position =
+        args.position ??
+        (await getNextQuestPosition(
+          ctx,
+          args.familyId,
+          args.ownerScopeType,
+          ownerScopeId,
+        ));
+      await ctx.db.insert("quests", {
         id,
         familyId: args.familyId,
-        configVersionId: draft.id,
+        ownerScopeType: args.ownerScopeType,
+        ownerScopeId,
         name: args.name,
-        scopeType: args.scopeType,
         templateType: args.templateType,
         templateParamsJson: args.templateParamsJson,
         sourceType: args.sourceType,
         preferredTheme: args.preferredTheme,
-        status: "active",
-        sortOrder: args.sortOrder ?? questDefinitions.length,
+        assignedUnlockDefinitionId,
+        position,
+        createdAt,
+        activatedAt: nextState === "active" ? createdAt : undefined,
+        state: nextState,
       });
     }
     return { id };
@@ -322,7 +441,6 @@ export const reorderConfigEntities = mutation({
       v.literal("pointTypes"),
       v.literal("actionDefinitions"),
       v.literal("ticketDefinitions"),
-      v.literal("questDefinitions"),
     ),
     entries: v.array(
       v.object({
@@ -361,96 +479,101 @@ export const reorderConfigEntities = mutation({
   },
 });
 
-export const upsertQuestQueueEntry = mutation({
+export const reorderQuests = mutation({
   args: {
     familyId: v.string(),
-    id: v.optional(v.string()),
-    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
-    ownerScopeId: v.string(),
-    questDefinitionId: v.string(),
-    position: v.number(),
-    state: v.union(
-      v.literal("queued"),
-      v.literal("active"),
-      v.literal("completed"),
-      v.literal("canceled"),
+    entries: v.array(
+      v.object({
+        id: v.string(),
+        position: v.number(),
+      }),
     ),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
-    const draft = await ensureDraftConfigVersion(ctx, args.familyId);
-    const id = args.id ?? createStableId("queue");
-    const existing: Doc<"questQueueEntries"> | null = args.id
-      ? ((await getVersionedDoc(
-          ctx,
-          "questQueueEntries",
-          args.familyId,
-          draft.id,
-          args.id,
-        )) as Doc<"questQueueEntries"> | null)
-      : null;
-    const nextState = await resolveQueueEntryState(ctx, {
-      familyId: args.familyId,
-      configVersionId: draft.id,
-      ownerScopeType: args.ownerScopeType,
-      ownerScopeId: args.ownerScopeId,
-      desiredState: args.state,
-      excludeQueueEntryId: existing?.id,
-    });
-    const assignedUnlockDefinitionId =
-      existing &&
-      typeof existing.assignedUnlockDefinitionId === "string" &&
-      existing.ownerScopeType === args.ownerScopeType &&
-      existing.ownerScopeId === args.ownerScopeId &&
-      existing.questDefinitionId === args.questDefinitionId
-        ? existing.assignedUnlockDefinitionId
-        : await assignUnlockDefinitionToQueueEntry(ctx, {
-            familyId: args.familyId,
-            configVersionId: draft.id,
-            ownerScopeType: args.ownerScopeType,
-            ownerScopeId: args.ownerScopeId,
-            questDefinitionId: args.questDefinitionId,
-            excludeQueueEntryId: existing?.id,
-          });
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        ownerScopeType: args.ownerScopeType,
-        ownerScopeId: args.ownerScopeId,
-        questDefinitionId: args.questDefinitionId,
-        assignedUnlockDefinitionId,
-        position: args.position,
-        activatedAt:
-          nextState === "active"
-            ? existing.activatedAt ?? new Date().toISOString()
-            : undefined,
-        state: nextState,
-      });
-      if (existing.state === "active" && nextState !== "active") {
-        await activateNextQueuedQuest(
-          ctx,
-          args.familyId,
-          draft.id,
-          existing.ownerScopeType,
-          existing.ownerScopeId,
-        );
+    const storedQuests = await ctx.db
+      .query("quests")
+      .withIndex("by_family", (query) => query.eq("familyId", args.familyId))
+      .collect();
+    const openQuests = storedQuests.filter(
+      (quest) => quest.state === "active" || quest.state === "queued",
+    );
+    const openQuestById = new Map(openQuests.map((quest) => [quest.id, quest]));
+    const nextPositionByOwner = new Map<string, number>();
+    const orderedQuestIds = new Set<string>();
+
+    const assignNextPosition = async (quest: (typeof openQuests)[number]) => {
+      const ownerKey = `${quest.ownerScopeType}:${quest.ownerScopeId}`;
+      const nextPosition = nextPositionByOwner.get(ownerKey) ?? 0;
+      nextPositionByOwner.set(ownerKey, nextPosition + 1);
+      if (quest.position !== nextPosition) {
+        await ctx.db.patch(quest._id, {
+          position: nextPosition,
+        });
       }
-    } else {
-      await ctx.db.insert("questQueueEntries", {
-        id,
-        familyId: args.familyId,
-        configVersionId: draft.id,
-        ownerScopeType: args.ownerScopeType,
-        ownerScopeId: args.ownerScopeId,
-        questDefinitionId: args.questDefinitionId,
-        assignedUnlockDefinitionId,
-        position: args.position,
-        activationRule: "queue_order",
-        activatedAt:
-          nextState === "active" ? new Date().toISOString() : undefined,
-        state: nextState,
-      });
+    };
+
+    for (const entry of args.entries) {
+      const quest = openQuestById.get(entry.id);
+      if (!quest) {
+        continue;
+      }
+      orderedQuestIds.add(entry.id);
+      await assignNextPosition(quest);
     }
-    return { id };
+
+    const remainingQuests = openQuests
+      .filter((quest) => !orderedQuestIds.has(quest.id))
+      .sort((left, right) => {
+        if (left.ownerScopeType !== right.ownerScopeType) {
+          return left.ownerScopeType.localeCompare(right.ownerScopeType);
+        }
+        if (left.ownerScopeId !== right.ownerScopeId) {
+          return left.ownerScopeId.localeCompare(right.ownerScopeId);
+        }
+        if (left.position !== right.position) {
+          return left.position - right.position;
+        }
+        return left.id.localeCompare(right.id);
+      });
+
+    for (const quest of remainingQuests) {
+      await assignNextPosition(quest);
+    }
+    return { ok: true };
+  },
+});
+
+export const cancelQuest = mutation({
+  args: {
+    familyId: v.string(),
+    questId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const quest = await getQuestDoc(ctx, {
+      familyId: args.familyId,
+      id: args.questId,
+    });
+    if (!quest) {
+      throw new Error("Quest not found.");
+    }
+    if (quest.state === "completed" || quest.state === "canceled") {
+      return { ok: true };
+    }
+
+    await ctx.db.patch(quest._id, {
+      state: "canceled",
+    });
+    if (quest.state === "active") {
+      await activateNextQueuedQuest(
+        ctx,
+        args.familyId,
+        quest.ownerScopeType,
+        quest.ownerScopeId,
+      );
+    }
+    return { ok: true };
   },
 });
 
@@ -491,43 +614,6 @@ export const saveAiProfile = mutation({
         childContextJson: JSON.stringify(args.childContext),
         specialDaysJson: args.specialDaysJson,
         safetyStatus: args.safetyStatus,
-        updatedAt: new Date().toISOString(),
-      });
-    }
-  },
-});
-
-export const saveWorldProfile = mutation({
-  args: {
-    familyId: v.string(),
-    themedPreferencesJson: v.string(),
-    textInputsJson: v.string(),
-    imageAssetRefsJson: v.string(),
-  },
-  handler: async (ctx, args) => {
-    await requireFamilyMembership(ctx, args.familyId);
-    const draft = await ensureDraftConfigVersion(ctx, args.familyId);
-    const existing = await ctx.db
-      .query("worldProfiles")
-      .withIndex("by_family_version", (query) =>
-        query.eq("familyId", args.familyId).eq("configVersionId", draft.id),
-      )
-      .first();
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        themedPreferencesJson: args.themedPreferencesJson,
-        textInputsJson: args.textInputsJson,
-        imageAssetRefsJson: args.imageAssetRefsJson,
-        updatedAt: new Date().toISOString(),
-      });
-    } else {
-      await ctx.db.insert("worldProfiles", {
-        id: createStableId("world_profile"),
-        familyId: args.familyId,
-        configVersionId: draft.id,
-        themedPreferencesJson: args.themedPreferencesJson,
-        textInputsJson: args.textInputsJson,
-        imageAssetRefsJson: args.imageAssetRefsJson,
         updatedAt: new Date().toISOString(),
       });
     }
@@ -658,7 +744,6 @@ export const archiveConfigEntity = mutation({
       v.literal("pointTypes"),
       v.literal("actionDefinitions"),
       v.literal("ticketDefinitions"),
-      v.literal("questDefinitions"),
     ),
     id: v.string(),
   },
@@ -690,7 +775,6 @@ export const setConfigEntityStatus = mutation({
       v.literal("pointTypes"),
       v.literal("actionDefinitions"),
       v.literal("ticketDefinitions"),
-      v.literal("questDefinitions"),
     ),
     id: v.string(),
     status: v.union(v.literal("active"), v.literal("archived")),

@@ -10,8 +10,7 @@ import {
   pointTypeSchema,
   privateImageMediaSchema,
   resolvedPrivateImageMediaSchema,
-  questDefinitionSchema,
-  questQueueEntrySchema,
+  questSchema,
   ticketDefinitionSchema,
   worldPersonalizationProfileSchema,
   worldParameterValueSchema,
@@ -25,8 +24,7 @@ import {
   type FamilyMembership,
   type PointType,
   type PrivateImageMedia,
-  type QuestDefinition,
-  type QuestQueueEntry,
+  type Quest,
   type ResolvedPrivateImageMedia,
   type TicketDefinition,
   type WorldPersonalizationProfile,
@@ -89,23 +87,14 @@ export function asTicketDefinition(
   });
 }
 
-export function asQuestDefinition(
+export function asQuest(
   doc: Record<string, unknown>,
-): QuestDefinition {
-  return questDefinitionSchema.parse({
+): Quest {
+  return questSchema.parse({
     ...doc,
     templateParams: parseJsonSafely(doc.templateParamsJson as string, {}),
     preferredTheme: doc.preferredTheme ?? null,
-  });
-}
-
-export function asQuestQueueEntry(
-  doc: Record<string, unknown>,
-): QuestQueueEntry {
-  return questQueueEntrySchema.parse({
-    ...doc,
     assignedUnlockDefinitionId: doc.assignedUnlockDefinitionId,
-    manualPriorityOverride: doc.manualPriorityOverride ?? null,
     activatedAt: doc.activatedAt ?? null,
   });
 }

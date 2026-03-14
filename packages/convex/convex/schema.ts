@@ -113,12 +113,12 @@ export default defineSchema({
   })
     .index("by_family_version", ["familyId", "configVersionId"])
     .index("by_family_id", ["familyId", "id"]),
-  questDefinitions: defineTable({
+  quests: defineTable({
     id: v.string(),
     familyId: v.string(),
-    configVersionId: v.string(),
+    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
+    ownerScopeId: v.string(),
     name: v.string(),
-    scopeType: v.union(v.literal("child"), v.literal("family_shared")),
     templateType: v.string(),
     templateParamsJson: v.string(),
     sourceType: v.union(
@@ -126,22 +126,9 @@ export default defineSchema({
       v.literal("system_generated_default"),
     ),
     preferredTheme: v.optional(v.string()),
-    status: v.union(v.literal("active"), v.literal("archived")),
-    sortOrder: v.number(),
-  })
-    .index("by_family_version", ["familyId", "configVersionId"])
-    .index("by_family_id", ["familyId", "id"]),
-  questQueueEntries: defineTable({
-    id: v.string(),
-    familyId: v.string(),
-    configVersionId: v.string(),
-    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
-    ownerScopeId: v.string(),
-    questDefinitionId: v.string(),
     assignedUnlockDefinitionId: v.string(),
     position: v.number(),
-    activationRule: v.union(v.literal("manual"), v.literal("queue_order")),
-    manualPriorityOverride: v.optional(v.number()),
+    createdAt: v.string(),
     activatedAt: v.optional(v.string()),
     state: v.union(
       v.literal("queued"),
@@ -150,7 +137,8 @@ export default defineSchema({
       v.literal("canceled"),
     ),
   })
-    .index("by_family_version", ["familyId", "configVersionId"])
+    .index("by_family", ["familyId"])
+    .index("by_family_id", ["familyId", "id"])
     .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"]),
   aiProfiles: defineTable({
     id: v.string(),

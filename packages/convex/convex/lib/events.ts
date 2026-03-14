@@ -10,7 +10,7 @@ import {
 import type { FamilyProjection } from "@repo/domain";
 
 import type { MutationCtx } from "../_generated/server";
-import { activateNextQueuedQuest } from "./quest-queue";
+import { activateNextQueuedQuest } from "./quest_queue";
 import { buildDashboardView, loadFamilyGraph } from "./projections";
 
 async function hasEventIdempotencyKey(
@@ -93,7 +93,7 @@ export function assertCompletionCandidatesHaveUnlocks(
   }
 
   throw new Error(
-    `Quest "${missingUnlock.questDefinitionId}" for ${missingUnlock.ownerScopeType}:${missingUnlock.ownerScopeId} completed without an eligible unlock. Add an active unlock for that scope before materializing progression.`,
+    `Quest "${missingUnlock.questId}" for ${missingUnlock.ownerScopeType}:${missingUnlock.ownerScopeId} completed without an eligible unlock. Add an active unlock for that scope before materializing progression.`,
   );
 }
 
@@ -102,7 +102,7 @@ export async function materializeProgression(ctx: MutationCtx, familyId: string)
   assertCompletionCandidatesHaveUnlocks(dashboard.projection.completionCandidates);
   const now = new Date().toISOString();
   for (const candidate of dashboard.projection.completionCandidates) {
-    const quest = dashboard.questDefinitions.find((item) => item.id === candidate.questDefinitionId);
+    const quest = dashboard.quests.find((item) => item.id === candidate.questId);
     if (!quest) {
       continue;
     }
@@ -116,9 +116,9 @@ export async function materializeProgression(ctx: MutationCtx, familyId: string)
       ownerScopeId: candidate.ownerScopeId,
       occurredAt: now,
       snapshot: {
-        questDefinitionId: quest.id,
+        questId: quest.id,
         questName: quest.name,
-        scopeType: quest.scopeType,
+        ownerScopeType: quest.ownerScopeType,
       },
     });
 
@@ -133,30 +133,20 @@ export async function materializeProgression(ctx: MutationCtx, familyId: string)
       questCompletedEventId: completionEventId,
     });
 
-    const queueEntry = dashboard.questQueueEntries.find(
-      (entry) =>
-        entry.questDefinitionId === candidate.questDefinitionId &&
-        entry.ownerScopeType === candidate.ownerScopeType &&
-        entry.ownerScopeId === candidate.ownerScopeId,
-    );
-    if (queueEntry) {
-      const stored = await ctx.db
-        .query("questQueueEntries")
-        .withIndex("by_family_owner", (query) =>
-          query.eq("familyId", familyId).eq("ownerScopeType", queueEntry.ownerScopeType).eq("ownerScopeId", queueEntry.ownerScopeId),
-        )
-        .collect();
-      const match = stored.find((entry) => entry.id === queueEntry.id);
-      if (match) {
-        await ctx.db.patch(match._id, { state: "completed" });
-        await activateNextQueuedQuest(
-          ctx,
-          familyId,
-          dashboard.configVersion.id,
-          queueEntry.ownerScopeType,
-          queueEntry.ownerScopeId,
-        );
-      }
+    const storedQuest = await ctx.db
+      .query("quests")
+      .withIndex("by_family_id", (query) =>
+        query.eq("familyId", familyId).eq("id", quest.id),
+      )
+      .unique();
+    if (storedQuest) {
+      await ctx.db.patch(storedQuest._id, { state: "completed" });
+      await activateNextQueuedQuest(
+        ctx,
+        familyId,
+        quest.ownerScopeType,
+        quest.ownerScopeId,
+      );
     }
   }
 }

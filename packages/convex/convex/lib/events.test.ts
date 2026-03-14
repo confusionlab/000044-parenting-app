@@ -9,7 +9,7 @@ describe("assertCompletionCandidatesHaveUnlocks", () => {
         {
           ownerScopeType: "child",
           ownerScopeId: "child_1",
-          questDefinitionId: "quest_1",
+          questId: "quest_1",
           unlockDefinitionId: "unlock_1",
         },
       ]),
@@ -22,7 +22,7 @@ describe("assertCompletionCandidatesHaveUnlocks", () => {
         {
           ownerScopeType: "family_shared",
           ownerScopeId: "family_1",
-          questDefinitionId: "quest_missing_unlock",
+          questId: "quest_missing_unlock",
           unlockDefinitionId: null,
         },
       ]),
