@@ -32,14 +32,23 @@ export type ContentIndexResponse = {
   files: EditorFileEntry[];
   compiled: CompiledContentBundle;
   assets: AssetManifestEntry[];
+  managedAssets: ManagedAssetCatalogEntry[];
 };
 
-export type AssetUploadResponse = {
-  asset: AssetManifestEntry;
+export type ManagedAssetCatalogEntry = {
+  assetKey: string;
+  relativePath: string;
+  storageKey: string;
+  publicUrl: string;
+  contentType: string;
+  sha256: string;
+  size: number;
+  uploadedAt: string;
 };
 
 export type AssetSyncResponse = {
   assets: AssetManifestEntry[];
+  managedAssets: ManagedAssetCatalogEntry[];
   uploadedCount: number;
   deletedCount: number;
 };

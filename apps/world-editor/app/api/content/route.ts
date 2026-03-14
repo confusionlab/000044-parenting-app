@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { readAssetManifest } from "@repo/game-world-content/assets";
+import {
+  readAssetManifest,
+  readManagedAssetCatalog,
+} from "@repo/game-world-content/assets";
 import { listEditorFiles, readCompiledBundle, readEditorFile, writeEditorFile } from "../../../lib/content-files";
 
 export const runtime = "nodejs";
@@ -18,6 +21,7 @@ export async function GET(request: Request) {
       files: await listEditorFiles(),
       compiled: await readCompiledBundle(),
       assets: await readAssetManifest(),
+      managedAssets: await readManagedAssetCatalog(),
     });
   } catch (error) {
     return NextResponse.json(

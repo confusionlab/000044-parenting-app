@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   readAssetManifest,
+  readManagedAssetCatalog,
   syncManagedAssets,
 } from "@repo/game-world-content/assets";
 
@@ -12,6 +13,7 @@ export async function POST() {
     const result = await syncManagedAssets();
     return NextResponse.json({
       assets: await readAssetManifest(),
+      managedAssets: await readManagedAssetCatalog(),
       uploadedCount: result.uploaded.length,
       deletedCount: result.deletedStorageKeys.length,
     });

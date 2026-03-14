@@ -51,13 +51,6 @@ type LocalManagedAsset = {
   body: Buffer;
 };
 
-type UploadManagedImageAssetParams = {
-  assetKey: string;
-  fileName: string;
-  contentType: string | null;
-  body: Buffer;
-};
-
 type SyncManagedAssetsOptions = {
   dryRun?: boolean;
 };
@@ -137,27 +130,6 @@ function toStorageKey(relativePath: string, assetPrefix: string) {
   return assetPrefix ? `${assetPrefix}/${normalized}` : normalized;
 }
 
-function normalizeUploadAssetKey(value: string) {
-  const normalized = value
-    .replace(/\\/g, "/")
-    .split("/")
-    .map((segment) =>
-      segment
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]+/g, "_")
-        .replace(/^_+|_+$/g, ""),
-    )
-    .filter(Boolean)
-    .join("/");
-
-  if (!normalized || normalized.includes("..")) {
-    throw new Error("Asset key must be a safe relative path.");
-  }
-
-  return normalized;
-}
-
 function createR2Client(config: R2Config) {
   return new S3Client({
     region: "auto",
@@ -227,7 +199,7 @@ async function writeAssetManifest(entries: AssetManifestEntry[]) {
   );
 }
 
-async function readAssetCatalog(): Promise<ManagedAssetCatalogEntry[]> {
+export async function readManagedAssetCatalog(): Promise<ManagedAssetCatalogEntry[]> {
   try {
     const source = await fs.readFile(assetCatalogPath, "utf8");
     return JSON.parse(source) as ManagedAssetCatalogEntry[];
@@ -347,7 +319,7 @@ export async function syncManagedAssets(
 ): Promise<SyncManagedAssetsResult> {
   const config = readR2Config();
   const localAssets = await collectAssetFiles(assetSourceRoot, config.assetPrefix);
-  const previousCatalog = await readAssetCatalog();
+  const previousCatalog = await readManagedAssetCatalog();
   const previousCatalogByRelativePath = new Map(
     previousCatalog.map((entry) => [entry.relativePath, entry]),
   );
@@ -440,51 +412,4 @@ export async function syncManagedAssets(
     catalog: nextCatalog,
     imageManifestEntries: nextManifest.filter((entry) => entry.kind === "image"),
   };
-}
-
-export async function upsertImageAsset(
-  params: UploadManagedImageAssetParams,
-): Promise<AssetManifestEntry> {
-  const assetKey = normalizeUploadAssetKey(params.assetKey);
-  const extension = path.extname(params.fileName).toLowerCase();
-  const contentType =
-    params.contentType?.trim() || inferContentType(params.fileName);
-
-  if (!isImageContentType(contentType)) {
-    throw new Error("Only image uploads are supported for sprite assets.");
-  }
-  if (!extension) {
-    throw new Error("Uploaded image must include a file extension.");
-  }
-
-  const absolutePath = path.join(assetSourceRoot, `${assetKey}${extension}`);
-  const directory = path.dirname(absolutePath);
-  await fs.mkdir(directory, { recursive: true });
-
-  const siblingEntries = await fs.readdir(directory, { withFileTypes: true }).catch(
-    (error: NodeJS.ErrnoException) =>
-      error.code === "ENOENT" ? [] : Promise.reject(error),
-  );
-  const expectedBaseName = path.basename(assetKey);
-  await Promise.all(
-    siblingEntries.flatMap((entry) => {
-      if (!entry.isFile()) {
-        return [];
-      }
-      const fullPath = path.join(directory, entry.name);
-      const parsed = path.parse(entry.name);
-      if (parsed.name !== expectedBaseName || fullPath === absolutePath) {
-        return [];
-      }
-      return [fs.rm(fullPath)];
-    }),
-  );
-
-  await fs.writeFile(absolutePath, params.body);
-  const result = await syncManagedAssets();
-  const asset = result.imageManifestEntries.find((entry) => entry.assetKey === assetKey);
-  if (!asset) {
-    throw new Error("Image asset synced, but manifest entry was not generated.");
-  }
-  return asset;
 }

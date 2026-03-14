@@ -88,12 +88,12 @@ import {
 } from "../lib/editor-document";
 import type {
   AssetSyncResponse,
-  AssetUploadResponse,
   CompiledContentBundle,
   ContentIndexResponse,
   EditorFileEntry,
   EditorFileKind,
   EditorFilePayload,
+  ManagedAssetCatalogEntry,
 } from "../lib/editor-types";
 
 const FILE_KIND_ORDER: EditorFileKind[] = [
@@ -161,7 +161,6 @@ const MIN_STAGE_RATIO = 0.35;
 const MAX_STAGE_RATIO = 0.8;
 
 const stringParameterTypes = ["text", "enum"] as const;
-const imageParameterTypes = ["image"] as const;
 const numberParameterTypes = ["number"] as const;
 const toggleParameterTypes = ["toggle"] as const;
 type ParameterValueType = ParameterDefinition["valueType"];
@@ -403,6 +402,29 @@ function buildAssetSurfaceStyle(
     backgroundPosition: "center",
     backgroundSize: "cover",
   };
+}
+
+function isManagedImageAsset(asset: ManagedAssetCatalogEntry) {
+  return asset.contentType.startsWith("image/");
+}
+
+function isManagedRiveAsset(asset: ManagedAssetCatalogEntry) {
+  return asset.relativePath.toLowerCase().endsWith(".riv");
+}
+
+function matchesManagedAssetQuery(
+  asset: ManagedAssetCatalogEntry,
+  query: string,
+) {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) {
+    return true;
+  }
+  return (
+    asset.assetKey.toLowerCase().includes(normalized) ||
+    asset.relativePath.toLowerCase().includes(normalized) ||
+    asset.contentType.toLowerCase().includes(normalized)
+  );
 }
 
 function getPrefabSpriteAsset(prefab: PrefabDefinition | null) {
@@ -1072,6 +1094,62 @@ function SelectField({
   );
 }
 
+function ManagedAssetField({
+  label,
+  value,
+  onChange,
+  assets,
+  hint,
+  searchPlaceholder,
+  emptyLabel,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  assets: ManagedAssetCatalogEntry[];
+  hint?: string;
+  searchPlaceholder: string;
+  emptyLabel: string;
+}) {
+  const [query, setQuery] = useState("");
+  const selectedAsset = assets.find((asset) => asset.assetKey === value) ?? null;
+  const filteredAssets = assets.filter(
+    (asset) =>
+      asset.assetKey === value || matchesManagedAssetQuery(asset, query),
+  );
+
+  return (
+    <Field label={label} hint={hint}>
+      <div className="editor-stack-tight">
+        <input
+          className="editor-input"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          placeholder={searchPlaceholder}
+        />
+        <select
+          className="editor-select"
+          value={selectedAsset ? value : ""}
+          size={Math.min(8, Math.max(3, filteredAssets.length || 1))}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        >
+          <option value="" disabled>
+            {filteredAssets.length > 0 ? emptyLabel : "No synced assets found"}
+          </option>
+          {filteredAssets.map((asset) => (
+            <option key={asset.storageKey} value={asset.assetKey}>
+              {asset.assetKey} ({asset.relativePath})
+            </option>
+          ))}
+        </select>
+        {selectedAsset ? (
+          <div className="editor-source-note">{selectedAsset.relativePath}</div>
+        ) : null}
+      </div>
+    </Field>
+  );
+}
+
 function ColorField({
   label,
   value,
@@ -1315,6 +1393,78 @@ function BindableTextField({
           }
           placeholder={placeholder}
         />
+      )}
+    />
+  );
+}
+
+function BindableManagedAssetField({
+  label,
+  value,
+  onChange,
+  parameters,
+  assets,
+  hint,
+  searchPlaceholder,
+  emptyLabel,
+}: {
+  label: string;
+  value: any;
+  onChange: (value: any) => void;
+  parameters: ParameterDefinition[];
+  assets: ManagedAssetCatalogEntry[];
+  hint?: string;
+  searchPlaceholder: string;
+  emptyLabel: string;
+}) {
+  const literalValue = getStringLiteralValue(value, parameters);
+  const [query, setQuery] = useState("");
+  const selectedAsset =
+    assets.find((asset) => asset.assetKey === literalValue) ?? null;
+  const filteredAssets = assets.filter(
+    (asset) =>
+      asset.assetKey === literalValue || matchesManagedAssetQuery(asset, query),
+  );
+
+  return (
+    <BindableFieldShell
+      label={label}
+      hint={hint}
+      parameters={parameters}
+      allowedParameterTypes={stringParameterTypes}
+      value={value}
+      onChange={(nextValue) => onChange(nextValue ?? literalValue)}
+      renderLiteral={() => (
+        <div className="editor-stack-tight">
+          <input
+            className="editor-input"
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            placeholder={searchPlaceholder}
+          />
+          <select
+            className="editor-select"
+            value={selectedAsset ? literalValue : ""}
+            size={Math.min(8, Math.max(3, filteredAssets.length || 1))}
+            onChange={(event) => onChange(event.currentTarget.value)}
+          >
+            <option value="" disabled>
+              {filteredAssets.length > 0
+                ? emptyLabel
+                : "No synced assets found"}
+            </option>
+            {filteredAssets.map((asset) => (
+              <option key={asset.storageKey} value={asset.assetKey}>
+                {asset.assetKey} ({asset.relativePath})
+              </option>
+            ))}
+          </select>
+          {selectedAsset ? (
+            <div className="editor-source-note">
+              {selectedAsset.relativePath}
+            </div>
+          ) : null}
+        </div>
       )}
     />
   );
@@ -2546,22 +2696,17 @@ function PrefabComponentEditor({
   component,
   parameters,
   assetLookup,
-  onUploadSpriteAsset,
+  managedAssets,
   onChange,
   onDelete,
 }: {
   component: PrefabComponent;
   parameters: ParameterDefinition[];
   assetLookup: Map<string, AssetManifestEntry>;
-  onUploadSpriteAsset: (
-    file: File,
-    assetKey: string,
-  ) => Promise<AssetManifestEntry>;
+  managedAssets: ManagedAssetCatalogEntry[];
   onChange: (component: PrefabComponent) => void;
   onDelete: () => void;
 }) {
-  const [assetUploadPending, setAssetUploadPending] = useState(false);
-  const [assetUploadError, setAssetUploadError] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
   const resolvedComponent = resolveParameterBindings(
     component,
@@ -2576,6 +2721,8 @@ function PrefabComponentEditor({
     component.type === "sprite"
       ? (assetLookup.get(component.asset.assetKey) ?? null)
       : null;
+  const availableImageAssets = managedAssets.filter(isManagedImageAsset);
+  const availableRiveAssets = managedAssets.filter(isManagedRiveAsset);
 
   return (
     <div className="editor-stack editor-component-card">
@@ -2625,21 +2772,33 @@ function PrefabComponentEditor({
           {component.type === "sprite" ? (
             <div className="editor-stack-tight">
               <div className="editor-two-column">
-                <TextField
-                  label="Asset key"
-                  value={component.asset.assetKey}
-                  onChange={(value) =>
-                    onChange({
-                      ...component,
-                      asset: { ...component.asset, assetKey: value },
-                    })
-                  }
-                  hint={
-                    component.asset.kind === "image"
-                      ? "Matches the uploaded R2 asset key."
-                      : undefined
-                  }
-                />
+                {component.asset.kind === "image" ? (
+                  <ManagedAssetField
+                    label="Image asset"
+                    value={component.asset.assetKey}
+                    onChange={(value) =>
+                      onChange({
+                        ...component,
+                        asset: { ...component.asset, assetKey: value },
+                      })
+                    }
+                    assets={availableImageAssets}
+                    hint="Select from synced repo assets."
+                    searchPlaceholder="Search synced images"
+                    emptyLabel="Select an image asset"
+                  />
+                ) : (
+                  <TextField
+                    label="Asset key"
+                    value={component.asset.assetKey}
+                    onChange={(value) =>
+                      onChange({
+                        ...component,
+                        asset: { ...component.asset, assetKey: value },
+                      })
+                    }
+                  />
+                )}
                 <SelectField
                   label="Kind"
                   value={component.asset.kind}
@@ -2665,7 +2824,7 @@ function PrefabComponentEditor({
                     <div>
                       <div className="editor-inline-card-title">Image</div>
                       <p className="editor-inline-card-copy">
-                        Asset file and URL.
+                        Selected from synced repo assets.
                       </p>
                     </div>
                   </div>
@@ -2678,7 +2837,7 @@ function PrefabComponentEditor({
                     </div>
                   ) : (
                     <div className="editor-source-note">
-                      No uploaded image for this key.
+                      No synced image found for this key.
                     </div>
                   )}
                   <div className="editor-two-column">
@@ -2696,72 +2855,21 @@ function PrefabComponentEditor({
                         value={spritePreviewUrl ?? ""}
                       />
                     </Field>
-                    <Field label="Upload" hint="Save into the repo asset source folder and sync to R2.">
+                    <Field
+                      label="Source file"
+                      hint="Add files in the repo asset folder, then click Sync assets."
+                    >
                       <input
-                        accept="image/*"
                         className="editor-input"
-                        disabled={assetUploadPending}
-                        onChange={(event) => {
-                          const input = event.currentTarget;
-                          const file = input.files?.[0];
-                          if (!file) {
-                            return;
-                          }
-                          void (async () => {
-                            setAssetUploadPending(true);
-                            setAssetUploadError(null);
-                            try {
-                              const asset = await onUploadSpriteAsset(
-                                file,
-                                component.asset.assetKey,
-                              );
-                              onChange({
-                                ...component,
-                                asset: {
-                                  ...component.asset,
-                                  assetKey: asset.assetKey,
-                                  kind: "image",
-                                },
-                              });
-                            } catch (error) {
-                              setAssetUploadError(
-                                error instanceof Error
-                                  ? error.message
-                                  : "Could not save and sync sprite image.",
-                              );
-                            } finally {
-                              setAssetUploadPending(false);
-                              input.value = "";
-                            }
-                          })();
-                        }}
-                        type="file"
+                        readOnly
+                        value={
+                          availableImageAssets.find(
+                            (asset) => asset.assetKey === component.asset.assetKey,
+                          )?.relativePath ?? ""
+                        }
                       />
                     </Field>
                   </div>
-                  <BindableTextField
-                    label="URL override"
-                    value={component.asset.publicUrl ?? null}
-                    onChange={(value) =>
-                      onChange({
-                        ...component,
-                        asset: {
-                          ...component.asset,
-                          publicUrl:
-                            value === null
-                              ? undefined
-                              : (value as typeof component.asset.publicUrl),
-                        },
-                      })
-                    }
-                    parameters={parameters}
-                    allowedParameterTypes={imageParameterTypes}
-                    hint="Optional runtime override."
-                    nullable
-                  />
-                  {assetUploadError ? (
-                    <div className="editor-error-copy">{assetUploadError}</div>
-                  ) : null}
                 </div>
               ) : null}
               <div className="editor-two-column">
@@ -2863,13 +2971,17 @@ function PrefabComponentEditor({
           {component.type === "rive_actor" ? (
             <div className="editor-stack-tight">
               <div className="editor-two-column">
-                <BindableTextField
-                  label="Asset key"
+                <BindableManagedAssetField
+                  label="Rive asset"
                   value={component.assetKey}
                   onChange={(value) =>
                     onChange({ ...component, assetKey: value })
                   }
                   parameters={parameters}
+                  assets={availableRiveAssets}
+                  hint="Select from synced `.riv` assets."
+                  searchPlaceholder="Search synced Rive assets"
+                  emptyLabel="Select a Rive asset"
                 />
                 <BindableTextField
                   label="Label"
@@ -4025,6 +4137,9 @@ export function EditorShell() {
     scriptPacks: [],
   });
   const [assets, setAssets] = useState<AssetManifestEntry[]>([]);
+  const [managedAssets, setManagedAssets] = useState<ManagedAssetCatalogEntry[]>(
+    [],
+  );
   const [activeTab, setActiveTab] = useState<MainEditorTab>("worldPrefab");
   const [fileModalOpen, setFileModalOpen] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
@@ -4065,6 +4180,7 @@ export function EditorShell() {
         setFiles(payload.files);
         setCompiled(payload.compiled);
         setAssets(payload.assets);
+        setManagedAssets(payload.managedAssets);
         setError(null);
       } catch (loadError) {
         setError(
@@ -4456,40 +4572,15 @@ export function EditorShell() {
     window.requestAnimationFrame(() => setFileModalOpen(false));
   }
 
-  async function uploadSpriteAsset(file: File, requestedAssetKey: string) {
-    const formData = new FormData();
-    formData.append("assetKey", requestedAssetKey);
-    formData.append("file", file);
-
-    const response = await fetch("/api/assets", {
-      method: "POST",
-      body: formData,
-    });
-    const payload = (await response.json()) as AssetUploadResponse & {
-      error?: string;
-    };
-    if (!response.ok || !payload.asset) {
-      throw new Error(payload.error ?? "Could not save and sync sprite image.");
-    }
-
-    setAssets((current) =>
-      [
-        ...current.filter((asset) => asset.assetKey !== payload.asset.assetKey),
-        payload.asset,
-      ].sort((left, right) => left.assetKey.localeCompare(right.assetKey)),
-    );
-
-    return payload.asset;
-  }
-
   async function syncAssets() {
     setError(null);
     setAssetSyncPending(true);
     try {
-      const payload = await fetchJson<AssetSyncResponse>("/api/assets/sync", {
+      const payload = await fetchJson<AssetSyncResponse>("/api/assets-sync", {
         method: "POST",
       });
       setAssets(payload.assets);
+      setManagedAssets(payload.managedAssets);
     } catch (syncError) {
       setError(
         syncError instanceof Error ? syncError.message : "Could not sync assets.",
@@ -4850,7 +4941,7 @@ export function EditorShell() {
                     component={component}
                     parameters={prefabDocument.parameters}
                     assetLookup={assetLookup}
-                    onUploadSpriteAsset={uploadSpriteAsset}
+                    managedAssets={managedAssets}
                     onChange={(nextComponent) =>
                       updatePrefab((prefab) => ({
                         ...prefab,
