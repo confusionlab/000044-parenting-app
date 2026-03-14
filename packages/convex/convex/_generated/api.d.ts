@@ -22,6 +22,7 @@ import type * as lib_events from "../lib/events.js";
 import type * as lib_projections from "../lib/projections.js";
 import type * as lib_security from "../lib/security.js";
 import type * as lib_serializers from "../lib/serializers.js";
+import type * as media from "../media.js";
 
 import type {
   ApiFromModules,
@@ -44,6 +45,7 @@ declare const fullApi: ApiFromModules<{
   "lib/projections": typeof lib_projections;
   "lib/security": typeof lib_security;
   "lib/serializers": typeof lib_serializers;
+  media: typeof media;
 }>;
 
 /**

@@ -181,6 +181,22 @@ export default defineSchema({
   })
     .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"])
     .index("by_family_parameter", ["familyId", "parameterKey"]),
+  privateImageMedia: defineTable({
+    id: v.string(),
+    familyId: v.string(),
+    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
+    ownerScopeId: v.string(),
+    storageId: v.id("_storage"),
+    filename: v.string(),
+    contentType: v.string(),
+    sizeBytes: v.number(),
+    createdAt: v.string(),
+    updatedAt: v.string(),
+    deletedAt: v.optional(v.string()),
+  })
+    .index("by_family", ["familyId"])
+    .index("by_family_owner", ["familyId", "ownerScopeType", "ownerScopeId"])
+    .index("by_family_id", ["familyId", "id"]),
   worldStates: defineTable({
     id: v.string(),
     familyId: v.string(),

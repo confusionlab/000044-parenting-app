@@ -535,6 +535,36 @@ export const setWorldParameterValue = mutation({
   },
 });
 
+export const clearWorldParameterValue = mutation({
+  args: {
+    familyId: v.string(),
+    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
+    ownerScopeId: v.string(),
+    parameterKey: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireFamilyMembership(ctx, args.familyId);
+    const existing = await ctx.db
+      .query("worldParameterValues")
+      .withIndex("by_family_owner", (query) =>
+        query
+          .eq("familyId", args.familyId)
+          .eq("ownerScopeType", args.ownerScopeType)
+          .eq("ownerScopeId", args.ownerScopeId),
+      )
+      .collect();
+    const match = existing.find(
+      (row) => row.parameterKey === args.parameterKey,
+    );
+
+    if (match) {
+      await ctx.db.delete(match._id);
+    }
+
+    return { ok: true };
+  },
+});
+
 export const publishDraft = mutation({
   args: {
     familyId: v.string(),

@@ -46,7 +46,20 @@ const config: ExpoConfig = {
     favicon: "./assets/favicon.png",
     bundler: "metro",
   },
-  plugins: ["expo-router", "expo-audio", "expo-asset", "expo-web-browser", "expo-secure-store"],
+  plugins: [
+    "expo-router",
+    "expo-audio",
+    "expo-asset",
+    "expo-web-browser",
+    "expo-secure-store",
+    [
+      "expo-image-picker",
+      {
+        photosPermission:
+          "Allow Confusion Lab Parenting to pick private images for family customization.",
+      },
+    ],
+  ],
   extra: {
     router: {},
     eas: easProjectId ? { projectId: easProjectId } : undefined,

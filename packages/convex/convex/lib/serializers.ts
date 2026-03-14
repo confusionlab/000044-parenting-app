@@ -8,6 +8,8 @@ import {
   familyMembershipSchema,
   familySchema,
   pointTypeSchema,
+  privateImageMediaSchema,
+  resolvedPrivateImageMediaSchema,
   questDefinitionSchema,
   questQueueEntrySchema,
   ticketDefinitionSchema,
@@ -22,8 +24,10 @@ import {
   type FamilyInvite,
   type FamilyMembership,
   type PointType,
+  type PrivateImageMedia,
   type QuestDefinition,
   type QuestQueueEntry,
+  type ResolvedPrivateImageMedia,
   type TicketDefinition,
   type WorldPersonalizationProfile,
   type WorldParameterValue,
@@ -140,6 +144,27 @@ export function asWorldParameterValue(
   doc: Record<string, unknown>,
 ): WorldParameterValue {
   return worldParameterValueSchema.parse(doc);
+}
+
+export function asPrivateImageMedia(
+  doc: Record<string, unknown>,
+): PrivateImageMedia {
+  return privateImageMediaSchema.parse({
+    ...doc,
+    storageId: String(doc.storageId),
+    deletedAt: doc.deletedAt ?? null,
+  });
+}
+
+export function asResolvedPrivateImageMedia(
+  doc: Record<string, unknown>,
+): ResolvedPrivateImageMedia {
+  return resolvedPrivateImageMediaSchema.parse({
+    ...doc,
+    storageId: String(doc.storageId),
+    deletedAt: doc.deletedAt ?? null,
+    url: doc.url ?? null,
+  });
 }
 
 export function asEvent(doc: { payload: unknown }): DomainEvent {

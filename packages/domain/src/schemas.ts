@@ -211,6 +211,24 @@ export const worldParameterValueSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const privateImageMediaSchema = z.object({
+  id: z.string(),
+  familyId: z.string(),
+  ownerScopeType: ownerScopeTypeSchema,
+  ownerScopeId: z.string(),
+  storageId: z.string(),
+  filename: z.string(),
+  contentType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  deletedAt: z.string().nullable().default(null),
+});
+
+export const resolvedPrivateImageMediaSchema = privateImageMediaSchema.extend({
+  url: z.string().nullable().default(null),
+});
+
 export const unlockDefinitionSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
@@ -476,6 +494,10 @@ export type WorldPersonalizationProfile = z.infer<
   typeof worldPersonalizationProfileSchema
 >;
 export type WorldParameterValue = z.infer<typeof worldParameterValueSchema>;
+export type PrivateImageMedia = z.infer<typeof privateImageMediaSchema>;
+export type ResolvedPrivateImageMedia = z.infer<
+  typeof resolvedPrivateImageMediaSchema
+>;
 export type UnlockDefinition = z.infer<typeof unlockDefinitionSchema>;
 export type ActionLoggedEvent = z.infer<typeof actionLoggedEventSchema>;
 export type ParentNoteLoggedEvent = z.infer<typeof parentNoteLoggedEventSchema>;

@@ -18,9 +18,6 @@ export function getObjectImageUrl(
   assetLookup: Map<string, AssetManifestEntry>,
   assetBaseUrl: string | null,
 ): string | null {
-  if (!assetBaseUrl) {
-    return null;
-  }
   const resolvedObject = materializeCompiledWorldObject(manifestObject);
   const sprite = resolvedObject.components.find(
     (
@@ -32,7 +29,12 @@ export function getObjectImageUrl(
   );
   if (sprite?.asset.kind === "image" && typeof sprite.asset.assetKey === "string") {
     const storageKey = assetLookup.get(sprite.asset.assetKey)?.storageKey ?? null;
-    return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
+    if (storageKey && assetBaseUrl) {
+      return buildAssetDeliveryUrl(assetBaseUrl, storageKey);
+    }
+    if (/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(sprite.asset.assetKey.trim())) {
+      return sprite.asset.assetKey.trim();
+    }
   }
 
   return null;

@@ -27,6 +27,7 @@ import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
 import {
   getCompiledAssets,
+  getExposedWorldParameters,
   getInitialWorldForScope,
   getPrimaryMapWorlds,
   getPrimaryWorldMap,
@@ -75,6 +76,11 @@ const emptyUnlockedIds: string[] = [];
 const emptyAmbientLines: string[] = [];
 const emptyParameterValues: Record<string, ParameterValue> = {};
 const compiledAssets = getCompiledAssets();
+const imageParameterKeys = new Set(
+  getExposedWorldParameters()
+    .filter((parameter) => parameter.valueType === "image")
+    .map((parameter) => parameter.key),
+);
 const nativeEnv = getNativeEnvStatus();
 const kidCharacterMotion: CharacterJumpMotionConfig = {
   followDelayMs: 60,
@@ -305,6 +311,38 @@ export function KidModeShell({
     () => getInitialPersistentState(kidActiveWorld),
     [getInitialPersistentState, kidActiveWorld],
   );
+  const parameterMediaIds = useMemo(() => {
+    if (!worldParameterValues.length) {
+      return [] as string[];
+    }
+
+    return Array.from(
+      new Set(
+        worldParameterValues
+          .filter(
+            (parameterValue) =>
+              imageParameterKeys.has(parameterValue.parameterKey) &&
+              typeof parameterValue.value === "string" &&
+              ((parameterValue.ownerScopeType === "child" &&
+                parameterValue.ownerScopeId === childId) ||
+                (parameterValue.ownerScopeType === "family_shared" &&
+                  parameterValue.ownerScopeId === familyId)),
+          )
+          .filter(
+            (parameterValue): parameterValue is typeof parameterValue & {
+              value: string;
+            } => typeof parameterValue.value === "string",
+          )
+          .map((parameterValue) => parameterValue.value)
+          .sort(),
+      ),
+    );
+  }, [childId, familyId, worldParameterValues]);
+  const mediaUrlMap =
+    useQuery(api.media.getMediaUrlMap, {
+      familyId,
+      mediaIds: parameterMediaIds,
+    }) ?? {};
   const kidParameterValues = useMemo(
     () => {
       if (!worldParameterValues.length) {
@@ -312,16 +350,27 @@ export function KidModeShell({
       }
 
       return kidParameterTextMap(
-        worldParameterValues.filter(
-          (parameterValue) =>
-            (parameterValue.ownerScopeType === "child" &&
-              parameterValue.ownerScopeId === childId) ||
-            (parameterValue.ownerScopeType === "family_shared" &&
-              parameterValue.ownerScopeId === familyId),
-        ),
+        worldParameterValues
+          .filter(
+            (parameterValue) =>
+              (parameterValue.ownerScopeType === "child" &&
+                parameterValue.ownerScopeId === childId) ||
+              (parameterValue.ownerScopeType === "family_shared" &&
+                parameterValue.ownerScopeId === familyId),
+          )
+          .map((parameterValue) =>
+            imageParameterKeys.has(parameterValue.parameterKey) &&
+            typeof parameterValue.value === "string" &&
+            mediaUrlMap[parameterValue.value]
+              ? {
+                  ...parameterValue,
+                  value: mediaUrlMap[parameterValue.value] as ParameterValue,
+                }
+              : parameterValue,
+          ),
       );
     },
-    [childId, familyId, worldParameterValues],
+    [childId, familyId, mediaUrlMap, worldParameterValues],
   );
   const kidAmbientLines = useMemo(
     () =>

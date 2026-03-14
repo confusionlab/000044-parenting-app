@@ -122,6 +122,46 @@ describe("game-world renderer presentation", () => {
     );
   });
 
+  it("uses direct runtime image URLs when no manifest asset exists", () => {
+    const object = {
+      id: "kite",
+      prefabId: "kite",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      components: [
+        {
+          id: "sprite",
+          type: "sprite" as const,
+          asset: {
+            assetKey: {
+              kind: "parameter" as const,
+              key: "kite_image",
+              valueType: "image" as const,
+            },
+            kind: "image" as const,
+            color: null,
+          },
+          width: 100,
+          height: 100,
+          text: null,
+        },
+      ],
+      parameterValues: {
+        kite_image: "https://private.example.com/signed-kite.png",
+      },
+    };
+
+    expect(
+      getObjectImageUrl(
+        object,
+        new Map<string, AssetManifestEntry>(),
+        null,
+      ),
+    ).toBe("https://private.example.com/signed-kite.png");
+  });
+
   it("falls back to the object id when no label component resolves", () => {
     const object: ManifestObject = {
       id: "mystery_object",

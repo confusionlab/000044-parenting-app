@@ -7,6 +7,7 @@ import { useMutation, useQuery } from "convex/react";
 
 import { api } from "@repo/convex";
 import { getExposedWorldParameters } from "@repo/game-world-content";
+import type { ResolvedPrivateImageMedia } from "@repo/domain";
 import {
   Badge,
   Button,
@@ -42,6 +43,10 @@ function getWorldParameterFieldKey(
   parameterKey: string,
 ) {
   return `${ownerScopeType}:${ownerScopeId}:${parameterKey}`;
+}
+
+function imageLabelForMedia(media: ResolvedPrivateImageMedia) {
+  return `${media.filename} (${Math.max(1, Math.round(media.sizeBytes / 1024))} KB)`;
 }
 
 function SectionNav({ section }: { section: Section }) {
@@ -442,7 +447,11 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const upsertQuest = useMutation(api.config.upsertQuestDefinition);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const setWorldParameterValue = useMutation(api.config.setWorldParameterValue);
+  const clearWorldParameterValue = useMutation(api.config.clearWorldParameterValue);
   const archiveEntity = useMutation(api.config.archiveConfigEntity);
+  const generateImageUploadUrl = useMutation(api.media.generateImageUploadUrl);
+  const finalizeImageUpload = useMutation(api.media.finalizeImageUpload);
+  const familyMedia = useQuery(api.media.listFamilyMedia, { familyId }) ?? [];
   const [pointName, setPointName] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [actionName, setActionName] = useState("");
@@ -454,6 +463,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const [aiTone, setAiTone] = useState("funny, calm");
   const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
   const [savingWorldParameterKey, setSavingWorldParameterKey] = useState<string | null>(null);
+  const [uploadingWorldParameterKey, setUploadingWorldParameterKey] = useState<string | null>(null);
   const [worldParameterError, setWorldParameterError] = useState<string | null>(null);
 
   if (!data) {
@@ -559,6 +569,112 @@ function ConfigSection({ familyId }: { familyId: string }) {
     }
   }
 
+  async function clearParameterValue(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameterKey: string,
+  ) {
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameterKey,
+    );
+    setSavingWorldParameterKey(fieldKey);
+    setWorldParameterError(null);
+    try {
+      await clearWorldParameterValue({
+        familyId,
+        ownerScopeType,
+        ownerScopeId,
+        parameterKey,
+      });
+      setWorldParameterDrafts((current) => {
+        const next = { ...current };
+        delete next[fieldKey];
+        return next;
+      });
+    } catch (submissionError) {
+      setWorldParameterError(
+        submissionError instanceof Error
+          ? submissionError.message
+          : "Could not clear world parameter.",
+      );
+    } finally {
+      setSavingWorldParameterKey(null);
+    }
+  }
+
+  async function uploadWorldParameterImage(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameterKey: string,
+    fileList: FileList | null,
+  ) {
+    const file = fileList?.[0] ?? null;
+    if (!file) {
+      return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+      setWorldParameterError("Choose an image file.");
+      return;
+    }
+
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameterKey,
+    );
+    setUploadingWorldParameterKey(fieldKey);
+    setWorldParameterError(null);
+    try {
+      const { uploadUrl } = await generateImageUploadUrl({
+        familyId,
+        ownerScopeType,
+        ownerScopeId,
+      });
+      const uploadResponse = await fetch(uploadUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": file.type,
+        },
+        body: file,
+      });
+      if (!uploadResponse.ok) {
+        throw new Error("Could not upload image.");
+      }
+      const uploadPayload = (await uploadResponse.json()) as {
+        storageId?: string;
+      };
+      if (!uploadPayload.storageId) {
+        throw new Error("Upload did not return a storage id.");
+      }
+      const { mediaId } = await finalizeImageUpload({
+        familyId,
+        ownerScopeType,
+        ownerScopeId,
+        storageId: uploadPayload.storageId as never,
+        filename: file.name,
+        contentType: file.type,
+        sizeBytes: file.size,
+      });
+      updateWorldParameterDraft(
+        ownerScopeType,
+        ownerScopeId,
+        parameterKey,
+        mediaId,
+      );
+    } catch (uploadError) {
+      setWorldParameterError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Could not upload image.",
+      );
+    } finally {
+      setUploadingWorldParameterKey(null);
+    }
+  }
+
   function renderWorldParameterField(
     ownerScopeType: "child" | "family_shared",
     ownerScopeId: string,
@@ -575,6 +691,26 @@ function ConfigSection({ familyId }: { familyId: string }) {
       parameter,
     );
     const saving = savingWorldParameterKey === fieldKey;
+    const uploading = uploadingWorldParameterKey === fieldKey;
+    const savedValue = getSavedWorldParameterValue(
+      ownerScopeType,
+      ownerScopeId,
+      parameter.key,
+    );
+    const ownerMedia = familyMedia.filter(
+      (media) =>
+        media.ownerScopeType === ownerScopeType &&
+        media.ownerScopeId === ownerScopeId,
+    );
+    const selectedMedia =
+      parameter.valueType === "image" && typeof value === "string"
+        ? ownerMedia.find((media) => media.id === value) ?? null
+        : null;
+    const isUsingDefaultAsset =
+      parameter.valueType === "image" &&
+      typeof value === "string" &&
+      value.length > 0 &&
+      selectedMedia === null;
 
     return (
       <div
@@ -592,7 +728,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
           <strong>{parameter.label}</strong>
           <span style={{ color: "var(--color-ink-soft)", fontSize: 14 }}>
             {parameter.valueType === "image"
-              ? "Runtime image URL"
+              ? "Private uploaded image"
               : parameter.valueType === "enum"
                 ? "Runtime option"
                 : parameter.valueType === "toggle"
@@ -643,6 +779,95 @@ function ConfigSection({ familyId }: { familyId: string }) {
               </option>
             ))}
           </select>
+        ) : parameter.valueType === "image" ? (
+          <div style={{ display: "grid", gap: 10 }}>
+            {selectedMedia?.url ? (
+              <div style={{ display: "grid", gap: 8 }}>
+                <img
+                  alt={selectedMedia.filename}
+                  src={selectedMedia.url}
+                  style={{
+                    width: 120,
+                    height: 120,
+                    objectFit: "cover",
+                    borderRadius: 16,
+                    border: "1px solid var(--color-line)",
+                  }}
+                />
+                <span style={{ color: "var(--color-ink-soft)", fontSize: 13 }}>
+                  {imageLabelForMedia(selectedMedia)}
+                </span>
+              </div>
+            ) : isUsingDefaultAsset ? (
+              <span style={{ color: "var(--color-ink-soft)", fontSize: 13 }}>
+                Using prefab default asset: {String(value)}
+              </span>
+            ) : null}
+            <input
+              accept="image/*"
+              disabled={uploading}
+              onChange={(event) => {
+                void uploadWorldParameterImage(
+                  ownerScopeType,
+                  ownerScopeId,
+                  parameter.key,
+                  event.currentTarget.files,
+                );
+                event.currentTarget.value = "";
+              }}
+              type="file"
+            />
+            <select
+              value={selectedMedia?.id ?? ""}
+              onChange={(event) => {
+                if (!event.target.value) {
+                  return;
+                }
+                updateWorldParameterDraft(
+                  ownerScopeType,
+                  ownerScopeId,
+                  parameter.key,
+                  event.target.value,
+                );
+              }}
+              style={{
+                borderRadius: 12,
+                border: "1px solid var(--color-line)",
+                padding: "12px 14px",
+                background: "var(--color-paper)",
+                color: "var(--color-ink)",
+              }}
+            >
+              <option value="">Select an uploaded image</option>
+              {ownerMedia.map((media) => (
+                <option key={media.id} value={media.id}>
+                  {imageLabelForMedia(media)}
+                </option>
+              ))}
+            </select>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {savedValue !== undefined ? (
+                <Button
+                  disabled={saving}
+                  tone="ghost"
+                  onClick={() =>
+                    void clearParameterValue(
+                      ownerScopeType,
+                      ownerScopeId,
+                      parameter.key,
+                    )
+                  }
+                >
+                  Use default
+                </Button>
+              ) : null}
+              {uploading ? (
+                <span style={{ color: "var(--color-ink-soft)", fontSize: 13 }}>
+                  Uploading image...
+                </span>
+              ) : null}
+            </div>
+          </div>
         ) : (
           <Input
             value={String(value)}
@@ -654,16 +879,14 @@ function ConfigSection({ familyId }: { familyId: string }) {
                 parameter.valueType === "number"
                   ? Number(event.target.value || 0)
                   : event.target.value,
-              )
+                )
             }
-            placeholder={
-              parameter.valueType === "image" ? "https://..." : parameter.label
-            }
+            placeholder={parameter.label}
           />
         )}
         <Button
           onClick={() => void saveParameterValue(ownerScopeType, ownerScopeId, parameter)}
-          disabled={saving}
+          disabled={saving || uploading}
         >
           {saving ? "Saving..." : "Save"}
         </Button>

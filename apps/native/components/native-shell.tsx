@@ -10,10 +10,12 @@ import {
 } from "@clerk/clerk-expo";
 import { useMutation, useQuery } from "convex/react";
 import * as Linking from "expo-linking";
+import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
   Dimensions,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -29,7 +31,14 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
-import type { ActionDefinition, CatalogCategory, PointType, QuestDefinition, TicketDefinition } from "@repo/domain";
+import type {
+  ActionDefinition,
+  CatalogCategory,
+  PointType,
+  QuestDefinition,
+  ResolvedPrivateImageMedia,
+  TicketDefinition,
+} from "@repo/domain";
 import { getExposedWorldParameters } from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
@@ -85,6 +94,10 @@ function getWorldParameterFieldKey(
   parameterKey: string,
 ) {
   return `${ownerScopeType}:${ownerScopeId}:${parameterKey}`;
+}
+
+function imageLabelForMedia(media: ResolvedPrivateImageMedia) {
+  return `${media.filename} (${Math.max(1, Math.round(media.sizeBytes / 1024))} KB)`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -872,12 +885,17 @@ function ConfigSection({
   const reorderConfigEntities = useMutation(api.config.reorderConfigEntities);
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const setWorldParameterValue = useMutation(api.config.setWorldParameterValue);
+  const clearWorldParameterValue = useMutation(api.config.clearWorldParameterValue);
+  const generateImageUploadUrl = useMutation(api.media.generateImageUploadUrl);
+  const finalizeImageUpload = useMutation(api.media.finalizeImageUpload);
+  const familyMedia = useQuery(api.media.listFamilyMedia, { familyId }) ?? [];
   const setConfigEntityStatus = useMutation(api.config.setConfigEntityStatus);
   const [activeTab, setActiveTab] = useState<ConfigTab>("actions");
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
   const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
   const [savingWorldParameterKey, setSavingWorldParameterKey] = useState<string | null>(null);
+  const [uploadingWorldParameterKey, setUploadingWorldParameterKey] = useState<string | null>(null);
   const [worldParameterError, setWorldParameterError] = useState<string | null>(null);
   const [showCreateChooser, setShowCreateChooser] = useState(false);
   const [createOption, setCreateOption] = useState<CreateOption | null>(null);
@@ -1078,6 +1096,129 @@ function ConfigSection({
     }
   }
 
+  async function clearParameterValue(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameterKey: string,
+  ) {
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameterKey,
+    );
+    setSavingWorldParameterKey(fieldKey);
+    setWorldParameterError(null);
+    try {
+      await clearWorldParameterValue({
+        familyId,
+        ownerScopeType,
+        ownerScopeId,
+        parameterKey,
+      });
+      setWorldParameterDrafts((current) => {
+        const next = { ...current };
+        delete next[fieldKey];
+        return next;
+      });
+    } catch (submissionError) {
+      setWorldParameterError(
+        submissionError instanceof Error
+          ? submissionError.message
+          : "Could not clear world parameter.",
+      );
+    } finally {
+      setSavingWorldParameterKey(null);
+    }
+  }
+
+  async function uploadWorldParameterImage(
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+    parameterKey: string,
+  ) {
+    const fieldKey = getWorldParameterFieldKey(
+      ownerScopeType,
+      ownerScopeId,
+      parameterKey,
+    );
+    setUploadingWorldParameterKey(fieldKey);
+    setWorldParameterError(null);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        throw new Error("Photo library access is required to upload images.");
+      }
+
+      const pickerResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: false,
+        quality: 0.9,
+      });
+      if (pickerResult.canceled) {
+        return;
+      }
+
+      const selectedAsset = pickerResult.assets[0];
+      if (!selectedAsset?.uri) {
+        throw new Error("Could not read the selected image.");
+      }
+
+      const contentType = selectedAsset.mimeType ?? "image/jpeg";
+      if (!contentType.startsWith("image/")) {
+        throw new Error("Choose an image file.");
+      }
+
+      const { uploadUrl } = await generateImageUploadUrl({
+        familyId,
+        ownerScopeType,
+        ownerScopeId,
+      });
+      const fileResponse = await fetch(selectedAsset.uri);
+      const fileBlob = await fileResponse.blob();
+      const uploadResponse = await fetch(uploadUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": contentType,
+        },
+        body: fileBlob,
+      });
+      if (!uploadResponse.ok) {
+        throw new Error("Could not upload image.");
+      }
+
+      const uploadPayload = (await uploadResponse.json()) as {
+        storageId?: string;
+      };
+      if (!uploadPayload.storageId) {
+        throw new Error("Upload did not return a storage id.");
+      }
+
+      const { mediaId } = await finalizeImageUpload({
+        familyId,
+        ownerScopeType,
+        ownerScopeId,
+        storageId: uploadPayload.storageId as never,
+        filename: selectedAsset.fileName ?? `image-${Date.now()}.jpg`,
+        contentType,
+        sizeBytes: selectedAsset.fileSize ?? fileBlob.size,
+      });
+      updateWorldParameterDraft(
+        ownerScopeType,
+        ownerScopeId,
+        parameterKey,
+        mediaId,
+      );
+    } catch (uploadError) {
+      setWorldParameterError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Could not upload image.",
+      );
+    } finally {
+      setUploadingWorldParameterKey(null);
+    }
+  }
+
   function renderWorldParameterField(
     ownerScopeType: "child" | "family_shared",
     ownerScopeId: string,
@@ -1094,6 +1235,26 @@ function ConfigSection({
       parameter,
     );
     const saving = savingWorldParameterKey === fieldKey;
+    const uploading = uploadingWorldParameterKey === fieldKey;
+    const savedValue = getSavedWorldParameterValue(
+      ownerScopeType,
+      ownerScopeId,
+      parameter.key,
+    );
+    const ownerMedia = familyMedia.filter(
+      (media) =>
+        media.ownerScopeType === ownerScopeType &&
+        media.ownerScopeId === ownerScopeId,
+    );
+    const selectedMedia =
+      parameter.valueType === "image" && typeof value === "string"
+        ? ownerMedia.find((media) => media.id === value) ?? null
+        : null;
+    const isUsingDefaultAsset =
+      parameter.valueType === "image" &&
+      typeof value === "string" &&
+      value.length > 0 &&
+      selectedMedia === null;
 
     return (
       <View key={fieldKey} style={styles.worldParameterField}>
@@ -1142,6 +1303,73 @@ function ConfigSection({
               )
             }
           />
+        ) : parameter.valueType === "image" ? (
+          <View style={styles.worldParameterImageStack}>
+            {selectedMedia?.url ? (
+              <View style={styles.worldParameterImagePreviewStack}>
+                <Image
+                  source={{ uri: selectedMedia.url }}
+                  style={styles.worldParameterImagePreview}
+                />
+                <Text style={styles.worldParameterImageMeta}>
+                  {imageLabelForMedia(selectedMedia)}
+                </Text>
+              </View>
+            ) : isUsingDefaultAsset ? (
+              <Text style={styles.worldParameterImageMeta}>
+                Using prefab default asset: {String(value)}
+              </Text>
+            ) : null}
+            <AppButton
+              label={uploading ? "Uploading..." : "Choose image"}
+              tone="secondary"
+              onPress={() => {
+                if (!uploading) {
+                  void uploadWorldParameterImage(
+                    ownerScopeType,
+                    ownerScopeId,
+                    parameter.key,
+                  );
+                }
+              }}
+            />
+            <SelectField
+              value={selectedMedia?.id ?? ""}
+              options={[
+                { value: "", label: "Select an uploaded image" },
+                ...ownerMedia.map((media) => ({
+                  value: media.id,
+                  label: imageLabelForMedia(media),
+                })),
+              ]}
+              onChange={(nextValue) => {
+                if (!nextValue) {
+                  return;
+                }
+                updateWorldParameterDraft(
+                  ownerScopeType,
+                  ownerScopeId,
+                  parameter.key,
+                  nextValue,
+                );
+              }}
+            />
+            {savedValue !== undefined ? (
+              <AppButton
+                label="Use default"
+                tone="secondary"
+                onPress={() => {
+                  if (!saving) {
+                    void clearParameterValue(
+                      ownerScopeType,
+                      ownerScopeId,
+                      parameter.key,
+                    );
+                  }
+                }}
+              />
+            ) : null}
+          </View>
         ) : (
           <LabeledInput
             value={String(value)}
@@ -1155,8 +1383,8 @@ function ConfigSection({
                   : nextValue,
               )
             }
-            placeholder={parameter.valueType === "image" ? "https://..." : parameter.label}
-            multiline={parameter.valueType === "image"}
+            placeholder={parameter.label}
+            multiline={false}
             keyboardType={parameter.valueType === "number" ? "number-pad" : "default"}
           />
         )}
@@ -1164,7 +1392,7 @@ function ConfigSection({
           label={saving ? "Saving..." : "Save"}
           tone="secondary"
           onPress={() => {
-            if (!saving) {
+            if (!saving && !uploading) {
               void saveParameterValue(ownerScopeType, ownerScopeId, parameter);
             }
           }}
@@ -3330,6 +3558,24 @@ const styles = StyleSheet.create({
   worldParameterError: {
     color: colors.danger,
     fontWeight: "700",
+  },
+  worldParameterImageStack: {
+    gap: spacing.sm,
+  },
+  worldParameterImagePreviewStack: {
+    gap: spacing.xs,
+  },
+  worldParameterImagePreview: {
+    width: 120,
+    height: 120,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+  },
+  worldParameterImageMeta: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
   },
   configPager: {
     flex: 1,
