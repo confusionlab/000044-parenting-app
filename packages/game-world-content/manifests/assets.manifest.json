@@ -1,5 +1,14 @@
 [
   {
+    "assetKey": "characters/cat/base",
+    "kind": "image",
+    "color": null,
+    "publicUrl": "https://cdn-grow.confusionlab.com/characters/cat/base.png",
+    "storageKey": "characters/cat/base.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-14T02:05:05.393Z"
+  },
+  {
     "assetKey": "door_arch",
     "kind": "shape",
     "color": "#A2D2FF"

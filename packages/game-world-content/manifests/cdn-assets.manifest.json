@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "assetKey": "characters/cat/base",
+    "relativePath": "characters/cat/base.png",
+    "storageKey": "characters/cat/base.png",
+    "publicUrl": "https://cdn-grow.confusionlab.com/characters/cat/base.png",
+    "contentType": "image/png",
+    "sha256": "42d217944e9a7b945b4e978e426fd12a129d05e9ed0735fe87ca558121508f65",
+    "size": 8086,
+    "uploadedAt": "2026-03-14T02:05:05.393Z"
+  }
+]

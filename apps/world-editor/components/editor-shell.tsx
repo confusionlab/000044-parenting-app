@@ -87,6 +87,7 @@ import {
   type WorldPlacement,
 } from "../lib/editor-document";
 import type {
+  AssetSyncResponse,
   AssetUploadResponse,
   CompiledContentBundle,
   ContentIndexResponse,
@@ -4049,6 +4050,7 @@ export function EditorShell() {
   }>(null);
   const [previewUnlockDraft, setPreviewUnlockDraft] = useState("");
   const [previewResetSeed, setPreviewResetSeed] = useState(0);
+  const [assetSyncPending, setAssetSyncPending] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const worldSlot = useEditorDocumentSlot("world");
@@ -4478,6 +4480,23 @@ export function EditorShell() {
     );
 
     return payload.asset;
+  }
+
+  async function syncAssets() {
+    setError(null);
+    setAssetSyncPending(true);
+    try {
+      const payload = await fetchJson<AssetSyncResponse>("/api/assets/sync", {
+        method: "POST",
+      });
+      setAssets(payload.assets);
+    } catch (syncError) {
+      setError(
+        syncError instanceof Error ? syncError.message : "Could not sync assets.",
+      );
+    } finally {
+      setAssetSyncPending(false);
+    }
   }
 
   const allSlots = [worldSlot, prefabSlot, mapSlot, scriptSlot] as const;
@@ -6493,6 +6512,14 @@ export function EditorShell() {
             disabled={isPending || hasBlockingDirtySourceError}
           >
             Compile
+          </Button>
+          <Button
+            tone="ghost"
+            style={EDITOR_CHROME_UTILITY_BUTTON_STYLE}
+            onClick={() => void syncAssets()}
+            disabled={assetSyncPending}
+          >
+            {assetSyncPending ? "Syncing assets..." : "Sync assets"}
           </Button>
           <Button
             tone={showDebug ? "secondary" : "ghost"}

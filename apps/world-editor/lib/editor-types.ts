@@ -37,3 +37,9 @@ export type ContentIndexResponse = {
 export type AssetUploadResponse = {
   asset: AssetManifestEntry;
 };
+
+export type AssetSyncResponse = {
+  assets: AssetManifestEntry[];
+  uploadedCount: number;
+  deletedCount: number;
+};
