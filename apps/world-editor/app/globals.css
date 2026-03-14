@@ -82,7 +82,9 @@ a {
     .editor-hierarchy-button
   ):not(.editor-modal-file):not(.editor-prefab-library-card):not(
     .editor-map-node
-  ):not(.editor-scene-link) {
+  ):not(.editor-scene-link):not(.editor-scene-object):not(
+    .editor-runtime-object
+  ) {
   min-height: 30px;
   padding: 6px 10px !important;
   border-radius: var(--editor-radius-md) !important;
@@ -100,7 +102,9 @@ a {
     .editor-hierarchy-button
   ):not(.editor-modal-file):not(.editor-prefab-library-card):not(
     .editor-map-node
-  ):not(.editor-scene-link):hover:enabled {
+  ):not(.editor-scene-link):not(.editor-scene-object):not(
+    .editor-runtime-object
+  ):hover:enabled {
   border-color: #485668 !important;
   background: #171d24 !important;
 }

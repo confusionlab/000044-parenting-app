@@ -395,7 +395,7 @@ function buildAssetSurfaceStyle(
   const assetUrl = resolveAssetUrl(asset, assetLookup, assetBaseUrl);
 
   if (!assetUrl) {
-    return { background: backgroundColor };
+    return { backgroundColor };
   }
 
   return {
