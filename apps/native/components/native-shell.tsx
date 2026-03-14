@@ -951,7 +951,6 @@ function ConfigSection({
   const editable = data?.editable;
   const firstPointType = editable?.pointTypes.find((item) => item.status === "active");
   const firstActionDefinition = editable?.actionDefinitions.find((item) => item.status === "active");
-  const hasSingleChild = (editable?.children.length ?? 0) <= 1;
   const actionCategories = editable?.categories.filter(
     (item) => item.panelType === "actions" && item.status === "active",
   ) ?? [];
@@ -1675,10 +1674,6 @@ function ConfigSection({
     );
     setEditTemplateType(target.templateType);
     loadQuestTemplateParams(target.templateParams);
-    if (hasSingleChild) {
-      setEditScopeType("child");
-      setEditQuestOwnerScopeId(defaultChildQuestOwnerId);
-    }
   }
 
   async function handleCreateSubmit() {
@@ -1710,13 +1705,10 @@ function ConfigSection({
         await upsertQuest({
           familyId,
           name: trimmedName,
-          ownerScopeType: hasSingleChild ? "child" : editScopeType,
+          ownerScopeType: editScopeType,
           ownerScopeId:
-            (hasSingleChild ? defaultChildQuestOwnerId : editQuestOwnerScopeId) !==
-            "none"
-              ? hasSingleChild
-                ? defaultChildQuestOwnerId
-                : editQuestOwnerScopeId
+            editScopeType === "child" && editQuestOwnerScopeId !== "none"
+              ? editQuestOwnerScopeId
               : undefined,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
@@ -1811,13 +1803,10 @@ function ConfigSection({
           familyId,
           id: editTarget.id,
           name: trimmedName,
-          ownerScopeType: hasSingleChild ? "child" : editScopeType,
+          ownerScopeType: editScopeType,
           ownerScopeId:
-            (hasSingleChild ? defaultChildQuestOwnerId : editQuestOwnerScopeId) !==
-            "none"
-              ? hasSingleChild
-                ? defaultChildQuestOwnerId
-                : editQuestOwnerScopeId
+            editScopeType === "child" && editQuestOwnerScopeId !== "none"
+              ? editQuestOwnerScopeId
               : undefined,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
@@ -1950,22 +1939,20 @@ function ConfigSection({
 
         {kind === "quest" ? (
           <>
-            {!hasSingleChild ? (
-              <View style={styles.editFieldStack}>
-                <Text style={styles.editFieldLabel}>Scope</Text>
-                <SelectField
-                  value={editScopeType}
-                  options={[...questScopeOptions]}
-                  onChange={(value) => {
-                    const nextScopeType = value as "child" | "family_shared";
-                    setEditScopeType(nextScopeType);
-                    if (nextScopeType === "child") {
-                      setEditQuestOwnerScopeId(defaultChildQuestOwnerId);
-                    }
-                  }}
-                />
-              </View>
-            ) : null}
+            <View style={styles.editFieldStack}>
+              <Text style={styles.editFieldLabel}>Scope</Text>
+              <SelectField
+                value={editScopeType}
+                options={[...questScopeOptions]}
+                onChange={(value) => {
+                  const nextScopeType = value as "child" | "family_shared";
+                  setEditScopeType(nextScopeType);
+                  if (nextScopeType === "child") {
+                    setEditQuestOwnerScopeId(defaultChildQuestOwnerId);
+                  }
+                }}
+              />
+            </View>
 
             {editScopeType === "child" ? (
               <View style={styles.editFieldStack}>
