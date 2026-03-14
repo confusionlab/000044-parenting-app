@@ -120,8 +120,6 @@ type WorldObject = MaterializedWorldObject;
 
 const characterSizePx = 78;
 const characterRadiusPx = characterSizePx / 2;
-const characterShadowWidthPx = 44;
-const characterShadowHeightPx = 14;
 const objectHitSlopPx = 24;
 const defaultDragSnapDistancePx = 96;
 
@@ -515,8 +513,6 @@ export function GameWorldRenderer({
     "#F0BA62";
   const characterCoreColor =
     characterDefinition?.visuals.coreColor ?? runtimeManifest.background.accentColor;
-  const characterShadowColor =
-    characterDefinition?.visuals.shadowColor ?? "rgba(24, 49, 74, 0.16)";
   const initialCharacterPosition = clampCharacterPosition(
     {
       x: runtimeManifest.width / 2,
@@ -1077,6 +1073,14 @@ export function GameWorldRenderer({
     x: characterPose.position.x,
     y: characterPose.position.y - characterPose.liftPx,
   };
+  const characterScreenPosition = {
+    x: offset.x + characterVisualPosition.x,
+    y: offset.y + characterVisualPosition.y,
+  };
+  const characterAnchorPosition = {
+    x: offset.x + characterPose.position.x - characterRadiusPx,
+    y: offset.y + characterPose.position.y - characterRadiusPx,
+  };
 
   return (
     <View
@@ -1245,76 +1249,6 @@ export function GameWorldRenderer({
             </GestureDetector>
           );
         })}
-        {activeLine ? (
-          <View
-            style={[
-              styles.pointerEventsNone,
-              styles.characterBubble,
-              characterBubbleColors,
-              {
-                left: characterVisualPosition.x,
-                top: characterVisualPosition.y - characterRadiusPx - 82,
-              },
-            ]}
-          >
-            <Text style={styles.messageText}>{activeLine}</Text>
-          </View>
-        ) : null}
-        <View
-          style={[
-            styles.pointerEventsNone,
-            styles.characterShadow,
-            {
-              left: characterPose.position.x - characterShadowWidthPx / 2,
-              top: characterPose.position.y + characterRadiusPx - 8,
-              opacity: characterPose.shadowOpacity,
-              backgroundColor: characterShadowColor,
-              transform: [{ scaleX: characterPose.shadowScale }],
-            },
-          ]}
-        />
-        <View
-          style={[
-            styles.pointerEventsNone,
-            styles.characterAnchor,
-            {
-              left: characterPose.position.x - characterRadiusPx,
-              top: characterPose.position.y - characterRadiusPx,
-              transform: [
-                { translateY: -characterPose.liftPx },
-                { rotate: `${characterPose.rotationDeg}deg` },
-                { scaleX: characterPose.scaleX },
-                { scaleY: characterPose.scaleY },
-              ],
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.characterBody,
-              {
-                borderColor: characterAccentColor,
-                backgroundColor: characterAssetUrl
-                  ? "rgba(255, 255, 255, 0.72)"
-                  : characterCoreColor,
-              },
-            ]}
-          >
-            {characterAssetUrl ? (
-              <Image
-                source={{ uri: characterAssetUrl }}
-                style={styles.characterImage}
-              />
-            ) : (
-              <View
-                style={[
-                  styles.characterCore,
-                  { backgroundColor: characterAccentColor },
-                ]}
-              />
-            )}
-          </View>
-        </View>
       </View>
 
       <View style={[styles.hudLayer, styles.pointerEventsBoxNone]}>
@@ -1373,6 +1307,63 @@ export function GameWorldRenderer({
                   : "Items show up here."}
             </Text>
           </View>
+        </View>
+      </View>
+
+      <View style={[styles.characterLayer, styles.pointerEventsNone]}>
+        {activeLine ? (
+          <View
+            style={[
+              styles.characterBubble,
+              characterBubbleColors,
+              {
+                left: characterScreenPosition.x,
+                top: characterScreenPosition.y - characterRadiusPx - 82,
+              },
+            ]}
+          >
+            <Text style={styles.messageText}>{activeLine}</Text>
+          </View>
+        ) : null}
+        <View
+          style={[
+            styles.characterAnchor,
+            {
+              left: characterAnchorPosition.x,
+              top: characterAnchorPosition.y,
+              transform: [
+                { translateY: -characterPose.liftPx },
+                { rotate: `${characterPose.rotationDeg}deg` },
+                { scaleX: characterPose.scaleX },
+                { scaleY: characterPose.scaleY },
+              ],
+            },
+          ]}
+        >
+          {characterAssetUrl ? (
+            <Image
+              source={{ uri: characterAssetUrl }}
+              style={styles.characterImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <View
+              style={[
+                styles.characterBody,
+                {
+                  borderColor: characterAccentColor,
+                  backgroundColor: characterCoreColor,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.characterCore,
+                  { backgroundColor: characterAccentColor },
+                ]}
+              />
+            </View>
+          )}
         </View>
       </View>
 
@@ -1454,6 +1445,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: spacing.md,
   },
+  characterLayer: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 30,
+    elevation: 30,
+  },
   topHud: {
     alignItems: "flex-start",
   },
@@ -1534,13 +1530,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
-  },
-  characterShadow: {
-    position: "absolute",
-    width: characterShadowWidthPx,
-    height: characterShadowHeightPx,
-    borderRadius: characterShadowHeightPx,
-    backgroundColor: "rgba(24, 49, 74, 0.16)",
+    zIndex: 2,
+    elevation: 2,
   },
   characterBody: {
     width: characterSizePx,
@@ -1554,9 +1545,8 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   characterImage: {
-    width: characterSizePx - 12,
-    height: characterSizePx - 12,
-    borderRadius: (characterSizePx - 12) / 2,
+    width: characterSizePx,
+    height: characterSizePx,
   },
   characterCore: {
     width: 42,
@@ -1617,6 +1607,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     maxWidth: 280,
+    zIndex: 1,
+    elevation: 1,
   },
   messageText: {
     color: colors.ink,
