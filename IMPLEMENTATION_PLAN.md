@@ -267,7 +267,6 @@ Deliverables:
 - quick-add flow
 - action list, points, tickets, quests config panels
 - AI personalization panel
-- world personalization panel
 - family/child management
 - approvals inbox for actions and tickets
 - history and correction flows

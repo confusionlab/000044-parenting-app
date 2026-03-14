@@ -231,7 +231,7 @@ When parents open the app, the first thing they should see is a very clear, very
 
 ### Configuration structure
 
-The parent-facing configuration should be organized around **four core panels**, plus **two deeper personalization panels**.
+The parent-facing configuration should be organized around **four core panels**, plus **one deeper personalization panel**.
 
 The core four panels are:
 
@@ -240,10 +240,9 @@ The core four panels are:
 3. Tickets
 4. Quests
 
-The deeper panels are:
+The deeper panel is:
 
 5. AI Personalization
-6. World Personalization
 
 ### 1) Action List
 

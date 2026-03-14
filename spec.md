@@ -114,7 +114,7 @@ This gives clean boundaries without the operational overhead of multiple service
 
 The system should maintain three layers:
 
-- `Config`: current parent-authored definitions such as actions, point types, ticket rewards, quests, AI personalization, and world personalization
+- `Config`: current parent-authored definitions such as actions, point types, ticket rewards, quests, and AI personalization
 - `Events`: immutable history such as action completions, parent notes, ticket requests/purchases, kid session opens, and quest completions
 - `Read models`: computed views such as current balances, active quest progress, world map state
 
@@ -686,7 +686,6 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - `create/update/archive ticket definition`
 - `create/update/archive quest definition`
 - `save AI personalization profile`
-- `save world personalization profile`
 - `publish config version`
 - `log action`
 - `submit child action for approval`
