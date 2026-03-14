@@ -6,11 +6,13 @@ import type {
   MapDefinition,
   PrefabDefinition,
 } from "@repo/game-world-schema";
+import type { UnlockCatalog, UnlockDefinition } from "@repo/game-world-content";
 
 export type EditorFileKind =
   | "map"
   | "prefab"
   | "world"
+  | "unlock"
   | "character"
   | "script";
 
@@ -31,9 +33,12 @@ export type CompiledContentBundle = {
   maps: MapDefinition[];
   prefabs: PrefabDefinition[];
   worlds: CompiledWorldManifest[];
+  unlocks: UnlockDefinition[];
   characters: CharacterDefinition[];
   scripts: MainCharacterScriptDefinition[];
 };
+
+export type UnlockCatalogDocument = UnlockCatalog;
 
 export type ContentIndexResponse = {
   files: EditorFileEntry[];

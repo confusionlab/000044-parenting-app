@@ -1,0 +1,69 @@
+{
+  "unlocks": [
+    {
+      "id": "unlock_garden_lantern",
+      "name": "Garden lantern",
+      "rewardTier": "small",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "theme": "home",
+      "ownerScopeType": "child",
+      "worldId": "home_base",
+      "objectIds": ["lantern_unlock"],
+      "narrativeCopy": "A lantern now twinkles beside the house."
+    },
+    {
+      "id": "unlock_garden_banner",
+      "name": "Garden banner",
+      "rewardTier": "small",
+      "status": "active",
+      "sortOrder": 20,
+      "requiresUnlockIds": [],
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "worldId": "shared_garden",
+      "objectIds": ["garden_banner"],
+      "narrativeCopy": "The family garden gets a brave little banner."
+    },
+    {
+      "id": "unlock_cloud_boat",
+      "name": "Cloud boat",
+      "rewardTier": "medium",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "worldId": "shared_garden",
+      "objectIds": ["cloud_boat"],
+      "narrativeCopy": "A fluffy cloud boat appears above the garden."
+    },
+    {
+      "id": "unlock_garden_music_box",
+      "name": "Garden music box",
+      "rewardTier": "large",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "worldId": "shared_garden",
+      "objectIds": ["garden_music_box"],
+      "narrativeCopy": "A music box arrives to fill the garden with tiny bells."
+    },
+    {
+      "id": "unlock_demo_statue",
+      "name": "Demo statue",
+      "rewardTier": "small",
+      "status": "active",
+      "sortOrder": 30,
+      "requiresUnlockIds": [],
+      "theme": "lab",
+      "ownerScopeType": "child",
+      "worldId": "feature_playground",
+      "objectIds": ["unlock_statue"],
+      "narrativeCopy": "The feature lab statue appears so you can test unlock-bound objects."
+    }
+  ]
+}

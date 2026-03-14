@@ -68,6 +68,30 @@
       ]
     },
     {
+      "id": "lantern_unlock",
+      "prefabId": "lantern",
+      "x": 1180,
+      "y": 612,
+      "width": null,
+      "height": null,
+      "parameterValues": {
+        "lantern_label": "Garden glow"
+      },
+      "components": [
+        {
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_garden_lantern"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "music_box",
       "prefabId": "music_box",
       "x": 560,

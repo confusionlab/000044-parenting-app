@@ -146,6 +146,8 @@ function conditionsPass(
         );
       case "unlock_granted":
         return hasUnlock(context.unlockedIds, condition.unlockDefinitionId);
+      case "unlock_not_granted":
+        return !hasUnlock(context.unlockedIds, condition.unlockDefinitionId);
       case "has_item":
         return hasItem(state.inventory, condition.itemId);
       case "scope_matches":

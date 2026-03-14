@@ -17,6 +17,7 @@ const fileGroups: Array<{
   { dir: "maps", kind: "map", suffix: ".map.jsonc" },
   { dir: "prefabs", kind: "prefab", suffix: ".prefab.jsonc" },
   { dir: "game-worlds", kind: "world", suffix: ".world.jsonc" },
+  { dir: "unlocks", kind: "unlock", suffix: ".unlocks.jsonc" },
   { dir: "characters", kind: "character", suffix: ".character.jsonc" },
   { dir: "scripts", kind: "script", suffix: ".script.jsonc" },
 ];
@@ -108,6 +109,7 @@ export async function readCompiledBundle(): Promise<CompiledContentBundle> {
       maps: parsed.maps ?? [],
       prefabs: parsed.prefabs ?? [],
       worlds: parsed.worlds ?? [],
+      unlocks: parsed.unlocks ?? [],
       characters: parsed.characters ?? [],
       scripts: parsed.scripts ?? [],
       compiledAt: stat.mtime.toISOString(),
@@ -118,6 +120,7 @@ export async function readCompiledBundle(): Promise<CompiledContentBundle> {
       maps: [],
       prefabs: [],
       worlds: [],
+      unlocks: [],
       characters: [],
       scripts: [],
     };

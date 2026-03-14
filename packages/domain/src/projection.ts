@@ -49,6 +49,23 @@ export type QuestProgress = {
   progressLabel: string;
 };
 
+export type QuestBookEntry = {
+  questDefinitionId: string;
+  ownerScopeType: "child" | "family_shared";
+  ownerScopeId: string;
+  queuePosition: number;
+  state: QuestQueueEntry["state"];
+  questName: string;
+  scale: "small" | "medium" | "large";
+  currentValue: number;
+  targetValue: number;
+  progressLabel: string;
+  activatedAt: string | null;
+  completedAt: string | null;
+  unlockDefinitionId: string | null;
+  unlockName: string | null;
+};
+
 export type CompletionCandidate = {
   ownerScopeType: "child" | "family_shared";
   ownerScopeId: string;
@@ -65,15 +82,22 @@ export type FamilyProjectionInput = {
   questDefinitions: QuestDefinition[];
   questQueueEntries: QuestQueueEntry[];
   events: DomainEvent[];
-  unlockDefinitions: UnlockDefinition[];
+  unlockDefinitions: readonly UnlockDefinition[];
   nowIso: string;
 };
 
 export type FamilyProjection = {
   balancesByChild: BalanceMap;
-  actionAvailabilityByChild: Record<string, Record<string, ReturnType<typeof evaluateRateLimit>>>;
-  ticketAvailabilityByChild: Record<string, Record<string, ReturnType<typeof evaluateRateLimit>>>;
+  actionAvailabilityByChild: Record<
+    string,
+    Record<string, ReturnType<typeof evaluateRateLimit>>
+  >;
+  ticketAvailabilityByChild: Record<
+    string,
+    Record<string, ReturnType<typeof evaluateRateLimit>>
+  >;
   activeQuestProgress: QuestProgress[];
+  questBookEntries: QuestBookEntry[];
   recentActivity: ActivityEntry[];
   unlockedIdsByOwner: Record<string, string[]>;
   completionCandidates: CompletionCandidate[];
@@ -83,13 +107,21 @@ function ownerKey(scope: OwnerScope): string {
   return `${scope.ownerScopeType}:${scope.ownerScopeId}`;
 }
 
+function questOwnerKey(queueEntry: Pick<QuestQueueEntry, "ownerScopeType" | "ownerScopeId">) {
+  return `${queueEntry.ownerScopeType}:${queueEntry.ownerScopeId}`;
+}
+
 function getPointTypeName(pointTypes: PointType[], pointTypeId: string): string {
   return pointTypes.find((item) => item.id === pointTypeId)?.name ?? "Points";
 }
 
-function getActiveActionEvents(events: DomainEvent[]): Extract<DomainEvent, { kind: "action_logged" }>[] {
+function getActiveActionEvents(
+  events: DomainEvent[],
+): Extract<DomainEvent, { kind: "action_logged" }>[] {
   const voidedIds = new Set(
-    events.filter((event) => event.kind === "action_voided").map((event) => event.originalEventId),
+    events
+      .filter((event) => event.kind === "action_voided")
+      .map((event) => event.originalEventId),
   );
   return events.filter(
     (event): event is Extract<DomainEvent, { kind: "action_logged" }> =>
@@ -104,7 +136,10 @@ function getActiveTicketRequestIds(events: DomainEvent[]): Set<string> {
       .map((event) => event.requestEventId),
   );
   const purchased = new Set(
-    events.filter((event) => event.kind === "ticket_purchased").map((event) => event.requestEventId).filter(Boolean),
+    events
+      .filter((event) => event.kind === "ticket_purchased")
+      .map((event) => event.requestEventId)
+      .filter(Boolean),
   );
   return new Set(
     events
@@ -137,7 +172,8 @@ function deriveBalances(
   for (const action of activeActions) {
     balances[action.childId] ??= {};
     balances[action.childId][action.snapshot.pointTypeId] ??= 0;
-    balances[action.childId][action.snapshot.pointTypeId] += action.snapshot.pointsAwarded;
+    balances[action.childId][action.snapshot.pointTypeId] +=
+      action.snapshot.pointsAwarded;
   }
 
   for (const event of events) {
@@ -149,7 +185,8 @@ function deriveBalances(
     if (event.kind === "ticket_purchased") {
       balances[event.childId] ??= {};
       balances[event.childId][event.snapshot.pointTypeId] ??= 0;
-      balances[event.childId][event.snapshot.pointTypeId] -= event.snapshot.costPoints;
+      balances[event.childId][event.snapshot.pointTypeId] -=
+        event.snapshot.costPoints;
     }
   }
 
@@ -168,10 +205,14 @@ function getEventsForPolicy(
   childId: string,
   predicate: (event: DomainEvent) => boolean,
 ): DomainEvent[] {
-  return events.filter((event) => predicate(event) && "childId" in event && event.childId === childId);
+  return events.filter(
+    (event) => predicate(event) && "childId" in event && event.childId === childId,
+  );
 }
 
-function evaluateAvailabilityByChild<T extends { id: string; rateLimitPolicy: RateLimitPolicy }>(
+function evaluateAvailabilityByChild<
+  T extends { id: string; rateLimitPolicy: RateLimitPolicy },
+>(
   definitions: T[],
   children: ChildProfile[],
   events: DomainEvent[],
@@ -179,7 +220,10 @@ function evaluateAvailabilityByChild<T extends { id: string; rateLimitPolicy: Ra
   timeZone: string,
   matcher: (definition: T) => (event: DomainEvent) => boolean,
 ): Record<string, Record<string, ReturnType<typeof evaluateRateLimit>>> {
-  const result: Record<string, Record<string, ReturnType<typeof evaluateRateLimit>>> = {};
+  const result: Record<
+    string,
+    Record<string, ReturnType<typeof evaluateRateLimit>>
+  > = {};
   for (const child of children) {
     result[child.id] = {};
     for (const definition of definitions) {
@@ -205,7 +249,9 @@ function computeStreak(localDateKeys: string[]): number {
     if (!previous) {
       current = 1;
     } else {
-      const dayDiff = Math.round((currentDate.getTime() - previous.getTime()) / 86400000);
+      const dayDiff = Math.round(
+        (currentDate.getTime() - previous.getTime()) / 86400000,
+      );
       current = dayDiff === 1 ? current + 1 : 1;
     }
     best = Math.max(best, current);
@@ -223,7 +269,9 @@ function filterQuestEvents(
   if (ownerScope.ownerScopeType === "family_shared") {
     return activeActions.filter((event) => familyChildIds.includes(event.childId));
   }
-  return activeActions.filter((event) => event.childId === ownerScope.ownerScopeId);
+  return activeActions.filter(
+    (event) => event.childId === ownerScope.ownerScopeId,
+  );
 }
 
 function calculateQuestValue(
@@ -237,28 +285,43 @@ function calculateQuestValue(
   );
   const filteredByAction = quest.templateParams.actionDefinitionId
     ? filteredByActivation.filter(
-        (event) => event.snapshot.actionDefinitionId === quest.templateParams.actionDefinitionId,
+        (event) =>
+          event.snapshot.actionDefinitionId ===
+          quest.templateParams.actionDefinitionId,
       )
     : filteredByActivation;
   const filteredByPoint = quest.templateParams.pointTypeId
-    ? filteredByActivation.filter((event) => event.snapshot.pointTypeId === quest.templateParams.pointTypeId)
+    ? filteredByActivation.filter(
+        (event) =>
+          event.snapshot.pointTypeId === quest.templateParams.pointTypeId,
+      )
     : filteredByActivation;
-  const byTimebox = (events: Extract<DomainEvent, { kind: "action_logged" }>[]) =>
+  const byTimebox = (
+    events: Extract<DomainEvent, { kind: "action_logged" }>[],
+  ) =>
     events.filter((event) => {
       if (quest.templateParams.durationDays) {
         const activationDate = new Date(activationTime);
         if (!Number.isNaN(activationDate.getTime())) {
           const endDate = new Date(activationDate);
-          endDate.setUTCDate(endDate.getUTCDate() + quest.templateParams.durationDays);
+          endDate.setUTCDate(
+            endDate.getUTCDate() + quest.templateParams.durationDays,
+          );
           if (event.occurredAt > endDate.toISOString()) {
             return false;
           }
         }
       }
-      if (quest.templateParams.startAt && event.occurredAt < quest.templateParams.startAt) {
+      if (
+        quest.templateParams.startAt &&
+        event.occurredAt < quest.templateParams.startAt
+      ) {
         return false;
       }
-      if (quest.templateParams.endAt && event.occurredAt > quest.templateParams.endAt) {
+      if (
+        quest.templateParams.endAt &&
+        event.occurredAt > quest.templateParams.endAt
+      ) {
         return false;
       }
       return true;
@@ -270,7 +333,10 @@ function calculateQuestValue(
       return filteredByAction.length;
     case "point_total_by_type":
     case "timeboxed_point_total":
-      return byTimebox(filteredByPoint).reduce((sum, event) => sum + event.snapshot.pointsAwarded, 0);
+      return byTimebox(filteredByPoint).reduce(
+        (sum, event) => sum + event.snapshot.pointsAwarded,
+        0,
+      );
     case "streak_by_action":
     case "co_streak_by_action":
       return computeStreak(filteredByAction.map((event) => event.localDate));
@@ -279,7 +345,11 @@ function calculateQuestValue(
   }
 }
 
-function describeQuestProgress(quest: QuestDefinition, currentValue: number, pointTypes: PointType[]): string {
+function describeQuestProgress(
+  quest: QuestDefinition,
+  currentValue: number,
+  pointTypes: PointType[],
+): string {
   if (
     quest.templateType === "point_total_by_type" ||
     quest.templateType === "timeboxed_point_total"
@@ -292,41 +362,106 @@ function describeQuestProgress(quest: QuestDefinition, currentValue: number, poi
   return `${currentValue}/${quest.templateParams.targetCount} done`;
 }
 
+function compareUnlockDefinitions(
+  left: UnlockDefinition,
+  right: UnlockDefinition,
+): number {
+  if (left.sortOrder !== right.sortOrder) {
+    return left.sortOrder - right.sortOrder;
+  }
+  return left.id.localeCompare(right.id);
+}
+
 function selectUnlockDefinition(
   quest: QuestDefinition,
-  scope: OwnerScope,
-  unlockDefinitions: UnlockDefinition[],
-  unlockedIdsByOwner: Record<string, string[]>,
+  unlockDefinitions: readonly UnlockDefinition[],
+  grantedUnlockIds: ReadonlySet<string>,
 ): string | null {
-  const eligible = unlockDefinitions.filter(
-    (unlock) =>
-      unlock.sizeClass === quest.scale &&
-      (quest.preferredTheme ? unlock.theme === quest.preferredTheme : true),
-  );
-  if (eligible.length === 0) {
+  const eligible = unlockDefinitions
+    .filter(
+      (unlock) =>
+        unlock.status === "active" &&
+        unlock.rewardTier === quest.scale &&
+        unlock.ownerScopeType === quest.scopeType,
+    )
+    .sort(compareUnlockDefinitions);
+
+  const themedEligible =
+    quest.preferredTheme === null
+      ? eligible
+      : eligible.filter((unlock) => unlock.theme === quest.preferredTheme);
+
+  const findFirstAvailable = (candidates: UnlockDefinition[]) => {
+    for (const unlock of candidates) {
+      if (grantedUnlockIds.has(unlock.id)) {
+        continue;
+      }
+      if (
+        unlock.requiresUnlockIds.some(
+          (unlockId) => !grantedUnlockIds.has(unlockId),
+        )
+      ) {
+        continue;
+      }
+      return unlock.id;
+    }
     return null;
+  };
+
+  return findFirstAvailable(themedEligible) ?? findFirstAvailable(eligible);
+}
+
+function compareEventsByTime(left: DomainEvent, right: DomainEvent): number {
+  if (left.occurredAt !== right.occurredAt) {
+    return left.occurredAt.localeCompare(right.occurredAt);
+  }
+  return left.eventId.localeCompare(right.eventId);
+}
+
+function buildUnlockedIdsByOwner(events: DomainEvent[]) {
+  const unlockedIdsByOwner: Record<string, string[]> = {};
+  const unlockedSetsByOwner: Record<string, Set<string>> = {};
+
+  for (const event of [...events].sort(compareEventsByTime)) {
+    if (event.kind !== "unlock_granted") {
+      continue;
+    }
+    const key = ownerKey(event);
+    unlockedIdsByOwner[key] ??= [];
+    unlockedSetsByOwner[key] ??= new Set<string>();
+    if (unlockedSetsByOwner[key]!.has(event.unlockDefinitionId)) {
+      continue;
+    }
+    unlockedIdsByOwner[key]!.push(event.unlockDefinitionId);
+    unlockedSetsByOwner[key]!.add(event.unlockDefinitionId);
   }
 
-  const used = new Set(unlockedIdsByOwner[ownerKey(scope)] ?? []);
-  const remaining = eligible.filter((unlock) => !used.has(unlock.id));
-  const pool = remaining.length > 0 ? remaining : eligible;
-  const seed = `${scope.ownerScopeType}:${scope.ownerScopeId}:${quest.id}`;
-  const index = Array.from(seed).reduce((total, character) => total + character.charCodeAt(0), 0) % pool.length;
-  return pool[index]?.id ?? null;
+  return {
+    unlockedIdsByOwner,
+    unlockedSetsByOwner,
+  };
 }
 
 function deriveRecentActivity(
   events: DomainEvent[],
   openActionRequestIds: Set<string>,
   openTicketRequestIds: Set<string>,
+  unlockDefinitions: readonly UnlockDefinition[],
 ): ActivityEntry[] {
   const voidedIds = new Set(
-    events.filter((event) => event.kind === "action_voided").map((event) => event.originalEventId),
+    events
+      .filter((event) => event.kind === "action_voided")
+      .map((event) => event.originalEventId),
   );
   const actionNameById = new Map(
     events.flatMap((event) =>
-      event.kind === "action_logged" ? [[event.eventId, event.snapshot.actionName] as const] : [],
+      event.kind === "action_logged"
+        ? ([[event.eventId, event.snapshot.actionName]] as const)
+        : [],
     ),
+  );
+  const unlockById = new Map(
+    unlockDefinitions.map((unlock) => [unlock.id, unlock] as const),
   );
 
   return [...events]
@@ -387,24 +522,32 @@ function deriveRecentActivity(
           return [
             {
               id: event.eventId,
-              childId: event.ownerScopeId,
+              childId:
+                event.ownerScopeType === "child"
+                  ? event.ownerScopeId
+                  : event.familyId,
               occurredAt: event.occurredAt,
               title: event.snapshot.questName,
               subtitle: "Quest complete",
               kind: "quest",
             },
           ];
-        case "unlock_granted":
+        case "unlock_granted": {
+          const unlock = unlockById.get(event.unlockDefinitionId) ?? null;
           return [
             {
               id: event.eventId,
-              childId: event.ownerScopeId,
+              childId:
+                event.ownerScopeType === "child"
+                  ? event.ownerScopeId
+                  : event.familyId,
               occurredAt: event.occurredAt,
-              title: "New unlock",
-              subtitle: event.unlockDefinitionId,
+              title: unlock?.name ?? "New unlock",
+              subtitle: unlock?.narrativeCopy ?? event.unlockDefinitionId,
               kind: "unlock",
             },
           ];
+        }
         case "parent_note_logged":
           return [
             {
@@ -439,7 +582,11 @@ function deriveRecentActivity(
 
 export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProjection {
   const activeActions = getActiveActionEvents(input.events);
-  const balancesByChild = deriveBalances(activeActions, input.events, input.pointTypes);
+  const balancesByChild = deriveBalances(
+    activeActions,
+    input.events,
+    input.pointTypes,
+  );
   const actionAvailabilityByChild = evaluateAvailabilityByChild(
     input.actionDefinitions.filter((definition) => definition.status === "active"),
     input.children,
@@ -447,7 +594,8 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
     input.nowIso,
     input.family.timezone,
     (definition) => (event) =>
-      event.kind === "action_logged" && event.snapshot.actionDefinitionId === definition.id,
+      event.kind === "action_logged" &&
+      event.snapshot.actionDefinitionId === definition.id,
   );
   const ticketAvailabilityByChild = evaluateAvailabilityByChild(
     input.ticketDefinitions.filter((definition) => definition.status === "active"),
@@ -456,43 +604,116 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
     input.nowIso,
     input.family.timezone,
     (definition) => (event) =>
-      event.kind === "ticket_purchased" && event.snapshot.ticketDefinitionId === definition.id,
+      event.kind === "ticket_purchased" &&
+      event.snapshot.ticketDefinitionId === definition.id,
   );
 
-  const unlockedIdsByOwner: Record<string, string[]> = {};
-  const completedQuestKeys = new Set(
-    input.events
-      .filter((event) => event.kind === "quest_completed")
-      .map((event) => `${event.ownerScopeType}:${event.ownerScopeId}:${event.snapshot.questDefinitionId}`),
+  const { unlockedIdsByOwner, unlockedSetsByOwner } = buildUnlockedIdsByOwner(
+    input.events,
   );
+  const completedQuestEventByKey = new Map<
+    string,
+    Extract<DomainEvent, { kind: "quest_completed" }>
+  >();
+  const unlockByQuestCompletedEventId = new Map<
+    string,
+    Extract<DomainEvent, { kind: "unlock_granted" }>
+  >();
 
-  for (const event of input.events) {
-    if (event.kind !== "unlock_granted") {
+  for (const event of [...input.events].sort(compareEventsByTime)) {
+    if (event.kind === "quest_completed") {
+      completedQuestEventByKey.set(
+        `${event.ownerScopeType}:${event.ownerScopeId}:${event.snapshot.questDefinitionId}`,
+        event,
+      );
       continue;
     }
-    const key = ownerKey(event);
-    unlockedIdsByOwner[key] ??= [];
-    unlockedIdsByOwner[key].push(event.unlockDefinitionId);
+    if (event.kind === "unlock_granted") {
+      unlockByQuestCompletedEventId.set(event.questCompletedEventId, event);
+    }
   }
 
   const familyChildIds = input.children.map((child) => child.id);
   const activeQuestProgress: QuestProgress[] = [];
+  const questBookEntries: QuestBookEntry[] = [];
   const completionCandidates: CompletionCandidate[] = [];
+  const provisionalUnlocksByOwner: Record<string, Set<string>> = Object.fromEntries(
+    Object.entries(unlockedSetsByOwner).map(([key, value]) => [key, new Set(value)]),
+  );
+  const unlockById = new Map(
+    input.unlockDefinitions.map((unlock) => [unlock.id, unlock] as const),
+  );
 
-  for (const queueEntry of input.questQueueEntries.filter((entry) => entry.state === "active")) {
-    const quest = input.questDefinitions.find((item) => item.id === queueEntry.questDefinitionId);
-    if (!quest || quest.status !== "active") {
+  const sortedQueueEntries = [...input.questQueueEntries].sort((left, right) => {
+    const leftOwner = questOwnerKey(left);
+    const rightOwner = questOwnerKey(right);
+    if (leftOwner !== rightOwner) {
+      return leftOwner.localeCompare(rightOwner);
+    }
+    if (left.position !== right.position) {
+      return left.position - right.position;
+    }
+    return left.questDefinitionId.localeCompare(right.questDefinitionId);
+  });
+
+  for (const queueEntry of sortedQueueEntries) {
+    const quest = input.questDefinitions.find(
+      (item) => item.id === queueEntry.questDefinitionId,
+    );
+    if (!quest) {
       continue;
     }
+
     const ownerScope: OwnerScope = {
       ownerScopeType: queueEntry.ownerScopeType,
       ownerScopeId: queueEntry.ownerScopeId,
     };
+    const completionKey = `${ownerScope.ownerScopeType}:${ownerScope.ownerScopeId}:${quest.id}`;
+    const completedEvent = completedQuestEventByKey.get(completionKey) ?? null;
+    const grantedUnlockEvent =
+      completedEvent !== null
+        ? (unlockByQuestCompletedEventId.get(completedEvent.eventId) ?? null)
+        : null;
+
     const matchingActions = filterQuestEvents(activeActions, ownerScope, familyChildIds);
-    const currentValue = calculateQuestValue(quest, queueEntry, matchingActions);
+    const currentValue =
+      queueEntry.state === "active"
+        ? calculateQuestValue(quest, queueEntry, matchingActions)
+        : queueEntry.state === "completed"
+          ? quest.templateParams.targetCount
+          : 0;
     const targetValue = quest.templateParams.targetCount;
     const isCompleted = currentValue >= targetValue;
-    const completionKey = `${ownerScope.ownerScopeType}:${ownerScope.ownerScopeId}:${quest.id}`;
+    const progressLabel = describeQuestProgress(
+      quest,
+      Math.min(currentValue, targetValue),
+      input.pointTypes,
+    );
+
+    questBookEntries.push({
+      questDefinitionId: quest.id,
+      ownerScopeType: ownerScope.ownerScopeType,
+      ownerScopeId: ownerScope.ownerScopeId,
+      queuePosition: queueEntry.position,
+      state: queueEntry.state,
+      questName: quest.name,
+      scale: quest.scale,
+      currentValue: Math.min(currentValue, targetValue),
+      targetValue,
+      progressLabel,
+      activatedAt: queueEntry.activatedAt ?? null,
+      completedAt: completedEvent?.occurredAt ?? null,
+      unlockDefinitionId: grantedUnlockEvent?.unlockDefinitionId ?? null,
+      unlockName:
+        (grantedUnlockEvent?.unlockDefinitionId
+          ? (unlockById.get(grantedUnlockEvent.unlockDefinitionId)?.name ?? null)
+          : null) ?? null,
+    });
+
+    if (queueEntry.state !== "active") {
+      continue;
+    }
+
     activeQuestProgress.push({
       questDefinitionId: quest.id,
       ownerScopeType: ownerScope.ownerScopeType,
@@ -503,20 +724,25 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       activatedAt: queueEntry.activatedAt ?? input.nowIso,
       questName: quest.name,
       scale: quest.scale,
-      progressLabel: describeQuestProgress(quest, currentValue, input.pointTypes),
+      progressLabel,
     });
 
-    if (isCompleted && !completedQuestKeys.has(completionKey)) {
+    if (isCompleted && !completedQuestEventByKey.has(completionKey)) {
+      const ownerUnlockKey = ownerKey(ownerScope);
+      provisionalUnlocksByOwner[ownerUnlockKey] ??= new Set<string>();
+      const unlockDefinitionId = selectUnlockDefinition(
+        quest,
+        input.unlockDefinitions,
+        provisionalUnlocksByOwner[ownerUnlockKey]!,
+      );
+      if (unlockDefinitionId) {
+        provisionalUnlocksByOwner[ownerUnlockKey]!.add(unlockDefinitionId);
+      }
       completionCandidates.push({
         ownerScopeType: ownerScope.ownerScopeType,
         ownerScopeId: ownerScope.ownerScopeId,
         questDefinitionId: quest.id,
-        unlockDefinitionId: selectUnlockDefinition(
-          quest,
-          ownerScope,
-          input.unlockDefinitions,
-          unlockedIdsByOwner,
-        ),
+        unlockDefinitionId,
       });
     }
   }
@@ -529,7 +755,13 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
     actionAvailabilityByChild,
     ticketAvailabilityByChild,
     activeQuestProgress,
-    recentActivity: deriveRecentActivity(input.events, openActionRequestIds, openTicketRequestIds),
+    questBookEntries,
+    recentActivity: deriveRecentActivity(
+      input.events,
+      openActionRequestIds,
+      openTicketRequestIds,
+      input.unlockDefinitions,
+    ),
     unlockedIdsByOwner,
     completionCandidates,
   };

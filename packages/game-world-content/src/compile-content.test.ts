@@ -1,3 +1,4 @@
+import { type UnlockDefinition } from "@repo/domain";
 import {
   materializeCompiledWorldObject,
   type CompiledWorldManifest,
@@ -6,7 +7,12 @@ import {
 
 import { describe, expect, it } from "vitest";
 
-import { compileAuthoringGraph, validateNavigationTargets, type CompiledContentBundle } from "./compile-content";
+import {
+  compileAuthoringGraph,
+  validateNavigationTargets,
+  validateUnlockTargets,
+  type CompiledContentBundle,
+} from "./compile-content";
 
 function createWorld(id: string, mapId: string, scopeType: "child" | "family_shared"): CompiledWorldManifest {
   return {
@@ -33,6 +39,7 @@ function createBundle(maps: MapDefinition[], worlds: CompiledWorldManifest[]): C
     maps,
     prefabs: [],
     worlds,
+    unlocks: [],
     characters: [],
     scripts: [],
   };
@@ -155,6 +162,9 @@ describe("compileAuthoringGraph", () => {
     );
     expect(compiled.scripts[0]?.id).toBe("main_character");
     expect(
+      compiled.unlocks.some((unlock) => unlock.id === "unlock_garden_lantern"),
+    ).toBe(true);
+    expect(
       compiled.prefabs.find((prefab) => prefab.id === "music_box")?.interactionScript
         ?.entryBeatId,
     ).toBe("music_intro");
@@ -221,5 +231,187 @@ describe("compileAuthoringGraph", () => {
     );
 
     expect(() => validateNavigationTargets(bundle)).toThrow('Map "storybook_map" cannot include world "bonus_world" from map "bonus_map".');
+  });
+
+  it("rejects unlock definitions that point to missing authored objects", () => {
+    const world = createWorld("home_base", "storybook_map", "child");
+    world.objects = [
+      {
+        id: "welcome_sign",
+        prefabId: "welcome_sign",
+        x: 10,
+        y: 20,
+        width: 120,
+        height: 60,
+        components: [],
+        parameterValues: {},
+      },
+    ];
+    const bundle = createBundle([], [world]);
+    const authoredUnlocks: UnlockDefinition[] = [
+      {
+        id: "unlock_missing_object",
+        name: "Missing object",
+        rewardTier: "small",
+        ownerScopeType: "child",
+        status: "active",
+        sortOrder: 10,
+        requiresUnlockIds: [],
+        theme: "home",
+        worldId: "home_base",
+        objectIds: ["missing_object"],
+        narrativeCopy: "This should fail.",
+      },
+    ];
+
+    expect(() => validateUnlockTargets(bundle, authoredUnlocks)).toThrow(
+      'Unlock "unlock_missing_object" references missing object "missing_object" in world "home_base".',
+    );
+  });
+
+  it("rejects world logic that references missing unlock ids", () => {
+    const world = createWorld("home_base", "storybook_map", "child");
+    world.objects = [
+      {
+        id: "quest_door",
+        prefabId: "world_door",
+        x: 10,
+        y: 20,
+        width: 120,
+        height: 160,
+        components: [
+          {
+            id: "locked_visibility",
+            type: "visibility_rule",
+            mode: "show_when",
+            conditions: [
+              {
+                type: "unlock_not_granted",
+                unlockDefinitionId: "missing_unlock",
+              },
+            ],
+          },
+        ],
+        parameterValues: {},
+      },
+    ];
+    const bundle = createBundle([], [world]);
+    const authoredUnlocks: UnlockDefinition[] = [
+      {
+        id: "unlock_garden_banner",
+        name: "Garden banner",
+        rewardTier: "small",
+        ownerScopeType: "child",
+        status: "active",
+        sortOrder: 10,
+        requiresUnlockIds: [],
+        theme: "garden",
+        worldId: "home_base",
+        objectIds: ["quest_door"],
+        narrativeCopy: "A banner appears.",
+      },
+    ];
+
+    expect(() => validateUnlockTargets(bundle, authoredUnlocks)).toThrow(
+      'World "home_base" object "quest_door" unlock_not_granted condition references missing unlock "missing_unlock".',
+    );
+  });
+
+  it("rejects unlock definitions whose destination scope does not match the target world", () => {
+    const world = createWorld("shared_garden", "storybook_map", "family_shared");
+    world.objects = [
+      {
+        id: "garden_banner",
+        prefabId: "secret_banner",
+        x: 10,
+        y: 20,
+        width: 120,
+        height: 80,
+        components: [],
+        parameterValues: {},
+      },
+    ];
+    const bundle = createBundle([], [world]);
+    const authoredUnlocks: UnlockDefinition[] = [
+      {
+        id: "unlock_wrong_scope",
+        name: "Wrong scope",
+        rewardTier: "small",
+        ownerScopeType: "child",
+        status: "active",
+        sortOrder: 10,
+        requiresUnlockIds: [],
+        theme: "garden",
+        worldId: "shared_garden",
+        objectIds: ["garden_banner"],
+        narrativeCopy: "This should fail.",
+      },
+    ];
+
+    expect(() => validateUnlockTargets(bundle, authoredUnlocks)).toThrow(
+      'Unlock "unlock_wrong_scope" targets "shared_garden" (family_shared) but is authored for "child".',
+    );
+  });
+
+  it("rejects prerequisites that cross owner scopes", () => {
+    const childWorld = createWorld("home_base", "storybook_map", "child");
+    childWorld.objects = [
+      {
+        id: "lantern_unlock",
+        prefabId: "lantern",
+        x: 10,
+        y: 20,
+        width: 80,
+        height: 120,
+        components: [],
+        parameterValues: {},
+      },
+    ];
+    const sharedWorld = createWorld("shared_garden", "storybook_map", "family_shared");
+    sharedWorld.objects = [
+      {
+        id: "garden_banner",
+        prefabId: "secret_banner",
+        x: 20,
+        y: 40,
+        width: 120,
+        height: 80,
+        components: [],
+        parameterValues: {},
+      },
+    ];
+    const bundle = createBundle([], [childWorld, sharedWorld]);
+    const authoredUnlocks: UnlockDefinition[] = [
+      {
+        id: "unlock_child_lantern",
+        name: "Child lantern",
+        rewardTier: "small",
+        ownerScopeType: "child",
+        status: "active",
+        sortOrder: 10,
+        requiresUnlockIds: ["unlock_family_banner"],
+        theme: "home",
+        worldId: "home_base",
+        objectIds: ["lantern_unlock"],
+        narrativeCopy: "A lantern appears.",
+      },
+      {
+        id: "unlock_family_banner",
+        name: "Family banner",
+        rewardTier: "small",
+        ownerScopeType: "family_shared",
+        status: "active",
+        sortOrder: 10,
+        requiresUnlockIds: [],
+        theme: "garden",
+        worldId: "shared_garden",
+        objectIds: ["garden_banner"],
+        narrativeCopy: "A banner appears.",
+      },
+    ];
+
+    expect(() => validateUnlockTargets(bundle, authoredUnlocks)).toThrow(
+      'Unlock "unlock_child_lantern" requires "unlock_family_banner" across owner scopes. Prerequisites must stay within "child".',
+    );
   });
 });

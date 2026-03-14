@@ -1,4 +1,9 @@
 import {
+  unlockCatalogSchema,
+  type UnlockCatalog,
+  type UnlockDefinition,
+} from "@repo/game-world-content";
+import {
   behaviorComponentSchema,
   behaviorTriggerSchema,
   characterDefinitionSchema,
@@ -34,6 +39,7 @@ export type EditorDocumentByKind = {
   map: MapDefinition;
   prefab: PrefabDefinition;
   world: WorldDefinition;
+  unlock: UnlockCatalog;
   character: CharacterDefinition;
   script: MainCharacterScriptDefinition;
 };
@@ -46,6 +52,10 @@ export type MapNode = MapDefinition["nodes"][number];
 export type PrefabComponent = PrefabDefinition["components"][number];
 export type ParameterDefinition = PrefabDefinition["parameters"][number];
 export type ScriptRoute = Extract<ScriptBeat, { type: "branch" }>["routes"][number];
+export type UnlockCatalogEntry = UnlockCatalog["unlocks"][number];
+
+export const rewardTierOptions = ["small", "medium", "large"] as const;
+export const unlockStatusOptions = ["active", "retired"] as const;
 
 export const scopeTypeOptions = ["child", "family_shared"] as const;
 export const logicTriggerTypeOptions = [
@@ -60,6 +70,7 @@ export const logicConditionTypeOptions = [
   "always",
   "state_equals",
   "unlock_granted",
+  "unlock_not_granted",
   "has_item",
   "scope_matches",
 ] as const;
@@ -129,6 +140,11 @@ export function parseEditorDocument<K extends EditorFileKind>(
         source,
         worldDefinitionSchema,
       ) as EditorDocumentByKind[K];
+    case "unlock":
+      return parseJsoncDocument(
+        source,
+        unlockCatalogSchema,
+      ) as EditorDocumentByKind[K];
     case "character":
       return parseJsoncDocument(
         source,
@@ -152,6 +168,7 @@ export function serializeEditorDocument<K extends EditorFileKind>(
     case "map":
     case "prefab":
     case "world":
+    case "unlock":
     case "character":
     case "script":
       return `${JSON.stringify(document, null, 2)}\n`;
@@ -284,6 +301,7 @@ export function createLogicCondition(
         value: "value",
       });
     case "unlock_granted":
+    case "unlock_not_granted":
       return logicConditionSchema.parse({
         type,
         unlockDefinitionId: "unlock_id",
@@ -468,6 +486,24 @@ export function createParameterDefinition(
     exposeToParents: true,
     ownerScopeType: "child",
   });
+}
+
+export function createUnlockDefinition(
+  existingIds: string[],
+): UnlockDefinition {
+  return {
+    id: makeUniqueId("unlock", existingIds),
+    name: "New unlock",
+    rewardTier: "small",
+    theme: "home",
+    ownerScopeType: "child",
+    status: "active",
+    sortOrder: 10,
+    requiresUnlockIds: [],
+    worldId: "home_base",
+    objectIds: ["object_id"],
+    narrativeCopy: "A new reward appears.",
+  };
 }
 
 export function createScriptCondition(

@@ -22,6 +22,98 @@
       "components": []
     },
     {
+      "id": "garden_banner",
+      "prefabId": "secret_banner",
+      "x": 742,
+      "y": 360,
+      "width": null,
+      "height": null,
+      "parameterValues": {
+        "banner_text": "Garden flag"
+      },
+      "components": [
+        {
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_garden_banner"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cloud_boat",
+      "prefabId": "cloud_cart",
+      "x": 1280,
+      "y": 360,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": [
+        {
+          "id": "path",
+          "type": "movement_path",
+          "points": [
+            {
+              "key": "dock",
+              "x": 1280,
+              "y": 360,
+              "label": "Dock"
+            },
+            {
+              "key": "sky",
+              "x": 1540,
+              "y": 220,
+              "label": "Sky"
+            }
+          ]
+        },
+        {
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_cloud_boat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "garden_music_box",
+      "prefabId": "music_box",
+      "x": 1308,
+      "y": 700,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": [
+        {
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_garden_music_box"
+            }
+          ]
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Garden music box",
+          "tone": "highlight"
+        }
+      ]
+    },
+    {
       "id": "home_path",
       "prefabId": "world_door",
       "x": 240,

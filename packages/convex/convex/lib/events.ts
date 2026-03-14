@@ -7,6 +7,7 @@ import {
   type PointType,
   type TicketDefinition,
 } from "@repo/domain";
+import type { FamilyProjection } from "@repo/domain";
 
 import type { MutationCtx } from "../_generated/server";
 import { buildDashboardView, loadFamilyGraph } from "./projections";
@@ -108,8 +109,24 @@ async function activateNextQueuedQuest(
   }
 }
 
+export function assertCompletionCandidatesHaveUnlocks(
+  completionCandidates: FamilyProjection["completionCandidates"],
+) {
+  const missingUnlock = completionCandidates.find(
+    (candidate) => candidate.unlockDefinitionId === null,
+  );
+  if (!missingUnlock) {
+    return;
+  }
+
+  throw new Error(
+    `Quest "${missingUnlock.questDefinitionId}" for ${missingUnlock.ownerScopeType}:${missingUnlock.ownerScopeId} completed without an eligible unlock. Add an active unlock for that reward tier and scope before materializing progression.`,
+  );
+}
+
 export async function materializeProgression(ctx: MutationCtx, familyId: string) {
   const dashboard = await buildDashboardView(ctx, familyId);
+  assertCompletionCandidatesHaveUnlocks(dashboard.projection.completionCandidates);
   const now = new Date().toISOString();
   for (const candidate of dashboard.projection.completionCandidates) {
     const quest = dashboard.questDefinitions.find((item) => item.id === candidate.questDefinitionId);
@@ -133,18 +150,16 @@ export async function materializeProgression(ctx: MutationCtx, familyId: string)
       },
     });
 
-    if (candidate.unlockDefinitionId) {
-      await insertDomainEvent(ctx, {
-        kind: "unlock_granted",
-        eventId: createStableId("evt"),
-        familyId,
-        ownerScopeType: candidate.ownerScopeType,
-        ownerScopeId: candidate.ownerScopeId,
-        occurredAt: now,
-        unlockDefinitionId: candidate.unlockDefinitionId,
-        questCompletedEventId: completionEventId,
-      });
-    }
+    await insertDomainEvent(ctx, {
+      kind: "unlock_granted",
+      eventId: createStableId("evt"),
+      familyId,
+      ownerScopeType: candidate.ownerScopeType,
+      ownerScopeId: candidate.ownerScopeId,
+      occurredAt: now,
+      unlockDefinitionId: candidate.unlockDefinitionId!,
+      questCompletedEventId: completionEventId,
+    });
 
     const queueEntry = dashboard.questQueueEntries.find(
       (entry) =>

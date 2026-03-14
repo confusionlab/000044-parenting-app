@@ -2549,7 +2549,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "c05519a13c7e",
+      "contentRevision": "8f677dfb165d",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2700,6 +2700,84 @@ export const compiledContent = {
           "parameterValues": {}
         },
         {
+          "id": "lantern_unlock",
+          "prefabId": "lantern",
+          "x": 1180,
+          "y": 612,
+          "width": 88,
+          "height": 132,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "characters/cat/base",
+                "kind": "image",
+                "color": "#FFC857"
+              },
+              "width": 110,
+              "height": 132,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "lantern_label",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Toggle light"
+            },
+            {
+              "id": "lantern_state",
+              "type": "state_value",
+              "stateKey": "lantern",
+              "value": "dim"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_lantern",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "lantern_unlock",
+                  "stateKey": "lantern",
+                  "onValue": "lit",
+                  "offValue": "dim"
+                }
+              ]
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_lantern"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "lantern_label": "Garden glow"
+          }
+        },
+        {
           "id": "music_box",
           "prefabId": "music_box",
           "x": 560,
@@ -2796,7 +2874,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "b371c16bdbc3",
+      "contentRevision": "8e32371ee181",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2858,6 +2936,227 @@ export const compiledContent = {
           "parameterValues": {
             "fountain_color": "#A8D8FF"
           }
+        },
+        {
+          "id": "garden_banner",
+          "prefabId": "secret_banner",
+          "x": 742,
+          "y": 360,
+          "width": 178,
+          "height": 128,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "secret_banner",
+                "kind": "shape",
+                "color": "#CDE77F"
+              },
+              "width": 178,
+              "height": 128,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Fold banner"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "banner_text",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_banner"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "banner_text": "Garden flag"
+          }
+        },
+        {
+          "id": "cloud_boat",
+          "prefabId": "cloud_cart",
+          "x": 1280,
+          "y": 360,
+          "width": 170,
+          "height": 104,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "cloud_cart",
+                "kind": "shape",
+                "color": "#D9F0FF"
+              },
+              "width": 176,
+              "height": 104,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Check cart"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Cloud cart",
+              "tone": "soft"
+            },
+            {
+              "id": "path",
+              "type": "movement_path",
+              "points": [
+                {
+                  "key": "dock",
+                  "x": 1280,
+                  "y": 360,
+                  "label": "Dock"
+                },
+                {
+                  "key": "sky",
+                  "x": 1540,
+                  "y": 220,
+                  "label": "Sky"
+                }
+              ]
+            },
+            {
+              "id": "draggable",
+              "type": "draggable",
+              "axis": "both",
+              "snapToPath": true,
+              "pathObjectId": null
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_cloud_boat"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "garden_music_box",
+          "prefabId": "music_box",
+          "x": 1308,
+          "y": 700,
+          "width": 128,
+          "height": 120,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "music_box",
+                "kind": "shape",
+                "color": "#FFD6A5"
+              },
+              "width": 128,
+              "height": 120,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Play tune"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Garden music box",
+              "tone": "highlight"
+            },
+            {
+              "type": "behavior",
+              "id": "play_tune",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "play_audio",
+                  "cueKey": "tiny-bells"
+                },
+                {
+                  "type": "launch_mini_game",
+                  "miniGameId": "tap_stars",
+                  "label": "Tap Stars",
+                  "payload": {
+                    "starCount": 4,
+                    "palette": "gold"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "reward_stars",
+              "trigger": {
+                "type": "mini_game_completed",
+                "miniGameId": "tap_stars"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "grant_item",
+                  "itemId": "star_medal",
+                  "label": "Star medal"
+                },
+                {
+                  "type": "play_audio",
+                  "cueKey": "reward-chime"
+                },
+                {
+                  "type": "show_line",
+                  "text": "A star medal twirls into your bag."
+                }
+              ]
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_music_box"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
         },
         {
           "id": "home_path",
@@ -2936,6 +3235,83 @@ export const compiledContent = {
         }
       ],
       "entryMessageTag": "daily_open"
+    }
+  ],
+  "unlocks": [
+    {
+      "id": "unlock_garden_lantern",
+      "name": "Garden lantern",
+      "rewardTier": "small",
+      "theme": "home",
+      "ownerScopeType": "child",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "worldId": "home_base",
+      "objectIds": [
+        "lantern_unlock"
+      ],
+      "narrativeCopy": "A lantern now twinkles beside the house."
+    },
+    {
+      "id": "unlock_garden_banner",
+      "name": "Garden banner",
+      "rewardTier": "small",
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "status": "active",
+      "sortOrder": 20,
+      "requiresUnlockIds": [],
+      "worldId": "shared_garden",
+      "objectIds": [
+        "garden_banner"
+      ],
+      "narrativeCopy": "The family garden gets a brave little banner."
+    },
+    {
+      "id": "unlock_cloud_boat",
+      "name": "Cloud boat",
+      "rewardTier": "medium",
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "worldId": "shared_garden",
+      "objectIds": [
+        "cloud_boat"
+      ],
+      "narrativeCopy": "A fluffy cloud boat appears above the garden."
+    },
+    {
+      "id": "unlock_garden_music_box",
+      "name": "Garden music box",
+      "rewardTier": "large",
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "worldId": "shared_garden",
+      "objectIds": [
+        "garden_music_box"
+      ],
+      "narrativeCopy": "A music box arrives to fill the garden with tiny bells."
+    },
+    {
+      "id": "unlock_demo_statue",
+      "name": "Demo statue",
+      "rewardTier": "small",
+      "theme": "lab",
+      "ownerScopeType": "child",
+      "status": "active",
+      "sortOrder": 30,
+      "requiresUnlockIds": [],
+      "worldId": "feature_playground",
+      "objectIds": [
+        "unlock_statue"
+      ],
+      "narrativeCopy": "The feature lab statue appears so you can test unlock-bound objects."
     }
   ],
   "characters": [

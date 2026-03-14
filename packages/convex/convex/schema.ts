@@ -147,6 +147,7 @@ export default defineSchema({
       v.literal("queued"),
       v.literal("active"),
       v.literal("completed"),
+      v.literal("canceled"),
     ),
   })
     .index("by_family_version", ["familyId", "configVersionId"])

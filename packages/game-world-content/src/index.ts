@@ -8,9 +8,9 @@ import type {
   PrefabDefinition,
   PrefabInteractionScriptDefinition,
 } from "@repo/game-world-schema";
+import type { UnlockDefinition } from "@repo/domain";
 
 import { compiledAssets, compiledContent } from "./generated";
-import { unlockDefinitions } from "./unlocks";
 
 export function getCompiledMaps(): readonly MapDefinition[] {
   return compiledContent.maps as unknown as readonly MapDefinition[];
@@ -122,6 +122,12 @@ export function getScripts(): readonly MainCharacterScriptDefinition[] {
     .scripts ?? []) as readonly MainCharacterScriptDefinition[];
 }
 
+export function getUnlockDefinitions(): readonly UnlockDefinition[] {
+  return ((compiledContent as unknown as {
+    unlocks?: readonly UnlockDefinition[];
+  }).unlocks ?? []) as readonly UnlockDefinition[];
+}
+
 export function getMainCharacterScript(
   scriptId = "main_character",
 ): MainCharacterScriptDefinition | null {
@@ -146,4 +152,11 @@ export function getPrefabInteractionScriptForWorld(
   return (prefab?.interactionScript ?? null) as PrefabInteractionScriptDefinition | null;
 }
 
-export { compiledAssets, compiledContent, unlockDefinitions };
+export const unlockDefinitions = getUnlockDefinitions();
+
+export { compiledAssets, compiledContent };
+export {
+  unlockCatalogSchema,
+  type UnlockCatalog,
+  type UnlockDefinition,
+} from "@repo/domain";

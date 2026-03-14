@@ -370,6 +370,7 @@ export const upsertQuestQueueEntry = mutation({
       v.literal("queued"),
       v.literal("active"),
       v.literal("completed"),
+      v.literal("canceled"),
     ),
   },
   handler: async (ctx, args) => {

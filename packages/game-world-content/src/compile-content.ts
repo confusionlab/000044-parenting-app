@@ -34,6 +34,11 @@ import {
   type WorldDefinition,
   worldDefinitionSchema,
 } from "@repo/game-world-schema";
+import {
+  type UnlockCatalog,
+  type UnlockDefinition,
+  unlockCatalogSchema,
+} from "@repo/domain";
 import { parseJsoncDocument } from "@repo/game-world-schema/jsonc";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -43,6 +48,7 @@ const sourceDirs = {
   maps: path.join(packageRoot, "maps"),
   prefabs: path.join(packageRoot, "prefabs"),
   worlds: path.join(packageRoot, "game-worlds"),
+  unlocks: path.join(packageRoot, "unlocks"),
   characters: path.join(packageRoot, "characters"),
   scripts: path.join(packageRoot, "scripts"),
   manifests: path.join(packageRoot, "manifests"),
@@ -54,6 +60,7 @@ export type CompiledContentBundle = {
   maps: MapDefinition[];
   prefabs: PrefabDefinition[];
   worlds: CompiledWorldManifest[];
+  unlocks: UnlockDefinition[];
   characters: CharacterDefinition[];
   scripts: MainCharacterScriptDefinition[];
 };
@@ -80,6 +87,14 @@ async function readAssetManifest(): Promise<AssetManifestEntry[]> {
   );
   const parsed = JSON.parse(source) as unknown;
   return assetManifestSchema.parse(parsed);
+}
+
+async function readUnlockDefinitions(): Promise<UnlockDefinition[]> {
+  const catalogs = await readJsoncFiles<UnlockCatalog>(
+    sourceDirs.unlocks,
+    unlockCatalogSchema,
+  );
+  return catalogs.flatMap((catalog) => catalog.unlocks);
 }
 
 function createAssetLookup(entries: AssetManifestEntry[]) {
@@ -606,6 +621,105 @@ export function validateNavigationTargets(bundle: CompiledContentBundle) {
   }
 }
 
+export function validateUnlockTargets(
+  bundle: CompiledContentBundle,
+  authoredUnlockDefinitions: readonly UnlockDefinition[],
+) {
+  const unlockIds = new Set<string>();
+  const unlockById = new Map(
+    authoredUnlockDefinitions.map((unlock) => [unlock.id, unlock] as const),
+  );
+  const worldById = new Map(bundle.worlds.map((world) => [world.id, world]));
+
+  for (const unlock of authoredUnlockDefinitions) {
+    if (unlockIds.has(unlock.id)) {
+      throw new Error(`Unlock catalog defines duplicate id "${unlock.id}".`);
+    }
+    unlockIds.add(unlock.id);
+
+    const world = worldById.get(unlock.worldId);
+    if (!world) {
+      throw new Error(
+        `Unlock "${unlock.id}" references missing world "${unlock.worldId}".`,
+      );
+    }
+    if (world.scopeType !== unlock.ownerScopeType) {
+      throw new Error(
+        `Unlock "${unlock.id}" targets "${unlock.worldId}" (${world.scopeType}) but is authored for "${unlock.ownerScopeType}".`,
+      );
+    }
+
+    const objectIds = new Set(world.objects.map((object) => object.id));
+    const referencedObjectIds = new Set<string>();
+    for (const objectId of unlock.objectIds) {
+      if (referencedObjectIds.has(objectId)) {
+        throw new Error(
+          `Unlock "${unlock.id}" references object "${objectId}" more than once.`,
+        );
+      }
+      referencedObjectIds.add(objectId);
+      if (!objectIds.has(objectId)) {
+        throw new Error(
+          `Unlock "${unlock.id}" references missing object "${objectId}" in world "${unlock.worldId}".`,
+        );
+      }
+    }
+  }
+
+  for (const unlock of authoredUnlockDefinitions) {
+    for (const requiredUnlockId of unlock.requiresUnlockIds) {
+      const requiredUnlock = unlockById.get(requiredUnlockId) ?? null;
+      if (!requiredUnlock || !unlockIds.has(requiredUnlockId)) {
+        throw new Error(
+          `Unlock "${unlock.id}" requires missing unlock "${requiredUnlockId}".`,
+        );
+      }
+      if (requiredUnlock.ownerScopeType !== unlock.ownerScopeType) {
+        throw new Error(
+          `Unlock "${unlock.id}" requires "${requiredUnlockId}" across owner scopes. Prerequisites must stay within "${unlock.ownerScopeType}".`,
+        );
+      }
+    }
+  }
+
+  function assertUnlockExists(
+    unlockDefinitionId: string,
+    label: string,
+  ) {
+    if (unlockIds.has(unlockDefinitionId)) {
+      return;
+    }
+    throw new Error(`${label} references missing unlock "${unlockDefinitionId}".`);
+  }
+
+  for (const world of bundle.worlds) {
+    for (const object of world.objects) {
+      for (const component of object.components) {
+        if (component.type === "behavior" && component.trigger.type === "unlock_granted") {
+          assertUnlockExists(
+            component.trigger.unlockDefinitionId,
+            `World "${world.id}" object "${object.id}" unlock_granted trigger`,
+          );
+        }
+
+        if (component.type === "behavior" || component.type === "visibility_rule") {
+          for (const condition of component.conditions) {
+            if (
+              condition.type === "unlock_granted" ||
+              condition.type === "unlock_not_granted"
+            ) {
+              assertUnlockExists(
+                condition.unlockDefinitionId,
+                `World "${world.id}" object "${object.id}" ${condition.type} condition`,
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 async function writeCompiledBundle(
   bundle: CompiledContentBundle,
   assets: readonly AssetManifestEntry[],
@@ -626,7 +740,7 @@ export const compiledAssets = ${JSON.stringify(assets, null, 2)} as const;
 }
 
 export async function compileAuthoringGraph() {
-  const [maps, prefabs, worlds, characters, scripts, assets] =
+  const [maps, prefabs, worlds, unlocks, characters, scripts, assets] =
     await Promise.all([
       readJsoncFiles<MapDefinition>(sourceDirs.maps, mapDefinitionSchema),
       readJsoncFiles<PrefabDefinition>(
@@ -634,6 +748,7 @@ export async function compileAuthoringGraph() {
         prefabDefinitionSchema,
       ),
       readJsoncFiles<WorldDefinition>(sourceDirs.worlds, worldDefinitionSchema),
+      readUnlockDefinitions(),
       readJsoncFiles<CharacterDefinition>(
         sourceDirs.characters,
         characterDefinitionSchema,
@@ -659,11 +774,13 @@ export async function compileAuthoringGraph() {
     maps,
     prefabs: hydratedPrefabs,
     worlds: compiledWorlds,
+    unlocks,
     characters,
     scripts,
   };
 
   validateNavigationTargets(bundle);
+  validateUnlockTargets(bundle, unlocks);
   await writeCompiledBundle(bundle, assets);
 
   return bundle;

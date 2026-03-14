@@ -147,7 +147,12 @@ export const questDefinitionSchema = z.object({
   sortOrder: z.number().int().nonnegative().default(0),
 });
 
-export const questQueueStateSchema = z.enum(["queued", "active", "completed"]);
+export const questQueueStateSchema = z.enum([
+  "queued",
+  "active",
+  "completed",
+  "canceled",
+]);
 
 export const questQueueEntrySchema = z.object({
   id: z.string(),
@@ -233,11 +238,19 @@ export const resolvedPrivateImageMediaSchema = privateImageMediaSchema.extend({
 export const unlockDefinitionSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
-  sizeClass: questScaleSchema,
+  rewardTier: questScaleSchema,
   theme: z.string(),
+  ownerScopeType: ownerScopeTypeSchema,
+  status: z.enum(["active", "retired"]).default("active"),
+  sortOrder: z.number().int().nonnegative(),
+  requiresUnlockIds: z.array(z.string()).default([]),
   worldId: z.string(),
-  objectId: z.string().nullable().default(null),
+  objectIds: z.array(z.string()).min(1),
   narrativeCopy: z.string().min(1),
+});
+
+export const unlockCatalogSchema = z.object({
+  unlocks: z.array(unlockDefinitionSchema),
 });
 
 export const actionSnapshotSchema = z.object({
@@ -438,6 +451,7 @@ export type ResolvedPrivateImageMedia = z.infer<
   typeof resolvedPrivateImageMediaSchema
 >;
 export type UnlockDefinition = z.infer<typeof unlockDefinitionSchema>;
+export type UnlockCatalog = z.infer<typeof unlockCatalogSchema>;
 export type ActionLoggedEvent = z.infer<typeof actionLoggedEventSchema>;
 export type ParentNoteLoggedEvent = z.infer<typeof parentNoteLoggedEventSchema>;
 export type TicketPurchasedEvent = z.infer<typeof ticketPurchasedEventSchema>;

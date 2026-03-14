@@ -173,6 +173,10 @@ export const logicConditionSchema = z.discriminatedUnion("type", [
     type: z.literal("unlock_granted"),
     unlockDefinitionId: z.string(),
   }),
+  z.object({
+    type: z.literal("unlock_not_granted"),
+    unlockDefinitionId: z.string(),
+  }),
   z.object({ type: z.literal("has_item"), itemId: z.string() }),
   z.object({
     type: z.literal("scope_matches"),

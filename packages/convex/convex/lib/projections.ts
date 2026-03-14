@@ -355,6 +355,18 @@ export async function buildKidHomeView(
     throw new Error("Child not found.");
   }
 
+  const belongsToKidView = (item: {
+    ownerScopeType: "child" | "family_shared";
+    ownerScopeId: string;
+  }) =>
+    (item.ownerScopeType === "child" && item.ownerScopeId === childId) ||
+    (item.ownerScopeType === "family_shared" &&
+      item.ownerScopeId === dashboard.family.id);
+
+  const relevantQuestBookEntries = dashboard.projection.questBookEntries.filter(
+    belongsToKidView,
+  );
+
   return {
     child,
     family: dashboard.family,
@@ -373,13 +385,30 @@ export async function buildKidHomeView(
         `family_shared:${dashboard.family.id}`
       ] ?? [],
     recentActivity: dashboard.projection.recentActivity
-      .filter((item) => item.childId === childId)
+      .filter(
+        (item) =>
+          item.childId === childId || item.childId === dashboard.family.id,
+      )
       .slice(0, 12),
     activeQuests: dashboard.projection.activeQuestProgress.filter(
-      (quest) =>
-        (quest.ownerScopeType === "child" && quest.ownerScopeId === childId) ||
-        quest.ownerScopeType === "family_shared",
+      belongsToKidView,
     ),
+    plannedQuests: relevantQuestBookEntries.filter(
+      (quest) => quest.state === "queued",
+    ),
+    completedQuests: relevantQuestBookEntries
+      .filter((quest) => quest.state === "completed")
+      .sort((left, right) => {
+        const leftCompletedAt = left.completedAt ?? "";
+        const rightCompletedAt = right.completedAt ?? "";
+        if (leftCompletedAt !== rightCompletedAt) {
+          return rightCompletedAt.localeCompare(leftCompletedAt);
+        }
+        return left.queuePosition - right.queuePosition;
+      }),
+    canceledQuests: relevantQuestBookEntries
+      .filter((quest) => quest.state === "canceled")
+      .sort((left, right) => left.queuePosition - right.queuePosition),
     availableActions: dashboard.actionDefinitions
       .filter((action) => action.status === "active")
       .map((action) => ({

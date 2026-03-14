@@ -191,6 +191,46 @@ const manifest: CompiledWorldManifest = {
       parameterValues: {},
     },
     {
+      id: "quest_door",
+      prefabId: "door",
+      x: 840,
+      y: 250,
+      width: 120,
+      height: 160,
+      components: [
+        {
+          id: "locked_feedback",
+          type: "behavior",
+          trigger: { type: "tap" },
+          conditions: [
+            {
+              type: "unlock_not_granted",
+              unlockDefinitionId: "unlock_garden_banner",
+            },
+          ],
+          actions: [
+            {
+              type: "show_line",
+              text: "This path opens after the banner quest.",
+            },
+          ],
+        },
+        {
+          id: "open_when_unlocked",
+          type: "behavior",
+          trigger: { type: "tap" },
+          conditions: [
+            {
+              type: "unlock_granted",
+              unlockDefinitionId: "unlock_garden_banner",
+            },
+          ],
+          actions: [{ type: "open_world", targetWorldId: "home_base" }],
+        },
+      ],
+      parameterValues: {},
+    },
+    {
       id: "music_box",
       prefabId: "music",
       x: 980,
@@ -429,6 +469,24 @@ describe("game world runtime", () => {
     ).toContain("unlock_statue");
   });
 
+  it("supports unlock-based tap gating without mutating the object definition", () => {
+    const initialState = createInitialWorldState(manifest);
+    const lockedDoorTap = runTapInteraction(manifest, initialState, "quest_door", []);
+    expect(getLatestLineEffect(lockedDoorTap.state)?.text).toBe(
+      "This path opens after the banner quest.",
+    );
+
+    const unlockedDoorTap = runTapInteraction(
+      manifest,
+      initialState,
+      "quest_door",
+      ["unlock_garden_banner"],
+    );
+    expect(getLatestNavigationEffect(unlockedDoorTap.state)?.targetWorldId).toBe(
+      "home_base",
+    );
+  });
+
   it("runs unlock-granted rules once per session", () => {
     const initialState = createInitialWorldState(manifest);
     const unlocked = runUnlockGrantedInteraction(manifest, initialState, [
@@ -579,7 +637,7 @@ describe("game world runtime", () => {
     expect(restored.effects).toEqual([]);
   });
 
-  it("resets stale persisted state when the content revision changes", () => {
+  it("preserves compatible persisted state when the content revision changes", () => {
     const stalePersistedState = {
       version: 3 as const,
       contentRevision: "older_revision",
@@ -599,15 +657,15 @@ describe("game world runtime", () => {
     const restored = restoreWorldRuntimeState(manifest, stalePersistedState);
 
     expect(restored.contentRevision).toBe(manifest.contentRevision);
-    expect(restored.inventory).toEqual([]);
-    expect(restored.visitCount).toBe(0);
-    expect(restored.lastEnteredAt).toBeNull();
+    expect(restored.inventory).toEqual([{ id: "old_key", label: "Old key" }]);
+    expect(restored.visitCount).toBe(9);
+    expect(restored.lastEnteredAt).toBe("2026-03-12T00:00:00.000Z");
     expect(restored.objects.welcome_sign).toMatchObject({
-      position: { x: 10, y: 20 },
-      visibility: "default",
-      tapCount: 0,
+      position: { x: 999, y: 777 },
+      visibility: "hidden",
+      tapCount: 4,
     });
-    expect(getVisibleObjects(manifest, restored, []).map((object) => object.id)).toContain(
+    expect(getVisibleObjects(manifest, restored, []).map((object) => object.id)).not.toContain(
       "welcome_sign",
     );
   });

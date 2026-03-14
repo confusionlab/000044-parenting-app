@@ -176,6 +176,9 @@ describe("KidModeShell", () => {
       balances: {},
       recentActivity: [],
       activeQuests: [],
+      plannedQuests: [],
+      completedQuests: [],
+      canceledQuests: [],
       ticketCatalog: [],
       pointTypes: [],
       todayPointsSummary: {
@@ -224,6 +227,9 @@ describe("KidModeShell", () => {
       balances: {},
       recentActivity: [],
       activeQuests: [],
+      plannedQuests: [],
+      completedQuests: [],
+      canceledQuests: [],
       ticketCatalog: [],
       pointTypes: [],
       todayPointsSummary: {
@@ -351,6 +357,9 @@ describe("KidModeShell", () => {
       },
       recentActivity: [],
       activeQuests: [],
+      plannedQuests: [],
+      completedQuests: [],
+      canceledQuests: [],
       ticketCatalog: [
         {
           id: "ticket_1",
@@ -425,5 +434,100 @@ describe("KidModeShell", () => {
         ticketDefinitionId: "ticket_1",
       }),
     );
+  });
+
+  it("shows active, planned, and completed quests in separate sections", () => {
+    const loadedHome = {
+      worldStates: [],
+      sharedUnlockedIds: [],
+      unlockedIds: [],
+      worldParameterValues: [],
+      child: {
+        avatarEmoji: "🙂",
+        name: "Luna",
+        selectedCharacterId: "spark",
+        id: "child_1",
+      },
+      availableActions: [],
+      balances: {},
+      recentActivity: [],
+      activeQuests: [
+        {
+          ownerScopeType: "child",
+          ownerScopeId: "child_1",
+          questDefinitionId: "quest_1",
+          questName: "Brush teeth twice",
+          currentValue: 1,
+          targetValue: 2,
+          isCompleted: false,
+          activatedAt: "2026-03-14T00:00:00.000Z",
+          scale: "small",
+          progressLabel: "1/2 done",
+        },
+      ],
+      plannedQuests: [
+        {
+          ownerScopeType: "child",
+          ownerScopeId: "child_1",
+          questDefinitionId: "quest_2",
+          queuePosition: 1,
+          state: "queued",
+          questName: "Garden parade",
+          scale: "medium",
+          currentValue: 0,
+          targetValue: 3,
+          progressLabel: "0/3 done",
+          activatedAt: null,
+          completedAt: null,
+          unlockDefinitionId: null,
+          unlockName: null,
+        },
+      ],
+      completedQuests: [
+        {
+          ownerScopeType: "child",
+          ownerScopeId: "child_1",
+          questDefinitionId: "quest_3",
+          queuePosition: 2,
+          state: "completed",
+          questName: "Cloud parade",
+          scale: "medium",
+          currentValue: 3,
+          targetValue: 3,
+          progressLabel: "3/3 done",
+          activatedAt: "2026-03-12T00:00:00.000Z",
+          completedAt: "2026-03-13T00:00:00.000Z",
+          unlockDefinitionId: "unlock_cloud_boat",
+          unlockName: "Cloud boat",
+        },
+      ],
+      canceledQuests: [],
+      ticketCatalog: [],
+      pointTypes: [],
+      todayPointsSummary: {
+        total: 0,
+        byPointType: [],
+        featured: null,
+      },
+    } as const;
+
+    mockUseQuery.mockImplementation((query) =>
+      query === "kidHome" ? loadedHome : {},
+    );
+
+    render(
+      <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByText("UI"));
+    fireEvent.click(screen.getByRole("button", { name: "Quests" }));
+
+    expect(screen.getByText("Active now")).toBeTruthy();
+    expect(screen.getByText("Coming up")).toBeTruthy();
+    expect(screen.getByText("Completed")).toBeTruthy();
+    expect(screen.getByText("Brush teeth twice")).toBeTruthy();
+    expect(screen.getByText("Garden parade")).toBeTruthy();
+    expect(screen.getByText("Cloud parade")).toBeTruthy();
+    expect(screen.getByText("Unlocked Cloud boat")).toBeTruthy();
   });
 });

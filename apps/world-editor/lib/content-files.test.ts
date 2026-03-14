@@ -9,6 +9,7 @@ describe("content-files", () => {
     expect(files.some((file) => file.relativePath === "prefabs/gate-sparkles.prefab.jsonc")).toBe(true);
     expect(files.some((file) => file.relativePath === "prefabs/world-controller.prefab.jsonc")).toBe(true);
     expect(files.some((file) => file.relativePath === "game-worlds/home-base.world.jsonc")).toBe(true);
+    expect(files.some((file) => file.relativePath === "unlocks/world-unlocks.unlocks.jsonc")).toBe(true);
     expect(files.some((file) => file.relativePath === "characters/spark.character.jsonc")).toBe(true);
   });
 

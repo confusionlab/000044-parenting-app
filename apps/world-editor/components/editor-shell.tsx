@@ -66,6 +66,7 @@ import {
   createLogicCondition,
   createMapNode,
   createPrefabComponent,
+  createUnlockDefinition,
   createScriptCondition,
   createScriptBeat,
   createParameterDefinition,
@@ -79,11 +80,13 @@ import {
   makeUniqueId,
   parseEditorDocument,
   prefabComponentTypeOptions,
+  rewardTierOptions,
   scopeTypeOptions,
   scriptBeatTypeOptions,
   scriptConditionTypeOptions,
   scriptOccasionOptions,
   serializeEditorDocument,
+  unlockStatusOptions,
   type EditorDocument,
   type EditorDocumentByKind,
   type PrefabComponent,
@@ -98,10 +101,12 @@ import type {
   EditorFileKind,
   EditorFilePayload,
   ManagedAssetCatalogEntry,
+  UnlockCatalogDocument,
 } from "../lib/editor-types";
 
 const FILE_KIND_ORDER: EditorFileKind[] = [
   "world",
+  "unlock",
   "map",
   "character",
   "prefab",
@@ -320,6 +325,16 @@ function parseCommaList(value: string) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function parseUniqueCommaList(value: string) {
+  return Array.from(new Set(parseCommaList(value)));
+}
+
+function toggleStringListValue(values: string[], candidate: string) {
+  return values.includes(candidate)
+    ? values.filter((value) => value !== candidate)
+    : [...values, candidate];
 }
 
 function getStagePoint(
@@ -1857,6 +1872,8 @@ function FileModal({
                     tone={
                       kind === "world"
                         ? "sand"
+                        : kind === "unlock"
+                          ? "grass"
                         : kind === "prefab"
                           ? "grass"
                           : "sky"
@@ -2343,11 +2360,25 @@ function MapSceneEditor({
 
 function LogicTriggerEditor({
   trigger,
+  unlockOptions,
   onChange,
 }: {
   trigger: BehaviorTrigger;
+  unlockOptions: Array<{ value: string; label: string }>;
   onChange: (trigger: BehaviorTrigger) => void;
 }) {
+  const effectiveUnlockOptions =
+    trigger.type === "unlock_granted" &&
+    !unlockOptions.some((option) => option.value === trigger.unlockDefinitionId)
+      ? [
+          ...unlockOptions,
+          {
+            value: trigger.unlockDefinitionId,
+            label: trigger.unlockDefinitionId,
+          },
+        ]
+      : unlockOptions;
+
   return (
     <div className="editor-stack-tight">
       <SelectField
@@ -2369,12 +2400,13 @@ function LogicTriggerEditor({
         <div className="editor-inline-card-copy">Uses this object.</div>
       ) : null}
       {trigger.type === "unlock_granted" ? (
-        <TextField
-          label="Unlock id"
+        <SelectField
+          label="Unlock"
           value={trigger.unlockDefinitionId}
           onChange={(value) =>
             onChange({ ...trigger, unlockDefinitionId: value })
           }
+          options={effectiveUnlockOptions}
         />
       ) : null}
       {trigger.type === "item_used" ? (
@@ -2424,13 +2456,31 @@ function LogicTriggerEditor({
 
 function LogicConditionEditor({
   condition,
+  unlockOptions,
   onChange,
   onDelete,
 }: {
   condition: LogicCondition;
+  unlockOptions: Array<{ value: string; label: string }>;
   onChange: (condition: LogicCondition) => void;
   onDelete: () => void;
 }) {
+  const effectiveUnlockOptions =
+    condition.type === "unlock_granted" ||
+    condition.type === "unlock_not_granted"
+      ? unlockOptions.some(
+          (option) => option.value === condition.unlockDefinitionId,
+        )
+        ? unlockOptions
+        : [
+            ...unlockOptions,
+            {
+              value: condition.unlockDefinitionId,
+              label: condition.unlockDefinitionId,
+            },
+          ]
+      : unlockOptions;
+
   return (
     <div className="editor-inline-card">
       <div className="editor-inline-card-head">
@@ -2481,13 +2531,15 @@ function LogicConditionEditor({
           </div>
         </div>
       ) : null}
-      {condition.type === "unlock_granted" ? (
-        <TextField
-          label="Unlock id"
+      {condition.type === "unlock_granted" ||
+      condition.type === "unlock_not_granted" ? (
+        <SelectField
+          label="Unlock"
           value={condition.unlockDefinitionId}
           onChange={(value) =>
             onChange({ ...condition, unlockDefinitionId: value })
           }
+          options={effectiveUnlockOptions}
         />
       ) : null}
       {condition.type === "has_item" ? (
@@ -2705,9 +2757,11 @@ function LogicActionEditor({
 
 function BehaviorFields({
   rule,
+  unlockOptions,
   onChange,
 }: {
   rule: BehaviorComponent;
+  unlockOptions: Array<{ value: string; label: string }>;
   onChange: (rule: BehaviorComponent) => void;
 }) {
   return (
@@ -2720,6 +2774,7 @@ function BehaviorFields({
 
       <LogicTriggerEditor
         trigger={rule.trigger}
+        unlockOptions={unlockOptions}
         onChange={(trigger) => onChange({ ...rule, trigger })}
       />
 
@@ -2748,6 +2803,7 @@ function BehaviorFields({
           <LogicConditionEditor
             key={`${condition.type}-${index}`}
             condition={condition}
+            unlockOptions={unlockOptions}
             onChange={(nextCondition) =>
               onChange({
                 ...rule,
@@ -2815,10 +2871,12 @@ function BehaviorFields({
 
 function BehaviorEditor({
   rule,
+  unlockOptions,
   onChange,
   onDelete,
 }: {
   rule: BehaviorComponent;
+  unlockOptions: Array<{ value: string; label: string }>;
   onChange: (rule: BehaviorComponent) => void;
   onDelete: () => void;
 }) {
@@ -2835,7 +2893,11 @@ function BehaviorEditor({
           Delete
         </Button>
       </div>
-      <BehaviorFields rule={rule} onChange={onChange} />
+      <BehaviorFields
+        rule={rule}
+        unlockOptions={unlockOptions}
+        onChange={onChange}
+      />
     </div>
   );
 }
@@ -2843,6 +2905,7 @@ function BehaviorEditor({
 function PrefabComponentEditor({
   component,
   parameters,
+  unlockOptions,
   assetLookup,
   assetBaseUrl,
   managedAssets,
@@ -2851,6 +2914,7 @@ function PrefabComponentEditor({
 }: {
   component: PrefabComponent;
   parameters: ParameterDefinition[];
+  unlockOptions: Array<{ value: string; label: string }>;
   assetLookup: Map<string, AssetManifestEntry>;
   assetBaseUrl: string | null;
   managedAssets: ManagedAssetCatalogEntry[];
@@ -2917,6 +2981,7 @@ function PrefabComponentEditor({
           {component.type === "behavior" ? (
             <BehaviorFields
               rule={component}
+              unlockOptions={unlockOptions}
               onChange={(nextComponent) => onChange(nextComponent)}
             />
           ) : null}
@@ -3374,6 +3439,7 @@ function PrefabComponentEditor({
                 <LogicConditionEditor
                   key={`${condition.type}-${index}`}
                   condition={condition}
+                  unlockOptions={unlockOptions}
                   onChange={(nextCondition) =>
                     onChange({
                       ...component,
@@ -3841,6 +3907,15 @@ function selectionExists(
       }
       return false;
     }
+    case "unlock": {
+      const unlockCatalog = document as UnlockCatalogDocument;
+      return (
+        selection === "unlock:root" ||
+        unlockCatalog.unlocks.some(
+          (unlock) => `unlock:item:${unlock.id}` === selection,
+        )
+      );
+    }
     case "script": {
       return selection === "script:root";
     }
@@ -3908,7 +3983,12 @@ function syncMapNodesToWorlds(
   };
 }
 
-type MainEditorTab = "worldPrefab" | "map" | "character" | "script";
+type MainEditorTab =
+  | "worldPrefab"
+  | "unlock"
+  | "map"
+  | "character"
+  | "script";
 
 type SaveResult = {
   ok: boolean;
@@ -4337,6 +4417,7 @@ export function EditorShell() {
     maps: [],
     prefabs: [],
     worlds: [],
+    unlocks: [],
     characters: [],
     scripts: [],
   });
@@ -4352,6 +4433,8 @@ export function EditorShell() {
   const [worldPrefabSelection, setWorldPrefabSelection] =
     useState<SelectionKey>("world:root");
   const [mapSelection, setMapSelection] = useState<SelectionKey>("map:root");
+  const [unlockSelection, setUnlockSelection] =
+    useState<SelectionKey>("unlock:root");
   const [scriptSelection, setScriptSelection] =
     useState<SelectionKey>("script:root");
   const [sceneZoom, setSceneZoom] = useState(0.72);
@@ -4376,6 +4459,7 @@ export function EditorShell() {
   const worldSlot = useEditorDocumentSlot("world");
   const prefabSlot = useEditorDocumentSlot("prefab");
   const mapSlot = useEditorDocumentSlot("map");
+  const unlockSlot = useEditorDocumentSlot("unlock");
   const characterSlot = useEditorDocumentSlot("character");
   const scriptSlot = useEditorDocumentSlot("script");
 
@@ -4482,6 +4566,10 @@ export function EditorShell() {
     () => files.filter((file) => file.kind === "world"),
     [files],
   );
+  const unlockFiles = useMemo(
+    () => files.filter((file) => file.kind === "unlock"),
+    [files],
+  );
   const prefabFiles = useMemo(
     () => files.filter((file) => file.kind === "prefab"),
     [files],
@@ -4509,6 +4597,9 @@ export function EditorShell() {
     if (!mapSlot.selectedPath && mapFiles[0]) {
       mapSlot.setSelectedPath(mapFiles[0].relativePath);
     }
+    if (!unlockSlot.selectedPath && unlockFiles[0]) {
+      unlockSlot.setSelectedPath(unlockFiles[0].relativePath);
+    }
     if (!characterSlot.selectedPath && characterFiles[0]) {
       characterSlot.setSelectedPath(characterFiles[0].relativePath);
     }
@@ -4520,6 +4611,8 @@ export function EditorShell() {
     characterSlot,
     mapFiles,
     mapSlot,
+    unlockFiles,
+    unlockSlot,
     prefabFiles,
     prefabSlot,
     scriptFiles,
@@ -4531,6 +4624,7 @@ export function EditorShell() {
   const worldDocument = worldSlot.draftDocument;
   const prefabDocument = prefabSlot.draftDocument;
   const mapDocument = mapSlot.draftDocument;
+  const unlockDocument = unlockSlot.draftDocument;
   const characterDocument = characterSlot.draftDocument;
   const scriptDocument = scriptSlot.draftDocument;
 
@@ -4580,6 +4674,25 @@ export function EditorShell() {
     [previewUnlockDraft],
   );
   const previewKeyValue = `${compiledWorld?.id ?? "none"}:${previewUnlockDraft}:${previewResetSeed}`;
+  const unlockLookup = useMemo(() => {
+    const lookup = new Map(
+      compiled.unlocks.map((unlock) => [unlock.id, unlock]),
+    );
+    for (const unlock of unlockDocument?.unlocks ?? []) {
+      lookup.set(unlock.id, unlock);
+    }
+    return lookup;
+  }, [compiled.unlocks, unlockDocument]);
+  const unlockOptions = useMemo(
+    () =>
+      Array.from(unlockLookup.values())
+        .sort((left, right) => left.name.localeCompare(right.name))
+        .map((unlock) => ({
+          value: unlock.id,
+          label: `${unlock.name} (${unlock.id})`,
+        })),
+    [unlockLookup],
+  );
   const worldOptions = useMemo(() => {
     const lookup = new Map(
       compiled.worlds.map((world) => [
@@ -4596,6 +4709,38 @@ export function EditorShell() {
     return Array.from(lookup.values()).sort((left, right) =>
       left.label.localeCompare(right.label),
     );
+  }, [compiled.worlds, worldDocument]);
+  const worldObjectsById = useMemo(() => {
+    const lookup = new Map<
+      string,
+      Array<{ value: string; label: string }>
+    >();
+
+    for (const world of compiled.worlds) {
+      lookup.set(
+        world.id,
+        world.objects
+          .map((object) => ({
+            value: object.id,
+            label: objectLabel(object),
+          }))
+          .sort((left, right) => left.label.localeCompare(right.label)),
+      );
+    }
+
+    if (worldDocument) {
+      lookup.set(
+        worldDocument.id,
+        worldDocument.placements
+          .map((placement) => ({
+            value: placement.id,
+            label: placement.id,
+          }))
+          .sort((left, right) => left.label.localeCompare(right.label)),
+      );
+    }
+
+    return lookup;
   }, [compiled.worlds, worldDocument]);
   useEffect(() => {
     if (
@@ -4625,6 +4770,15 @@ export function EditorShell() {
       setMapSelection("map:root");
     }
   }, [mapDocument, mapSelection]);
+
+  useEffect(() => {
+    if (
+      unlockDocument &&
+      !selectionExists("unlock", unlockDocument, unlockSelection)
+    ) {
+      setUnlockSelection("unlock:root");
+    }
+  }, [unlockDocument, unlockSelection]);
 
   useEffect(() => {
     if (
@@ -4677,6 +4831,16 @@ export function EditorShell() {
       return;
     }
     mapSlot.commitDocument(updater(mapDocument), nextStatus);
+  }
+
+  function updateUnlockCatalog(
+    updater: (unlockCatalog: UnlockCatalogDocument) => UnlockCatalogDocument,
+    nextStatus?: string,
+  ) {
+    if (!unlockDocument) {
+      return;
+    }
+    unlockSlot.commitDocument(updater(unlockDocument), nextStatus);
   }
 
   function updateScript(
@@ -4761,6 +4925,24 @@ export function EditorShell() {
     setActiveTab("map");
   }
 
+  function selectUnlockPath(nextPath: string) {
+    if (nextPath === unlockSlot.selectedPath) {
+      setActiveTab("unlock");
+      return;
+    }
+    if (
+      !confirmSlotSwitch(
+        unlockSlot.currentFile?.file.label ?? "this unlock catalog",
+        unlockSlot.dirty,
+      )
+    ) {
+      return;
+    }
+    unlockSlot.setSelectedPath(nextPath);
+    setUnlockSelection("unlock:root");
+    setActiveTab("unlock");
+  }
+
   function selectCharacterPath(nextPath: string) {
     if (nextPath === characterSlot.selectedPath) {
       setActiveTab("character");
@@ -4805,6 +4987,9 @@ export function EditorShell() {
       case "world":
         selectWorldPath(nextPath);
         break;
+      case "unlock":
+        selectUnlockPath(nextPath);
+        break;
       case "prefab":
         selectPrefabPath(nextPath);
         break;
@@ -4842,6 +5027,7 @@ export function EditorShell() {
 
   const allSlots = [
     worldSlot,
+    unlockSlot,
     prefabSlot,
     mapSlot,
     characterSlot,
@@ -4898,6 +5084,8 @@ export function EditorShell() {
       ? worldPrefabSelection.startsWith("prefab:")
         ? prefabSlot
         : worldSlot
+      : activeTab === "unlock"
+        ? unlockSlot
       : activeTab === "map"
         ? mapSlot
         : activeTab === "character"
@@ -4951,6 +5139,7 @@ export function EditorShell() {
         <div className="editor-summary-grid">
           <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
           <SummaryTile label="Maps" value={String(compiled.maps.length)} />
+          <SummaryTile label="Unlocks" value={String(compiled.unlocks.length)} />
           <SummaryTile
             label="Characters"
             value={String(compiled.characters.length)}
@@ -5202,6 +5391,7 @@ export function EditorShell() {
                     key={component.id}
                     component={component}
                     parameters={prefabDocument.parameters}
+                    unlockOptions={unlockOptions}
                     assetLookup={assetLookup}
                     assetBaseUrl={assetBaseUrl}
                     managedAssets={managedAssets}
@@ -5917,6 +6107,7 @@ export function EditorShell() {
                   >
                     <BehaviorEditor
                       rule={component}
+                      unlockOptions={unlockOptions}
                       onChange={(nextComponent) =>
                         updateWorld((world) => ({
                           ...world,
@@ -6311,6 +6502,375 @@ export function EditorShell() {
               }
             />
           </div>
+        </div>
+      </Panel>
+    );
+  })();
+
+  const unlockInspector = (() => {
+    if (!unlockDocument) {
+      return (
+        <Panel title="Unlocks" className="editor-panel-fill editor-panel-scroll">
+          <EmptyState title="No unlock catalog" body="Open an unlock file." />
+        </Panel>
+      );
+    }
+
+    if (unlockSelection === "unlock:root") {
+      const activeCount = unlockDocument.unlocks.filter(
+        (unlock) => unlock.status === "active",
+      ).length;
+      const retiredCount = unlockDocument.unlocks.length - activeCount;
+      return (
+        <Panel
+          title={unlockSlot.currentFile?.file.label ?? "Unlocks"}
+          subtitle="Catalog"
+          className="editor-panel-fill editor-panel-scroll"
+        >
+          <div className="editor-stack">
+            <div className="editor-summary-grid">
+              <SummaryTile
+                label="Unlocks"
+                value={String(unlockDocument.unlocks.length)}
+              />
+              <SummaryTile label="Active" value={String(activeCount)} />
+              <SummaryTile label="Retired" value={String(retiredCount)} />
+            </div>
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-title">Authoring notes</div>
+              <div className="editor-inline-card-copy">
+                Unlocks are permanent progression facts. Each one should point
+                at the world objects it unlocks and stay stable over time.
+              </div>
+            </div>
+          </div>
+        </Panel>
+      );
+    }
+
+    const unlockId = unlockSelection.replace("unlock:item:", "");
+    const unlock =
+      unlockDocument.unlocks.find((entry) => entry.id === unlockId) ?? null;
+    if (!unlock) {
+      return null;
+    }
+
+    const targetObjects = worldObjectsById.get(unlock.worldId) ?? [];
+    const prerequisiteOptions = unlockDocument.unlocks
+      .filter((candidate) => candidate.id !== unlock.id)
+      .map((candidate) => ({
+        value: candidate.id,
+        label: candidate.name,
+      }))
+      .sort((left, right) => left.label.localeCompare(right.label));
+
+    return (
+      <Panel
+        title={unlock.name || unlock.id || "Unlock"}
+        subtitle="Unlock"
+        className="editor-panel-fill editor-panel-scroll"
+      >
+        <div className="editor-stack">
+          <div className="editor-inline-actions">
+            <Button
+              tone="ghost"
+              onClick={() => {
+                const duplicateId = makeUniqueId(
+                  unlock.id,
+                  unlockDocument.unlocks.map((entry) => entry.id),
+                );
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: [
+                    ...catalog.unlocks,
+                    {
+                      ...unlock,
+                      id: duplicateId,
+                      name: `${unlock.name} Copy`,
+                    },
+                  ],
+                }));
+                setUnlockSelection(`unlock:item:${duplicateId}`);
+              }}
+            >
+              Duplicate
+            </Button>
+            <Button
+              tone="ghost"
+              onClick={() => {
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.filter(
+                    (entry) => entry.id !== unlock.id,
+                  ),
+                }));
+                setUnlockSelection("unlock:root");
+              }}
+            >
+              Delete
+            </Button>
+          </div>
+
+          <div className="editor-two-column">
+            <TextField
+              label="ID"
+              value={unlock.id}
+              onChange={(value) => {
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id ? { ...entry, id: value } : entry,
+                  ),
+                }));
+                setUnlockSelection(`unlock:item:${value}`);
+              }}
+            />
+            <TextField
+              label="Name"
+              value={unlock.name}
+              onChange={(value) =>
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id ? { ...entry, name: value } : entry,
+                  ),
+                }))
+              }
+            />
+          </div>
+
+          <div className="editor-two-column">
+            <SelectField
+              label="Reward tier"
+              value={unlock.rewardTier}
+              onChange={(value) =>
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id
+                      ? {
+                          ...entry,
+                          rewardTier:
+                            value as (typeof rewardTierOptions)[number],
+                        }
+                      : entry,
+                  ),
+                }))
+              }
+              options={rewardTierOptions.map((option) => ({
+                value: option,
+                label: formatTitle(option),
+              }))}
+            />
+            <SelectField
+              label="Scope"
+              value={unlock.ownerScopeType}
+              onChange={(value) =>
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id
+                      ? {
+                          ...entry,
+                          ownerScopeType:
+                            value as (typeof scopeTypeOptions)[number],
+                        }
+                      : entry,
+                  ),
+                }))
+              }
+              options={scopeTypeOptions.map((option) => ({
+                value: option,
+                label: formatTitle(option),
+              }))}
+            />
+          </div>
+
+          <div className="editor-two-column">
+            <TextField
+              label="Theme"
+              value={unlock.theme}
+              onChange={(value) =>
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id ? { ...entry, theme: value } : entry,
+                  ),
+                }))
+              }
+            />
+            <SelectField
+              label="Status"
+              value={unlock.status}
+              onChange={(value) =>
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id
+                      ? {
+                          ...entry,
+                          status:
+                            value as (typeof unlockStatusOptions)[number],
+                        }
+                      : entry,
+                  ),
+                }))
+              }
+              options={unlockStatusOptions.map((option) => ({
+                value: option,
+                label: formatTitle(option),
+              }))}
+            />
+          </div>
+
+          <div className="editor-two-column">
+            <NumberField
+              label="Sort order"
+              value={unlock.sortOrder}
+              min={0}
+              onChange={(value) =>
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id
+                      ? { ...entry, sortOrder: value }
+                      : entry,
+                  ),
+                }))
+              }
+            />
+            <SelectField
+              label="World"
+              value={unlock.worldId}
+              onChange={(value) =>
+                updateUnlockCatalog((catalog) => ({
+                  ...catalog,
+                  unlocks: catalog.unlocks.map((entry) =>
+                    entry.id === unlock.id
+                      ? { ...entry, worldId: value, objectIds: [] }
+                      : entry,
+                  ),
+                }))
+              }
+              options={worldOptions}
+            />
+          </div>
+
+          <TextField
+            label="Object ids"
+            value={unlock.objectIds.join(", ")}
+            onChange={(value) =>
+              updateUnlockCatalog((catalog) => ({
+                ...catalog,
+                unlocks: catalog.unlocks.map((entry) =>
+                  entry.id === unlock.id
+                    ? { ...entry, objectIds: parseUniqueCommaList(value) }
+                    : entry,
+                ),
+              }))
+            }
+            hint="One unlock can target several authored objects."
+          />
+          {targetObjects.length > 0 ? (
+            <div className="editor-stack-tight">
+              <div className="editor-label">Target objects</div>
+              <div className="editor-chip-grid">
+                {targetObjects.map((object) => (
+                  <button
+                    key={object.value}
+                    className="editor-tag"
+                    data-active={unlock.objectIds.includes(object.value)}
+                    onClick={() =>
+                      updateUnlockCatalog((catalog) => ({
+                        ...catalog,
+                        unlocks: catalog.unlocks.map((entry) =>
+                          entry.id === unlock.id
+                            ? {
+                                ...entry,
+                                objectIds: toggleStringListValue(
+                                  entry.objectIds,
+                                  object.value,
+                                ),
+                              }
+                            : entry,
+                        ),
+                      }))
+                    }
+                    type="button"
+                  >
+                    {object.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <TextField
+            label="Requires unlock ids"
+            value={unlock.requiresUnlockIds.join(", ")}
+            onChange={(value) =>
+              updateUnlockCatalog((catalog) => ({
+                ...catalog,
+                unlocks: catalog.unlocks.map((entry) =>
+                  entry.id === unlock.id
+                    ? {
+                        ...entry,
+                        requiresUnlockIds: parseUniqueCommaList(value),
+                      }
+                    : entry,
+                ),
+              }))
+            }
+            hint="Leave blank unless this reward should wait for another one."
+          />
+          {prerequisiteOptions.length > 0 ? (
+            <div className="editor-stack-tight">
+              <div className="editor-label">Prerequisites</div>
+              <div className="editor-chip-grid">
+                {prerequisiteOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    className="editor-tag"
+                    data-active={unlock.requiresUnlockIds.includes(option.value)}
+                    onClick={() =>
+                      updateUnlockCatalog((catalog) => ({
+                        ...catalog,
+                        unlocks: catalog.unlocks.map((entry) =>
+                          entry.id === unlock.id
+                            ? {
+                                ...entry,
+                                requiresUnlockIds: toggleStringListValue(
+                                  entry.requiresUnlockIds,
+                                  option.value,
+                                ),
+                              }
+                            : entry,
+                        ),
+                      }))
+                    }
+                    type="button"
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <TextField
+            label="Narrative copy"
+            value={unlock.narrativeCopy}
+            onChange={(value) =>
+              updateUnlockCatalog((catalog) => ({
+                ...catalog,
+                unlocks: catalog.unlocks.map((entry) =>
+                  entry.id === unlock.id
+                    ? { ...entry, narrativeCopy: value }
+                    : entry,
+                ),
+              }))
+            }
+          />
         </div>
       </Panel>
     );
@@ -6860,6 +7420,153 @@ export function EditorShell() {
     </>
   );
 
+  const unlockWorkspace = (
+    <>
+      <main className="editor-workspace">
+        <div className="editor-subtabs">
+          <label className="editor-toolbar-select">
+            <select
+              className="editor-select editor-inline-select"
+              value={unlockSlot.selectedPath ?? ""}
+              onChange={(event) => selectUnlockPath(event.currentTarget.value)}
+            >
+              {unlockFiles.map((file) => (
+                <option key={file.relativePath} value={file.relativePath}>
+                  {file.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            tone="ghost"
+            onClick={() => {
+              if (!unlockDocument) {
+                return;
+              }
+              const baseUnlock = createUnlockDefinition(
+                unlockDocument.unlocks.map((unlock) => unlock.id),
+              );
+              const defaultWorldId = worldOptions[0]?.value ?? baseUnlock.worldId;
+              const defaultObjectId =
+                worldObjectsById.get(defaultWorldId)?.[0]?.value ??
+                baseUnlock.objectIds[0] ??
+                "object_id";
+              const nextUnlock = {
+                ...baseUnlock,
+                worldId: defaultWorldId,
+                objectIds: [defaultObjectId],
+              };
+              updateUnlockCatalog((catalog) => ({
+                ...catalog,
+                unlocks: [...catalog.unlocks, nextUnlock],
+              }));
+              setUnlockSelection(`unlock:item:${nextUnlock.id}`);
+            }}
+          >
+            Add unlock
+          </Button>
+        </div>
+        {unlockDocument ? (
+          <Panel
+            title="Unlocks"
+            subtitle="Permanent progression facts."
+            className="editor-panel-fill editor-panel-scroll"
+          >
+            <div className="editor-stack">
+              <div className="editor-summary-grid">
+                <SummaryTile
+                  label="Total"
+                  value={String(unlockDocument.unlocks.length)}
+                />
+                <SummaryTile
+                  label="Active"
+                  value={String(
+                    unlockDocument.unlocks.filter(
+                      (unlock) => unlock.status === "active",
+                    ).length,
+                  )}
+                />
+                <SummaryTile
+                  label="Retired"
+                  value={String(
+                    unlockDocument.unlocks.filter(
+                      (unlock) => unlock.status === "retired",
+                    ).length,
+                  )}
+                />
+              </div>
+              <div className="editor-stack">
+                {[...unlockDocument.unlocks]
+                  .sort((left, right) => {
+                    if (left.sortOrder !== right.sortOrder) {
+                      return left.sortOrder - right.sortOrder;
+                    }
+                    return left.name.localeCompare(right.name);
+                  })
+                  .map((unlock) => (
+                    <button
+                      key={unlock.id}
+                      className="editor-inline-card"
+                      data-active={
+                        unlockSelection === `unlock:item:${unlock.id}`
+                      }
+                      onClick={() => setUnlockSelection(`unlock:item:${unlock.id}`)}
+                      type="button"
+                    >
+                      <div className="editor-inline-card-head">
+                        <div>
+                          <div className="editor-inline-card-title">
+                            {unlock.name}
+                          </div>
+                          <div className="editor-inline-card-copy">
+                            {unlock.id}
+                          </div>
+                        </div>
+                        <Badge
+                          tone={
+                            unlock.status === "active" ? "grass" : "sand"
+                          }
+                        >
+                          {formatTitle(unlock.rewardTier)}
+                        </Badge>
+                      </div>
+                      <div className="editor-pill-row">
+                        <span className="editor-pill">
+                          {formatTitle(unlock.ownerScopeType)}
+                        </span>
+                        <span className="editor-pill">
+                          {unlock.worldId}
+                        </span>
+                        <span className="editor-pill">
+                          {unlock.objectIds.length} object
+                          {unlock.objectIds.length === 1 ? "" : "s"}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </Panel>
+        ) : (
+          <EmptyState title="No unlock file" body="Open an unlock file." />
+        )}
+        {debugSourcePanel}
+      </main>
+      <div
+        aria-label="Resize inspector"
+        aria-orientation="vertical"
+        className="editor-splitter editor-splitter-vertical"
+        data-active={Boolean(columnResizeState)}
+        onPointerDown={startInspectorResize}
+        role="separator"
+      />
+      <aside className="editor-inspector editor-inspector-scroll">
+        {unlockInspector}
+        {debugMetaPanel}
+      </aside>
+    </>
+  );
+
   const mapWorkspace = (
     <>
       <main className="editor-workspace">
@@ -7397,6 +8104,8 @@ export function EditorShell() {
             ? worldPrefabSelection.startsWith("prefab:")
               ? prefabSlot.selectedPath
               : worldSlot.selectedPath
+            : activeTab === "unlock"
+              ? unlockSlot.selectedPath
             : activeTab === "map"
               ? mapSlot.selectedPath
               : activeTab === "character"
@@ -7424,6 +8133,14 @@ export function EditorShell() {
             type="button"
           >
             Map
+          </button>
+          <button
+            className="editor-tab-button"
+            data-active={activeTab === "unlock"}
+            onClick={() => setActiveTab("unlock")}
+            type="button"
+          >
+            Unlocks
           </button>
           <button
             className="editor-tab-button"
@@ -7512,6 +8229,7 @@ export function EditorShell() {
         style={tabLayoutStyle}
       >
         {activeTab === "worldPrefab" ? worldPrefabWorkspace : null}
+        {activeTab === "unlock" ? unlockWorkspace : null}
         {activeTab === "map" ? mapWorkspace : null}
         {activeTab === "character" ? characterWorkspace : null}
         {activeTab === "script" ? scriptWorkspace : null}

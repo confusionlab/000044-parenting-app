@@ -90,13 +90,10 @@ function createBasePersistentState(manifest: RuntimeManifest): WorldPersistentSt
 }
 
 function canReusePersistedState(
-  manifest: RuntimeManifest,
+  _manifest: RuntimeManifest,
   persistedState: Partial<WorldPersistentState> | null | undefined,
 ) {
-  return (
-    persistedState?.version === WORLD_STATE_VERSION &&
-    persistedState.contentRevision === manifest.contentRevision
-  );
+  return persistedState?.version === WORLD_STATE_VERSION;
 }
 
 function sanitizeStringRecord(record: unknown): Record<string, string> {
