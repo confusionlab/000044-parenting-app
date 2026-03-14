@@ -38,6 +38,7 @@ import {
   getLatestNavigationEffect,
   getObjectRuntimePosition,
   getVisibleObjects,
+  resetTransientWorldState,
   restoreWorldRuntimeState,
   runEnterWorldInteraction,
   runItemUseInteraction,
@@ -556,6 +557,10 @@ export function GameWorldRenderer({
   const offsetRef = useRef<WorldOffset>({ x: 0, y: 0 });
   const previousUnlockedIdsRef = useRef<string[]>(unlockedIds);
   const previousPersistentStateKeyRef = useRef<string | null>(null);
+  const characterBubbleLayoutRef = useRef<{
+    width: number;
+    height: number;
+  } | null>(null);
   const characterGroundPositionRef = useRef<CharacterPosition>(
     initialCharacterPosition,
   );
@@ -955,29 +960,32 @@ export function GameWorldRenderer({
     selectedInventoryItemId ? `Using: ${selectedInventoryItemId}` : null,
   ].filter((value): value is string => value !== null);
 
-  const advanceAmbientDialogue = () => {
-    if (latestLineEffect || ambientSequenceDone) {
-      return;
+  const advanceSpeechBubble = () => {
+    if (latestLineEffect) {
+      setState((current) => resetTransientWorldState(current));
+      return true;
+    }
+
+    if (ambientSequenceDone) {
+      return false;
     }
 
     if (ambientBeatIndex < ambientLines.length - 1) {
       setAmbientBeatIndex((current) =>
         Math.min(current + 1, ambientLines.length - 1),
       );
-      return;
+      return true;
     }
 
     setAmbientSequenceDone(true);
+    return true;
   };
 
   const handleCharacterTap = () => {
-    if (!ambientSequenceDone) {
-      advanceAmbientDialogue();
+    if (advanceSpeechBubble()) {
       return;
     }
-    if (latestLineEffect) {
-      return;
-    }
+
     onCharacterTap?.();
   };
 
@@ -1036,13 +1044,37 @@ export function GameWorldRenderer({
   };
 
   const handleViewportTap = (x: number, y: number) => {
+    const visibleCharacterX =
+      offsetRef.current.x + characterPoseRef.current.position.x;
+    const visibleCharacterY =
+      offsetRef.current.y +
+      characterPoseRef.current.position.y -
+      characterPoseRef.current.liftPx;
+    const bubbleLayout = characterBubbleLayoutRef.current;
+
+    if (activeLine && bubbleLayout) {
+      const bubbleLeft = visibleCharacterX - 120;
+      const bubbleTop = visibleCharacterY - characterRadiusPx - 82;
+      const bubbleRight = bubbleLeft + bubbleLayout.width;
+      const bubbleBottom = bubbleTop + bubbleLayout.height;
+
+      if (
+        x >= bubbleLeft &&
+        x <= bubbleRight &&
+        y >= bubbleTop &&
+        y <= bubbleBottom
+      ) {
+        handleCharacterTap();
+        return;
+      }
+    }
+
     const worldX = x - offsetRef.current.x;
     const worldY = y - offsetRef.current.y;
-    const visibleCharacterX = characterPoseRef.current.position.x;
-    const visibleCharacterY =
-      characterPoseRef.current.position.y - characterPoseRef.current.liftPx;
-    const characterDx = worldX - visibleCharacterX;
-    const characterDy = worldY - visibleCharacterY;
+    const characterDx = worldX - characterPoseRef.current.position.x;
+    const characterDy =
+      worldY -
+      (characterPoseRef.current.position.y - characterPoseRef.current.liftPx);
 
     if (
       characterDx * characterDx + characterDy * characterDy <=
@@ -1057,7 +1089,7 @@ export function GameWorldRenderer({
       return;
     }
 
-    advanceAmbientDialogue();
+    advanceSpeechBubble();
   };
 
   const handleAbsoluteWorldTap = (absoluteX: number, absoluteY: number) => {
@@ -1384,6 +1416,12 @@ export function GameWorldRenderer({
       <View style={[styles.characterLayer, styles.pointerEventsNone]}>
         {activeLine ? (
           <View
+            onLayout={(event) => {
+              characterBubbleLayoutRef.current = {
+                width: event.nativeEvent.layout.width,
+                height: event.nativeEvent.layout.height,
+              };
+            }}
             style={[
               styles.characterBubble,
               characterBubbleColors,
