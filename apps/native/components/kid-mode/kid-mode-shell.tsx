@@ -114,7 +114,9 @@ type KidPendingRequest =
 type KidQuestCardItem = {
   key: string;
   questName: string;
+  stateLabel: string;
   progressLabel: string;
+  rewardLabel: string | null;
   detail: string | null;
 };
 
@@ -192,14 +194,31 @@ function KidQuestSection({
 }) {
   return (
     <View style={styles.kidQuestSection}>
-      <Text style={styles.kidQuestSectionTitle}>{title}</Text>
+      <View style={styles.kidQuestSectionHeader}>
+        <Text style={styles.kidQuestSectionTitle}>{title}</Text>
+        <View style={styles.kidQuestSectionCountBadge}>
+          <Text style={styles.kidQuestSectionCountLabel}>{quests.length}</Text>
+        </View>
+      </View>
       <View style={styles.kidPanelList}>
         {quests.length ? (
           quests.map((quest) => (
             <View key={quest.key} style={styles.kidQuestCard}>
+              <View style={styles.kidQuestBadgeRow}>
+                <View style={styles.kidQuestStateBadge}>
+                  <Text style={styles.kidQuestStateBadgeLabel}>
+                    {quest.stateLabel}
+                  </Text>
+                </View>
+              </View>
               <View style={styles.kidQuestMeta}>
                 <Text style={styles.kidQuestTitle}>{quest.questName}</Text>
                 <Text style={styles.kidQuestProgress}>{quest.progressLabel}</Text>
+                {quest.rewardLabel ? (
+                  <Text style={styles.kidQuestReward}>
+                    Reward: {quest.rewardLabel}
+                  </Text>
+                ) : null}
                 {quest.detail ? (
                   <Text style={styles.kidQuestDetail}>{quest.detail}</Text>
                 ) : null}
@@ -435,16 +454,20 @@ function KidModeShellSession({
     (quest) => ({
       key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`,
       questName: quest.questName,
+      stateLabel: "Active",
       progressLabel: quest.progressLabel,
-      detail: quest.unlockName ? `Reward: ${quest.unlockName}` : null,
+      rewardLabel: quest.unlockName ?? null,
+      detail: quest.isCompleted ? "Ready to collect soon." : "Work on this now.",
     }),
   );
   const kidPlannedQuests: KidQuestCardItem[] = (home?.plannedQuests ?? []).map(
     (quest) => ({
       key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-${quest.queuePosition}`,
       questName: quest.questName,
-      progressLabel: quest.progressLabel,
-      detail: quest.unlockName ? `Reward: ${quest.unlockName}` : null,
+      stateLabel: "Queued",
+      progressLabel: `Up next #${quest.queuePosition + 1}`,
+      rewardLabel: quest.unlockName ?? null,
+      detail: quest.progressLabel,
     }),
   );
   const kidCompletedQuests: KidQuestCardItem[] = (
@@ -452,9 +475,31 @@ function KidModeShellSession({
   ).map((quest) => ({
     key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-${quest.completedAt ?? "completed"}`,
     questName: quest.questName,
+    stateLabel: "Done",
     progressLabel: quest.progressLabel,
+    rewardLabel: quest.unlockName ?? null,
     detail: quest.unlockName ? `Unlocked ${quest.unlockName}` : "Quest complete",
   }));
+  const kidQuestSummary = [
+    {
+      key: "active",
+      label: "Active",
+      value: String(kidActiveQuests.length),
+      detail: "In progress",
+    },
+    {
+      key: "queued",
+      label: "Waiting",
+      value: String(kidPlannedQuests.length),
+      detail: "Rewards paired",
+    },
+    {
+      key: "completed",
+      label: "Done",
+      value: String(kidCompletedQuests.length),
+      detail: "Already unlocked",
+    },
+  ];
 
   const dismissKidRequestConfirmation = useCallback(() => {
     setKidPendingRequest(null);
@@ -884,6 +929,24 @@ function KidModeShellSession({
                     {kidPanel === "quests" ? (
                       <View style={styles.kidPanelSection}>
                         <Text style={styles.kidPanelTitle}>Quests</Text>
+                        <View style={styles.kidQuestSummaryRow}>
+                          {kidQuestSummary.map((item) => (
+                            <View
+                              key={item.key}
+                              style={styles.kidQuestSummaryCard}
+                            >
+                              <Text style={styles.kidQuestSummaryLabel}>
+                                {item.label}
+                              </Text>
+                              <Text style={styles.kidQuestSummaryValue}>
+                                {item.value}
+                              </Text>
+                              <Text style={styles.kidQuestSummaryDetail}>
+                                {item.detail}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
                         <KidQuestSection
                           title="Active now"
                           emptyLabel="No quests right now."
@@ -1334,12 +1397,68 @@ const styles = StyleSheet.create({
   kidQuestSection: {
     gap: spacing.sm,
   },
+  kidQuestSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.sm,
+  },
   kidQuestSectionTitle: {
     color: colors.inkSoft,
     fontSize: 20,
     lineHeight: 24,
     fontWeight: "800",
     textTransform: "uppercase",
+  },
+  kidQuestSectionCountBadge: {
+    minWidth: 36,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  kidQuestSectionCountLabel: {
+    color: colors.ink,
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  kidQuestSummaryRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    flexWrap: "wrap",
+  },
+  kidQuestSummaryCard: {
+    minWidth: 112,
+    flexGrow: 1,
+    borderRadius: radii.lg,
+    padding: spacing.md,
+    backgroundColor: colors.paperStrong,
+    borderWidth: 1,
+    borderColor: colors.line,
+    gap: 4,
+  },
+  kidQuestSummaryLabel: {
+    color: colors.inkSoft,
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: "700",
+  },
+  kidQuestSummaryValue: {
+    color: colors.ink,
+    fontSize: 36,
+    lineHeight: 40,
+    fontWeight: "900",
+    letterSpacing: -0.6,
+  },
+  kidQuestSummaryDetail: {
+    color: colors.inkSoft,
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: "700",
   },
   kidInlineCardRow: {
     flexDirection: "row",
@@ -1409,15 +1528,29 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
   },
   kidQuestCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
     borderRadius: radii.lg,
     padding: spacing.lg,
     backgroundColor: colors.paperStrong,
     borderWidth: 1,
     borderColor: colors.line,
+    gap: spacing.sm,
+  },
+  kidQuestBadgeRow: {
+    flexDirection: "row",
+    justifyContent: "flex-start",
+  },
+  kidQuestStateBadge: {
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    backgroundColor: colors.sky,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  kidQuestStateBadgeLabel: {
+    color: colors.ink,
+    fontSize: 16,
+    fontWeight: "800",
   },
   kidQuestMeta: {
     gap: 4,
@@ -1434,6 +1567,12 @@ const styles = StyleSheet.create({
     fontSize: 19,
     lineHeight: 24,
     fontWeight: "700",
+  },
+  kidQuestReward: {
+    color: colors.inkSoft,
+    fontSize: 18,
+    lineHeight: 22,
+    fontWeight: "800",
   },
   kidQuestDetail: {
     color: colors.inkSoft,

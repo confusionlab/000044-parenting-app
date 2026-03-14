@@ -6,7 +6,11 @@ import { SignIn, SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import { useMutation, useQuery } from "convex/react";
 
 import { api } from "@repo/convex";
-import { getCharacterDefinitions, getExposedWorldParameters } from "@repo/game-world-content";
+import {
+  getCharacterDefinitions,
+  getExposedWorldParameters,
+  getUnlockDefinitions,
+} from "@repo/game-world-content";
 import type { ResolvedPrivateImageMedia } from "@repo/domain";
 import {
   Badge,
@@ -44,6 +48,10 @@ const characterOptions = characterDefinitions.map((character) => ({
   value: character.id,
   label: character.name,
 }));
+const unlockDefinitions = getUnlockDefinitions();
+const unlockNameById = new Map(
+  unlockDefinitions.map((unlock) => [unlock.id, unlock.name] as const),
+);
 
 function getWorldParameterFieldKey(
   ownerScopeType: "child" | "family_shared",
@@ -55,6 +63,28 @@ function getWorldParameterFieldKey(
 
 function imageLabelForMedia(media: ResolvedPrivateImageMedia) {
   return `${media.filename} (${Math.max(1, Math.round(media.sizeBytes / 1024))} KB)`;
+}
+
+function describeQuestStateLabel(
+  state: "queued" | "active" | "completed" | "canceled",
+) {
+  switch (state) {
+    case "active":
+      return "Active";
+    case "queued":
+      return "Queued";
+    case "completed":
+      return "Completed";
+    case "canceled":
+      return "Canceled";
+  }
+}
+
+function getQuestRewardLabel(unlockDefinitionId: string | null | undefined) {
+  if (!unlockDefinitionId) {
+    return null;
+  }
+  return unlockNameById.get(unlockDefinitionId) ?? unlockDefinitionId;
 }
 
 function SectionNav({ section }: { section: Section }) {
@@ -156,6 +186,108 @@ function DashboardSection({ familyId }: { familyId: string }) {
   }
 
   const childIds = selectedChildIds.length > 0 ? selectedChildIds : dashboard.children.map((child) => child.id);
+  const describeQuestOwner = (
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+  ) =>
+    ownerScopeType === "family_shared"
+      ? "Family"
+      : (dashboard.children.find((child) => child.id === ownerScopeId)?.name ??
+        "Child");
+  const questLaneCards = [
+    {
+      key: `family_shared:${dashboard.family.id}`,
+      label: "Family",
+      activeCount: dashboard.activeQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "family_shared" &&
+          quest.ownerScopeId === dashboard.family.id,
+      ).length,
+      queuedCount: dashboard.plannedQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "family_shared" &&
+          quest.ownerScopeId === dashboard.family.id,
+      ).length,
+    },
+    ...dashboard.children.map((child) => ({
+      key: `child:${child.id}`,
+      label: `${child.avatarEmoji} ${child.name}`,
+      activeCount: dashboard.activeQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
+      ).length,
+      queuedCount: dashboard.plannedQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
+      ).length,
+    })),
+  ];
+  const questSections = [
+    {
+      key: "active",
+      title: "Active now",
+      emptyLabel: "No quests are active right now.",
+      quests: dashboard.activeQuests.map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`,
+        questName: quest.questName,
+        ownerLabel: describeQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Active",
+        progressLabel: quest.progressLabel,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+    {
+      key: "queued",
+      title: "Queued next",
+      emptyLabel: "No quests are waiting.",
+      quests: dashboard.plannedQuests.map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-queued`,
+        questName: quest.questName,
+        ownerLabel: describeQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Queued",
+        progressLabel: `Queue #${quest.queuePosition + 1} · ${quest.progressLabel}`,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+    {
+      key: "completed",
+      title: "Recently completed",
+      emptyLabel: "No finished quests yet.",
+      quests: dashboard.completedQuests.slice(0, 6).map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-completed`,
+        questName: quest.questName,
+        ownerLabel: describeQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Completed",
+        progressLabel: quest.progressLabel,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+    {
+      key: "canceled",
+      title: "Canceled",
+      emptyLabel: "No canceled quests.",
+      quests: dashboard.canceledQuests.slice(0, 4).map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-canceled`,
+        questName: quest.questName,
+        ownerLabel: describeQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Canceled",
+        progressLabel: quest.progressLabel,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+  ];
 
   return (
     <Stack>
@@ -263,12 +395,75 @@ function DashboardSection({ familyId }: { familyId: string }) {
             ))}
           </Stack>
         </Card>
-        <Card title="Active quests">
+        <Card
+          title="Quest board"
+          subtitle="Rewards are paired when a quest enters the queue."
+        >
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+              gap: 10,
+              marginBottom: 16,
+            }}
+          >
+            {questLaneCards.map((lane) => (
+              <div
+                key={lane.key}
+                style={{
+                  borderRadius: 18,
+                  border: "1px solid var(--color-line)",
+                  background: "var(--color-paper-strong)",
+                  padding: 14,
+                  display: "grid",
+                  gap: 4,
+                }}
+              >
+                <span style={{ color: "var(--color-ink-soft)", fontSize: 12, fontWeight: 700 }}>
+                  {lane.label}
+                </span>
+                <strong style={{ fontSize: 28, lineHeight: 1 }}>{lane.activeCount}/{dashboard.activeQuestLimitPerOwner}</strong>
+                <span style={{ color: "var(--color-ink-soft)", fontSize: 12 }}>
+                  {lane.queuedCount > 0 ? `${lane.queuedCount} waiting` : "Queue clear"}
+                </span>
+              </div>
+            ))}
+          </div>
           <Stack>
-            {dashboard.activeQuests.slice(0, 8).map((quest) => (
-              <div key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`}>
-                <strong>{quest.questName}</strong>
-                <div style={{ color: "var(--color-ink-soft)" }}>{quest.progressLabel}</div>
+            {questSections.map((section) => (
+              <div key={section.key} style={{ display: "grid", gap: 10 }}>
+                <strong style={{ fontSize: 13, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--color-ink-soft)" }}>
+                  {section.title}
+                </strong>
+                {section.quests.length ? (
+                  section.quests.map((quest) => (
+                    <div
+                      key={quest.key}
+                      style={{
+                        borderRadius: 18,
+                        border: "1px solid var(--color-line)",
+                        background: "var(--color-paper-strong)",
+                        padding: 14,
+                        display: "grid",
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <Badge tone="sky">{quest.ownerLabel}</Badge>
+                        <Badge tone="sand">{quest.stateLabel}</Badge>
+                      </div>
+                      <strong>{quest.questName}</strong>
+                      <span style={{ color: "var(--color-ink-soft)" }}>{quest.progressLabel}</span>
+                      {quest.rewardLabel ? (
+                        <span style={{ color: "var(--color-ink-soft)" }}>
+                          Reward: {quest.rewardLabel}
+                        </span>
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <span style={{ color: "var(--color-ink-soft)" }}>{section.emptyLabel}</span>
+                )}
               </div>
             ))}
           </Stack>
@@ -470,6 +665,8 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const [actionPoints, setActionPoints] = useState("10");
   const [ticketCost, setTicketCost] = useState("50");
   const [questTarget, setQuestTarget] = useState("5");
+  const [questScopeType, setQuestScopeType] = useState<"child" | "family_shared">("child");
+  const [questOwnerId, setQuestOwnerId] = useState("");
   const [aiTone, setAiTone] = useState("funny, calm");
   const [childCharacterDrafts, setChildCharacterDrafts] = useState<Record<string, string>>({});
   const [aiProfilePending, setAiProfilePending] = useState(false);
@@ -488,6 +685,12 @@ function ConfigSection({ familyId }: { familyId: string }) {
   useEffect(() => {
     setAiTone(savedAiTone);
   }, [savedAiTone]);
+
+  useEffect(() => {
+    if (!questOwnerId && editable?.children[0]?.id) {
+      setQuestOwnerId(editable.children[0].id);
+    }
+  }, [editable?.children, questOwnerId]);
 
   useEffect(() => {
     if (!childCharacterSignature) {
@@ -519,6 +722,43 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const firstActionCategory = loadedEditable.categories.find((item) => item.panelType === "actions" && item.status === "active");
   const firstTicketCategory = loadedEditable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
   const defaultQuestOwnerId = loadedEditable.children[0]?.id ?? null;
+  const sortedQuests = [...loadedEditable.quests].sort((left, right) => {
+    if (left.ownerScopeType !== right.ownerScopeType) {
+      return left.ownerScopeType.localeCompare(right.ownerScopeType);
+    }
+    if (left.ownerScopeId !== right.ownerScopeId) {
+      return left.ownerScopeId.localeCompare(right.ownerScopeId);
+    }
+    if (left.state !== right.state) {
+      return left.state.localeCompare(right.state);
+    }
+    if (left.position !== right.position) {
+      return left.position - right.position;
+    }
+    return left.id.localeCompare(right.id);
+  });
+  const questSections = [
+    {
+      key: "active",
+      title: "Active now",
+      quests: sortedQuests.filter((quest) => quest.state === "active"),
+    },
+    {
+      key: "queued",
+      title: "Queued",
+      quests: sortedQuests.filter((quest) => quest.state === "queued"),
+    },
+    {
+      key: "completed",
+      title: "Completed",
+      quests: sortedQuests.filter((quest) => quest.state === "completed"),
+    },
+    {
+      key: "canceled",
+      title: "Canceled",
+      quests: sortedQuests.filter((quest) => quest.state === "canceled"),
+    },
+  ];
   const sharedWorldParameters = exposedWorldParameters.filter(
     (parameter) => parameter.ownerScopeType === "family_shared",
   );
@@ -1125,14 +1365,21 @@ function ConfigSection({ familyId }: { familyId: string }) {
             onSubmit={async (event) => {
               event.preventDefault();
               const action = editable.actionDefinitions.find((item) => item.status === "active");
-              if (!action || !defaultQuestOwnerId) {
+              if (
+                !action ||
+                (questScopeType === "child" &&
+                  !(questOwnerId || defaultQuestOwnerId))
+              ) {
                 return;
               }
               await upsertQuest({
                 familyId,
                 name: questName,
-                ownerScopeType: "child",
-                ownerScopeId: defaultQuestOwnerId,
+                ownerScopeType: questScopeType,
+                ownerScopeId:
+                  questScopeType === "child"
+                    ? (questOwnerId || defaultQuestOwnerId)!
+                    : undefined,
                 templateType: "action_count",
                 templateParamsJson: formatJson({
                   actionDefinitionId: action.id,
@@ -1146,24 +1393,112 @@ function ConfigSection({ familyId }: { familyId: string }) {
                 sourceType: "parent_created",
               });
               setQuestName("");
+              setQuestTarget("5");
             }}
             style={{ display: "grid", gap: 10 }}
           >
             <Input value={questName} onChange={(event) => setQuestName(event.target.value)} placeholder="Quest name" />
             <Input value={questTarget} onChange={(event) => setQuestTarget(event.target.value)} placeholder="Target count" />
+            <select
+              value={questScopeType}
+              onChange={(event) =>
+                setQuestScopeType(
+                  event.target.value as "child" | "family_shared",
+                )
+              }
+              style={{
+                borderRadius: 16,
+                border: "1px solid var(--color-line)",
+                background: "var(--color-paper-strong)",
+                padding: "12px 14px",
+                color: "var(--color-ink)",
+                font: "inherit",
+              }}
+            >
+              <option value="child">Child quest</option>
+              <option value="family_shared">Family quest</option>
+            </select>
+            {questScopeType === "child" ? (
+              <select
+                value={questOwnerId || defaultQuestOwnerId || ""}
+                onChange={(event) => setQuestOwnerId(event.target.value)}
+                style={{
+                  borderRadius: 16,
+                  border: "1px solid var(--color-line)",
+                  background: "var(--color-paper-strong)",
+                  padding: "12px 14px",
+                  color: "var(--color-ink)",
+                  font: "inherit",
+                }}
+              >
+                {loadedEditable.children.map((child) => (
+                  <option key={child.id} value={child.id}>
+                    {child.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <Button type="submit">Add quest</Button>
           </form>
           <Stack>
-            {editable.quests.map((quest) => (
-              <div key={quest.id} style={{ display: "flex", justifyContent: "space-between" }}>
-                <span>
-                  {quest.name} · {describeQuestOwner(quest.ownerScopeType, quest.ownerScopeId)} · {quest.state}
-                </span>
-                {quest.state === "active" || quest.state === "queued" ? (
-                  <Button tone="ghost" onClick={() => cancelQuest({ familyId, questId: quest.id })}>
-                    Cancel
-                  </Button>
-                ) : null}
+            {questSections.map((section) => (
+              <div key={section.key} style={{ display: "grid", gap: 10 }}>
+                <strong style={{ fontSize: 13, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--color-ink-soft)" }}>
+                  {section.title}
+                </strong>
+                {section.quests.length ? (
+                  section.quests.map((quest) => (
+                    <div
+                      key={quest.id}
+                      style={{
+                        display: "grid",
+                        gap: 8,
+                        borderRadius: 18,
+                        border: "1px solid var(--color-line)",
+                        background: "var(--color-paper-strong)",
+                        padding: 14,
+                      }}
+                    >
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        <Badge tone="sky">
+                          {describeQuestOwner(
+                            quest.ownerScopeType,
+                            quest.ownerScopeId,
+                          )}
+                        </Badge>
+                        <Badge tone="sand">
+                          {describeQuestStateLabel(quest.state)}
+                        </Badge>
+                      </div>
+                      <strong>{quest.name}</strong>
+                      <span style={{ color: "var(--color-ink-soft)" }}>
+                        Reward:{" "}
+                        {getQuestRewardLabel(
+                          quest.assignedUnlockDefinitionId,
+                        ) ?? "Unknown"}
+                      </span>
+                      <span style={{ color: "var(--color-ink-soft)" }}>
+                        Queue position: {quest.position + 1}
+                      </span>
+                      {quest.state === "active" || quest.state === "queued" ? (
+                        <div>
+                          <Button
+                            tone="ghost"
+                            onClick={() =>
+                              cancelQuest({ familyId, questId: quest.id })
+                            }
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))
+                ) : (
+                  <span style={{ color: "var(--color-ink-soft)" }}>
+                    No quests in this state.
+                  </span>
+                )}
               </div>
             ))}
           </Stack>

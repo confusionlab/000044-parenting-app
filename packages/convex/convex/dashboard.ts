@@ -11,6 +11,22 @@ export const parentDashboard = query({
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
     const dashboard = await buildDashboardView(ctx, args.familyId);
+    const questBookEntries = dashboard.projection.questBookEntries;
+    const compareQuestQueue = (
+      left: (typeof questBookEntries)[number],
+      right: (typeof questBookEntries)[number],
+    ) => {
+      if (left.ownerScopeType !== right.ownerScopeType) {
+        return left.ownerScopeType.localeCompare(right.ownerScopeType);
+      }
+      if (left.ownerScopeId !== right.ownerScopeId) {
+        return left.ownerScopeId.localeCompare(right.ownerScopeId);
+      }
+      if (left.queuePosition !== right.queuePosition) {
+        return left.queuePosition - right.queuePosition;
+      }
+      return left.questId.localeCompare(right.questId);
+    };
     return {
       family: dashboard.family,
       children: dashboard.children,
@@ -22,6 +38,23 @@ export const parentDashboard = query({
       actions: dashboard.actionDefinitions,
       tickets: dashboard.ticketDefinitions,
       activeQuests: dashboard.projection.activeQuestProgress,
+      plannedQuests: questBookEntries
+        .filter((quest) => quest.state === "queued")
+        .sort(compareQuestQueue),
+      completedQuests: questBookEntries
+        .filter((quest) => quest.state === "completed")
+        .sort((left, right) => {
+          const leftCompletedAt = left.completedAt ?? "";
+          const rightCompletedAt = right.completedAt ?? "";
+          if (leftCompletedAt !== rightCompletedAt) {
+            return rightCompletedAt.localeCompare(leftCompletedAt);
+          }
+          return compareQuestQueue(left, right);
+        }),
+      canceledQuests: questBookEntries
+        .filter((quest) => quest.state === "canceled")
+        .sort(compareQuestQueue),
+      activeQuestLimitPerOwner: 3,
       recentActivity: dashboard.projection.recentActivity,
       draftConfigVersionId:
         dashboard.configVersion.status === "draft" ? dashboard.configVersion.id : null,

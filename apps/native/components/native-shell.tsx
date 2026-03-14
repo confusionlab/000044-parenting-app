@@ -39,7 +39,11 @@ import type {
   ResolvedPrivateImageMedia,
   TicketDefinition,
 } from "@repo/domain";
-import { getCharacterDefinitions, getExposedWorldParameters } from "@repo/game-world-content";
+import {
+  getCharacterDefinitions,
+  getExposedWorldParameters,
+  getUnlockDefinitions,
+} from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
@@ -90,6 +94,10 @@ const characterOptions = characterDefinitions.map((character) => ({
   label: character.name,
 }));
 const exposedWorldParameters = getExposedWorldParameters();
+const unlockDefinitions = getUnlockDefinitions();
+const unlockNameById = new Map(
+  unlockDefinitions.map((unlock) => [unlock.id, unlock.name] as const),
+);
 
 function getWorldParameterFieldKey(
   ownerScopeType: "child" | "family_shared",
@@ -265,6 +273,50 @@ function sumPoints(balanceMap: Record<string, number> | undefined) {
   return Object.values(balanceMap ?? {}).reduce((sum, value) => sum + value, 0);
 }
 
+function describeQuestOwnerLabel(
+  children: Array<{ id: string; name: string }>,
+  ownerScopeType: "child" | "family_shared",
+  ownerScopeId: string,
+) {
+  if (ownerScopeType === "family_shared") {
+    return "Family";
+  }
+  return children.find((child) => child.id === ownerScopeId)?.name ?? "Child";
+}
+
+function describeQuestStateLabel(state: Quest["state"]) {
+  switch (state) {
+    case "active":
+      return "Active";
+    case "queued":
+      return "Queued";
+    case "completed":
+      return "Completed";
+    case "canceled":
+      return "Canceled";
+  }
+}
+
+function describeQuestStateCaption(state: Quest["state"]) {
+  switch (state) {
+    case "active":
+      return "In progress now";
+    case "queued":
+      return "Already paired";
+    case "completed":
+      return "Reward granted";
+    case "canceled":
+      return "Stopped early";
+  }
+}
+
+function getQuestRewardLabel(unlockDefinitionId: string | null | undefined) {
+  if (!unlockDefinitionId) {
+    return null;
+  }
+  return unlockNameById.get(unlockDefinitionId) ?? unlockDefinitionId;
+}
+
 function HeaderBar({
   title,
   subtitle,
@@ -435,6 +487,109 @@ function DashboardSection({
   }
 
   const childIds = selectedChildIds.length > 0 ? selectedChildIds : dashboard.children.map((child) => child.id);
+  const describeDashboardQuestOwner = (
+    ownerScopeType: "child" | "family_shared",
+    ownerScopeId: string,
+  ) =>
+    describeQuestOwnerLabel(
+      dashboard.children,
+      ownerScopeType,
+      ownerScopeId,
+    );
+  const questLaneCards = [
+    {
+      key: `family_shared:${dashboard.family.id}`,
+      label: "Family",
+      activeCount: dashboard.activeQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "family_shared" &&
+          quest.ownerScopeId === dashboard.family.id,
+      ).length,
+      queuedCount: dashboard.plannedQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "family_shared" &&
+          quest.ownerScopeId === dashboard.family.id,
+      ).length,
+    },
+    ...dashboard.children.map((child) => ({
+      key: `child:${child.id}`,
+      label: `${child.avatarEmoji} ${child.name}`,
+      activeCount: dashboard.activeQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
+      ).length,
+      queuedCount: dashboard.plannedQuests.filter(
+        (quest) =>
+          quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
+      ).length,
+    })),
+  ];
+  const questBoardSections = [
+    {
+      key: "active",
+      title: "Active now",
+      emptyLabel: "No quests are active right now.",
+      quests: dashboard.activeQuests.map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`,
+        questName: quest.questName,
+        ownerLabel: describeDashboardQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Active",
+        progressLabel: quest.progressLabel,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+    {
+      key: "queued",
+      title: "Queued next",
+      emptyLabel: "No quests are waiting in the queue.",
+      quests: dashboard.plannedQuests.map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-queued`,
+        questName: quest.questName,
+        ownerLabel: describeDashboardQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Queued",
+        progressLabel: `Queue #${quest.queuePosition + 1} · ${quest.progressLabel}`,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+    {
+      key: "completed",
+      title: "Recently completed",
+      emptyLabel: "No completed quests yet.",
+      quests: dashboard.completedQuests.slice(0, 6).map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-done`,
+        questName: quest.questName,
+        ownerLabel: describeDashboardQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Completed",
+        progressLabel: quest.progressLabel,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+    {
+      key: "canceled",
+      title: "Canceled",
+      emptyLabel: "No canceled quests.",
+      quests: dashboard.canceledQuests.slice(0, 4).map((quest) => ({
+        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-canceled`,
+        questName: quest.questName,
+        ownerLabel: describeDashboardQuestOwner(
+          quest.ownerScopeType,
+          quest.ownerScopeId,
+        ),
+        stateLabel: "Canceled",
+        progressLabel: quest.progressLabel,
+        rewardLabel: quest.unlockName,
+      })),
+    },
+  ];
 
   return (
     <View style={styles.sectionStack}>
@@ -534,13 +689,62 @@ function DashboardSection({
       </Surface>
 
       <Surface tone="paper">
-        <SectionHeading title="Active quests" caption="Published personal and family-shared quests." />
-        <View style={styles.list}>
-          {dashboard.activeQuests.map((quest) => (
-            <View key={`${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`} style={styles.listRow}>
-              <View style={{ gap: 2, flex: 1 }}>
-                <Text style={styles.listTitle}>{quest.questName}</Text>
-                <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
+        <SectionHeading
+          title="Quest board"
+          caption="Rewards are paired when a quest enters the queue."
+        />
+        <View style={styles.questLaneGrid}>
+          {questLaneCards.map((lane) => (
+            <View key={lane.key} style={styles.questLaneCard}>
+              <Text style={styles.questLaneLabel}>{lane.label}</Text>
+              <Text style={styles.questLaneValue}>
+                {lane.activeCount}/{dashboard.activeQuestLimitPerOwner}
+              </Text>
+              <Text style={styles.questLaneCaption}>
+                {lane.queuedCount > 0
+                  ? `${lane.queuedCount} waiting`
+                  : "Queue clear"}
+              </Text>
+            </View>
+          ))}
+        </View>
+        <View style={styles.questBoardSectionList}>
+          {questBoardSections.map((section) => (
+            <View key={section.key} style={styles.questBoardSection}>
+              <Text style={styles.questBoardSectionTitle}>{section.title}</Text>
+              <View style={styles.questBoardCardList}>
+                {section.quests.length ? (
+                  section.quests.map((quest) => (
+                    <View key={quest.key} style={styles.questBoardCard}>
+                      <View style={styles.questBoardBadgeRow}>
+                        <View style={styles.questBoardBadge}>
+                          <Text style={styles.questBoardBadgeLabel}>
+                            {quest.ownerLabel}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.questBoardBadge,
+                            styles.questBoardStateBadge,
+                          ]}
+                        >
+                          <Text style={styles.questBoardStateBadgeLabel}>
+                            {quest.stateLabel}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text style={styles.listTitle}>{quest.questName}</Text>
+                      <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
+                      {quest.rewardLabel ? (
+                        <Text style={styles.questBoardRewardText}>
+                          Reward: {quest.rewardLabel}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))
+                ) : (
+                  <Text style={styles.listSubtitle}>{section.emptyLabel}</Text>
+                )}
               </View>
             </View>
           ))}
@@ -891,6 +1095,7 @@ function ConfigSection({
         templateParams: Quest["templateParams"];
         sourceType: "parent_created" | "system_generated_default";
         preferredTheme: string | null;
+        assignedUnlockDefinitionId: string;
         position: number;
         state: Quest["state"];
       };
@@ -1070,12 +1275,10 @@ function ConfigSection({
     ownerScopeType: "child" | "family_shared",
     ownerScopeId: string,
   ) {
-    if (ownerScopeType === "family_shared") {
-      return "Family";
-    }
-    return (
-      loadedEditable.children.find((child) => child.id === ownerScopeId)?.name ??
-      "Child"
+    return describeQuestOwnerLabel(
+      loadedEditable.children,
+      ownerScopeType,
+      ownerScopeId,
     );
   }
 
@@ -1867,6 +2070,10 @@ function ConfigSection({
       editTemplateType === "co_streak_by_action";
     const showsPointSelector = editTemplateType === "point_total_by_type" || editTemplateType === "timeboxed_point_total";
     const showsTimeboxFields = editTemplateType === "timeboxed_action_count" || editTemplateType === "timeboxed_point_total";
+    const editQuestRewardLabel =
+      editTarget?.kind === "quest"
+        ? getQuestRewardLabel(editTarget.assignedUnlockDefinitionId)
+        : null;
 
     return (
       <>
@@ -1939,6 +2146,13 @@ function ConfigSection({
 
         {kind === "quest" ? (
           <>
+            {mode === "edit" && editQuestRewardLabel ? (
+              <View style={styles.editFieldStack}>
+                <Text style={styles.editFieldLabel}>Paired reward</Text>
+                <Text style={styles.listSubtitle}>{editQuestRewardLabel}</Text>
+              </View>
+            ) : null}
+
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Scope</Text>
               <SelectField
@@ -2259,8 +2473,11 @@ function ConfigSection({
           getKey={(item) => item.id}
           getTitle={(item) => item.name}
           getSubtitle={(item) =>
-            `${describeQuestOwner(item.ownerScopeType, item.ownerScopeId)} · ${item.state}`
+            `${describeQuestOwner(item.ownerScopeType, item.ownerScopeId)} · ${
+              getQuestRewardLabel(item.assignedUnlockDefinitionId) ?? "No reward"
+            }`
           }
+          getTrailingText={(item) => describeQuestStateLabel(item.state)}
           onSelect={(item) =>
             openEditModal({
               kind: "quest",
@@ -2272,6 +2489,7 @@ function ConfigSection({
               templateParams: item.templateParams,
               sourceType: item.sourceType,
               preferredTheme: item.preferredTheme,
+              assignedUnlockDefinitionId: item.assignedUnlockDefinitionId,
               position: item.position,
               state: item.state,
             })
@@ -2945,7 +3163,19 @@ function ReorderableConfigGroup<T>({
               isActive ? styles.reorderableRowActive : null,
             ]}
           >
-            <Text style={styles.listTitle}>{getTitle(item)}</Text>
+            <View style={styles.reorderableRowCopy}>
+              <Text style={styles.listTitle}>{getTitle(item)}</Text>
+              {getSubtitle?.(item) ? (
+                <Text style={styles.listSubtitle}>{getSubtitle(item)}</Text>
+              ) : null}
+            </View>
+            {getTrailingText?.(item) ? (
+              <View style={styles.configRowMeta}>
+                <Text style={styles.configListTrailingText}>
+                  {getTrailingText(item)}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
         )}
       />
@@ -3479,6 +3709,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sky,
     ...shadows.card,
   },
+  reorderableRowCopy: {
+    flex: 1,
+    gap: 2,
+  },
   configRowMeta: {
     flexDirection: "row",
     alignItems: "center",
@@ -3507,6 +3741,93 @@ const styles = StyleSheet.create({
   listSubtitle: {
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
+  },
+  questLaneGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+  },
+  questLaneCard: {
+    minWidth: 128,
+    flexGrow: 1,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    padding: spacing.md,
+    gap: 4,
+  },
+  questLaneLabel: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
+  },
+  questLaneValue: {
+    color: colors.ink,
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+  },
+  questLaneCaption: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
+  },
+  questBoardSectionList: {
+    gap: spacing.lg,
+  },
+  questBoardSection: {
+    gap: spacing.sm,
+  },
+  questBoardSectionTitle: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+    textTransform: "uppercase",
+  },
+  questBoardCardList: {
+    gap: spacing.sm,
+  },
+  questBoardCard: {
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.paperStrong,
+    padding: spacing.md,
+    gap: 6,
+  },
+  questBoardBadgeRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  questBoardBadge: {
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  questBoardStateBadge: {
+    backgroundColor: colors.sky,
+  },
+  questBoardBadgeLabel: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "800",
+  },
+  questBoardStateBadgeLabel: {
+    color: colors.ink,
+    fontSize: typography.small.fontSize,
+    fontWeight: "800",
+  },
+  questBoardRewardText: {
+    color: colors.inkSoft,
+    fontSize: typography.small.fontSize,
+    fontWeight: "700",
   },
   aiCharacterList: {
     gap: spacing.md,
