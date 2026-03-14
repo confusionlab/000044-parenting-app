@@ -400,7 +400,7 @@ export const compiledContent = {
           "id": "sprite",
           "type": "sprite",
           "asset": {
-            "assetKey": "lantern",
+            "assetKey": "characters/cat/base",
             "kind": "image",
             "color": "#FFC857"
           },
@@ -1096,7 +1096,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "f0d1c44d70f2",
+      "contentRevision": "d84f542f91f0",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -2052,7 +2052,7 @@ export const compiledContent = {
               "id": "sprite",
               "type": "sprite",
               "asset": {
-                "assetKey": "lantern",
+                "assetKey": "characters/cat/base",
                 "kind": "image",
                 "color": "#FFC857"
               },
@@ -2119,7 +2119,7 @@ export const compiledContent = {
               "id": "sprite",
               "type": "sprite",
               "asset": {
-                "assetKey": "lantern",
+                "assetKey": "characters/cat/base",
                 "kind": "image",
                 "color": "#FFC857"
               },
@@ -2186,7 +2186,7 @@ export const compiledContent = {
               "id": "sprite",
               "type": "sprite",
               "asset": {
-                "assetKey": "lantern",
+                "assetKey": "characters/cat/base",
                 "kind": "image",
                 "color": "#FFC857"
               },

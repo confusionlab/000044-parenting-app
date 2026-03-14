@@ -5,37 +5,37 @@
   "defaultHeight": 132,
   "components": [
     {
+      "id": "sprite",
       "type": "sprite",
       "asset": {
-        "assetKey": "lantern",
+        "assetKey": "characters/cat/base",
         "kind": "image",
         "color": "#FFC857"
       },
       "width": 110,
       "height": 132,
-      "text": null,
-      "id": "sprite"
+      "text": null
     },
     {
+      "id": "label",
       "type": "label",
       "text": {
         "kind": "parameter",
         "key": "lantern_label",
         "valueType": "text"
       },
-      "tone": "highlight",
-      "id": "label"
+      "tone": "highlight"
     },
     {
+      "id": "hotspot",
       "type": "interaction_hotspot",
-      "label": "Toggle light",
-      "id": "hotspot"
+      "label": "Toggle light"
     },
     {
+      "id": "lantern_state",
       "type": "state_value",
       "stateKey": "lantern",
-      "value": "dim",
-      "id": "lantern_state"
+      "value": "dim"
     },
     {
       "type": "behavior",
@@ -51,6 +51,7 @@
       "actions": [
         {
           "type": "toggle_state",
+          "targetId": null,
           "stateKey": "lantern",
           "onValue": "lit",
           "offValue": "dim"
@@ -64,6 +65,7 @@
       "label": "Lantern label",
       "valueType": "text",
       "defaultValue": "Starlight",
+      "options": [],
       "exposeToParents": true,
       "ownerScopeType": "child"
     }
