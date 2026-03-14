@@ -17,8 +17,12 @@ export const kidHome = query({
     const home = await buildKidHomeView(ctx, args.familyId, args.childId);
     const prepared = await ctx.db
       .query("preparedMessages")
-      .withIndex("by_family_child_reason", (query) =>
-        query.eq("familyId", args.familyId).eq("childId", args.childId).eq("reason", "daily_open"),
+      .withIndex("by_family_child_character_reason", (query) =>
+        query
+          .eq("familyId", args.familyId)
+          .eq("childId", args.childId)
+          .eq("characterId", home.child.selectedCharacterId)
+          .eq("reason", "daily_open"),
       )
       .collect();
     const currentMessage = prepared

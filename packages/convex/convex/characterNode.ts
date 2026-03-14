@@ -58,7 +58,8 @@ export const prepareScheduledMessage = internalAction({
       childId: job.childId,
       reason: job.reason,
     });
-    const scriptPack = getScriptPack("spark");
+    const scriptPack =
+      getScriptPack(context.characterId) ?? getScriptPack("spark");
     if (!scriptPack) {
       return { skipped: true };
     }
@@ -79,6 +80,7 @@ export const prepareScheduledMessage = internalAction({
     await ctx.runMutation(internal.character.savePreparedMessage, {
       familyId: job.familyId,
       childId: job.childId,
+      characterId: job.characterId,
       reason: job.reason,
       linesJson: JSON.stringify(message.lines),
       badgesJson: JSON.stringify(message.badges),

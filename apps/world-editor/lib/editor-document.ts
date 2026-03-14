@@ -1,6 +1,9 @@
 import {
   behaviorComponentSchema,
   behaviorTriggerSchema,
+  characterDefinitionSchema,
+  characterMotionPresetSchema,
+  characterSpeechBubbleToneSchema,
   logicActionSchema,
   logicConditionSchema,
   mapDefinitionSchema,
@@ -11,6 +14,7 @@ import {
   worldDefinitionSchema,
   type BehaviorComponent,
   type BehaviorTrigger,
+  type CharacterDefinition,
   type LogicAction,
   type LogicCondition,
   type MapDefinition,
@@ -26,6 +30,7 @@ export type EditorDocumentByKind = {
   map: MapDefinition;
   prefab: PrefabDefinition;
   world: WorldDefinition;
+  character: CharacterDefinition;
   scriptPack: ScriptPackDefinition;
 };
 
@@ -102,6 +107,9 @@ export const liveValueOptions = [
   "featured_point_amount_today",
   "featured_point_type_name_today",
 ] as const;
+export const characterMotionPresetOptions = characterMotionPresetSchema.options;
+export const characterSpeechBubbleToneOptions =
+  characterSpeechBubbleToneSchema.options;
 
 export function parseEditorDocument<K extends EditorFileKind>(
   kind: K,
@@ -123,6 +131,11 @@ export function parseEditorDocument<K extends EditorFileKind>(
         source,
         worldDefinitionSchema,
       ) as EditorDocumentByKind[K];
+    case "character":
+      return parseJsoncDocument(
+        source,
+        characterDefinitionSchema,
+      ) as EditorDocumentByKind[K];
     case "scriptPack":
       return parseJsoncDocument(
         source,
@@ -141,6 +154,7 @@ export function serializeEditorDocument<K extends EditorFileKind>(
     case "map":
     case "prefab":
     case "world":
+    case "character":
     case "scriptPack":
       return `${JSON.stringify(document, null, 2)}\n`;
     default:
@@ -514,4 +528,34 @@ export function createScriptBlock(
         conditions: [createScriptCondition("always")],
       };
   }
+}
+
+export function createCharacterDefinition(
+  existingIds: string[],
+): CharacterDefinition {
+  return characterDefinitionSchema.parse({
+    id: makeUniqueId("character", existingIds),
+    name: "New Character",
+    description: "",
+    kind: "primary",
+    visuals: {
+      worldAssetKey: null,
+      portraitAssetKey: null,
+      mapIconAssetKey: null,
+      accentColor: "#FFC857",
+      coreColor: "#FFE39A",
+      shadowColor: "rgba(24, 49, 74, 0.16)",
+      nameplateColor: "#FFF4CC",
+      scale: 1,
+    },
+    motion: {
+      preset: "bouncy",
+    },
+    ui: {
+      speechBubbleTone: "sunny",
+    },
+    scriptVariables: {
+      characterName: "New Character",
+    },
+  });
 }

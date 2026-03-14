@@ -2726,6 +2726,62 @@
       "entryMessageTag": "daily_open"
     }
   ],
+  "characters": [
+    {
+      "id": "moss",
+      "name": "Moss",
+      "description": "A calm helper with soft colors and slower energy.",
+      "kind": "primary",
+      "visuals": {
+        "worldAssetKey": null,
+        "portraitAssetKey": null,
+        "mapIconAssetKey": null,
+        "accentColor": "#7CBF8E",
+        "coreColor": "#CFEFCA",
+        "shadowColor": "rgba(16, 44, 29, 0.18)",
+        "nameplateColor": "#E6F5DE",
+        "scale": 1
+      },
+      "motion": {
+        "preset": "steady"
+      },
+      "ui": {
+        "speechBubbleTone": "calm"
+      },
+      "scriptVariables": {
+        "characterName": "Moss",
+        "selfNoun": "garden buddy",
+        "energyStyle": "gentle"
+      }
+    },
+    {
+      "id": "spark",
+      "name": "Spark",
+      "description": "Bright, cozy, and ready to lead the adventure.",
+      "kind": "primary",
+      "visuals": {
+        "worldAssetKey": "characters/cat/base",
+        "portraitAssetKey": "characters/cat/base",
+        "mapIconAssetKey": "characters/cat/base",
+        "accentColor": "#FFC857",
+        "coreColor": "#FFE39A",
+        "shadowColor": "rgba(24, 49, 74, 0.16)",
+        "nameplateColor": "#FFF4CC",
+        "scale": 1
+      },
+      "motion": {
+        "preset": "bouncy"
+      },
+      "ui": {
+        "speechBubbleTone": "sunny"
+      },
+      "scriptVariables": {
+        "characterName": "Spark",
+        "selfNoun": "star friend",
+        "energyStyle": "bright"
+      }
+    }
+  ],
   "scriptPacks": [
     {
       "id": "spark",

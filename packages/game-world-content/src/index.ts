@@ -1,5 +1,6 @@
 import type {
   AssetManifestEntry,
+  CharacterDefinition,
   CompiledWorldManifest,
   MapDefinition,
   ParameterDefinition,
@@ -63,6 +64,25 @@ export function getCompiledWorlds(): readonly CompiledWorldManifest[] {
   return compiledContent.worlds as unknown as readonly CompiledWorldManifest[];
 }
 
+export function getCharacterDefinitions(): readonly CharacterDefinition[] {
+  return ((compiledContent as unknown as {
+    characters?: readonly CharacterDefinition[];
+  })
+    .characters ?? []) as readonly CharacterDefinition[];
+}
+
+export function getCharacterDefinition(
+  characterId: string,
+): CharacterDefinition | null {
+  return (getCharacterDefinitions().find(
+    (character) => character.id === characterId,
+  ) ?? null) as CharacterDefinition | null;
+}
+
+export function getPrimaryCharacterDefinition(): CharacterDefinition | null {
+  return getCharacterDefinitions()[0] ?? null;
+}
+
 export function getCompiledWorld(worldId: string): CompiledWorldManifest | null {
   return (compiledContent.worlds.find((world) => world.id === worldId) ??
     null) as CompiledWorldManifest | null;
@@ -95,7 +115,10 @@ export function getInitialWorldForScope(
 }
 
 export function getScriptPacks(): readonly ScriptPackDefinition[] {
-  return compiledContent.scriptPacks as unknown as readonly ScriptPackDefinition[];
+  return ((compiledContent as unknown as {
+    scriptPacks?: readonly ScriptPackDefinition[];
+  })
+    .scriptPacks ?? []) as readonly ScriptPackDefinition[];
 }
 
 export function getScriptPack(characterId: string): ScriptPackDefinition | null {

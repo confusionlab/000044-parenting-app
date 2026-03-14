@@ -35,6 +35,7 @@ export const preparationContext = internalQuery({
 
     return {
       childName: home.child.name,
+      characterId: home.child.selectedCharacterId,
       activeQuestCount: home.activeQuests.length,
       recentPoints: Object.values(home.balances).reduce((sum, value) => sum + value, 0),
       recentUnlockName: home.recentActivity.find((entry) => entry.kind === "unlock")?.title ?? null,
@@ -53,6 +54,7 @@ export const savePreparedMessage = internalMutation({
   args: {
     familyId: v.string(),
     childId: v.string(),
+    characterId: v.string(),
     reason: v.string(),
     linesJson: v.string(),
     badgesJson: v.string(),
@@ -62,8 +64,12 @@ export const savePreparedMessage = internalMutation({
   handler: async (ctx, args) => {
     const currentMessages = await ctx.db
       .query("preparedMessages")
-      .withIndex("by_family_child_reason", (query) =>
-        query.eq("familyId", args.familyId).eq("childId", args.childId).eq("reason", args.reason),
+      .withIndex("by_family_child_character_reason", (query) =>
+        query
+          .eq("familyId", args.familyId)
+          .eq("childId", args.childId)
+          .eq("characterId", args.characterId)
+          .eq("reason", args.reason),
       )
       .collect();
     for (const message of currentMessages.filter((item) => !item.replacedAt)) {
@@ -74,6 +80,7 @@ export const savePreparedMessage = internalMutation({
       messageId,
       familyId: args.familyId,
       childId: args.childId,
+      characterId: args.characterId,
       reason: args.reason,
       linesJson: args.linesJson,
       badgesJson: args.badgesJson,
@@ -85,6 +92,7 @@ export const savePreparedMessage = internalMutation({
       eventId: createStableId("evt"),
       familyId: args.familyId,
       childId: args.childId,
+      characterId: args.characterId,
       occurredAt: args.generatedAt,
       messageId,
       preparationReason: args.reason,
@@ -111,15 +119,31 @@ export const getPreparedMessage = query({
   args: {
     familyId: v.string(),
     childId: v.string(),
+    characterId: v.optional(v.string()),
     reason: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
     const reason = args.reason ?? "daily_open";
+    const selectedCharacterId =
+      args.characterId ??
+      (
+        await ctx.db
+          .query("children")
+          .withIndex("by_domain_id", (query) => query.eq("id", args.childId))
+          .unique()
+      )?.selectedCharacterId;
+    if (!selectedCharacterId) {
+      return null;
+    }
     const messages = await ctx.db
       .query("preparedMessages")
-      .withIndex("by_family_child_reason", (query) =>
-        query.eq("familyId", args.familyId).eq("childId", args.childId).eq("reason", reason),
+      .withIndex("by_family_child_character_reason", (query) =>
+        query
+          .eq("familyId", args.familyId)
+          .eq("childId", args.childId)
+          .eq("characterId", selectedCharacterId)
+          .eq("reason", reason),
       )
       .collect();
     const current = messages
@@ -143,11 +167,19 @@ export const prepareNow = mutation({
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
+    const child = await ctx.db
+      .query("children")
+      .withIndex("by_domain_id", (query) => query.eq("id", args.childId))
+      .unique();
+    if (!child || child.familyId !== args.familyId) {
+      throw new Error("Child not found.");
+    }
     const jobId = createStableId("prep");
     await ctx.db.insert("messagePreparationJobs", {
       id: jobId,
       familyId: args.familyId,
       childId: args.childId,
+      characterId: child.selectedCharacterId,
       reason: args.reason,
       token: 1,
       requestedAt: new Date().toISOString(),

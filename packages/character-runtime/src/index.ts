@@ -61,6 +61,7 @@ export type ScriptPackInput = {
 export type CharacterContext = {
   familyId: string;
   childId: string;
+  characterId: string;
   childName: string;
   reason: string;
   generatedAt: string;
@@ -229,6 +230,7 @@ export async function prepareCharacterMessage(params: {
     messageId: createStableId("msg"),
     familyId: params.context.familyId,
     childId: params.context.childId,
+    characterId: params.context.characterId,
     reason: params.context.reason,
     lines,
     badges: params.context.recentUnlockName ? ["unlock"] : [],

@@ -41,6 +41,7 @@ export default defineSchema({
     name: v.string(),
     colorHex: v.string(),
     avatarEmoji: v.string(),
+    selectedCharacterId: v.string(),
     createdAt: v.string(),
     sortOrder: v.number(),
   })
@@ -238,6 +239,7 @@ export default defineSchema({
     messageId: v.string(),
     familyId: v.string(),
     childId: v.string(),
+    characterId: v.string(),
     reason: v.string(),
     linesJson: v.string(),
     badgesJson: v.string(),
@@ -247,15 +249,26 @@ export default defineSchema({
     replacedAt: v.optional(v.string()),
   })
     .index("by_message_id", ["messageId"])
-    .index("by_family_child_reason", ["familyId", "childId", "reason"]),
+    .index("by_family_child_character_reason", [
+      "familyId",
+      "childId",
+      "characterId",
+      "reason",
+    ]),
   messagePreparationJobs: defineTable({
     id: v.string(),
     familyId: v.string(),
     childId: v.string(),
+    characterId: v.string(),
     reason: v.string(),
     token: v.number(),
     requestedAt: v.string(),
   })
-    .index("by_child_reason", ["familyId", "childId", "reason"])
+    .index("by_child_character_reason", [
+      "familyId",
+      "childId",
+      "characterId",
+      "reason",
+    ])
     .index("by_domain_id", ["id"]),
 });

@@ -9,6 +9,7 @@ import {
   assetManifestSchema,
   buildParameterDefaults,
   compiledWorldManifestSchema,
+  characterDefinitionSchema,
   getWorldObjectBehaviorComponents,
   getWorldObjectDraggableComponent,
   getWorldObjectMovementPathComponent,
@@ -21,6 +22,7 @@ import {
   resolveParameterBindings,
   scriptPackDefinitionSchema,
   type CompiledWorldManifest,
+  type CharacterDefinition,
   type AssetManifestEntry,
   type AssetRef,
   type LogicAction,
@@ -41,6 +43,7 @@ const sourceDirs = {
   maps: path.join(packageRoot, "maps"),
   prefabs: path.join(packageRoot, "prefabs"),
   worlds: path.join(packageRoot, "game-worlds"),
+  characters: path.join(packageRoot, "characters"),
   character: path.join(packageRoot, "character"),
   manifests: path.join(packageRoot, "manifests"),
   compiled: path.join(packageRoot, "compiled"),
@@ -51,6 +54,7 @@ export type CompiledContentBundle = {
   maps: MapDefinition[];
   prefabs: PrefabDefinition[];
   worlds: CompiledWorldManifest[];
+  characters: CharacterDefinition[];
   scriptPacks: ScriptPackDefinition[];
 };
 
@@ -622,7 +626,7 @@ export const compiledAssets = ${JSON.stringify(assets, null, 2)} as const;
 }
 
 export async function compileAuthoringGraph() {
-  const [maps, prefabs, worlds, scriptPacks, assets] =
+  const [maps, prefabs, worlds, characters, scriptPacks, assets] =
     await Promise.all([
       readJsoncFiles<MapDefinition>(sourceDirs.maps, mapDefinitionSchema),
       readJsoncFiles<PrefabDefinition>(
@@ -630,6 +634,10 @@ export async function compileAuthoringGraph() {
         prefabDefinitionSchema,
       ),
       readJsoncFiles<WorldDefinition>(sourceDirs.worlds, worldDefinitionSchema),
+      readJsoncFiles<CharacterDefinition>(
+        sourceDirs.characters,
+        characterDefinitionSchema,
+      ),
       readJsoncFiles<ScriptPackDefinition>(
         sourceDirs.character,
         scriptPackDefinitionSchema,
@@ -651,6 +659,7 @@ export async function compileAuthoringGraph() {
     maps,
     prefabs: hydratedPrefabs,
     worlds: compiledWorlds,
+    characters,
     scriptPacks,
   };
 

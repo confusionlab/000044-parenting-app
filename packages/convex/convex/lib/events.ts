@@ -179,10 +179,21 @@ export async function scheduleMessagePreparation(
   ctx: MutationCtx,
   params: { familyId: string; childId: string; reason: string },
 ) {
+  const child = await ctx.db
+    .query("children")
+    .withIndex("by_domain_id", (query) => query.eq("id", params.childId))
+    .unique();
+  if (!child || child.familyId !== params.familyId) {
+    throw new Error("Child not found.");
+  }
   const existing = await ctx.db
     .query("messagePreparationJobs")
-    .withIndex("by_child_reason", (query) =>
-      query.eq("familyId", params.familyId).eq("childId", params.childId).eq("reason", params.reason),
+    .withIndex("by_child_character_reason", (query) =>
+      query
+        .eq("familyId", params.familyId)
+        .eq("childId", params.childId)
+        .eq("characterId", child.selectedCharacterId)
+        .eq("reason", params.reason),
     )
     .unique();
   const token = (existing?.token ?? 0) + 1;
@@ -199,6 +210,7 @@ export async function scheduleMessagePreparation(
       id: jobId,
       familyId: params.familyId,
       childId: params.childId,
+      characterId: child.selectedCharacterId,
       reason: params.reason,
       token,
       requestedAt: now,

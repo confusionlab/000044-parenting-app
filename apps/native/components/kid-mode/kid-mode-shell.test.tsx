@@ -20,6 +20,7 @@ vi.mock("convex/react", () => ({
 vi.mock("@repo/convex", () => ({
   api: {
     kid: { kidHome: "kidHome", saveWorldState: "saveWorldState" },
+    media: { getMediaUrlMap: "getMediaUrlMap" },
     events: {
       requestTicketPurchase: "requestTicketPurchase",
       submitChildActionRequest: "submitChildActionRequest",
@@ -32,6 +33,9 @@ vi.mock("@repo/game-world-renderer-react", () => ({
   WorldMap: () => <div>World map</div>,
 }));
 vi.mock("@repo/game-world-content", () => ({
+  getCharacterDefinition: () => null,
+  getCompiledAssets: () => [],
+  getExposedWorldParameters: () => [],
   getInitialWorldForScope: (scopeType: "child" | "family_shared") =>
     scopeType === "child"
       ? {
@@ -69,6 +73,7 @@ vi.mock("@repo/game-world-content", () => ({
           entryMessageTag: "daily_open",
         },
   getPrimaryMapWorlds: () => [],
+  getPrimaryCharacterDefinition: () => null,
   getPrimaryWorldMap: () => null,
 }));
 vi.mock("@repo/ui-native", () => ({
@@ -112,6 +117,7 @@ describe("KidModeShell", () => {
       child: {
         avatarEmoji: "🙂",
         name: "Luna",
+        selectedCharacterId: "spark",
       },
       availableActions: [],
       balances: {},

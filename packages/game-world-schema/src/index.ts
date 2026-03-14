@@ -491,6 +491,42 @@ export const scriptPackDefinitionSchema = z.object({
   blocksByOccasion: z.record(z.string(), z.array(scriptBlockSchema)),
 });
 
+export const characterMotionPresetSchema = z.enum([
+  "bouncy",
+  "floaty",
+  "steady",
+]);
+
+export const characterSpeechBubbleToneSchema = z.enum([
+  "sunny",
+  "calm",
+  "cozy",
+]);
+
+export const characterDefinitionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string().default(""),
+  kind: z.literal("primary").default("primary"),
+  visuals: z.object({
+    worldAssetKey: z.string().nullable().default(null),
+    portraitAssetKey: z.string().nullable().default(null),
+    mapIconAssetKey: z.string().nullable().default(null),
+    accentColor: z.string(),
+    coreColor: z.string(),
+    shadowColor: z.string().default("rgba(24, 49, 74, 0.16)"),
+    nameplateColor: z.string().default("#FFF4CC"),
+    scale: z.number().positive().default(1),
+  }),
+  motion: z.object({
+    preset: characterMotionPresetSchema.default("bouncy"),
+  }),
+  ui: z.object({
+    speechBubbleTone: characterSpeechBubbleToneSchema.default("sunny"),
+  }),
+  scriptVariables: z.record(z.string(), z.string()).default({}),
+});
+
 export const compiledWorldObjectSchema = z.object({
   id: z.string(),
   prefabId: z.string(),
@@ -530,6 +566,7 @@ export type BehaviorComponent = z.infer<typeof behaviorComponentSchema>;
 export type WorldDefinition = z.infer<typeof worldDefinitionSchema>;
 export type MapDefinition = z.infer<typeof mapDefinitionSchema>;
 export type ScriptPackDefinition = z.infer<typeof scriptPackDefinitionSchema>;
+export type CharacterDefinition = z.infer<typeof characterDefinitionSchema>;
 export type CompiledWorldManifest = z.infer<typeof compiledWorldManifestSchema>;
 
 export type ResolvedParameterValue<T> = T extends {

@@ -12,6 +12,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { colors, radii, spacing } from "@repo/design-tokens";
 import {
+  buildAssetDeliveryUrl,
   getWorldObjectCollisionBoundsAtPosition,
   getWorldObjectBadges,
   getWorldObjectDraggableComponent,
@@ -21,6 +22,7 @@ import {
   worldObjectSupportsTapInteraction,
   materializeCompiledWorldObject,
   type AssetManifestEntry,
+  type CharacterDefinition,
   type CompiledWorldManifest,
   type MaterializedWorldManifest,
   type MaterializedWorldObject,
@@ -82,6 +84,7 @@ type GameWorldRendererProps = {
   immersive?: boolean;
   ambientLines?: string[];
   characterMotion?: CharacterJumpMotionConfig;
+  characterDefinition?: CharacterDefinition | null;
 };
 
 type WorldMapProps = {
@@ -190,6 +193,41 @@ function getWorldSessionKey(
   parameterValuesKey: string,
 ) {
   return `${manifest.id}:${manifest.contentRevision}:${parameterValuesKey}`;
+}
+
+function getCharacterAssetUrl(
+  assetKey: string | null,
+  assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
+) {
+  if (!assetKey || !assetBaseUrl) {
+    return null;
+  }
+  const storageKey = assetLookup.get(assetKey)?.storageKey ?? null;
+  return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
+}
+
+function getCharacterBubbleColors(
+  tone: CharacterDefinition["ui"]["speechBubbleTone"] | undefined,
+) {
+  switch (tone) {
+    case "calm":
+      return {
+        backgroundColor: "#EFF8F0",
+        borderColor: "#B8D9BC",
+      };
+    case "cozy":
+      return {
+        backgroundColor: "#FFF4E3",
+        borderColor: "#E7C89F",
+      };
+    case "sunny":
+    default:
+      return {
+        backgroundColor: "#FFF8D8",
+        borderColor: "#E9D27C",
+      };
+  }
 }
 
 function scheduleFrame(callback: () => void): ScheduledFrame {
@@ -443,6 +481,7 @@ export function GameWorldRenderer({
   immersive = false,
   ambientLines = [],
   characterMotion,
+  characterDefinition = null,
 }: GameWorldRendererProps) {
   const parameterValuesKey = serializeParameterValues(parameterValues);
   const ambientLinesKey = JSON.stringify(ambientLines);
@@ -456,6 +495,27 @@ export function GameWorldRenderer({
     () => applyConfigurableParameters(manifest, parameterValues),
     [manifest, parameterValuesKey],
   );
+  const characterAssetUrl = useMemo(
+    () =>
+      getCharacterAssetUrl(
+        characterDefinition?.visuals.worldAssetKey ?? null,
+        assetLookup,
+        assetBaseUrl,
+      ),
+    [assetBaseUrl, assetLookup, characterDefinition],
+  );
+  const characterBubbleColors = useMemo(
+    () => getCharacterBubbleColors(characterDefinition?.ui.speechBubbleTone),
+    [characterDefinition],
+  );
+  const characterAccentColor =
+    characterDefinition?.visuals.accentColor ??
+    runtimeManifest.background.accentColor ??
+    "#F0BA62";
+  const characterCoreColor =
+    characterDefinition?.visuals.coreColor ?? runtimeManifest.background.accentColor;
+  const characterShadowColor =
+    characterDefinition?.visuals.shadowColor ?? "rgba(24, 49, 74, 0.16)";
   const initialCharacterPosition = clampCharacterPosition(
     {
       x: runtimeManifest.width / 2,
@@ -1178,6 +1238,7 @@ export function GameWorldRenderer({
             style={[
               styles.pointerEventsNone,
               styles.characterBubble,
+              characterBubbleColors,
               {
                 left: characterVisualPosition.x,
                 top: characterVisualPosition.y - characterRadiusPx - 82,
@@ -1195,6 +1256,7 @@ export function GameWorldRenderer({
               left: characterPose.position.x - characterShadowWidthPx / 2,
               top: characterPose.position.y + characterRadiusPx - 8,
               opacity: characterPose.shadowOpacity,
+              backgroundColor: characterShadowColor,
               transform: [{ scaleX: characterPose.shadowScale }],
             },
           ]}
@@ -1218,15 +1280,27 @@ export function GameWorldRenderer({
           <View
             style={[
               styles.characterBody,
-              { borderColor: runtimeManifest.background.accentColor },
+              {
+                borderColor: characterAccentColor,
+                backgroundColor: characterAssetUrl
+                  ? "rgba(255, 255, 255, 0.72)"
+                  : characterCoreColor,
+              },
             ]}
           >
-            <View
-              style={[
-                styles.characterCore,
-                { backgroundColor: runtimeManifest.background.accentColor },
-              ]}
-            />
+            {characterAssetUrl ? (
+              <Image
+                source={{ uri: characterAssetUrl }}
+                style={styles.characterImage}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.characterCore,
+                  { backgroundColor: characterAccentColor },
+                ]}
+              />
+            )}
           </View>
         </View>
       </View>
@@ -1466,6 +1540,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     boxShadow: "0px 10px 14px rgba(24, 49, 74, 0.2)",
     elevation: 8,
+  },
+  characterImage: {
+    width: characterSizePx - 12,
+    height: characterSizePx - 12,
+    borderRadius: (characterSizePx - 12) / 2,
   },
   characterCore: {
     width: 42,

@@ -63,6 +63,7 @@ export const childProfileSchema = z.object({
   name: z.string().min(1),
   colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   avatarEmoji: z.string().min(1).max(8),
+  selectedCharacterId: z.string(),
   createdAt: z.string(),
   sortOrder: z.number().int().nonnegative(),
 });
@@ -405,6 +406,7 @@ export const preparedCharacterMessageGeneratedEventSchema = z.object({
   eventId: z.string(),
   familyId: z.string(),
   childId: z.string(),
+  characterId: z.string(),
   occurredAt: z.string(),
   messageId: z.string(),
   preparationReason: z.string(),
@@ -417,6 +419,7 @@ export const characterMessageServedEventSchema = z.object({
   eventId: z.string(),
   familyId: z.string(),
   childId: z.string(),
+  characterId: z.string(),
   occurredAt: z.string(),
   messageId: z.string(),
   sessionId: z.string(),
@@ -461,6 +464,7 @@ export const preparedMessageSchema = z.object({
   messageId: z.string(),
   familyId: z.string(),
   childId: z.string(),
+  characterId: z.string(),
   reason: z.string(),
   lines: z.array(
     z.object({

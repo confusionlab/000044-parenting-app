@@ -26,9 +26,11 @@ import {
 import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
 import {
+  getCharacterDefinition,
   getCompiledAssets,
   getExposedWorldParameters,
   getInitialWorldForScope,
+  getPrimaryCharacterDefinition,
   getPrimaryMapWorlds,
   getPrimaryWorldMap,
 } from "@repo/game-world-content";
@@ -256,6 +258,12 @@ export function KidModeShell({
   const worldStates = home?.worldStates ?? emptyMutableWorldStates;
   const worldParameterValues = home?.worldParameterValues ?? emptyWorldStates;
   const preparedMessage = home?.preparedMessage ?? null;
+  const selectedCharacter = useMemo(
+    () =>
+      getCharacterDefinition(home?.child.selectedCharacterId ?? "") ??
+      getPrimaryCharacterDefinition(),
+    [home?.child.selectedCharacterId],
+  );
   const sharedUnlockedIds = home?.sharedUnlockedIds ?? emptyUnlockedIds;
   const unlockedIds = home?.unlockedIds ?? emptyUnlockedIds;
   const { getInitialPersistentState, persistWorldState } =
@@ -424,6 +432,7 @@ export function KidModeShell({
               immersive
               ambientLines={kidAmbientLines}
               characterMotion={kidCharacterMotion}
+              characterDefinition={selectedCharacter}
             />
           ) : (
             <KidLoadingScreen label="Loading world..." />

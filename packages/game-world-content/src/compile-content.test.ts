@@ -33,6 +33,7 @@ function createBundle(maps: MapDefinition[], worlds: CompiledWorldManifest[]): C
     maps,
     prefabs: [],
     worlds,
+    characters: [],
     scriptPacks: [],
   };
 }
@@ -149,6 +150,9 @@ describe("compileAuthoringGraph", () => {
         (component) => component.type === "visibility_rule",
       ),
     ).toBe(false);
+    expect(compiled.characters.some((character) => character.id === "spark")).toBe(
+      true,
+    );
     expect(compiled.scriptPacks[0]?.characterId).toBe("spark");
   });
 

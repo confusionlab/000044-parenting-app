@@ -27,6 +27,7 @@ import {
   type AssetManifestEntry,
   type AssetRef,
   type BehaviorTrigger,
+  type CharacterDefinition,
   type CompiledWorldManifest,
   type LogicAction,
   type LogicCondition,
@@ -67,6 +68,8 @@ import {
   createScriptCondition,
   createParameterDefinition,
   createWorldPlacement,
+  characterMotionPresetOptions,
+  characterSpeechBubbleToneOptions,
   formatTitle,
   logicActionTypeOptions,
   logicConditionTypeOptions,
@@ -100,6 +103,7 @@ import type {
 const FILE_KIND_ORDER: EditorFileKind[] = [
   "world",
   "map",
+  "character",
   "prefab",
   "scriptPack",
 ];
@@ -382,6 +386,18 @@ function resolveAssetUrl(
     return null;
   }
   const storageKey = assetLookup.get(asset.assetKey)?.storageKey ?? null;
+  return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
+}
+
+function resolveManagedAssetUrl(
+  assetKey: string | null | undefined,
+  assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
+) {
+  if (!assetKey || !assetBaseUrl) {
+    return null;
+  }
+  const storageKey = assetLookup.get(assetKey)?.storageKey ?? null;
   return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
 }
 
@@ -3727,7 +3743,7 @@ function syncMapNodesToWorlds(
   };
 }
 
-type MainEditorTab = "worldPrefab" | "map" | "script";
+type MainEditorTab = "worldPrefab" | "map" | "character" | "script";
 
 type SaveResult = {
   ok: boolean;
@@ -4156,6 +4172,7 @@ export function EditorShell() {
     maps: [],
     prefabs: [],
     worlds: [],
+    characters: [],
     scriptPacks: [],
   });
   const [assets, setAssets] = useState<AssetManifestEntry[]>([]);
@@ -4194,6 +4211,7 @@ export function EditorShell() {
   const worldSlot = useEditorDocumentSlot("world");
   const prefabSlot = useEditorDocumentSlot("prefab");
   const mapSlot = useEditorDocumentSlot("map");
+  const characterSlot = useEditorDocumentSlot("character");
   const scriptSlot = useEditorDocumentSlot("scriptPack");
 
   useEffect(() => {
@@ -4311,6 +4329,10 @@ export function EditorShell() {
     () => files.filter((file) => file.kind === "scriptPack"),
     [files],
   );
+  const characterFiles = useMemo(
+    () => files.filter((file) => file.kind === "character"),
+    [files],
+  );
 
   useEffect(() => {
     if (!worldSlot.selectedPath && worldFiles[0]) {
@@ -4322,10 +4344,15 @@ export function EditorShell() {
     if (!mapSlot.selectedPath && mapFiles[0]) {
       mapSlot.setSelectedPath(mapFiles[0].relativePath);
     }
+    if (!characterSlot.selectedPath && characterFiles[0]) {
+      characterSlot.setSelectedPath(characterFiles[0].relativePath);
+    }
     if (!scriptSlot.selectedPath && scriptFiles[0]) {
       scriptSlot.setSelectedPath(scriptFiles[0].relativePath);
     }
   }, [
+    characterFiles,
+    characterSlot,
     mapFiles,
     mapSlot,
     prefabFiles,
@@ -4339,6 +4366,7 @@ export function EditorShell() {
   const worldDocument = worldSlot.draftDocument;
   const prefabDocument = prefabSlot.draftDocument;
   const mapDocument = mapSlot.draftDocument;
+  const characterDocument = characterSlot.draftDocument;
   const scriptDocument = scriptSlot.draftDocument;
 
   const assetLookup = useMemo(
@@ -4496,6 +4524,16 @@ export function EditorShell() {
     scriptSlot.commitDocument(updater(scriptDocument), nextStatus);
   }
 
+  function updateCharacter(
+    updater: (character: CharacterDefinition) => CharacterDefinition,
+    nextStatus?: string,
+  ) {
+    if (!characterDocument) {
+      return;
+    }
+    characterSlot.commitDocument(updater(characterDocument), nextStatus);
+  }
+
   function confirmSlotSwitch(label: string, dirty: boolean) {
     if (!dirty) {
       return true;
@@ -4556,6 +4594,23 @@ export function EditorShell() {
     setActiveTab("map");
   }
 
+  function selectCharacterPath(nextPath: string) {
+    if (nextPath === characterSlot.selectedPath) {
+      setActiveTab("character");
+      return;
+    }
+    if (
+      !confirmSlotSwitch(
+        characterSlot.currentFile?.file.label ?? "this character",
+        characterSlot.dirty,
+      )
+    ) {
+      return;
+    }
+    characterSlot.setSelectedPath(nextPath);
+    setActiveTab("character");
+  }
+
   function selectScriptPath(nextPath: string) {
     if (nextPath === scriptSlot.selectedPath) {
       setActiveTab("script");
@@ -4589,6 +4644,9 @@ export function EditorShell() {
       case "map":
         selectMapPath(nextPath);
         break;
+      case "character":
+        selectCharacterPath(nextPath);
+        break;
       case "scriptPack":
         selectScriptPath(nextPath);
         break;
@@ -4615,7 +4673,13 @@ export function EditorShell() {
     }
   }
 
-  const allSlots = [worldSlot, prefabSlot, mapSlot, scriptSlot] as const;
+  const allSlots = [
+    worldSlot,
+    prefabSlot,
+    mapSlot,
+    characterSlot,
+    scriptSlot,
+  ] as const;
   const hasDirtyDocuments = allSlots.some((slot) => slot.dirty);
   const hasBlockingDirtySourceError = allSlots.some(
     (slot) => slot.dirty && Boolean(slot.sourceError),
@@ -4669,7 +4733,9 @@ export function EditorShell() {
         : worldSlot
       : activeTab === "map"
         ? mapSlot
-        : scriptSlot;
+        : activeTab === "character"
+          ? characterSlot
+          : scriptSlot;
   const deferredSource = useDeferredValue(activeSourceSlot.draftSource);
   const debugSourcePreview = useMemo(() => {
     try {
@@ -4718,6 +4784,10 @@ export function EditorShell() {
         <div className="editor-summary-grid">
           <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
           <SummaryTile label="Maps" value={String(compiled.maps.length)} />
+          <SummaryTile
+            label="Characters"
+            value={String(compiled.characters.length)}
+          />
           <SummaryTile
             label="Prefabs"
             value={String(compiled.prefabs.length)}
@@ -5914,6 +5984,295 @@ export function EditorShell() {
     );
   })();
 
+  const characterInspector = (() => {
+    if (!characterDocument) {
+      return (
+        <Panel
+          title="Character"
+          className="editor-panel-fill editor-panel-scroll"
+        >
+          <EmptyState title="No character selected" body="Open a character." />
+        </Panel>
+      );
+    }
+
+    const worldAssetUrl = resolveManagedAssetUrl(
+      characterDocument.visuals.worldAssetKey,
+      assetLookup,
+      assetBaseUrl,
+    );
+    const portraitAssetUrl = resolveManagedAssetUrl(
+      characterDocument.visuals.portraitAssetKey,
+      assetLookup,
+      assetBaseUrl,
+    );
+
+    return (
+      <Panel
+        title={characterDocument.name || characterDocument.id || "Character"}
+        subtitle="Primary character"
+        className="editor-panel-fill editor-panel-scroll"
+      >
+        <div className="editor-stack">
+          <div className="editor-two-column">
+            <TextField
+              label="ID"
+              value={characterDocument.id}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  id: value,
+                }))
+              }
+            />
+            <TextField
+              label="Name"
+              value={characterDocument.name}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  name: value,
+                  scriptVariables:
+                    "characterName" in character.scriptVariables
+                      ? {
+                          ...character.scriptVariables,
+                          characterName: value,
+                        }
+                      : character.scriptVariables,
+                }))
+              }
+            />
+          </div>
+
+          <TextAreaField
+            label="Description"
+            value={characterDocument.description}
+            onChange={(value) =>
+              updateCharacter((character) => ({
+                ...character,
+                description: value,
+              }))
+            }
+            rows={3}
+          />
+
+          <div className="editor-two-column">
+            <SelectField
+              label="Motion preset"
+              value={characterDocument.motion.preset}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  motion: {
+                    ...character.motion,
+                    preset:
+                      value as (typeof characterMotionPresetOptions)[number],
+                  },
+                }))
+              }
+              options={characterMotionPresetOptions.map((option) => ({
+                value: option,
+                label: formatTitle(option),
+              }))}
+            />
+            <SelectField
+              label="Bubble tone"
+              value={characterDocument.ui.speechBubbleTone}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  ui: {
+                    ...character.ui,
+                    speechBubbleTone:
+                      value as (typeof characterSpeechBubbleToneOptions)[number],
+                  },
+                }))
+              }
+              options={characterSpeechBubbleToneOptions.map((option) => ({
+                value: option,
+                label: formatTitle(option),
+              }))}
+            />
+          </div>
+
+          <div className="editor-two-column">
+            <SelectField
+              label="Kind"
+              value={characterDocument.kind}
+              onChange={() => undefined}
+              options={[{ value: "primary", label: "Primary" }]}
+              hint="Main kid-facing character."
+            />
+            <NumberField
+              label="Scale"
+              value={characterDocument.visuals.scale}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  visuals: {
+                    ...character.visuals,
+                    scale: clamp(value, 0.5, 2),
+                  },
+                }))
+              }
+              min={0.5}
+              max={2}
+              step={0.05}
+            />
+          </div>
+
+          <ManagedAssetField
+            label="World asset"
+            value={characterDocument.visuals.worldAssetKey ?? ""}
+            onChange={(value) =>
+              updateCharacter((character) => ({
+                ...character,
+                visuals: {
+                  ...character.visuals,
+                  worldAssetKey: value || null,
+                },
+              }))
+            }
+            assets={managedAssets.filter(isManagedImageAsset)}
+            searchPlaceholder="Search world asset"
+            emptyLabel="Pick a world asset"
+          />
+          <ManagedAssetField
+            label="Portrait asset"
+            value={characterDocument.visuals.portraitAssetKey ?? ""}
+            onChange={(value) =>
+              updateCharacter((character) => ({
+                ...character,
+                visuals: {
+                  ...character.visuals,
+                  portraitAssetKey: value || null,
+                },
+              }))
+            }
+            assets={managedAssets.filter(isManagedImageAsset)}
+            searchPlaceholder="Search portrait asset"
+            emptyLabel="Pick a portrait asset"
+          />
+          <ManagedAssetField
+            label="Map icon asset"
+            value={characterDocument.visuals.mapIconAssetKey ?? ""}
+            onChange={(value) =>
+              updateCharacter((character) => ({
+                ...character,
+                visuals: {
+                  ...character.visuals,
+                  mapIconAssetKey: value || null,
+                },
+              }))
+            }
+            assets={managedAssets.filter(isManagedImageAsset)}
+            searchPlaceholder="Search map icon asset"
+            emptyLabel="Pick a map icon"
+          />
+
+          <div className="editor-two-column">
+            <ColorField
+              label="Accent color"
+              value={characterDocument.visuals.accentColor}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  visuals: {
+                    ...character.visuals,
+                    accentColor: value,
+                  },
+                }))
+              }
+            />
+            <ColorField
+              label="Core color"
+              value={characterDocument.visuals.coreColor}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  visuals: {
+                    ...character.visuals,
+                    coreColor: value,
+                  },
+                }))
+              }
+            />
+          </div>
+
+          <div className="editor-two-column">
+            <ColorField
+              label="Shadow color"
+              value={characterDocument.visuals.shadowColor}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  visuals: {
+                    ...character.visuals,
+                    shadowColor: value,
+                  },
+                }))
+              }
+            />
+            <ColorField
+              label="Nameplate color"
+              value={characterDocument.visuals.nameplateColor}
+              onChange={(value) =>
+                updateCharacter((character) => ({
+                  ...character,
+                  visuals: {
+                    ...character.visuals,
+                    nameplateColor: value,
+                  },
+                }))
+              }
+            />
+          </div>
+
+          <div className="editor-inline-card">
+            <div className="editor-inline-card-title">Quick preview</div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 16,
+              }}
+            >
+              <div
+                style={{
+                  width: 92,
+                  height: 92,
+                  borderRadius: 999,
+                  border: `4px solid ${characterDocument.visuals.accentColor}`,
+                  background:
+                    characterDocument.visuals.worldAssetKey && worldAssetUrl
+                      ? `${characterDocument.visuals.coreColor} url("${worldAssetUrl}") center / cover`
+                      : characterDocument.visuals.coreColor,
+                  boxShadow: `0 12px 24px ${characterDocument.visuals.shadowColor}`,
+                }}
+              />
+              <div className="editor-stack-tight" style={{ flex: 1 }}>
+                <div className="editor-inline-card-copy">
+                  {characterDocument.description || "No description yet."}
+                </div>
+                <div className="editor-pill-row">
+                  <span className="editor-pill">
+                    {formatTitle(characterDocument.motion.preset)}
+                  </span>
+                  <span className="editor-pill">
+                    {formatTitle(characterDocument.ui.speechBubbleTone)}
+                  </span>
+                  {portraitAssetUrl ? (
+                    <span className="editor-pill">Portrait ready</span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Panel>
+    );
+  })();
+
   const scriptInspector = (() => {
     if (!scriptDocument) {
       return (
@@ -6255,6 +6614,247 @@ export function EditorShell() {
     </>
   );
 
+  const characterWorkspacePanel = (() => {
+    if (!characterDocument) {
+      return (
+        <Panel
+          title="Character"
+          className="editor-panel-fill editor-panel-scroll"
+        >
+          <EmptyState title="No character file" body="Open a character." />
+        </Panel>
+      );
+    }
+
+    const worldAssetUrl = resolveManagedAssetUrl(
+      characterDocument.visuals.worldAssetKey,
+      assetLookup,
+      assetBaseUrl,
+    );
+    const mapIconUrl = resolveManagedAssetUrl(
+      characterDocument.visuals.mapIconAssetKey,
+      assetLookup,
+      assetBaseUrl,
+    );
+    const scriptVariables = Object.entries(characterDocument.scriptVariables);
+
+    return (
+      <Panel
+        title={characterDocument.name}
+        subtitle="Character definition"
+        className="editor-panel-fill editor-panel-scroll"
+      >
+        <div className="editor-stack">
+          <div className="editor-two-column">
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-title">World look</div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 18,
+                }}
+              >
+                <div
+                  style={{
+                    width: 120,
+                    height: 120,
+                    borderRadius: 999,
+                    border: `5px solid ${characterDocument.visuals.accentColor}`,
+                    background:
+                      characterDocument.visuals.worldAssetKey && worldAssetUrl
+                        ? `${characterDocument.visuals.coreColor} url("${worldAssetUrl}") center / cover`
+                        : characterDocument.visuals.coreColor,
+                    boxShadow: `0 14px 28px ${characterDocument.visuals.shadowColor}`,
+                    flexShrink: 0,
+                  }}
+                />
+                <div className="editor-stack-tight">
+                  <div className="editor-inline-card-copy">
+                    {characterDocument.description || "No description yet."}
+                  </div>
+                  <div className="editor-pill-row">
+                    <span className="editor-pill">
+                      Accent {characterDocument.visuals.accentColor}
+                    </span>
+                    <span className="editor-pill">
+                      Core {characterDocument.visuals.coreColor}
+                    </span>
+                    <span className="editor-pill">
+                      Scale {characterDocument.visuals.scale.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-title">UI + map</div>
+              <div className="editor-stack-tight">
+                <div className="editor-pill-row">
+                  <span
+                    className="editor-pill"
+                    style={{
+                      background: characterDocument.visuals.nameplateColor,
+                      color: "#0c1117",
+                      borderColor: characterDocument.visuals.nameplateColor,
+                    }}
+                  >
+                    Nameplate
+                  </span>
+                  <span className="editor-pill">
+                    Bubble {formatTitle(characterDocument.ui.speechBubbleTone)}
+                  </span>
+                </div>
+                <div className="editor-inline-card-copy">
+                  Map icon:{" "}
+                  {characterDocument.visuals.mapIconAssetKey ?? "No map icon"}
+                </div>
+                {mapIconUrl ? (
+                  <div
+                    style={{
+                      width: 72,
+                      height: 72,
+                      borderRadius: 20,
+                      background: `${characterDocument.visuals.coreColor} url("${mapIconUrl}") center / cover`,
+                      border: `2px solid ${characterDocument.visuals.accentColor}`,
+                    }}
+                  />
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="editor-section-head">
+            <div>
+              <div className="editor-panel-kicker">Script variables</div>
+              <div className="editor-inline-card-copy">
+                Character-specific values for the future script system.
+              </div>
+            </div>
+            <Button
+              tone="ghost"
+              onClick={() =>
+                updateCharacter((character) => ({
+                  ...character,
+                  scriptVariables: {
+                    ...character.scriptVariables,
+                    [makeUniqueId(
+                      "variable",
+                      Object.keys(character.scriptVariables),
+                    )]: "",
+                  },
+                }))
+              }
+            >
+              Add variable
+            </Button>
+          </div>
+
+          {scriptVariables.length === 0 ? (
+            <EmptyState title="No variables yet" body="Add one to start." />
+          ) : (
+            <div className="editor-stack">
+              {scriptVariables.map(([key, value]) => (
+                <div key={key} className="editor-inline-card">
+                  <div className="editor-section-head">
+                    <div className="editor-inline-card-title">{key}</div>
+                    <Button
+                      tone="ghost"
+                      onClick={() =>
+                        updateCharacter((character) => {
+                          const nextVariables = { ...character.scriptVariables };
+                          delete nextVariables[key];
+                          return {
+                            ...character,
+                            scriptVariables: nextVariables,
+                          };
+                        })
+                      }
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                  <div className="editor-two-column">
+                    <TextField
+                      label="Key"
+                      value={key}
+                      onChange={(nextKey) =>
+                        updateCharacter((character) => {
+                          const nextVariables = { ...character.scriptVariables };
+                          const variableValue = nextVariables[key] ?? "";
+                          delete nextVariables[key];
+                          const resolvedKey =
+                            !nextKey.trim() || nextKey === key
+                              ? key
+                              : makeUniqueId(nextKey, Object.keys(nextVariables));
+                          nextVariables[resolvedKey] = variableValue;
+                          return {
+                            ...character,
+                            scriptVariables: nextVariables,
+                          };
+                        })
+                      }
+                    />
+                    <TextField
+                      label="Value"
+                      value={value}
+                      onChange={(nextValue) =>
+                        updateCharacter((character) => ({
+                          ...character,
+                          scriptVariables: {
+                            ...character.scriptVariables,
+                            [key]: nextValue,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Panel>
+    );
+  })();
+
+  const characterWorkspace = (
+    <>
+      <main className="editor-workspace">
+        <div className="editor-subtabs">
+          <label className="editor-toolbar-select">
+            <select
+              className="editor-select editor-inline-select"
+              value={characterSlot.selectedPath ?? ""}
+              onChange={(event) => selectCharacterPath(event.currentTarget.value)}
+            >
+              {characterFiles.map((file) => (
+                <option key={file.relativePath} value={file.relativePath}>
+                  {file.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {characterWorkspacePanel}
+        {debugSourcePanel}
+      </main>
+      <div
+        aria-label="Resize inspector"
+        aria-orientation="vertical"
+        className="editor-splitter editor-splitter-vertical"
+        data-active={Boolean(columnResizeState)}
+        onPointerDown={startInspectorResize}
+        role="separator"
+      />
+      <aside className="editor-inspector editor-inspector-scroll">
+        {characterInspector}
+        {debugMetaPanel}
+      </aside>
+    </>
+  );
+
   const scriptWorkspacePanel = (() => {
     if (!scriptDocument) {
       return (
@@ -6580,6 +7180,8 @@ export function EditorShell() {
               : worldSlot.selectedPath
             : activeTab === "map"
               ? mapSlot.selectedPath
+              : activeTab === "character"
+                ? characterSlot.selectedPath
               : scriptSlot.selectedPath
         }
         onClose={() => setFileModalOpen(false)}
@@ -6606,11 +7208,19 @@ export function EditorShell() {
           </button>
           <button
             className="editor-tab-button"
+            data-active={activeTab === "character"}
+            onClick={() => setActiveTab("character")}
+            type="button"
+          >
+            Character
+          </button>
+          <button
+            className="editor-tab-button"
             data-active={activeTab === "script"}
             onClick={() => setActiveTab("script")}
             type="button"
           >
-            Script
+            Scripts
           </button>
         </div>
         <div className="editor-chrome-actions">
@@ -6684,6 +7294,7 @@ export function EditorShell() {
       >
         {activeTab === "worldPrefab" ? worldPrefabWorkspace : null}
         {activeTab === "map" ? mapWorkspace : null}
+        {activeTab === "character" ? characterWorkspace : null}
         {activeTab === "script" ? scriptWorkspace : null}
       </div>
     </div>

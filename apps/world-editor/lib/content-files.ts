@@ -17,6 +17,7 @@ const fileGroups: Array<{
   { dir: "maps", kind: "map", suffix: ".map.jsonc" },
   { dir: "prefabs", kind: "prefab", suffix: ".prefab.jsonc" },
   { dir: "game-worlds", kind: "world", suffix: ".world.jsonc" },
+  { dir: "characters", kind: "character", suffix: ".character.jsonc" },
   { dir: "character", kind: "scriptPack", suffix: ".script.jsonc" },
 ];
 
@@ -100,9 +101,15 @@ export async function readCompiledBundle(): Promise<CompiledContentBundle> {
   try {
     const source = await fs.readFile(compiledGraphPath, "utf8");
     const stat = await fs.stat(compiledGraphPath);
-    const parsed = JSON.parse(source) as Omit<CompiledContentBundle, "compiledAt">;
+    const parsed = JSON.parse(source) as Partial<
+      Omit<CompiledContentBundle, "compiledAt">
+    >;
     return {
-      ...parsed,
+      maps: parsed.maps ?? [],
+      prefabs: parsed.prefabs ?? [],
+      worlds: parsed.worlds ?? [],
+      characters: parsed.characters ?? [],
+      scriptPacks: parsed.scriptPacks ?? [],
       compiledAt: stat.mtime.toISOString(),
     };
   } catch {
@@ -111,6 +118,7 @@ export async function readCompiledBundle(): Promise<CompiledContentBundle> {
       maps: [],
       prefabs: [],
       worlds: [],
+      characters: [],
       scriptPacks: [],
     };
   }

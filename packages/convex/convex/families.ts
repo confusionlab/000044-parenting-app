@@ -235,6 +235,7 @@ async function insertChild(
     name,
     colorHex,
     avatarEmoji,
+    selectedCharacterId: "spark",
     createdAt: new Date().toISOString(),
     sortOrder,
   });

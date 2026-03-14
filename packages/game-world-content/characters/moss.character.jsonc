@@ -1,0 +1,27 @@
+{
+  "id": "moss",
+  "name": "Moss",
+  "description": "A calm helper with soft colors and slower energy.",
+  "kind": "primary",
+  "visuals": {
+    "worldAssetKey": null,
+    "portraitAssetKey": null,
+    "mapIconAssetKey": null,
+    "accentColor": "#7CBF8E",
+    "coreColor": "#CFEFCA",
+    "shadowColor": "rgba(16, 44, 29, 0.18)",
+    "nameplateColor": "#E6F5DE",
+    "scale": 1
+  },
+  "motion": {
+    "preset": "steady"
+  },
+  "ui": {
+    "speechBubbleTone": "calm"
+  },
+  "scriptVariables": {
+    "characterName": "Moss",
+    "selfNoun": "garden buddy",
+    "energyStyle": "gentle"
+  }
+}

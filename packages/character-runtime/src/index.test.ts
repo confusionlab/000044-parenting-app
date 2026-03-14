@@ -52,6 +52,7 @@ describe("prepareCharacterMessage", () => {
       context: {
         familyId: "family_1",
         childId: "child_1",
+        characterId: "spark",
         childName: "Luna",
         reason: "daily_open",
         generatedAt: "2026-03-05T00:00:00.000Z",

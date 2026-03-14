@@ -29,6 +29,7 @@ const children: ChildProfile[] = [
     name: "Luna",
     colorHex: "#7CC6FE",
     avatarEmoji: "🌙",
+    selectedCharacterId: "spark",
     createdAt: "2026-03-01T00:00:00.000Z",
     sortOrder: 0,
   },
