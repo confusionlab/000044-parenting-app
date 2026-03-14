@@ -6,6 +6,7 @@ import {
   planCharacterJump,
   resolveCharacterRouteTarget,
   resolveCharacterJumpMotionConfig,
+  resolveCharacterSettledTarget,
 } from "./character-motion";
 
 describe("character motion", () => {
@@ -154,6 +155,48 @@ describe("character motion", () => {
     );
 
     expect(routeTarget).toEqual({ x: 110, y: 120 });
+  });
+
+  it("keeps the final resting target outside collision when camera center is blocked", () => {
+    const config = resolveCharacterJumpMotionConfig({
+      collisionBufferPx: 0,
+      routeDetourPaddingPx: 10,
+      maxJumpDistancePx: 500,
+    });
+
+    const settledTarget = resolveCharacterSettledTarget(
+      { x: 150, y: 120 },
+      { minX: 20, maxX: 300, minY: 20, maxY: 220 },
+      [
+        {
+          left: 120,
+          top: 90,
+          right: 200,
+          bottom: 180,
+        },
+      ],
+      config,
+    );
+
+    expect(settledTarget).toEqual({ x: 110, y: 120 });
+    expect(
+      planCharacterJump(
+        settledTarget,
+        settledTarget,
+        config,
+        {
+          worldBounds: { minX: 20, maxX: 300, minY: 20, maxY: 220 },
+          obstacles: [
+            {
+              left: 120,
+              top: 90,
+              right: 200,
+              bottom: 180,
+            },
+          ],
+        },
+      ),
+    ).toBeNull();
   });
 
   it("keeps detour points inside the character-safe route bounds", () => {

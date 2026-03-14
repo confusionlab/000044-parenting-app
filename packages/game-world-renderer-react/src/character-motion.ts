@@ -383,6 +383,24 @@ export function resolveCharacterRouteTarget(
   return bestCandidate ?? target;
 }
 
+export function resolveCharacterSettledTarget(
+  desiredTarget: CharacterPoint,
+  worldBounds: CharacterRouteWorldBounds,
+  obstacles: readonly CharacterRouteObstacle[],
+  config: ResolvedCharacterJumpMotionConfig,
+) {
+  const routedObstacles = obstacles.map((obstacle) =>
+    expandObstacle(obstacle, config.collisionBufferPx),
+  );
+
+  return resolveCollisionFreeTarget(
+    desiredTarget,
+    routedObstacles,
+    worldBounds,
+    config,
+  );
+}
+
 export function planCharacterJump(
   start: CharacterPoint,
   target: CharacterPoint,

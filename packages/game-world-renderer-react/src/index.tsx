@@ -53,6 +53,7 @@ import {
   getCharacterJumpPose,
   planCharacterJump,
   resolveCharacterJumpMotionConfig,
+  resolveCharacterSettledTarget,
   type CharacterJumpMotionConfig,
   type CharacterPose,
   type CharacterRouteObstacle,
@@ -629,15 +630,24 @@ export function GameWorldRenderer({
       characterGroundPositionRef.current,
       worldBounds,
     );
-    const target = clampCharacterPosition(characterTargetRef.current, worldBounds);
-    const nextJump = planCharacterJump(start, target, characterMotionConfig, {
+    const desiredTarget = clampCharacterPosition(
+      characterTargetRef.current,
+      worldBounds,
+    );
+    const settledTarget = resolveCharacterSettledTarget(
+      desiredTarget,
+      characterRouteBounds,
+      characterRouteObstacles,
+      characterMotionConfig,
+    );
+    const nextJump = planCharacterJump(start, settledTarget, characterMotionConfig, {
       worldBounds: characterRouteBounds,
       obstacles: characterRouteObstacles,
     });
 
     if (!nextJump) {
-      characterGroundPositionRef.current = target;
-      applyCharacterPose(createGroundedCharacterPose(target));
+      characterGroundPositionRef.current = settledTarget;
+      applyCharacterPose(createGroundedCharacterPose(settledTarget));
       return;
     }
 
@@ -676,8 +686,8 @@ export function GameWorldRenderer({
       applyCharacterPose(createGroundedCharacterPose(settledPosition));
 
       const remainingDistance = Math.hypot(
-        characterTargetRef.current.x - settledPosition.x,
-        characterTargetRef.current.y - settledPosition.y,
+        settledTarget.x - settledPosition.x,
+        settledTarget.y - settledPosition.y,
       );
       if (remainingDistance > characterMotionConfig.settleDistancePx) {
         characterFollowTimeoutRef.current = setTimeout(() => {
