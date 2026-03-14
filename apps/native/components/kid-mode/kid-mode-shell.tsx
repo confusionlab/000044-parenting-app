@@ -99,6 +99,18 @@ type SpeechRun = {
   }>;
 };
 
+type KidPendingRequest =
+  | {
+      kind: "action";
+      actionDefinitionId: string;
+      actionName: string;
+    }
+  | {
+      kind: "ticket";
+      ticketDefinitionId: string;
+      ticketName: string;
+    };
+
 function kidGetPointTypeLabel(
   home: { pointTypes: Array<{ id: string; name: string }> },
   pointTypeId: string,
@@ -117,6 +129,12 @@ function kidFormatPointAmount(
 ) {
   const prefix = options?.showPlus ? "+" : "";
   return `${prefix}${amount} ${kidGetPointTypeLabel(home, pointTypeId)}`;
+}
+
+function kidGetRequestPrompt(request: KidPendingRequest) {
+  return request.kind === "action"
+    ? `Did you do ${request.actionName}?`
+    : `Do you want ${request.ticketName}?`;
 }
 
 function kidParameterTextMap(
@@ -191,6 +209,10 @@ function KidModeShellSession({
   const [kidShowUiPanel, setKidShowUiPanel] = useState(false);
   const [kidShowMapPanel, setKidShowMapPanel] = useState(false);
   const [kidShowExitPrompt, setKidShowExitPrompt] = useState(false);
+  const [kidPendingRequest, setKidPendingRequest] =
+    useState<KidPendingRequest | null>(null);
+  const [kidRequestError, setKidRequestError] = useState<string | null>(null);
+  const [kidSubmittingRequest, setKidSubmittingRequest] = useState(false);
   const [kidError, setKidError] = useState<string | null>(null);
   const [kidRuntimeState, setKidRuntimeState] =
     useState<WorldRuntimeState | null>(null);
@@ -370,13 +392,63 @@ function KidModeShellSession({
     return [...pointTypeBalances, ...fallbackBalances];
   }, [home]);
 
+  const dismissKidRequestConfirmation = useCallback(() => {
+    setKidPendingRequest(null);
+    setKidRequestError(null);
+    setKidSubmittingRequest(false);
+  }, []);
+
   const closeKidPanels = useCallback(() => {
     setKidShowUiPanel(false);
     setKidShowMapPanel(false);
     setKidShowExitPrompt(false);
     setKidExitPin("");
     setKidError(null);
-  }, []);
+    dismissKidRequestConfirmation();
+  }, [dismissKidRequestConfirmation]);
+  const confirmKidRequest = useCallback(() => {
+    if (!kidPendingRequest || kidSubmittingRequest) {
+      return;
+    }
+
+    setKidRequestError(null);
+    setKidSubmittingRequest(true);
+
+    void (async () => {
+      try {
+        if (kidPendingRequest.kind === "action") {
+          await submitActionRequest({
+            familyId,
+            childId,
+            actionDefinitionId: kidPendingRequest.actionDefinitionId,
+          });
+        } else {
+          await requestTicketPurchase({
+            familyId,
+            childId,
+            ticketDefinitionId: kidPendingRequest.ticketDefinitionId,
+          });
+        }
+
+        setKidPendingRequest(null);
+      } catch (requestError) {
+        setKidRequestError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not send that yet.",
+        );
+      } finally {
+        setKidSubmittingRequest(false);
+      }
+    })();
+  }, [
+    childId,
+    familyId,
+    kidPendingRequest,
+    kidSubmittingRequest,
+    requestTicketPurchase,
+    submitActionRequest,
+  ]);
   const handlePersistentStateChange = useCallback(
     (state: WorldPersistentState) => {
       if (!kidActiveWorld) {
@@ -458,7 +530,8 @@ function KidModeShellSession({
     hasRequestedAppOpenRef.current = null;
     setPendingSpeechOccasion(null);
     setActiveSpeechRun(null);
-  }, [familyId, childId]);
+    dismissKidRequestConfirmation();
+  }, [childId, dismissKidRequestConfirmation, familyId]);
 
   useEffect(() => {
     if (!home || !kidActiveWorld) {
@@ -519,6 +592,7 @@ function KidModeShellSession({
           <Pressable
             accessibilityRole="button"
             onPress={() => {
+              dismissKidRequestConfirmation();
               setKidShowMapPanel(true);
               setKidShowUiPanel(false);
               setKidShowExitPrompt(false);
@@ -585,6 +659,7 @@ function KidModeShellSession({
                       setKidShowExitPrompt((current) => !current);
                       setKidExitPin("");
                       setKidError(null);
+                      dismissKidRequestConfirmation();
                     }}
                     style={styles.kidHeaderButton}
                   >
@@ -677,13 +752,14 @@ function KidModeShellSession({
                                   <Pressable
                                     accessibilityRole="button"
                                     disabled={!action.availability.allowed}
-                                    onPress={() =>
-                                      submitActionRequest({
-                                        familyId,
-                                        childId,
+                                    onPress={() => {
+                                      setKidRequestError(null);
+                                      setKidPendingRequest({
+                                        kind: "action",
                                         actionDefinitionId: action.id,
-                                      })
-                                    }
+                                        actionName: action.name,
+                                      });
+                                    }}
                                     style={[
                                       styles.kidInlineCardButton,
                                       action.availability.allowed
@@ -810,13 +886,14 @@ function KidModeShellSession({
                                     <Pressable
                                       accessibilityRole="button"
                                       disabled={!canRequest}
-                                      onPress={() =>
-                                        requestTicketPurchase({
-                                          familyId,
-                                          childId,
+                                      onPress={() => {
+                                        setKidRequestError(null);
+                                        setKidPendingRequest({
+                                          kind: "ticket",
                                           ticketDefinitionId: ticket.id,
-                                        })
-                                      }
+                                          ticketName: ticket.name,
+                                        });
+                                      }}
                                       style={[
                                         styles.kidInlineCardButton,
                                         canRequest
@@ -851,6 +928,52 @@ function KidModeShellSession({
 
                   <KidBottomNav value={kidPanel} onChange={setKidPanel} />
                 </View>
+
+                {kidPendingRequest ? (
+                  <View style={styles.kidInlineConfirmRoot}>
+                    <Pressable
+                      style={styles.kidInlineConfirmBackdrop}
+                      onPress={dismissKidRequestConfirmation}
+                    />
+                    <View style={styles.kidInlineConfirmCardWrap}>
+                      <View style={styles.kidInlineConfirmCard}>
+                        <Surface tone="paper">
+                          <Text style={styles.kidConfirmPrompt}>
+                            {kidGetRequestPrompt(kidPendingRequest)}
+                          </Text>
+                          {kidRequestError ? (
+                            <Text style={styles.kidErrorText}>{kidRequestError}</Text>
+                          ) : null}
+                          <View style={styles.kidConfirmActionRow}>
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={kidSubmittingRequest}
+                              onPress={dismissKidRequestConfirmation}
+                              style={[
+                                styles.kidConfirmButton,
+                                styles.kidConfirmButtonSecondary,
+                              ]}
+                            >
+                              <Text style={styles.kidConfirmButtonSecondaryLabel}>No</Text>
+                            </Pressable>
+                            <Pressable
+                              accessibilityRole="button"
+                              disabled={kidSubmittingRequest}
+                              onPress={confirmKidRequest}
+                              style={[
+                                styles.kidConfirmButton,
+                                styles.kidConfirmButtonPrimary,
+                                kidSubmittingRequest ? styles.kidConfirmButtonDisabled : null,
+                              ]}
+                            >
+                              <Text style={styles.kidConfirmButtonPrimaryLabel}>Yes</Text>
+                            </Pressable>
+                          </View>
+                        </Surface>
+                      </View>
+                    </View>
+                  </View>
+                ) : null}
               </View>
             </View>
           </View>
@@ -1046,6 +1169,22 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingBottom: spacing.xl,
   },
+  kidInlineConfirmRoot: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "center",
+    zIndex: 20,
+  },
+  kidInlineConfirmBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(15, 27, 41, 0.36)",
+  },
+  kidInlineConfirmCardWrap: {
+    paddingHorizontal: spacing.lg,
+    alignItems: "center",
+  },
+  kidInlineConfirmCard: {
+    maxWidth: 420,
+  },
   kidCloseButton: {
     backgroundColor: colors.ink,
     minHeight: 64,
@@ -1081,6 +1220,47 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontWeight: "700",
     fontSize: 16,
+  },
+  kidConfirmPrompt: {
+    color: colors.ink,
+    fontSize: 30,
+    lineHeight: 36,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  kidConfirmActionRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    alignSelf: "center",
+    justifyContent: "center",
+    flexWrap: "wrap",
+  },
+  kidConfirmButton: {
+    minHeight: 64,
+    minWidth: 120,
+    borderRadius: radii.pill,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: spacing.xl,
+  },
+  kidConfirmButtonPrimary: {
+    backgroundColor: colors.sun,
+  },
+  kidConfirmButtonSecondary: {
+    backgroundColor: "#f2e6cf",
+  },
+  kidConfirmButtonDisabled: {
+    opacity: 0.6,
+  },
+  kidConfirmButtonPrimaryLabel: {
+    color: colors.ink,
+    fontSize: 20,
+    fontWeight: "800",
+  },
+  kidConfirmButtonSecondaryLabel: {
+    color: colors.inkSoft,
+    fontSize: 20,
+    fontWeight: "800",
   },
   kidActionRow: {
     flexDirection: "row",

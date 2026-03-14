@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
 
 import React, { type ReactNode } from "react";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockUseQuery, mockResolveOccasionRun, mockMutation } = vi.hoisted(
   () => ({
@@ -105,7 +113,18 @@ vi.mock("@repo/ui-native", () => ({
   Surface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./kid-bottom-nav", () => ({
-  KidBottomNav: () => <div>Kid bottom nav</div>,
+  KidBottomNav: ({
+    onChange,
+  }: {
+    onChange: (value: "actions" | "points" | "quests" | "tickets") => void;
+  }) => (
+    <div>
+      <button onClick={() => onChange("actions")}>Actions</button>
+      <button onClick={() => onChange("points")}>Points</button>
+      <button onClick={() => onChange("quests")}>Quests</button>
+      <button onClick={() => onChange("tickets")}>Tickets</button>
+    </div>
+  ),
 }));
 vi.mock("./use-kid-world-cues", () => ({
   useKidWorldCues: () => undefined,
@@ -131,6 +150,10 @@ function deferred<T>() {
 }
 
 describe("KidModeShell", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     mockUseQuery.mockReset();
     mockResolveOccasionRun.mockReset();
@@ -296,5 +319,111 @@ describe("KidModeShell", () => {
       expect(rendered.getByText("New child line")).toBeTruthy(),
     );
     expect(rendered.queryByText("Old child line")).toBeNull();
+  });
+
+  it("confirms action and ticket requests before sending them", async () => {
+    const loadedHome = {
+      worldStates: [],
+      sharedUnlockedIds: [],
+      unlockedIds: [],
+      worldParameterValues: [],
+      child: {
+        avatarEmoji: "🙂",
+        name: "Luna",
+        selectedCharacterId: "spark",
+        id: "child_1",
+      },
+      availableActions: [
+        {
+          id: "action_1",
+          name: "Brush teeth",
+          pointTypeId: "pt_1",
+          pointsAwarded: 5,
+          availability: {
+            allowed: true,
+            nextAvailableAt: null,
+            windowUsage: 0,
+          },
+        },
+      ],
+      balances: {
+        pt_1: 20,
+      },
+      recentActivity: [],
+      activeQuests: [],
+      ticketCatalog: [
+        {
+          id: "ticket_1",
+          name: "Movie night",
+          pointTypeId: "pt_1",
+          costPoints: 15,
+          affordable: true,
+          availability: {
+            allowed: true,
+            nextAvailableAt: null,
+            windowUsage: 0,
+          },
+        },
+      ],
+      pointTypes: [
+        {
+          id: "pt_1",
+          name: "Stars",
+        },
+      ],
+      todayPointsSummary: {
+        total: 5,
+        byPointType: [],
+        featured: null,
+      },
+    } as const;
+
+    mockUseQuery.mockImplementation((query) =>
+      query === "kidHome" ? loadedHome : {},
+    );
+
+    render(
+      <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByText("UI"));
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(screen.getByText("Did you do Brush teeth?")).toBeTruthy();
+    expect(mockMutation).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.queryByText("Did you do Brush teeth?")).toBeNull();
+    expect(mockMutation).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+
+    await waitFor(() =>
+      expect(mockMutation).toHaveBeenCalledWith({
+        familyId: "family_1",
+        childId: "child_1",
+        actionDefinitionId: "action_1",
+      }),
+    );
+
+    mockMutation.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tickets" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask Parent" }));
+
+    expect(screen.getByText("Do you want Movie night?")).toBeTruthy();
+    expect(mockMutation).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+
+    await waitFor(() =>
+      expect(mockMutation).toHaveBeenCalledWith({
+        familyId: "family_1",
+        childId: "child_1",
+        ticketDefinitionId: "ticket_1",
+      }),
+    );
   });
 });
