@@ -32,7 +32,11 @@ import {
 } from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
 import type { WorldPersistentState, WorldRuntimeState } from "@repo/game-world-runtime";
-import { GameWorldRenderer, WorldMap } from "@repo/game-world-renderer-react";
+import {
+  GameWorldRenderer,
+  WorldMap,
+  type CharacterJumpMotionConfig,
+} from "@repo/game-world-renderer-react";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
@@ -68,6 +72,26 @@ const emptyMutableWorldStates: Array<{
 const emptyUnlockedIds: string[] = [];
 const emptyAmbientLines: string[] = [];
 const emptyParameterValues: Record<string, ParameterValue> = {};
+const kidCharacterMotion: CharacterJumpMotionConfig = {
+  followDelayMs: 60,
+  betweenJumpDelayMs: 30,
+  maxJumpDistancePx: 132,
+  minJumpDurationMs: 270,
+  maxJumpDurationMs: 430,
+  jumpDurationPerPx: 2.1,
+  minJumpHeightPx: 18,
+  maxJumpHeightPx: 56,
+  jumpHeightPerPx: 0.22,
+  anticipationFraction: 0.15,
+  landingFraction: 0.18,
+  anticipationPullbackPx: 7,
+  contactSquash: 0.22,
+  contactStretch: 0.17,
+  airborneStretch: 0.15,
+  leanDegrees: 8,
+  shadowScaleDrop: 0.32,
+  shadowOpacityDrop: 0.1,
+};
 
 function kidFormatTimestamp(value: string) {
   return new Intl.DateTimeFormat(undefined, {
@@ -344,6 +368,7 @@ export function KidModeShell({
               onPersistentStateChange={handlePersistentStateChange}
               immersive
               ambientLines={kidAmbientLines}
+              characterMotion={kidCharacterMotion}
             />
           ) : (
             <KidLoadingScreen label="Loading world..." />

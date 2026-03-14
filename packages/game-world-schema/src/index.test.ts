@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  getWorldObjectCollisionBounds,
   materializeCompiledWorldObject,
   prefabDefinitionSchema,
   worldDefinitionSchema,
@@ -99,6 +100,38 @@ describe("game world schema", () => {
     });
   });
 
+  it("parses collision prefab components", () => {
+    const prefab = parseJsoncDocument(
+      `{
+        "id": "tree",
+        "name": "Tree",
+        "defaultWidth": 120,
+        "defaultHeight": 160,
+        "components": [
+          {
+            "id": "collision",
+            "type": "collision",
+            "insetTop": 24,
+            "insetRight": 12,
+            "insetBottom": 8,
+            "insetLeft": 10,
+            "margin": 6
+          }
+        ]
+      }`,
+      prefabDefinitionSchema,
+    );
+
+    expect(prefab.components[0]).toMatchObject({
+      type: "collision",
+      insetTop: 24,
+      insetRight: 12,
+      insetBottom: 8,
+      insetLeft: 10,
+      margin: 6,
+    });
+  });
+
   it("materializes parameter bindings into concrete component values", () => {
     const object = materializeCompiledWorldObject({
       id: "parameter_sticker",
@@ -152,11 +185,30 @@ describe("game world schema", () => {
           stateKey: "mode",
           value: "rest",
         },
+        {
+          id: "collision",
+          type: "collision",
+          insetTop: {
+            kind: "parameter",
+            key: "collision_inset_top",
+            valueType: "number",
+          },
+          insetRight: 8,
+          insetBottom: 12,
+          insetLeft: 4,
+          margin: {
+            kind: "parameter",
+            key: "collision_margin",
+            valueType: "number",
+          },
+        },
       ],
       parameterValues: {
         sticker_display_name: "Comet sticker",
         sticker_snap_to_path: false,
         sticker_path_target_x: 1885,
+        collision_inset_top: 16,
+        collision_margin: 10,
       },
     });
 
@@ -167,6 +219,7 @@ describe("game world schema", () => {
     const movementPath = object.components.find(
       (component) => component.type === "movement_path",
     );
+    const collisionBounds = getWorldObjectCollisionBounds(object);
 
     expect(label?.type === "label" ? label.text : null).toBe("Comet sticker");
     expect(
@@ -177,5 +230,11 @@ describe("game world schema", () => {
         ? movementPath.points.find((point) => point.key === "glow")?.x
         : null,
     ).toBe(1885);
+    expect(collisionBounds).toEqual({
+      left: 0 + 4 - 10,
+      top: 0 + 16 - 10,
+      right: 144 - 8 + 10,
+      bottom: 112 - 12 + 10,
+    });
   });
 });

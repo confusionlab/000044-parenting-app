@@ -39,6 +39,9 @@ Authoring rule:
 - `draggable`
   Makes an object draggable. Can constrain axis and optionally snap to a path.
 
+- `collision`
+  Marks an object as taking up space for character routing. Supports `insetTop`, `insetRight`, `insetBottom`, `insetLeft`, and `margin` so the solid area can be tighter or looser than the visual bounds.
+
 - `state_value`
   Declares an object-owned state key and default value.
 
@@ -102,6 +105,9 @@ Parameters are for curated runtime customization. Bind them directly into compon
 
 - Draggable prop:
   `sprite` + `movement_path` + `draggable`
+
+- Solid prop:
+  `sprite` + `collision`
 
 - Invisible controller:
   `behavior` components only, optionally `state_value`

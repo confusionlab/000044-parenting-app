@@ -333,6 +333,14 @@ export const prefabComponentSchema = z.discriminatedUnion("type", [
     pathObjectId: bindableNullableTextSchema,
   }),
   prefabComponentBaseSchema.extend({
+    type: z.literal("collision"),
+    insetTop: bindableNumberSchema.default(0),
+    insetRight: bindableNumberSchema.default(0),
+    insetBottom: bindableNumberSchema.default(0),
+    insetLeft: bindableNumberSchema.default(0),
+    margin: bindableNumberSchema.default(0),
+  }),
+  prefabComponentBaseSchema.extend({
     type: z.literal("state_value"),
     stateKey: z.string(),
     value: z.string(),
@@ -777,6 +785,36 @@ export function getWorldObjectMovementPathComponent(object: WorldObjectSource) {
   return movementPath?.type === "movement_path" ? movementPath : null;
 }
 
+export function getWorldObjectCollisionComponent(object: WorldObjectSource) {
+  const collision = resolveWorldObject(object).components.find(
+    (component) => component.type === "collision",
+  );
+  return collision?.type === "collision" ? collision : null;
+}
+
+export function getWorldObjectCollisionBounds(object: WorldObjectSource) {
+  const resolvedObject = resolveWorldObject(object);
+  const collision = getWorldObjectCollisionComponent(resolvedObject);
+  if (!collision) {
+    return null;
+  }
+
+  return {
+    left: resolvedObject.x + collision.insetLeft - collision.margin,
+    top: resolvedObject.y + collision.insetTop - collision.margin,
+    right:
+      resolvedObject.x +
+      resolvedObject.width -
+      collision.insetRight +
+      collision.margin,
+    bottom:
+      resolvedObject.y +
+      resolvedObject.height -
+      collision.insetBottom +
+      collision.margin,
+  };
+}
+
 export function getWorldObjectInitialStates(object: WorldObjectSource) {
   return Object.fromEntries(
     resolveWorldObject(object).components
@@ -873,6 +911,9 @@ export function getWorldObjectBadges(object: WorldObjectSource): string[] {
         break;
       case "draggable":
         badges.add("Drag");
+        break;
+      case "collision":
+        badges.add("Solid");
         break;
       case "visibility_rule":
         badges.add("Visible");
