@@ -1,11 +1,11 @@
 import { createInviteCode, createStableId } from "@repo/domain";
 import { getCharacterDefinition } from "@repo/game-world-content";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 
 import { getDraftConfigVersion, getPublishedConfigVersion } from "./lib/config";
 import { requireFamilyMembership, requireMembership } from "./lib/auth";
-import { loadFamilyGraph } from "./lib/projections";
+import { asChild, asFamily } from "./lib/serializers";
 import { hashPin } from "./lib/security";
 
 async function seedDefaults(
@@ -243,6 +243,33 @@ async function insertChild(
   return childId;
 }
 
+async function loadViewerStateFamilyBasics(
+  ctx: QueryCtx,
+  familyId: string,
+) {
+  const familyDoc = await ctx.db
+    .query("families")
+    .withIndex("by_domain_id", (query) => query.eq("id", familyId))
+    .unique();
+  if (!familyDoc) {
+    throw new Error("Family not found.");
+  }
+
+  const childrenDocs = await ctx.db
+    .query("children")
+    .withIndex("by_family", (query) => query.eq("familyId", familyId))
+    .collect();
+  const hasDraftConfig = Boolean(await getDraftConfigVersion(ctx, familyId));
+
+  return {
+    family: asFamily(familyDoc),
+    children: childrenDocs
+      .map((doc) => asChild(doc))
+      .sort((left, right) => left.sortOrder - right.sortOrder),
+    hasDraftConfig,
+  };
+}
+
 export const viewerState = query({
   args: {},
   handler: async (ctx) => {
@@ -265,13 +292,13 @@ export const viewerState = query({
         family: null,
       };
     }
-    const graph = await loadFamilyGraph(ctx, membership.familyId, "editable");
+    const familyState = await loadViewerStateFamilyBasics(ctx, membership.familyId);
     return {
       authenticated: true,
       membership,
-      family: graph.family,
-      children: graph.children,
-      hasDraftConfig: graph.configVersion.status === "draft",
+      family: familyState.family,
+      children: familyState.children,
+      hasDraftConfig: familyState.hasDraftConfig,
     };
   },
 });
