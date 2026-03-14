@@ -90,7 +90,6 @@ const questDefinitions: QuestDefinition[] = [
       endAt: null,
       retroactive: false,
     },
-    scale: "small",
     sourceType: "parent_created",
     preferredTheme: "home",
     status: "active",
@@ -117,7 +116,6 @@ const unlockDefinitions: UnlockDefinition[] = [
   {
     id: "unlock_1",
     name: "Garden lantern",
-    rewardTier: "small",
     ownerScopeType: "child",
     status: "active",
     sortOrder: 20,
@@ -130,7 +128,6 @@ const unlockDefinitions: UnlockDefinition[] = [
   {
     id: "unlock_2",
     name: "Garden banner",
-    rewardTier: "small",
     ownerScopeType: "family_shared",
     status: "active",
     sortOrder: 10,
@@ -143,7 +140,6 @@ const unlockDefinitions: UnlockDefinition[] = [
   {
     id: "unlock_3",
     name: "Cloud boat",
-    rewardTier: "medium",
     ownerScopeType: "family_shared",
     status: "active",
     sortOrder: 10,
@@ -156,7 +152,6 @@ const unlockDefinitions: UnlockDefinition[] = [
   {
     id: "unlock_4",
     name: "Garden ribbon",
-    rewardTier: "small",
     ownerScopeType: "family_shared",
     status: "active",
     sortOrder: 5,
@@ -304,7 +299,6 @@ describe("buildFamilyProjection", () => {
         ...questDefinitions[0]!,
         id: "quest_2",
         name: "Garden parade",
-        scale: "medium",
         preferredTheme: "garden",
         sortOrder: 1,
       },
@@ -312,7 +306,6 @@ describe("buildFamilyProjection", () => {
         ...questDefinitions[0]!,
         id: "quest_3",
         name: "Cloud parade",
-        scale: "medium",
         preferredTheme: "garden",
         sortOrder: 2,
       },
@@ -320,7 +313,6 @@ describe("buildFamilyProjection", () => {
         ...questDefinitions[0]!,
         id: "quest_4",
         name: "Big tidy",
-        scale: "large",
         preferredTheme: "home",
         sortOrder: 3,
       },
@@ -364,7 +356,6 @@ describe("buildFamilyProjection", () => {
         snapshot: {
           questDefinitionId: "quest_3",
           questName: "Cloud parade",
-          scale: "medium",
           scopeType: "child",
         },
       },
@@ -432,7 +423,6 @@ describe("buildFamilyProjection", () => {
       id: "quest_family_small",
       name: "Garden helping hands",
       scopeType: "family_shared",
-      scale: "small",
       preferredTheme: "garden",
       sortOrder: 1,
     };

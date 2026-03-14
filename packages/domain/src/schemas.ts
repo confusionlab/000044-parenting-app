@@ -121,8 +121,6 @@ export const questTemplateTypeSchema = z.enum([
   "co_streak_by_action",
 ]);
 
-export const questScaleSchema = z.enum(["small", "medium", "large"]);
-
 export const questTemplateParamsSchema = z.object({
   actionDefinitionId: z.string().nullable().default(null),
   pointTypeId: z.string().nullable().default(null),
@@ -140,7 +138,6 @@ export const questDefinitionSchema = z.object({
   scopeType: ownerScopeTypeSchema,
   templateType: questTemplateTypeSchema,
   templateParams: questTemplateParamsSchema,
-  scale: questScaleSchema,
   sourceType: z.enum(["parent_created", "system_generated_default"]),
   preferredTheme: z.string().nullable().default(null),
   status: entityStatusSchema.default("active"),
@@ -238,7 +235,6 @@ export const resolvedPrivateImageMediaSchema = privateImageMediaSchema.extend({
 export const unlockDefinitionSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
-  rewardTier: questScaleSchema,
   theme: z.string(),
   ownerScopeType: ownerScopeTypeSchema,
   status: z.enum(["active", "retired"]).default("active"),
@@ -273,7 +269,6 @@ export const ticketSnapshotSchema = z.object({
 export const questSnapshotSchema = z.object({
   questDefinitionId: z.string(),
   questName: z.string(),
-  scale: questScaleSchema,
   scopeType: ownerScopeTypeSchema,
 });
 

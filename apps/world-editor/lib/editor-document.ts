@@ -54,7 +54,6 @@ export type ParameterDefinition = PrefabDefinition["parameters"][number];
 export type ScriptRoute = Extract<ScriptBeat, { type: "branch" }>["routes"][number];
 export type UnlockCatalogEntry = UnlockCatalog["unlocks"][number];
 
-export const rewardTierOptions = ["small", "medium", "large"] as const;
 export const unlockStatusOptions = ["active", "retired"] as const;
 
 export const scopeTypeOptions = ["child", "family_shared"] as const;
@@ -494,7 +493,6 @@ export function createUnlockDefinition(
   return {
     id: makeUniqueId("unlock", existingIds),
     name: "New unlock",
-    rewardTier: "small",
     theme: "home",
     ownerScopeType: "child",
     status: "active",

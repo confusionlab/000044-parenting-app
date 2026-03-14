@@ -3,7 +3,6 @@
     {
       "id": "unlock_garden_lantern",
       "name": "Garden lantern",
-      "rewardTier": "small",
       "status": "active",
       "sortOrder": 10,
       "requiresUnlockIds": [],
@@ -16,7 +15,6 @@
     {
       "id": "unlock_garden_banner",
       "name": "Garden banner",
-      "rewardTier": "small",
       "status": "active",
       "sortOrder": 20,
       "requiresUnlockIds": [],
@@ -29,7 +27,6 @@
     {
       "id": "unlock_cloud_boat",
       "name": "Cloud boat",
-      "rewardTier": "medium",
       "status": "active",
       "sortOrder": 10,
       "requiresUnlockIds": [],
@@ -42,7 +39,6 @@
     {
       "id": "unlock_garden_music_box",
       "name": "Garden music box",
-      "rewardTier": "large",
       "status": "active",
       "sortOrder": 10,
       "requiresUnlockIds": [],
@@ -55,7 +51,6 @@
     {
       "id": "unlock_demo_statue",
       "name": "Demo statue",
-      "rewardTier": "small",
       "status": "active",
       "sortOrder": 30,
       "requiresUnlockIds": [],

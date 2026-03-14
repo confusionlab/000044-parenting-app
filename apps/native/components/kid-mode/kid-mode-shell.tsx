@@ -115,7 +115,6 @@ type KidQuestCardItem = {
   key: string;
   questName: string;
   progressLabel: string;
-  scale: "small" | "medium" | "large";
   detail: string | null;
 };
 
@@ -204,9 +203,6 @@ function KidQuestSection({
                 {quest.detail ? (
                   <Text style={styles.kidQuestDetail}>{quest.detail}</Text>
                 ) : null}
-              </View>
-              <View style={styles.kidQuestScaleBadge}>
-                <Text style={styles.kidQuestScaleText}>{quest.scale}</Text>
               </View>
             </View>
           ))
@@ -440,7 +436,6 @@ function KidModeShellSession({
       key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}`,
       questName: quest.questName,
       progressLabel: quest.progressLabel,
-      scale: quest.scale,
       detail: null,
     }),
   );
@@ -449,7 +444,6 @@ function KidModeShellSession({
       key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}-${quest.queuePosition}`,
       questName: quest.questName,
       progressLabel: quest.progressLabel,
-      scale: quest.scale,
       detail: null,
     }),
   );
@@ -459,7 +453,6 @@ function KidModeShellSession({
     key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questDefinitionId}-${quest.completedAt ?? "completed"}`,
     questName: quest.questName,
     progressLabel: quest.progressLabel,
-    scale: quest.scale,
     detail: quest.unlockName ? `Unlocked ${quest.unlockName}` : "Quest complete",
   }));
 
@@ -1447,18 +1440,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 22,
     fontWeight: "700",
-  },
-  kidQuestScaleBadge: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.sky,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  kidQuestScaleText: {
-    color: colors.ink,
-    fontSize: 16,
-    fontWeight: "800",
-    textTransform: "capitalize",
   },
   kidEmptyStateText: {
     color: colors.inkSoft,

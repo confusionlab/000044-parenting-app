@@ -252,7 +252,6 @@ describe("compileAuthoringGraph", () => {
       {
         id: "unlock_missing_object",
         name: "Missing object",
-        rewardTier: "small",
         ownerScopeType: "child",
         status: "active",
         sortOrder: 10,
@@ -300,7 +299,6 @@ describe("compileAuthoringGraph", () => {
       {
         id: "unlock_garden_banner",
         name: "Garden banner",
-        rewardTier: "small",
         ownerScopeType: "child",
         status: "active",
         sortOrder: 10,
@@ -336,7 +334,6 @@ describe("compileAuthoringGraph", () => {
       {
         id: "unlock_wrong_scope",
         name: "Wrong scope",
-        rewardTier: "small",
         ownerScopeType: "child",
         status: "active",
         sortOrder: 10,
@@ -385,7 +382,6 @@ describe("compileAuthoringGraph", () => {
       {
         id: "unlock_child_lantern",
         name: "Child lantern",
-        rewardTier: "small",
         ownerScopeType: "child",
         status: "active",
         sortOrder: 10,
@@ -398,7 +394,6 @@ describe("compileAuthoringGraph", () => {
       {
         id: "unlock_family_banner",
         name: "Family banner",
-        rewardTier: "small",
         ownerScopeType: "family_shared",
         status: "active",
         sortOrder: 10,

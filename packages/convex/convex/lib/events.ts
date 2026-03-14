@@ -120,7 +120,7 @@ export function assertCompletionCandidatesHaveUnlocks(
   }
 
   throw new Error(
-    `Quest "${missingUnlock.questDefinitionId}" for ${missingUnlock.ownerScopeType}:${missingUnlock.ownerScopeId} completed without an eligible unlock. Add an active unlock for that reward tier and scope before materializing progression.`,
+    `Quest "${missingUnlock.questDefinitionId}" for ${missingUnlock.ownerScopeType}:${missingUnlock.ownerScopeId} completed without an eligible unlock. Add an active unlock for that scope before materializing progression.`,
   );
 }
 
@@ -145,7 +145,6 @@ export async function materializeProgression(ctx: MutationCtx, familyId: string)
       snapshot: {
         questDefinitionId: quest.id,
         questName: quest.name,
-        scale: quest.scale,
         scopeType: quest.scopeType,
       },
     });

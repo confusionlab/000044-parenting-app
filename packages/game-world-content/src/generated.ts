@@ -3241,7 +3241,6 @@ export const compiledContent = {
     {
       "id": "unlock_garden_lantern",
       "name": "Garden lantern",
-      "rewardTier": "small",
       "theme": "home",
       "ownerScopeType": "child",
       "status": "active",
@@ -3256,7 +3255,6 @@ export const compiledContent = {
     {
       "id": "unlock_garden_banner",
       "name": "Garden banner",
-      "rewardTier": "small",
       "theme": "garden",
       "ownerScopeType": "family_shared",
       "status": "active",
@@ -3271,7 +3269,6 @@ export const compiledContent = {
     {
       "id": "unlock_cloud_boat",
       "name": "Cloud boat",
-      "rewardTier": "medium",
       "theme": "garden",
       "ownerScopeType": "family_shared",
       "status": "active",
@@ -3286,7 +3283,6 @@ export const compiledContent = {
     {
       "id": "unlock_garden_music_box",
       "name": "Garden music box",
-      "rewardTier": "large",
       "theme": "garden",
       "ownerScopeType": "family_shared",
       "status": "active",
@@ -3301,7 +3297,6 @@ export const compiledContent = {
     {
       "id": "unlock_demo_statue",
       "name": "Demo statue",
-      "rewardTier": "small",
       "theme": "lab",
       "ownerScopeType": "child",
       "status": "active",

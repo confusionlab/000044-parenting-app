@@ -45,7 +45,6 @@ export type QuestProgress = {
   isCompleted: boolean;
   activatedAt: string;
   questName: string;
-  scale: "small" | "medium" | "large";
   progressLabel: string;
 };
 
@@ -56,7 +55,6 @@ export type QuestBookEntry = {
   queuePosition: number;
   state: QuestQueueEntry["state"];
   questName: string;
-  scale: "small" | "medium" | "large";
   currentValue: number;
   targetValue: number;
   progressLabel: string;
@@ -381,7 +379,6 @@ function selectUnlockDefinition(
     .filter(
       (unlock) =>
         unlock.status === "active" &&
-        unlock.rewardTier === quest.scale &&
         unlock.ownerScopeType === quest.scopeType,
     )
     .sort(compareUnlockDefinitions);
@@ -697,7 +694,6 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       queuePosition: queueEntry.position,
       state: queueEntry.state,
       questName: quest.name,
-      scale: quest.scale,
       currentValue: Math.min(currentValue, targetValue),
       targetValue,
       progressLabel,
@@ -723,7 +719,6 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       isCompleted,
       activatedAt: queueEntry.activatedAt ?? input.nowIso,
       questName: quest.name,
-      scale: quest.scale,
       progressLabel,
     });
 

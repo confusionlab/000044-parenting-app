@@ -80,7 +80,6 @@ import {
   makeUniqueId,
   parseEditorDocument,
   prefabComponentTypeOptions,
-  rewardTierOptions,
   scopeTypeOptions,
   scriptBeatTypeOptions,
   scriptConditionTypeOptions,
@@ -6639,52 +6638,28 @@ export function EditorShell() {
             />
           </div>
 
-          <div className="editor-two-column">
-            <SelectField
-              label="Reward tier"
-              value={unlock.rewardTier}
-              onChange={(value) =>
-                updateUnlockCatalog((catalog) => ({
-                  ...catalog,
-                  unlocks: catalog.unlocks.map((entry) =>
-                    entry.id === unlock.id
-                      ? {
-                          ...entry,
-                          rewardTier:
-                            value as (typeof rewardTierOptions)[number],
-                        }
-                      : entry,
-                  ),
-                }))
-              }
-              options={rewardTierOptions.map((option) => ({
-                value: option,
-                label: formatTitle(option),
-              }))}
-            />
-            <SelectField
-              label="Scope"
-              value={unlock.ownerScopeType}
-              onChange={(value) =>
-                updateUnlockCatalog((catalog) => ({
-                  ...catalog,
-                  unlocks: catalog.unlocks.map((entry) =>
-                    entry.id === unlock.id
-                      ? {
-                          ...entry,
-                          ownerScopeType:
-                            value as (typeof scopeTypeOptions)[number],
-                        }
-                      : entry,
-                  ),
-                }))
-              }
-              options={scopeTypeOptions.map((option) => ({
-                value: option,
-                label: formatTitle(option),
-              }))}
-            />
-          </div>
+          <SelectField
+            label="Scope"
+            value={unlock.ownerScopeType}
+            onChange={(value) =>
+              updateUnlockCatalog((catalog) => ({
+                ...catalog,
+                unlocks: catalog.unlocks.map((entry) =>
+                  entry.id === unlock.id
+                    ? {
+                        ...entry,
+                        ownerScopeType:
+                          value as (typeof scopeTypeOptions)[number],
+                      }
+                    : entry,
+                ),
+              }))
+            }
+            options={scopeTypeOptions.map((option) => ({
+              value: option,
+              label: formatTitle(option),
+            }))}
+          />
 
           <div className="editor-two-column">
             <TextField
@@ -7527,7 +7502,7 @@ export function EditorShell() {
                             unlock.status === "active" ? "grass" : "sand"
                           }
                         >
-                          {formatTitle(unlock.rewardTier)}
+                          {formatTitle(unlock.status)}
                         </Badge>
                       </div>
                       <div className="editor-pill-row">

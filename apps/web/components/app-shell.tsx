@@ -1127,9 +1127,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
                   endAt: null,
                   retroactive: false,
                 }),
-                scale: "small",
                 sourceType: "parent_created",
-                preferredTheme: "home",
               });
               setQuestName("");
             }}

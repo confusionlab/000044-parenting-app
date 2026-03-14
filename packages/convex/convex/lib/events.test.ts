@@ -27,7 +27,7 @@ describe("assertCompletionCandidatesHaveUnlocks", () => {
         },
       ]),
     ).toThrow(
-      'Quest "quest_missing_unlock" for family_shared:family_1 completed without an eligible unlock. Add an active unlock for that reward tier and scope before materializing progression.',
+      'Quest "quest_missing_unlock" for family_shared:family_1 completed without an eligible unlock. Add an active unlock for that scope before materializing progression.',
     );
   });
 });

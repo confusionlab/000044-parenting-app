@@ -121,7 +121,6 @@ export default defineSchema({
     scopeType: v.union(v.literal("child"), v.literal("family_shared")),
     templateType: v.string(),
     templateParamsJson: v.string(),
-    scale: v.union(v.literal("small"), v.literal("medium"), v.literal("large")),
     sourceType: v.union(
       v.literal("parent_created"),
       v.literal("system_generated_default"),

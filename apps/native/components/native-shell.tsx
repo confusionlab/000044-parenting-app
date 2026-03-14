@@ -76,11 +76,6 @@ const questTemplateOptions: Array<{ value: QuestDefinition["templateType"]; labe
   { value: "co_action_count", label: "Co-action count" },
   { value: "co_streak_by_action", label: "Co-action streak" },
 ];
-const questScaleOptions = [
-  { value: "small", label: "Small" },
-  { value: "medium", label: "Medium" },
-  { value: "large", label: "Large" },
-] as const;
 const rateLimitUnitOptions = [
   { value: "day", label: "Day" },
   { value: "week", label: "Week" },
@@ -531,7 +526,6 @@ function DashboardSection({
                 <Text style={styles.listTitle}>{quest.questName}</Text>
                 <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
               </View>
-              <Pill text={quest.scale} />
             </View>
           ))}
         </View>
@@ -878,7 +872,6 @@ function ConfigSection({
         scopeType: "child" | "family_shared";
         templateType: QuestDefinition["templateType"];
         templateParams: QuestDefinition["templateParams"];
-        scale: "small" | "medium" | "large";
         sourceType: "parent_created" | "system_generated_default";
         preferredTheme: string | null;
         sortOrder: number;
@@ -927,7 +920,6 @@ function ConfigSection({
   const [editQuestPointTypeId, setEditQuestPointTypeId] = useState("none");
   const [editQuestTargetCount, setEditQuestTargetCount] = useState(1);
   const [editQuestDurationDays, setEditQuestDurationDays] = useState(7);
-  const [editScale, setEditScale] = useState<"small" | "medium" | "large">("small");
   const [editPending, setEditPending] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [isDraggingConfigItem, setIsDraggingConfigItem] = useState(false);
@@ -1589,7 +1581,6 @@ function ConfigSection({
       endAt: null,
       retroactive: false,
     });
-    setEditScale("small");
   }
 
   function openCreateEditor(option: CreateOption) {
@@ -1635,7 +1626,6 @@ function ConfigSection({
     setEditScopeType(target.scopeType);
     setEditTemplateType(target.templateType);
     loadQuestTemplateParams(target.templateParams);
-    setEditScale(target.scale);
     if (hasSingleChild) {
       setEditScopeType("child");
     }
@@ -1673,7 +1663,6 @@ function ConfigSection({
           scopeType: hasSingleChild ? "child" : editScopeType,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
-          scale: editScale,
           sourceType: "parent_created",
           preferredTheme: undefined,
         });
@@ -1768,7 +1757,6 @@ function ConfigSection({
           scopeType: hasSingleChild ? "child" : editScopeType,
           templateType: editTemplateType,
           templateParamsJson: JSON.stringify(buildQuestTemplateParams()),
-          scale: editScale,
           sourceType: editTarget.sourceType,
           preferredTheme: editTarget.preferredTheme ?? undefined,
         });
@@ -1958,14 +1946,6 @@ function ConfigSection({
               </View>
             ) : null}
 
-            <View style={styles.editFieldStack}>
-              <Text style={styles.editFieldLabel}>Scale</Text>
-              <SelectField
-                value={editScale}
-                options={[...questScaleOptions]}
-                onChange={(value) => setEditScale(value as "small" | "medium" | "large")}
-              />
-            </View>
           </>
         ) : null}
 
@@ -2184,7 +2164,9 @@ function ConfigSection({
           onDragStateChange={setIsDraggingConfigItem}
           getKey={(item) => item.id}
           getTitle={(item) => item.name}
-          getSubtitle={(item) => item.scale}
+          getSubtitle={(item) =>
+            item.scopeType === "family_shared" ? "Family quest" : "Child quest"
+          }
           onSelect={(item) =>
             openEditModal({
               kind: "quest",
@@ -2193,7 +2175,6 @@ function ConfigSection({
               scopeType: item.scopeType,
               templateType: item.templateType,
               templateParams: item.templateParams,
-              scale: item.scale,
               sourceType: item.sourceType,
               preferredTheme: item.preferredTheme,
               sortOrder: item.sortOrder,

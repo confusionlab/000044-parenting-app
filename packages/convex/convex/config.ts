@@ -252,7 +252,6 @@ export const upsertQuestDefinition = mutation({
     scopeType: v.union(v.literal("child"), v.literal("family_shared")),
     templateType: v.string(),
     templateParamsJson: v.string(),
-    scale: v.union(v.literal("small"), v.literal("medium"), v.literal("large")),
     sourceType: v.union(
       v.literal("parent_created"),
       v.literal("system_generated_default"),
@@ -281,7 +280,6 @@ export const upsertQuestDefinition = mutation({
         scopeType: args.scopeType,
         templateType: args.templateType,
         templateParamsJson: args.templateParamsJson,
-        scale: args.scale,
         sourceType: args.sourceType,
         preferredTheme: args.preferredTheme,
         sortOrder: args.sortOrder ?? existingSortOrder,
@@ -301,7 +299,6 @@ export const upsertQuestDefinition = mutation({
         scopeType: args.scopeType,
         templateType: args.templateType,
         templateParamsJson: args.templateParamsJson,
-        scale: args.scale,
         sourceType: args.sourceType,
         preferredTheme: args.preferredTheme,
         status: "active",
