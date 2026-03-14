@@ -195,6 +195,14 @@ function countIntersectingObstacles(
   ).length;
 }
 
+function hasClearSegment(
+  start: CharacterPoint,
+  end: CharacterPoint,
+  obstacles: readonly CharacterRouteObstacle[],
+) {
+  return countIntersectingObstacles(start, end, obstacles) === 0;
+}
+
 function findContainingObstacle(
   point: CharacterPoint,
   obstacles: readonly CharacterRouteObstacle[],
@@ -268,6 +276,133 @@ function createObstacleCornerCandidates(
   ].map((candidate) => clampPointToWorld(candidate, worldBounds));
 }
 
+function dedupeRoutePoints(points: readonly CharacterPoint[]) {
+  const seen = new Set<string>();
+  const result: CharacterPoint[] = [];
+
+  for (const point of points) {
+    const key = `${Math.round(point.x * 100) / 100}:${Math.round(point.y * 100) / 100}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(point);
+  }
+
+  return result;
+}
+
+function buildRouteNodes(
+  start: CharacterPoint,
+  target: CharacterPoint,
+  obstacles: readonly CharacterRouteObstacle[],
+  worldBounds: CharacterRouteWorldBounds,
+  config: ResolvedCharacterJumpMotionConfig,
+) {
+  return dedupeRoutePoints([
+    start,
+    target,
+    ...obstacles.flatMap((obstacle) =>
+      createObstacleCornerCandidates(obstacle, worldBounds, config),
+    ),
+  ]).filter((point, index) =>
+    index <= 1 || !findContainingObstacle(point, obstacles),
+  );
+}
+
+function buildRouteGraph(
+  nodes: readonly CharacterPoint[],
+  obstacles: readonly CharacterRouteObstacle[],
+) {
+  return nodes.map((from, fromIndex) =>
+    nodes.flatMap((to, toIndex) => {
+      if (fromIndex === toIndex || !hasClearSegment(from, to, obstacles)) {
+        return [];
+      }
+
+      return [
+        {
+          to: toIndex,
+          distance: Math.hypot(to.x - from.x, to.y - from.y),
+        },
+      ];
+    }),
+  );
+}
+
+function runDijkstra(
+  graph: ReadonlyArray<ReadonlyArray<{ to: number; distance: number }>>,
+  startIndex: number,
+) {
+  const distances = new Array<number>(graph.length).fill(Number.POSITIVE_INFINITY);
+  const previous = new Array<number>(graph.length).fill(-1);
+  const visited = new Array<boolean>(graph.length).fill(false);
+  distances[startIndex] = 0;
+
+  for (let step = 0; step < graph.length; step += 1) {
+    let currentIndex = -1;
+    let currentDistance = Number.POSITIVE_INFINITY;
+
+    for (let index = 0; index < graph.length; index += 1) {
+      if (!visited[index] && distances[index] < currentDistance) {
+        currentDistance = distances[index];
+        currentIndex = index;
+      }
+    }
+
+    if (currentIndex === -1) {
+      break;
+    }
+
+    visited[currentIndex] = true;
+
+    for (const edge of graph[currentIndex] ?? []) {
+      const nextDistance = distances[currentIndex] + edge.distance;
+      if (nextDistance < distances[edge.to]) {
+        distances[edge.to] = nextDistance;
+        previous[edge.to] = currentIndex;
+      }
+    }
+  }
+
+  return { distances, previous };
+}
+
+function buildRoutePath(
+  previous: readonly number[],
+  destinationIndex: number,
+) {
+  const path: number[] = [];
+  let cursor = destinationIndex;
+
+  while (cursor !== -1) {
+    path.push(cursor);
+    cursor = previous[cursor] ?? -1;
+  }
+
+  return path.reverse();
+}
+
+function findClosestReachableNodeIndex(
+  nodes: readonly CharacterPoint[],
+  distances: readonly number[],
+  target: CharacterPoint,
+) {
+  return nodes
+    .map((node, index) => ({
+      index,
+      distanceFromStart: distances[index] ?? Number.POSITIVE_INFINITY,
+      distanceToTarget: Math.hypot(node.x - target.x, node.y - target.y),
+    }))
+    .filter((candidate) => Number.isFinite(candidate.distanceFromStart))
+    .sort((left, right) => {
+      if (left.distanceToTarget !== right.distanceToTarget) {
+        return left.distanceToTarget - right.distanceToTarget;
+      }
+      return left.distanceFromStart - right.distanceFromStart;
+    })[0]?.index ?? 0;
+}
+
 function getNormalizedContactFractions(
   config: ResolvedCharacterJumpMotionConfig,
 ) {
@@ -327,60 +462,24 @@ export function resolveCharacterRouteTarget(
     config,
   );
 
-  if (countIntersectingObstacles(start, target, routedObstacles) === 0) {
+  if (hasClearSegment(start, target, routedObstacles)) {
     return target;
   }
 
-  const blockingObstacle = routedObstacles
-    .map((obstacle) => ({
-      obstacle,
-      progress: getSegmentRectIntersectionProgress(start, target, obstacle),
-    }))
-    .filter(
-      (
-        candidate,
-      ): candidate is {
-        obstacle: CharacterRouteObstacle;
-        progress: number;
-      } => candidate.progress !== null,
-    )
-    .sort((left, right) => left.progress - right.progress)[0]?.obstacle;
-
-  if (!blockingObstacle) {
-    return target;
-  }
-
-  const candidates = createObstacleCornerCandidates(
-    blockingObstacle,
+  const nodes = buildRouteNodes(
+    start,
+    target,
+    routedObstacles,
     worldBounds,
     config,
   );
+  const graph = buildRouteGraph(nodes, routedObstacles);
+  const { distances, previous } = runDijkstra(graph, 0);
+  const targetIndex =
+    Number.isFinite(distances[1]) ? 1 : findClosestReachableNodeIndex(nodes, distances, target);
+  const path = buildRoutePath(previous, targetIndex);
 
-  const bestCandidate = candidates
-    .filter(
-      (candidate) =>
-        !findContainingObstacle(candidate, routedObstacles) &&
-        countIntersectingObstacles(start, candidate, routedObstacles) === 0,
-    )
-    .map((candidate) => ({
-      candidate,
-      nextLegCollisions: countIntersectingObstacles(
-        candidate,
-        target,
-        routedObstacles,
-      ),
-      score:
-        Math.hypot(candidate.x - start.x, candidate.y - start.y) +
-        Math.hypot(target.x - candidate.x, target.y - candidate.y),
-    }))
-    .sort((left, right) => {
-      if (left.nextLegCollisions !== right.nextLegCollisions) {
-        return left.nextLegCollisions - right.nextLegCollisions;
-      }
-      return left.score - right.score;
-    })[0]?.candidate;
-
-  return bestCandidate ?? target;
+  return path.length > 1 ? nodes[path[1]] ?? target : nodes[targetIndex] ?? target;
 }
 
 export function resolveCharacterSettledTarget(
@@ -392,7 +491,6 @@ export function resolveCharacterSettledTarget(
   const routedObstacles = obstacles.map((obstacle) =>
     expandObstacle(obstacle, config.collisionBufferPx),
   );
-
   return resolveCollisionFreeTarget(
     desiredTarget,
     routedObstacles,

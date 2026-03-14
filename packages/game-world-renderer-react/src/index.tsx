@@ -646,8 +646,8 @@ export function GameWorldRenderer({
     });
 
     if (!nextJump) {
-      characterGroundPositionRef.current = settledTarget;
-      applyCharacterPose(createGroundedCharacterPose(settledTarget));
+      characterGroundPositionRef.current = start;
+      applyCharacterPose(createGroundedCharacterPose(start));
       return;
     }
 
