@@ -16,6 +16,13 @@ Authoring rule:
 - placement overrides are sparse component overrides by matching component `id`
 - parameters are runtime-resolved, typed inputs for parent-facing customization
 
+Asset rule:
+
+- file-backed CDN assets live in `packages/game-world-content/assets-source`
+- the folder contents are the source of truth
+- sync them to R2 with `pnpm assets:sync`
+- deleting a file locally and re-running sync removes the managed object from R2
+
 ## Components
 
 - `sprite`

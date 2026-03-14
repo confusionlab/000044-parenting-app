@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { readAssetManifest } from "../../../lib/assets";
+import { readAssetManifest } from "@repo/game-world-content/assets";
 import { listEditorFiles, readCompiledBundle, readEditorFile, writeEditorFile } from "../../../lib/content-files";
 
 export const runtime = "nodejs";

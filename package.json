@@ -17,6 +17,7 @@
     "convex:codegen": "convex codegen",
     "convex:deploy": "convex deploy",
     "convex:push": "convex deploy",
+    "assets:sync": "pnpm --filter @repo/game-world-content sync-assets",
     "format": "prettier --write .",
     "clean": "turbo run clean"
   },

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { upsertImageAsset } from "../../../lib/assets";
+import { upsertImageAsset } from "@repo/game-world-content/assets";
 
 export const runtime = "nodejs";
 

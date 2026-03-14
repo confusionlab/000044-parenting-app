@@ -2695,7 +2695,7 @@ function PrefabComponentEditor({
                         value={spritePreviewUrl ?? ""}
                       />
                     </Field>
-                    <Field label="Upload" hint="Replace or create the asset.">
+                    <Field label="Upload" hint="Save into the repo asset source folder and sync to R2.">
                       <input
                         accept="image/*"
                         className="editor-input"
@@ -2726,7 +2726,7 @@ function PrefabComponentEditor({
                               setAssetUploadError(
                                 error instanceof Error
                                   ? error.message
-                                  : "Could not upload sprite image.",
+                                  : "Could not save and sync sprite image.",
                               );
                             } finally {
                               setAssetUploadPending(false);
@@ -4467,7 +4467,7 @@ export function EditorShell() {
       error?: string;
     };
     if (!response.ok || !payload.asset) {
-      throw new Error(payload.error ?? "Could not upload sprite image.");
+      throw new Error(payload.error ?? "Could not save and sync sprite image.");
     }
 
     setAssets((current) =>

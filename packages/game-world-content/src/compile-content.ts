@@ -111,7 +111,7 @@ function hydrateAssetRef(
 
   if (hydrated.kind === "image" && !hydrated.publicUrl) {
     throw new Error(
-      `Image asset "${hydrated.assetKey}" is missing a publicUrl. Upload it to R2 or add it to assets.manifest.json.`,
+      `Image asset "${hydrated.assetKey}" is missing a publicUrl. Add it under assets-source and run the R2 asset sync.`,
     );
   }
 
