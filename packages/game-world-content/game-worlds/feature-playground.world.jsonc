@@ -117,6 +117,23 @@
       ]
     },
     {
+      "id": "collision_test_wall",
+      "prefabId": "wall_block",
+      "x": 1180,
+      "y": 470,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": [
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Wall test",
+          "tone": "warning"
+        }
+      ]
+    },
+    {
       "id": "secret_banner",
       "prefabId": "secret_banner",
       "x": 1469,

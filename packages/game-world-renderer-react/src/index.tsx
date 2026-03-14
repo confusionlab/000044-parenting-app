@@ -12,7 +12,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 import { colors, radii, spacing } from "@repo/design-tokens";
 import {
-  getWorldObjectCollisionBounds,
+  getWorldObjectCollisionBoundsAtPosition,
   getWorldObjectBadges,
   getWorldObjectDraggableComponent,
   getWorldObjectInteractionHint,
@@ -520,6 +520,12 @@ export function GameWorldRenderer({
     width: runtimeManifest.width,
     height: runtimeManifest.height,
   };
+  const characterRouteBounds = {
+    minX: characterRadiusPx,
+    maxX: runtimeManifest.width - characterRadiusPx,
+    minY: characterRadiusPx,
+    maxY: runtimeManifest.height - characterRadiusPx,
+  };
 
   useEffect(() => {
     if (!needsStateReset) {
@@ -625,7 +631,7 @@ export function GameWorldRenderer({
     );
     const target = clampCharacterPosition(characterTargetRef.current, worldBounds);
     const nextJump = planCharacterJump(start, target, characterMotionConfig, {
-      worldBounds,
+      worldBounds: characterRouteBounds,
       obstacles: characterRouteObstacles,
     });
 
@@ -765,7 +771,12 @@ export function GameWorldRenderer({
     unlockedIds,
   ).map((object) => materializeCompiledWorldObject(object));
   const characterRouteObstacles: CharacterRouteObstacle[] = visibleObjects
-    .map((object) => getWorldObjectCollisionBounds(object))
+    .map((object) =>
+      getWorldObjectCollisionBoundsAtPosition(
+        object,
+        getObjectPosition(object, effectiveState),
+      ),
+    )
     .filter((obstacle): obstacle is CharacterRouteObstacle => obstacle !== null);
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
   const latestLineEffect = getLatestLineEffect(effectiveState);

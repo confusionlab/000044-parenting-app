@@ -57,8 +57,10 @@ export type CharacterRouteObstacle = {
 };
 
 export type CharacterRouteWorldBounds = {
-  width: number;
-  height: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 };
 
 const defaultCharacterJumpMotionConfig: ResolvedCharacterJumpMotionConfig = {
@@ -121,8 +123,8 @@ function clampPointToWorld(
   worldBounds: CharacterRouteWorldBounds,
 ) {
   return {
-    x: clamp(point.x, 0, worldBounds.width),
-    y: clamp(point.y, 0, worldBounds.height),
+    x: clamp(point.x, worldBounds.minX, worldBounds.maxX),
+    y: clamp(point.y, worldBounds.minY, worldBounds.maxY),
   };
 }
 

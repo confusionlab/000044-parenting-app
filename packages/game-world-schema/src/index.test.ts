@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getWorldObjectCollisionBounds,
+  getWorldObjectCollisionBoundsAtPosition,
   materializeCompiledWorldObject,
   prefabDefinitionSchema,
   worldDefinitionSchema,
@@ -235,6 +236,14 @@ describe("game world schema", () => {
       top: 0 + 16 - 10,
       right: 144 - 8 + 10,
       bottom: 112 - 12 + 10,
+    });
+    expect(
+      getWorldObjectCollisionBoundsAtPosition(object, { x: 220, y: 140 }),
+    ).toEqual({
+      left: 220 + 4 - 10,
+      top: 140 + 16 - 10,
+      right: 220 + 144 - 8 + 10,
+      bottom: 140 + 112 - 12 + 10,
     });
   });
 });

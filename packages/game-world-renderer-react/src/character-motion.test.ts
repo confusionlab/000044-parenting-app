@@ -93,7 +93,7 @@ describe("character motion", () => {
     const routeTarget = resolveCharacterRouteTarget(
       { x: 40, y: 100 },
       { x: 260, y: 100 },
-      { width: 320, height: 240 },
+      { minX: 20, maxX: 300, minY: 20, maxY: 220 },
       [
         {
           left: 110,
@@ -114,7 +114,7 @@ describe("character motion", () => {
       { x: 260, y: 100 },
       config,
       {
-        worldBounds: { width: 320, height: 240 },
+        worldBounds: { minX: 20, maxX: 300, minY: 20, maxY: 220 },
         obstacles: [
           {
             left: 110,
@@ -141,7 +141,7 @@ describe("character motion", () => {
     const routeTarget = resolveCharacterRouteTarget(
       { x: 40, y: 120 },
       { x: 150, y: 120 },
-      { width: 320, height: 240 },
+      { minX: 20, maxX: 300, minY: 20, maxY: 220 },
       [
         {
           left: 120,
@@ -154,5 +154,30 @@ describe("character motion", () => {
     );
 
     expect(routeTarget).toEqual({ x: 110, y: 120 });
+  });
+
+  it("keeps detour points inside the character-safe route bounds", () => {
+    const config = resolveCharacterJumpMotionConfig({
+      collisionBufferPx: 0,
+      routeDetourPaddingPx: 24,
+    });
+
+    const routeTarget = resolveCharacterRouteTarget(
+      { x: 40, y: 80 },
+      { x: 200, y: 80 },
+      { minX: 39, maxX: 261, minY: 39, maxY: 181 },
+      [
+        {
+          left: 63,
+          top: 39,
+          right: 120,
+          bottom: 140,
+        },
+      ],
+      config,
+    );
+
+    expect(routeTarget.x).toBeGreaterThanOrEqual(39);
+    expect(routeTarget.y).toBeGreaterThanOrEqual(39);
   });
 });

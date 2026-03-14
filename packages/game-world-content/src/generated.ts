@@ -930,6 +930,43 @@ export const compiledContent = {
       "parameters": []
     },
     {
+      "id": "wall_block",
+      "name": "Wall Block",
+      "defaultWidth": 240,
+      "defaultHeight": 180,
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "wall_block",
+            "kind": "shape",
+            "color": "#C98F5A",
+            "publicUrl": null
+          },
+          "width": 240,
+          "height": 180,
+          "text": null
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Wall block",
+          "tone": "warning"
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 14,
+          "insetRight": 10,
+          "insetBottom": 8,
+          "insetLeft": 10,
+          "margin": 14
+        }
+      ],
+      "parameters": []
+    },
+    {
       "id": "welcome_sign",
       "name": "Welcome Sign",
       "defaultWidth": 184,
@@ -1073,7 +1110,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "bdb0b63b4c81",
+      "contentRevision": "a5b1bab65c54",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1392,6 +1429,45 @@ export const compiledContent = {
                   "text": "The cloud cart is ready. Drag it between the dock and the sky."
                 }
               ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "collision_test_wall",
+          "prefabId": "wall_block",
+          "x": 1180,
+          "y": 470,
+          "width": 240,
+          "height": 180,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "wall_block",
+                "kind": "shape",
+                "color": "#C98F5A",
+                "publicUrl": null
+              },
+              "width": 240,
+              "height": 180,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Wall test",
+              "tone": "warning"
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 14,
+              "insetRight": 10,
+              "insetBottom": 8,
+              "insetLeft": 10,
+              "margin": 14
             }
           ],
           "parameterValues": {}

@@ -799,16 +799,37 @@ export function getWorldObjectCollisionBounds(object: WorldObjectSource) {
     return null;
   }
 
+  const position = {
+    x: resolvedObject.x,
+    y: resolvedObject.y,
+  };
+
+  return getWorldObjectCollisionBoundsAtPosition(
+    resolvedObject,
+    position,
+  );
+}
+
+export function getWorldObjectCollisionBoundsAtPosition(
+  object: WorldObjectSource,
+  position: { x: number; y: number },
+) {
+  const resolvedObject = resolveWorldObject(object);
+  const collision = getWorldObjectCollisionComponent(resolvedObject);
+  if (!collision) {
+    return null;
+  }
+
   return {
-    left: resolvedObject.x + collision.insetLeft - collision.margin,
-    top: resolvedObject.y + collision.insetTop - collision.margin,
+    left: position.x + collision.insetLeft - collision.margin,
+    top: position.y + collision.insetTop - collision.margin,
     right:
-      resolvedObject.x +
+      position.x +
       resolvedObject.width -
       collision.insetRight +
       collision.margin,
     bottom:
-      resolvedObject.y +
+      position.y +
       resolvedObject.height -
       collision.insetBottom +
       collision.margin,
