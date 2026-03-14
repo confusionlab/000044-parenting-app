@@ -563,6 +563,8 @@ export function GameWorldRenderer({
     createGroundedCharacterPose(initialCharacterPosition),
   );
   const characterTargetRef = useRef<CharacterPosition>(initialCharacterPosition);
+  const pendingCameraOffsetRef = useRef<WorldOffset | null>(null);
+  const cameraOffsetFrameRef = useRef<ScheduledFrame | null>(null);
   const activeCharacterJumpRef = useRef<{
     startTimeMs: number;
     spec: NonNullable<ReturnType<typeof planCharacterJump>>;
@@ -693,6 +695,44 @@ export function GameWorldRenderer({
     setCharacterPose(nextPose);
   };
 
+  const commitCameraOffset = (nextOffset: WorldOffset) => {
+    setOffset((current) =>
+      current.x === nextOffset.x && current.y === nextOffset.y
+        ? current
+        : nextOffset,
+    );
+  };
+
+  const clearPendingCameraOffset = () => {
+    pendingCameraOffsetRef.current = null;
+    cancelScheduledFrame(cameraOffsetFrameRef.current);
+    cameraOffsetFrameRef.current = null;
+  };
+
+  const flushPendingCameraOffset = () => {
+    cameraOffsetFrameRef.current = null;
+    const nextOffset = pendingCameraOffsetRef.current;
+    if (!nextOffset) {
+      return;
+    }
+
+    pendingCameraOffsetRef.current = null;
+    commitCameraOffset(nextOffset);
+  };
+
+  const applyImmediateCameraOffset = (
+    nextOffset: WorldOffset,
+    nextTarget = getCharacterTargetForOffset(nextOffset),
+  ) => {
+    clearPendingCameraOffset();
+    offsetRef.current = nextOffset;
+    characterTargetRef.current = nextTarget;
+    commitCameraOffset(nextOffset);
+    if (viewportRef.current.width > 0 && viewportRef.current.height > 0) {
+      ensureCharacterFollow(characterMotionConfig.followDelayMs);
+    }
+  };
+
   const stopCharacterFollow = () => {
     if (characterFollowTimeoutRef.current) {
       clearTimeout(characterFollowTimeoutRef.current);
@@ -763,9 +803,19 @@ export function GameWorldRenderer({
       characterGroundPositionRef.current = settledPosition;
       applyCharacterPose(createGroundedCharacterPose(settledPosition));
 
+      const latestTarget = clampCharacterPosition(
+        characterTargetRef.current,
+        worldBounds,
+      );
+      const latestSettledTarget = resolveCharacterSettledTarget(
+        latestTarget,
+        characterRouteBounds,
+        characterRouteObstacles,
+        characterMotionConfig,
+      );
       const remainingDistance = Math.hypot(
-        settledTarget.x - settledPosition.x,
-        settledTarget.y - settledPosition.y,
+        latestSettledTarget.x - settledPosition.x,
+        latestSettledTarget.y - settledPosition.y,
       );
       if (remainingDistance > characterMotionConfig.settleDistancePx) {
         characterFollowTimeoutRef.current = setTimeout(() => {
@@ -795,11 +845,17 @@ export function GameWorldRenderer({
 
   const setCameraOffset = (nextOffset: WorldOffset) => {
     offsetRef.current = nextOffset;
-    setOffset(nextOffset);
     characterTargetRef.current = getCharacterTargetForOffset(nextOffset);
     if (viewportRef.current.width > 0 && viewportRef.current.height > 0) {
       ensureCharacterFollow(characterMotionConfig.followDelayMs);
     }
+
+    pendingCameraOffsetRef.current = nextOffset;
+    if (cameraOffsetFrameRef.current) {
+      return;
+    }
+
+    cameraOffsetFrameRef.current = scheduleFrame(flushPendingCameraOffset);
   };
 
   const measureViewportOrigin = () => {
@@ -830,6 +886,7 @@ export function GameWorldRenderer({
 
   useEffect(
     () => () => {
+      clearPendingCameraOffset();
       stopCharacterFollow();
     },
     [],
@@ -839,7 +896,16 @@ export function GameWorldRenderer({
     cameraInitializedRef.current = false;
     const nextViewport = viewportRef.current;
     if (nextViewport.width === 0 || nextViewport.height === 0) {
-      setCameraOffset({ x: 0, y: 0 });
+      applyImmediateCameraOffset(
+        { x: 0, y: 0 },
+        clampCharacterPosition(
+          {
+            x: runtimeManifest.width / 2,
+            y: runtimeManifest.height / 2,
+          },
+          worldBounds,
+        ),
+      );
       panStartRef.current = { x: 0, y: 0 };
       return;
     }
@@ -849,9 +915,14 @@ export function GameWorldRenderer({
       height: runtimeManifest.height,
     });
     cameraInitializedRef.current = true;
-    setCameraOffset(nextOffset);
+    applyImmediateCameraOffset(nextOffset);
     panStartRef.current = nextOffset;
-  }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
+  }, [
+    characterMotionConfig.followDelayMs,
+    manifest.id,
+    runtimeManifest.height,
+    runtimeManifest.width,
+  ]);
 
   const visibleObjects = getVisibleObjects(
     runtimeManifest,
@@ -1030,7 +1101,7 @@ export function GameWorldRenderer({
       : clampOffset(offsetRef.current, nextViewport, worldBounds);
     cameraInitializedRef.current = true;
     panStartRef.current = nextOffset;
-    setCameraOffset(nextOffset);
+    applyImmediateCameraOffset(nextOffset);
     measureViewportOrigin();
   };
 
