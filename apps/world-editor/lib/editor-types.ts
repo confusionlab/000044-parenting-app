@@ -33,13 +33,13 @@ export type ContentIndexResponse = {
   compiled: CompiledContentBundle;
   assets: AssetManifestEntry[];
   managedAssets: ManagedAssetCatalogEntry[];
+  assetBaseUrl: string | null;
 };
 
 export type ManagedAssetCatalogEntry = {
   assetKey: string;
   relativePath: string;
   storageKey: string;
-  publicUrl: string;
   contentType: string;
   sha256: string;
   size: number;
@@ -49,6 +49,7 @@ export type ManagedAssetCatalogEntry = {
 export type AssetSyncResponse = {
   assets: AssetManifestEntry[];
   managedAssets: ManagedAssetCatalogEntry[];
+  assetBaseUrl: string | null;
   uploadedCount: number;
   deletedCount: number;
 };

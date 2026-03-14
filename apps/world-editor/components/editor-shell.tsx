@@ -14,6 +14,7 @@ import {
 
 import {
   applyParameterOverrides,
+  buildAssetDeliveryUrl,
   buildParameterDefaults,
   getWorldObjectInteractionHint,
   getWorldObjectLabel,
@@ -365,40 +366,41 @@ function resolveAssetColor(
   }
   return (
     (typeof asset.color === "string" ? asset.color : null) ??
-    assetLookup.get(asset.assetKey)?.color ??
+    (typeof asset.assetKey === "string"
+      ? (assetLookup.get(asset.assetKey)?.color ?? null)
+      : null) ??
     fallbackColor
   );
 }
 
-function resolveAssetPublicUrl(
+function resolveAssetUrl(
   asset: AssetRef | null | undefined,
   assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
 ) {
-  if (!asset) {
+  if (!asset || !assetBaseUrl || typeof asset.assetKey !== "string") {
     return null;
   }
-  return (
-    (typeof asset.publicUrl === "string" ? asset.publicUrl : null) ??
-    assetLookup.get(asset.assetKey)?.publicUrl ??
-    null
-  );
+  const storageKey = assetLookup.get(asset.assetKey)?.storageKey ?? null;
+  return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
 }
 
 function buildAssetSurfaceStyle(
   asset: AssetRef | null | undefined,
   assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
   fallbackColor: string,
 ): CSSProperties {
   const backgroundColor = resolveAssetColor(asset, assetLookup, fallbackColor);
-  const publicUrl = resolveAssetPublicUrl(asset, assetLookup);
+  const assetUrl = resolveAssetUrl(asset, assetLookup, assetBaseUrl);
 
-  if (!publicUrl) {
+  if (!assetUrl) {
     return { background: backgroundColor };
   }
 
   return {
     backgroundColor,
-    backgroundImage: `url("${publicUrl}")`,
+    backgroundImage: `url("${assetUrl}")`,
     backgroundPosition: "center",
     backgroundSize: "cover",
   };
@@ -457,11 +459,13 @@ function prefabColor(
 function prefabSurfaceStyle(
   prefab: PrefabDefinition | null,
   assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
 ) {
   const fallbackColor = prefabColor(prefab, assetLookup);
   return buildAssetSurfaceStyle(
     getPrefabSpriteAsset(prefab),
     assetLookup,
+    assetBaseUrl,
     fallbackColor,
   );
 }
@@ -523,11 +527,13 @@ function objectSurfaceStyle(
     | CompiledWorldManifest["objects"][number]
     | ReturnType<typeof materializeCompiledWorldObject>,
   assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
 ) {
   const fallbackColor = objectColor(worldObject, assetLookup);
   return buildAssetSurfaceStyle(
     getWorldObjectSpriteAsset(worldObject),
     assetLookup,
+    assetBaseUrl,
     fallbackColor,
   );
 }
@@ -576,7 +582,7 @@ function describeTrigger(trigger: BehaviorTrigger) {
 function describeComponent(component: PrefabComponent) {
   switch (component.type) {
     case "sprite":
-      return `${component.asset.assetKey} • ${describeEditableValue(component.width)}x${describeEditableValue(component.height)}`;
+      return `${describeEditableValue(component.asset.assetKey)} • ${describeEditableValue(component.width)}x${describeEditableValue(component.height)}`;
     case "label":
       return describeEditableValue(component.text);
     case "interaction_hotspot":
@@ -635,11 +641,13 @@ function WorldRuntimePreview({
   previewUnlockedIds,
   previewKeyValue,
   assetLookup,
+  assetBaseUrl,
 }: {
   world: CompiledWorldManifest | null;
   previewUnlockedIds: string[];
   previewKeyValue: string;
   assetLookup: Map<string, AssetManifestEntry>;
+  assetBaseUrl: string | null;
 }) {
   const [state, setState] = useState<WorldRuntimeState | null>(
     world ? buildPreviewState(world, previewUnlockedIds) : null,
@@ -788,7 +796,7 @@ function WorldRuntimePreview({
                 top: `${(position.y / world.height) * 100}%`,
                 width: `${(worldObject.width / world.width) * 100}%`,
                 height: `${(worldObject.height / world.height) * 100}%`,
-                ...objectSurfaceStyle(worldObject, assetLookup),
+                ...objectSurfaceStyle(worldObject, assetLookup, assetBaseUrl),
                 outline: selectedItemId
                   ? "2px solid rgba(255, 183, 3, 0.86)"
                   : "none",
@@ -1746,6 +1754,7 @@ function WorldSceneEditor({
   world,
   prefabLookup,
   assetLookup,
+  assetBaseUrl,
   selectedKey,
   onSelectKey,
   zoom,
@@ -1756,6 +1765,7 @@ function WorldSceneEditor({
   world: WorldDefinition;
   prefabLookup: Map<string, PrefabDefinition>;
   assetLookup: Map<string, AssetManifestEntry>;
+  assetBaseUrl: string | null;
   selectedKey: SelectionKey;
   onSelectKey: (key: SelectionKey) => void;
   zoom: number;
@@ -1964,7 +1974,7 @@ function WorldSceneEditor({
                     top: `${placement.y}px`,
                     width: `${size.width}px`,
                     height: `${size.height}px`,
-                    ...prefabSurfaceStyle(prefab, assetLookup),
+                    ...prefabSurfaceStyle(prefab, assetLookup, assetBaseUrl),
                   }}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -2696,6 +2706,7 @@ function PrefabComponentEditor({
   component,
   parameters,
   assetLookup,
+  assetBaseUrl,
   managedAssets,
   onChange,
   onDelete,
@@ -2703,6 +2714,7 @@ function PrefabComponentEditor({
   component: PrefabComponent;
   parameters: ParameterDefinition[];
   assetLookup: Map<string, AssetManifestEntry>;
+  assetBaseUrl: string | null;
   managedAssets: ManagedAssetCatalogEntry[];
   onChange: (component: PrefabComponent) => void;
   onDelete: () => void;
@@ -2712,14 +2724,16 @@ function PrefabComponentEditor({
     component,
     buildParameterDefaults(parameters),
   );
+  const resolvedSprite =
+    resolvedComponent.type === "sprite" ? resolvedComponent : null;
   const componentLabel = describeComponent(component);
   const spritePreviewUrl =
-    resolvedComponent.type === "sprite"
-      ? resolveAssetPublicUrl(resolvedComponent.asset, assetLookup)
+    resolvedSprite
+      ? resolveAssetUrl(resolvedSprite.asset, assetLookup, assetBaseUrl)
       : null;
   const spriteAssetEntry =
-    component.type === "sprite"
-      ? (assetLookup.get(component.asset.assetKey) ?? null)
+    resolvedSprite && typeof resolvedSprite.asset.assetKey === "string"
+      ? (assetLookup.get(resolvedSprite.asset.assetKey) ?? null)
       : null;
   const availableImageAssets = managedAssets.filter(isManagedImageAsset);
   const availableRiveAssets = managedAssets.filter(isManagedRiveAsset);
@@ -2773,7 +2787,7 @@ function PrefabComponentEditor({
             <div className="editor-stack-tight">
               <div className="editor-two-column">
                 {component.asset.kind === "image" ? (
-                  <ManagedAssetField
+                  <BindableManagedAssetField
                     label="Image asset"
                     value={component.asset.assetKey}
                     onChange={(value) =>
@@ -2782,13 +2796,14 @@ function PrefabComponentEditor({
                         asset: { ...component.asset, assetKey: value },
                       })
                     }
+                    parameters={parameters}
                     assets={availableImageAssets}
-                    hint="Select from synced repo assets."
+                    hint="Select from synced repo assets or bind to an image parameter."
                     searchPlaceholder="Search synced images"
                     emptyLabel="Select an image asset"
                   />
                 ) : (
-                  <TextField
+                  <BindableTextField
                     label="Asset key"
                     value={component.asset.assetKey}
                     onChange={(value) =>
@@ -2797,6 +2812,7 @@ function PrefabComponentEditor({
                         asset: { ...component.asset, assetKey: value },
                       })
                     }
+                    parameters={parameters}
                   />
                 )}
                 <SelectField
@@ -2831,7 +2847,11 @@ function PrefabComponentEditor({
                   {spritePreviewUrl ? (
                     <div className="editor-asset-preview">
                       <img
-                        alt={component.asset.assetKey || "Sprite preview"}
+                        alt={
+                          typeof resolvedSprite?.asset.assetKey === "string"
+                            ? resolvedSprite.asset.assetKey
+                            : "Sprite preview"
+                        }
                         src={spritePreviewUrl}
                       />
                     </div>
@@ -2842,7 +2862,7 @@ function PrefabComponentEditor({
                   )}
                   <div className="editor-two-column">
                     <Field
-                      label="URL"
+                      label="Resolved URL"
                       hint={
                         spriteAssetEntry?.uploadedAt
                           ? `Uploaded ${new Date(spriteAssetEntry.uploadedAt).toLocaleString()}.`
@@ -2864,7 +2884,9 @@ function PrefabComponentEditor({
                         readOnly
                         value={
                           availableImageAssets.find(
-                            (asset) => asset.assetKey === component.asset.assetKey,
+                            (asset) =>
+                              typeof resolvedSprite?.asset.assetKey === "string" &&
+                              asset.assetKey === resolvedSprite.asset.assetKey,
                           )?.relativePath ?? ""
                         }
                       />
@@ -2979,7 +3001,7 @@ function PrefabComponentEditor({
                   }
                   parameters={parameters}
                   assets={availableRiveAssets}
-                  hint="Select from synced `.riv` assets."
+                  hint="Select from synced `.riv` assets or bind to an image parameter."
                   searchPlaceholder="Search synced Rive assets"
                   emptyLabel="Select a Rive asset"
                 />
@@ -4140,6 +4162,7 @@ export function EditorShell() {
   const [managedAssets, setManagedAssets] = useState<ManagedAssetCatalogEntry[]>(
     [],
   );
+  const [assetBaseUrl, setAssetBaseUrl] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MainEditorTab>("worldPrefab");
   const [fileModalOpen, setFileModalOpen] = useState(false);
   const [showDebug, setShowDebug] = useState(false);
@@ -4181,6 +4204,7 @@ export function EditorShell() {
         setCompiled(payload.compiled);
         setAssets(payload.assets);
         setManagedAssets(payload.managedAssets);
+        setAssetBaseUrl(payload.assetBaseUrl);
         setError(null);
       } catch (loadError) {
         setError(
@@ -4581,6 +4605,7 @@ export function EditorShell() {
       });
       setAssets(payload.assets);
       setManagedAssets(payload.managedAssets);
+      setAssetBaseUrl(payload.assetBaseUrl);
     } catch (syncError) {
       setError(
         syncError instanceof Error ? syncError.message : "Could not sync assets.",
@@ -4941,6 +4966,7 @@ export function EditorShell() {
                     component={component}
                     parameters={prefabDocument.parameters}
                     assetLookup={assetLookup}
+                    assetBaseUrl={assetBaseUrl}
                     managedAssets={managedAssets}
                     onChange={(nextComponent) =>
                       updatePrefab((prefab) => ({
@@ -5602,17 +5628,27 @@ export function EditorShell() {
                     );
                   }
 
+                  if (parameter.valueType === "image") {
+                    return (
+                      <ManagedAssetField
+                        key={parameter.key}
+                        label={parameter.label}
+                        value={String(parameterValue)}
+                        onChange={updateParameterValue}
+                        assets={managedAssets.filter(isManagedImageAsset)}
+                        hint="Select a synced asset key."
+                        searchPlaceholder="Search synced images"
+                        emptyLabel="Select an image asset"
+                      />
+                    );
+                  }
+
                   return (
                     <TextField
                       key={parameter.key}
                       label={parameter.label}
                       value={String(parameterValue)}
                       onChange={updateParameterValue}
-                      hint={
-                        parameter.valueType === "image"
-                          ? "Asset URL."
-                          : undefined
-                      }
                     />
                   );
                 })}
@@ -5989,6 +6025,7 @@ export function EditorShell() {
                 world={worldDocument}
                 prefabLookup={prefabLookup}
                 assetLookup={assetLookup}
+                assetBaseUrl={assetBaseUrl}
                 selectedKey={worldPrefabSelection}
                 onSelectKey={setWorldPrefabSelection}
                 zoom={sceneZoom}
@@ -6081,7 +6118,7 @@ export function EditorShell() {
                     >
                       <div
                         className="editor-prefab-library-card-preview"
-                        style={prefabSurfaceStyle(prefab, assetLookup)}
+                        style={prefabSurfaceStyle(prefab, assetLookup, assetBaseUrl)}
                       />
                       <strong className="editor-prefab-library-card-name">
                         {prefab.name}
@@ -6134,6 +6171,7 @@ export function EditorShell() {
                 previewUnlockedIds={previewUnlockedIds}
                 previewKeyValue={previewKeyValue}
                 assetLookup={assetLookup}
+                assetBaseUrl={assetBaseUrl}
               />
             </div>
           </Panel>

@@ -42,8 +42,9 @@ Optional values:
 - `R2_ACCESS_KEY_ID`
 - `R2_SECRET_ACCESS_KEY`
 - `R2_BUCKET`
-- `R2_PUBLIC_BASE_URL`
 - `R2_ASSET_PREFIX`
+- `GAME_WORLD_ASSET_BASE_URL`
+- `EXPO_PUBLIC_GAME_WORLD_ASSET_BASE_URL`
 
 Set either `CLERK_JWT_ISSUER_DOMAIN` or `CLERK_FRONTEND_API_URL` to your Clerk Frontend API URL. That value must exist both locally and in the Convex deployment environment before `convex deploy` can succeed.
 

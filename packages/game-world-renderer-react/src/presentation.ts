@@ -1,7 +1,9 @@
 import { colors } from "@repo/design-tokens";
 import {
+  buildAssetDeliveryUrl,
   getWorldObjectLabel,
   materializeCompiledWorldObject,
+  type AssetManifestEntry,
   type CompiledWorldManifest,
   type MaterializedWorldObject,
 } from "@repo/game-world-schema";
@@ -13,7 +15,12 @@ type ResolvedManifestObject = ReturnType<typeof materializeCompiledWorldObject>;
 
 export function getObjectImageUrl(
   manifestObject: ManifestObject,
+  assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
 ): string | null {
+  if (!assetBaseUrl) {
+    return null;
+  }
   const resolvedObject = materializeCompiledWorldObject(manifestObject);
   const sprite = resolvedObject.components.find(
     (
@@ -23,8 +30,9 @@ export function getObjectImageUrl(
       { type: "sprite" }
     > => component.type === "sprite",
   );
-  if (sprite?.asset.kind === "image" && sprite.asset.publicUrl) {
-    return sprite.asset.publicUrl;
+  if (sprite?.asset.kind === "image" && typeof sprite.asset.assetKey === "string") {
+    const storageKey = assetLookup.get(sprite.asset.assetKey)?.storageKey ?? null;
+    return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
   }
 
   return null;

@@ -25,7 +25,6 @@ export type ManagedAssetCatalogEntry = {
   assetKey: string;
   relativePath: string;
   storageKey: string;
-  publicUrl: string;
   contentType: string;
   sha256: string;
   size: number;
@@ -37,7 +36,6 @@ type R2Config = {
   accessKeyId: string;
   secretAccessKey: string;
   bucket: string;
-  publicBaseUrl: string;
   assetPrefix: string;
 };
 
@@ -76,11 +74,6 @@ function normalizeAssetPrefix(value: string | undefined) {
     return "";
   }
   return trimmed.replace(/^\/+|\/+$/g, "");
-}
-
-function buildPublicUrl(baseUrl: string, storageKey: string) {
-  const base = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  return new URL(storageKey, base).toString();
 }
 
 function inferContentType(filePath: string) {
@@ -150,17 +143,15 @@ export function readR2Config(): R2Config {
   const accessKeyId = process.env.R2_ACCESS_KEY_ID;
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
   const bucket = process.env.R2_BUCKET;
-  const publicBaseUrl = process.env.R2_PUBLIC_BASE_URL;
 
   if (
     !hasConfiguredValue(accountId) ||
     !hasConfiguredValue(accessKeyId) ||
     !hasConfiguredValue(secretAccessKey) ||
-    !hasConfiguredValue(bucket) ||
-    !hasConfiguredValue(publicBaseUrl)
+    !hasConfiguredValue(bucket)
   ) {
     throw new Error(
-      "R2 is not configured. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, and R2_PUBLIC_BASE_URL.",
+      "R2 is not configured. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET.",
     );
   }
 
@@ -169,7 +160,6 @@ export function readR2Config(): R2Config {
     accessKeyId: accessKeyId!.trim(),
     secretAccessKey: secretAccessKey!.trim(),
     bucket: bucket!.trim(),
-    publicBaseUrl: publicBaseUrl!.trim(),
     assetPrefix: normalizeAssetPrefix(process.env.R2_ASSET_PREFIX),
   };
 }
@@ -298,14 +288,13 @@ export function mergeManagedImageEntries(
   const managedEntries = catalogEntries
     .filter((entry) => isImageContentType(entry.contentType))
     .map((entry) =>
-      assetManifestEntrySchema.parse({
-        assetKey: entry.assetKey,
-        kind: "image",
-        color: null,
-        publicUrl: entry.publicUrl,
-        storageKey: entry.storageKey,
-        contentType: entry.contentType,
-        uploadedAt: entry.uploadedAt,
+        assetManifestEntrySchema.parse({
+          assetKey: entry.assetKey,
+          kind: "image",
+          color: null,
+          storageKey: entry.storageKey,
+          contentType: entry.contentType,
+          uploadedAt: entry.uploadedAt,
       }),
     );
 
@@ -353,14 +342,13 @@ export async function syncManagedAssets(
       );
     }
 
-    const entry: ManagedAssetCatalogEntry = {
-      assetKey: asset.assetKey,
-      relativePath: asset.relativePath,
-      storageKey: asset.storageKey,
-      publicUrl: buildPublicUrl(config.publicBaseUrl, asset.storageKey),
-      contentType: asset.contentType,
-      sha256: asset.sha256,
-      size: asset.size,
+      const entry: ManagedAssetCatalogEntry = {
+        assetKey: asset.assetKey,
+        relativePath: asset.relativePath,
+        storageKey: asset.storageKey,
+        contentType: asset.contentType,
+        sha256: asset.sha256,
+        size: asset.size,
       uploadedAt: hasChanged ? now : (previous?.uploadedAt ?? now),
     };
     nextCatalog.push(entry);

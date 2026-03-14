@@ -1,4 +1,5 @@
 import type {
+  AssetManifestEntry,
   CompiledWorldManifest,
   MapDefinition,
   ParameterDefinition,
@@ -6,7 +7,7 @@ import type {
   ScriptPackDefinition,
 } from "@repo/game-world-schema";
 
-import { compiledContent } from "./generated";
+import { compiledAssets, compiledContent } from "./generated";
 import { unlockDefinitions } from "./unlocks";
 
 export function getCompiledMaps(): readonly MapDefinition[] {
@@ -19,6 +20,10 @@ export function getPrimaryWorldMap(): MapDefinition | null {
 
 export function getCompiledPrefabs(): readonly PrefabDefinition[] {
   return compiledContent.prefabs as unknown as readonly PrefabDefinition[];
+}
+
+export function getCompiledAssets(): readonly AssetManifestEntry[] {
+  return compiledAssets as unknown as readonly AssetManifestEntry[];
 }
 
 export type ExposedWorldParameter = ParameterDefinition & {
@@ -98,4 +103,4 @@ export function getScriptPack(characterId: string): ScriptPackDefinition | null 
     null) as ScriptPackDefinition | null;
 }
 
-export { compiledContent, unlockDefinitions };
+export { compiledAssets, compiledContent, unlockDefinitions };

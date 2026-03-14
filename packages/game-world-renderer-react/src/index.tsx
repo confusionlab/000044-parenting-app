@@ -20,6 +20,7 @@ import {
   worldObjectSupportsItemUseInteraction,
   worldObjectSupportsTapInteraction,
   materializeCompiledWorldObject,
+  type AssetManifestEntry,
   type CompiledWorldManifest,
   type MaterializedWorldManifest,
   type MaterializedWorldObject,
@@ -69,6 +70,8 @@ export type { CharacterJumpMotionConfig } from "./character-motion";
 
 type GameWorldRendererProps = {
   manifest: CompiledWorldManifest;
+  assets?: readonly AssetManifestEntry[];
+  assetBaseUrl?: string | null;
   unlockedIds: string[];
   parameterValues?: Record<string, ParameterValue>;
   initialPersistentState?: Partial<WorldPersistentState> | null;
@@ -392,8 +395,10 @@ function renderObjectContents(
   object: WorldObject,
   badges: string[],
   hint: string | null,
+  assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
 ) {
-  const imageUrl = getObjectImageUrl(object);
+  const imageUrl = getObjectImageUrl(object, assetLookup, assetBaseUrl);
 
   return (
     <>
@@ -426,6 +431,8 @@ function renderObjectContents(
 
 export function GameWorldRenderer({
   manifest,
+  assets = [],
+  assetBaseUrl = null,
   unlockedIds,
   parameterValues = {},
   initialPersistentState = null,
@@ -441,6 +448,10 @@ export function GameWorldRenderer({
   const ambientLinesKey = JSON.stringify(ambientLines);
   const worldSessionKey = getWorldSessionKey(manifest, parameterValuesKey);
   const characterMotionConfig = resolveCharacterJumpMotionConfig(characterMotion);
+  const assetLookup = useMemo(
+    () => new Map(assets.map((asset) => [asset.assetKey, asset])),
+    [assets],
+  );
   const runtimeManifest = useMemo(
     () => applyConfigurableParameters(manifest, parameterValues),
     [manifest, parameterValuesKey],
@@ -1050,7 +1061,13 @@ export function GameWorldRenderer({
                   styles.pointerEventsNone,
                 ]}
               >
-                {renderObjectContents(object, badges, hint)}
+                {renderObjectContents(
+                  object,
+                  badges,
+                  hint,
+                  assetLookup,
+                  assetBaseUrl,
+                )}
               </View>
             );
           }
@@ -1064,7 +1081,13 @@ export function GameWorldRenderer({
                 isDragging,
               )}
             >
-              {renderObjectContents(object, badges, hint)}
+              {renderObjectContents(
+                object,
+                badges,
+                hint,
+                assetLookup,
+                assetBaseUrl,
+              )}
             </View>
           );
 

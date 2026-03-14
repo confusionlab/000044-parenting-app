@@ -6,6 +6,9 @@ export function getNativeEnvStatus() {
   const clerkPublishableKey = readConfiguredValue(process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const convexUrl = readConfiguredValue(process.env.EXPO_PUBLIC_CONVEX_URL);
   const signInStrategy = readConfiguredValue(process.env.EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY);
+  const gameWorldAssetBaseUrl = readConfiguredValue(
+    process.env.EXPO_PUBLIC_GAME_WORLD_ASSET_BASE_URL,
+  );
 
   return {
     hasClerk: Boolean(clerkPublishableKey),
@@ -13,5 +16,6 @@ export function getNativeEnvStatus() {
     clerkPublishableKey,
     convexUrl,
     signInStrategy,
+    gameWorldAssetBaseUrl,
   };
 }

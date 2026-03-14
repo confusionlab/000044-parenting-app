@@ -26,6 +26,7 @@ import {
 import { api } from "@repo/convex";
 import type { PreparedMessage } from "@repo/domain";
 import {
+  getCompiledAssets,
   getInitialWorldForScope,
   getPrimaryMapWorlds,
   getPrimaryWorldMap,
@@ -39,6 +40,7 @@ import {
 } from "@repo/game-world-renderer-react";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
+import { getNativeEnvStatus } from "../../lib/env";
 import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
 import { useKidWorldCues } from "./use-kid-world-cues";
 import { useKidWorldPersistence } from "./use-kid-world-persistence";
@@ -72,6 +74,8 @@ const emptyMutableWorldStates: Array<{
 const emptyUnlockedIds: string[] = [];
 const emptyAmbientLines: string[] = [];
 const emptyParameterValues: Record<string, ParameterValue> = {};
+const compiledAssets = getCompiledAssets();
+const nativeEnv = getNativeEnvStatus();
 const kidCharacterMotion: CharacterJumpMotionConfig = {
   followDelayMs: 60,
   betweenJumpDelayMs: 30,
@@ -360,6 +364,8 @@ export function KidModeShell({
           {kidActiveWorld ? (
             <GameWorldRenderer
               manifest={kidActiveWorld}
+              assets={compiledAssets}
+              assetBaseUrl={nativeEnv.gameWorldAssetBaseUrl}
               unlockedIds={kidActiveWorldUnlockedIds}
               parameterValues={kidParameterValues}
               initialPersistentState={kidInitialPersistentState}

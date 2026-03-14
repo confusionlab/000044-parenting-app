@@ -8,6 +8,11 @@ import { listEditorFiles, readCompiledBundle, readEditorFile, writeEditorFile } 
 
 export const runtime = "nodejs";
 
+function readAssetBaseUrl() {
+  const value = process.env.GAME_WORLD_ASSET_BASE_URL;
+  return value && value.trim().length > 0 ? value.trim() : null;
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const relativePath = url.searchParams.get("path");
@@ -22,6 +27,7 @@ export async function GET(request: Request) {
       compiled: await readCompiledBundle(),
       assets: await readAssetManifest(),
       managedAssets: await readManagedAssetCatalog(),
+      assetBaseUrl: readAssetBaseUrl(),
     });
   } catch (error) {
     return NextResponse.json(

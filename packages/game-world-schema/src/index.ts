@@ -66,22 +66,21 @@ const bindableColorSchema = z
   .union([z.string(), textParameterBindingSchema, enumParameterBindingSchema, z.null()])
   .default(null);
 
-const bindableAssetPublicUrlSchema = z
-  .union([z.string().url(), imageParameterBindingSchema, z.null()])
-  .optional();
+const bindableAssetKeySchema = z.union([
+  z.string(),
+  imageParameterBindingSchema,
+]);
 
 const concreteAssetRefSchema = z.object({
   assetKey: z.string(),
   kind: z.enum(["shape", "image", "pattern"]).default("shape"),
   color: z.string().nullable().default(null),
-  publicUrl: z.string().url().nullable().optional(),
 });
 
 export const assetRefSchema = z.object({
-  assetKey: z.string(),
+  assetKey: bindableAssetKeySchema,
   kind: z.enum(["shape", "image", "pattern"]).default("shape"),
   color: bindableColorSchema,
-  publicUrl: bindableAssetPublicUrlSchema,
 });
 
 export const assetManifestEntrySchema = concreteAssetRefSchema.extend({
@@ -834,6 +833,14 @@ export function getWorldObjectCollisionBoundsAtPosition(
       collision.insetBottom +
       collision.margin,
   };
+}
+
+export function buildAssetDeliveryUrl(
+  assetBaseUrl: string,
+  storageKey: string,
+) {
+  const base = assetBaseUrl.endsWith("/") ? assetBaseUrl : `${assetBaseUrl}/`;
+  return new URL(storageKey, base).toString();
 }
 
 export function getWorldObjectInitialStates(object: WorldObjectSource) {

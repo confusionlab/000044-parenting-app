@@ -124,8 +124,8 @@ describe("compileAuthoringGraph", () => {
       stickerSprite?.type === "sprite" ? stickerSprite.asset.color : null,
     ).toBe("#DDF4FF");
     expect(
-      stickerSprite?.type === "sprite" ? stickerSprite.asset.publicUrl : null,
-    ).toContain("data:image/svg+xml,");
+      stickerSprite?.type === "sprite" ? stickerSprite.asset.assetKey : null,
+    ).toBe("stickers/comet/base");
     expect(
       stickerPath?.type === "movement_path"
         ? stickerPath.points.find((point) => point.key === "glow")?.x

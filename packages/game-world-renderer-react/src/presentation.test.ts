@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CompiledWorldManifest } from "@repo/game-world-schema";
+import type { AssetManifestEntry, CompiledWorldManifest } from "@repo/game-world-schema";
 
 import {
   getObjectColor,
@@ -73,7 +73,7 @@ describe("game-world renderer presentation", () => {
     expect(getObjectColor(object)).toBe("#44aa66");
   });
 
-  it("returns the resolved public URL for image sprites", () => {
+  it("resolves image sprite URLs from the asset manifest", () => {
     const object: ManifestObject = {
       id: "kite",
       prefabId: "kite",
@@ -86,14 +86,13 @@ describe("game-world renderer presentation", () => {
           id: "sprite",
           type: "sprite",
           asset: {
-            assetKey: "kite_sprite",
-            kind: "image",
-            color: "#ddeeff",
-            publicUrl: {
+            assetKey: {
               kind: "parameter",
               key: "kite_art",
               valueType: "image",
             },
+            kind: "image",
+            color: "#ddeeff",
           },
           width: 72,
           height: 72,
@@ -101,11 +100,24 @@ describe("game-world renderer presentation", () => {
         },
       ],
       parameterValues: {
-        kite_art: "https://assets.example.com/sprites/kite.png",
+        kite_art: "kite_sprite",
       },
     };
+    const assetLookup = new Map<string, AssetManifestEntry>([
+      [
+        "kite_sprite",
+        {
+          assetKey: "kite_sprite",
+          kind: "image",
+          color: null,
+          storageKey: "sprites/kite.png",
+          contentType: "image/png",
+          uploadedAt: "2026-03-14T00:00:00.000Z",
+        },
+      ],
+    ]);
 
-    expect(getObjectImageUrl(object)).toBe(
+    expect(getObjectImageUrl(object, assetLookup, "https://assets.example.com")).toBe(
       "https://assets.example.com/sprites/kite.png",
     );
   });

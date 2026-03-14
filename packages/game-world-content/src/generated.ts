@@ -49,8 +49,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "cloud_cart",
             "kind": "shape",
-            "color": "#D9F0FF",
-            "publicUrl": null
+            "color": "#D9F0FF"
           },
           "width": 176,
           "height": 104,
@@ -107,8 +106,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "demo_gate",
             "kind": "shape",
-            "color": "#A0C4FF",
-            "publicUrl": null
+            "color": "#A0C4FF"
           },
           "width": 150,
           "height": 220,
@@ -203,8 +201,7 @@ export const compiledContent = {
               "kind": "parameter",
               "key": "fountain_color",
               "valueType": "enum"
-            },
-            "publicUrl": null
+            }
           },
           "width": 180,
           "height": 160,
@@ -277,8 +274,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "gate_sparkles",
             "kind": "shape",
-            "color": "#FFF1A6",
-            "publicUrl": null
+            "color": "#FFF1A6"
           },
           "width": 132,
           "height": 96,
@@ -351,8 +347,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "key_pedestal",
             "kind": "shape",
-            "color": "#F7C59F",
-            "publicUrl": null
+            "color": "#F7C59F"
           },
           "width": 112,
           "height": 132,
@@ -407,8 +402,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "lantern",
             "kind": "image",
-            "color": "#FFC857",
-            "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
+            "color": "#FFC857"
           },
           "width": 110,
           "height": 132,
@@ -481,8 +475,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "music_box",
             "kind": "shape",
-            "color": "#FFD6A5",
-            "publicUrl": null
+            "color": "#FFD6A5"
           },
           "width": 128,
           "height": 120,
@@ -571,17 +564,16 @@ export const compiledContent = {
           "id": "sprite",
           "type": "sprite",
           "asset": {
-            "assetKey": "parameter_sticker_art",
+            "assetKey": {
+              "kind": "parameter",
+              "key": "sticker_art",
+              "valueType": "image"
+            },
             "kind": "image",
             "color": {
               "kind": "parameter",
               "key": "sticker_frame_color",
               "valueType": "enum"
-            },
-            "publicUrl": {
-              "kind": "parameter",
-              "key": "sticker_art",
-              "valueType": "image"
             }
           },
           "width": 144,
@@ -669,7 +661,7 @@ export const compiledContent = {
           "key": "sticker_art",
           "label": "Sticker art",
           "valueType": "image",
-          "defaultValue": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23FFE4EC%22%2F%3E%3Ccircle%20cx%3D%2254%22%20cy%3D%2250%22%20r%3D%2226%22%20fill%3D%22%23FFD166%22%2F%3E%3Cpath%20d%3D%22M84%2028c10%208%2016%2019%2016%2032%200%2024-19%2043-43%2043-7%200-14-2-20-5%207%209%2018%2014%2031%2014%2024%200%2044-20%2044-44%200-18-10-33-25-40-4-2-7-2-3%200z%22%20fill%3D%22%23FFF7DF%22%2F%3E%3Ccircle%20cx%3D%2295%22%20cy%3D%2236%22%20r%3D%226%22%20fill%3D%22%23FFF7DF%22%2F%3E%3Ccircle%20cx%3D%22108%22%20cy%3D%2248%22%20r%3D%224%22%20fill%3D%22%23FFF7DF%22%2F%3E%3C%2Fsvg%3E",
+          "defaultValue": "stickers/moon/base",
           "options": [],
           "exposeToParents": true,
           "ownerScopeType": "child"
@@ -728,8 +720,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "quest_board_card",
             "kind": "shape",
-            "color": "#FFE3A1",
-            "publicUrl": null
+            "color": "#FFE3A1"
           },
           "width": 152,
           "height": 180,
@@ -836,8 +827,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "secret_banner",
             "kind": "shape",
-            "color": "#CDE77F",
-            "publicUrl": null
+            "color": "#CDE77F"
           },
           "width": 178,
           "height": 128,
@@ -883,8 +873,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "unlock_statue",
             "kind": "shape",
-            "color": "#CDB4DB",
-            "publicUrl": null
+            "color": "#CDB4DB"
           },
           "width": 132,
           "height": 180,
@@ -941,8 +930,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "wall_block",
             "kind": "shape",
-            "color": "#C98F5A",
-            "publicUrl": null
+            "color": "#C98F5A"
           },
           "width": 240,
           "height": 180,
@@ -978,8 +966,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "welcome_sign",
             "kind": "shape",
-            "color": "#FDE6A9",
-            "publicUrl": null
+            "color": "#FDE6A9"
           },
           "width": 184,
           "height": 120,
@@ -1051,8 +1038,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "door_arch",
             "kind": "shape",
-            "color": "#A2D2FF",
-            "publicUrl": null
+            "color": "#A2D2FF"
           },
           "width": 140,
           "height": 180,
@@ -1110,7 +1096,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "a5b1bab65c54",
+      "contentRevision": "f0d1c44d70f2",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1134,8 +1120,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "welcome_sign",
                 "kind": "shape",
-                "color": "#FDE6A9",
-                "publicUrl": null
+                "color": "#FDE6A9"
               },
               "width": 184,
               "height": 120,
@@ -1193,8 +1178,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "key_pedestal",
                 "kind": "shape",
-                "color": "#F7C59F",
-                "publicUrl": null
+                "color": "#F7C59F"
               },
               "width": 112,
               "height": 132,
@@ -1251,8 +1235,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "demo_gate",
                 "kind": "shape",
-                "color": "#A0C4FF",
-                "publicUrl": null
+                "color": "#A0C4FF"
               },
               "width": 150,
               "height": 220,
@@ -1345,8 +1328,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "cloud_cart",
                 "kind": "shape",
-                "color": "#D9F0FF",
-                "publicUrl": null
+                "color": "#D9F0FF"
               },
               "width": 176,
               "height": 104,
@@ -1447,8 +1429,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "wall_block",
                 "kind": "shape",
-                "color": "#C98F5A",
-                "publicUrl": null
+                "color": "#C98F5A"
               },
               "width": 240,
               "height": 180,
@@ -1486,8 +1467,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "secret_banner",
                 "kind": "shape",
-                "color": "#CDE77F",
-                "publicUrl": null
+                "color": "#CDE77F"
               },
               "width": 178,
               "height": 128,
@@ -1549,8 +1529,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "music_box",
                 "kind": "shape",
-                "color": "#FFD6A5",
-                "publicUrl": null
+                "color": "#FFD6A5"
               },
               "width": 128,
               "height": 120,
@@ -1706,8 +1685,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "gate_sparkles",
                 "kind": "shape",
-                "color": "#FFF1A6",
-                "publicUrl": null
+                "color": "#FFF1A6"
               },
               "width": 132,
               "height": 96,
@@ -1780,17 +1758,16 @@ export const compiledContent = {
               "id": "sprite",
               "type": "sprite",
               "asset": {
-                "assetKey": "parameter_sticker_art",
+                "assetKey": {
+                  "kind": "parameter",
+                  "key": "sticker_art",
+                  "valueType": "image"
+                },
                 "kind": "image",
                 "color": {
                   "kind": "parameter",
                   "key": "sticker_frame_color",
                   "valueType": "enum"
-                },
-                "publicUrl": {
-                  "kind": "parameter",
-                  "key": "sticker_art",
-                  "valueType": "image"
                 }
               },
               "width": 144,
@@ -1866,7 +1843,7 @@ export const compiledContent = {
           ],
           "parameterValues": {
             "sticker_display_name": "Comet sticker",
-            "sticker_art": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20144%20112%22%3E%3Crect%20width%3D%22144%22%20height%3D%22112%22%20rx%3D%2224%22%20fill%3D%22%23DDF4FF%22%2F%3E%3Cpath%20d%3D%22M18%2078c17-3%2030-11%2043-25%209-10%2016-16%2030-25-6%2013-13%2022-24%2032-13%2012-28%2019-49%2023z%22%20fill%3D%22%237FD3FF%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2246%22%20r%3D%2220%22%20fill%3D%22%23FFA94D%22%2F%3E%3Cpath%20d%3D%22M104%2022l6%2011%2012%201-8%208%202%2012-12-6-11%206%202-12-8-8%2012-1z%22%20fill%3D%22%23FFF1C1%22%2F%3E%3C%2Fsvg%3E",
+            "sticker_art": "stickers/comet/base",
             "sticker_path_target_x": 1885,
             "sticker_frame_color": "#DDF4FF",
             "sticker_snap_to_path": false
@@ -1886,8 +1863,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "unlock_statue",
                 "kind": "shape",
-                "color": "#CDB4DB",
-                "publicUrl": null
+                "color": "#CDB4DB"
               },
               "width": 132,
               "height": 180,
@@ -1946,8 +1922,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "door_arch",
                 "kind": "shape",
-                "color": "#A2D2FF",
-                "publicUrl": null
+                "color": "#A2D2FF"
               },
               "width": 140,
               "height": 180,
@@ -2079,8 +2054,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "lantern",
                 "kind": "image",
-                "color": "#FFC857",
-                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
+                "color": "#FFC857"
               },
               "width": 110,
               "height": 132,
@@ -2147,8 +2121,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "lantern",
                 "kind": "image",
-                "color": "#FFC857",
-                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
+                "color": "#FFC857"
               },
               "width": 110,
               "height": 132,
@@ -2215,8 +2188,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "lantern",
                 "kind": "image",
-                "color": "#FFC857",
-                "publicUrl": "https://pub-8b82c913ea004c45bff0ad2f4f0c381e.r2.dev/sprites/lantern.png"
+                "color": "#FFC857"
               },
               "width": 110,
               "height": 132,
@@ -2285,7 +2257,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "c105f88be5cc",
+      "contentRevision": "3acb886f8740",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2309,8 +2281,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "quest_board_card",
                 "kind": "shape",
-                "color": "#FFE3A1",
-                "publicUrl": null
+                "color": "#FFE3A1"
               },
               "width": 152,
               "height": 180,
@@ -2368,8 +2339,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "door_arch",
                 "kind": "shape",
-                "color": "#A2D2FF",
-                "publicUrl": null
+                "color": "#A2D2FF"
               },
               "width": 140,
               "height": 180,
@@ -2456,8 +2426,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "music_box",
                 "kind": "shape",
-                "color": "#FFD6A5",
-                "publicUrl": null
+                "color": "#FFD6A5"
               },
               "width": 128,
               "height": 120,
@@ -2544,7 +2513,7 @@ export const compiledContent = {
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "bb0b0aacc592",
+      "contentRevision": "cd7c63eabf4b",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
@@ -2572,8 +2541,7 @@ export const compiledContent = {
                   "kind": "parameter",
                   "key": "fountain_color",
                   "valueType": "enum"
-                },
-                "publicUrl": null
+                }
               },
               "width": 180,
               "height": 160,
@@ -2627,8 +2595,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "door_arch",
                 "kind": "shape",
-                "color": "#A2D2FF",
-                "publicUrl": null
+                "color": "#A2D2FF"
               },
               "width": 140,
               "height": 180,
@@ -2779,3 +2746,52 @@ export const compiledContent = {
     }
   ]
 } as const;
+export const compiledAssets = [
+  {
+    "assetKey": "characters/cat/base",
+    "kind": "image",
+    "color": null,
+    "storageKey": "characters/cat/base.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-14T02:05:05.393Z"
+  },
+  {
+    "assetKey": "door_arch",
+    "kind": "shape",
+    "color": "#A2D2FF"
+  },
+  {
+    "assetKey": "fountain",
+    "kind": "shape",
+    "color": "#9EE3D5"
+  },
+  {
+    "assetKey": "lantern",
+    "kind": "image",
+    "color": null,
+    "storageKey": "sprites/lantern.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-13T00:33:17.792Z"
+  },
+  {
+    "assetKey": "quest_board_card",
+    "kind": "shape",
+    "color": "#FFE3A1"
+  },
+  {
+    "assetKey": "stickers/comet/base",
+    "kind": "image",
+    "color": null,
+    "storageKey": "stickers/comet/base.svg",
+    "contentType": "image/svg+xml",
+    "uploadedAt": "2026-03-14T12:05:00.000Z"
+  },
+  {
+    "assetKey": "stickers/moon/base",
+    "kind": "image",
+    "color": null,
+    "storageKey": "stickers/moon/base.svg",
+    "contentType": "image/svg+xml",
+    "uploadedAt": "2026-03-14T12:05:00.000Z"
+  }
+] as const;
