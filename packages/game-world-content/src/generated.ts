@@ -1096,7 +1096,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "d84f542f91f0",
+      "contentRevision": "31e3946df06d",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -2230,6 +2230,73 @@ export const compiledContent = {
                 {
                   "type": "toggle_state",
                   "targetId": "lantern_3",
+                  "stateKey": "lantern",
+                  "onValue": "lit",
+                  "offValue": "dim"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "lantern_label": "Starlight"
+          }
+        },
+        {
+          "id": "lantern_4",
+          "prefabId": "lantern",
+          "x": 966,
+          "y": 441,
+          "width": 88,
+          "height": 132,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "characters/cat/base",
+                "kind": "image",
+                "color": "#FFC857"
+              },
+              "width": 110,
+              "height": 132,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "lantern_label",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Toggle light"
+            },
+            {
+              "id": "lantern_state",
+              "type": "state_value",
+              "stateKey": "lantern",
+              "value": "dim"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_lantern",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "lantern_4",
                   "stateKey": "lantern",
                   "onValue": "lit",
                   "offValue": "dim"

@@ -839,7 +839,12 @@ export function buildAssetDeliveryUrl(
   assetBaseUrl: string,
   storageKey: string,
 ) {
-  const base = assetBaseUrl.endsWith("/") ? assetBaseUrl : `${assetBaseUrl}/`;
+  const normalizedAssetBaseUrl = assetBaseUrl.trim().match(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//)
+    ? assetBaseUrl.trim()
+    : `https://${assetBaseUrl.trim()}`;
+  const base = normalizedAssetBaseUrl.endsWith("/")
+    ? normalizedAssetBaseUrl
+    : `${normalizedAssetBaseUrl}/`;
   return new URL(storageKey, base).toString();
 }
 

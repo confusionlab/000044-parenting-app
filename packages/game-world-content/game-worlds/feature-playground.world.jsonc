@@ -395,6 +395,16 @@
       "height": null,
       "parameterValues": {},
       "components": []
+    },
+    {
+      "id": "lantern_4",
+      "prefabId": "lantern",
+      "x": 966,
+      "y": 441,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": []
     }
   ],
   "navigation": [

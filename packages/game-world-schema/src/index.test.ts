@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildAssetDeliveryUrl,
   getWorldObjectCollisionBounds,
   getWorldObjectCollisionBoundsAtPosition,
   materializeCompiledWorldObject,
@@ -10,6 +11,24 @@ import {
 import { parseJsoncDocument } from "./jsonc";
 
 describe("game world schema", () => {
+  it("builds asset delivery URLs from fully qualified base URLs", () => {
+    expect(
+      buildAssetDeliveryUrl(
+        "https://grow-assets.confusionlab.com",
+        "characters/cat/base.png",
+      ),
+    ).toBe("https://grow-assets.confusionlab.com/characters/cat/base.png");
+  });
+
+  it("adds https to host-only asset base URLs", () => {
+    expect(
+      buildAssetDeliveryUrl(
+        "grow-assets.confusionlab.com",
+        "characters/cat/base.png",
+      ),
+    ).toBe("https://grow-assets.confusionlab.com/characters/cat/base.png");
+  });
+
   it("parses JSONC authoring files", () => {
     const prefab = parseJsoncDocument(
       `{
