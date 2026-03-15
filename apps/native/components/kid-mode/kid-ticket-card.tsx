@@ -22,6 +22,7 @@ type KidTicketCardProps = {
   cost: string;
   canRequest: boolean;
   affordable: boolean;
+  pointsNeededToEarn?: number;
   colorIndex: number;
   ticketNumber: number;
   onPress: () => void;
@@ -32,6 +33,7 @@ export function KidTicketCard({
   cost,
   canRequest,
   affordable,
+  pointsNeededToEarn,
   colorIndex,
   ticketNumber,
   onPress,
@@ -39,7 +41,13 @@ export function KidTicketCard({
   const [ticketHeight, setTicketHeight] = useState(0);
 
   const tc = TICKET_COLORS[colorIndex % TICKET_COLORS.length]!;
-  const buttonLabel = canRequest ? "Ask Parent!" : affordable ? "Wait" : "Locked";
+  const buttonLabel = canRequest
+    ? "Ask Parent!"
+    : affordable
+      ? "Wait"
+      : pointsNeededToEarn !== undefined
+        ? `Earn ${pointsNeededToEarn} points more`
+        : "Locked";
 
   // Edge-to-edge gap between consecutive circles (fixed)
   const circleGap = 10;
@@ -118,13 +126,6 @@ export function KidTicketCard({
         <Text style={styles.name}>{name}</Text>
         <Text style={[styles.cost, { color: tc.text }]}>{cost}</Text>
 
-        {/* Stub divider */}
-        <View style={styles.dividerRow}>
-          {Array.from({ length: 22 }).map((_, i) => (
-            <View key={i} style={[styles.dividerDash, { backgroundColor: tc.text }]} />
-          ))}
-        </View>
-
         <View style={styles.stub}>
           <Pressable
             accessibilityRole="button"
@@ -156,9 +157,9 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   name: {
-    fontSize: 34,
+    fontSize: 51,
     fontWeight: "900",
-    lineHeight: 38,
+    lineHeight: 58,
     letterSpacing: -0.5,
     color: "#FFFFFF",
     marginTop: 4,
@@ -170,17 +171,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
     textAlign: "center",
-  },
-  dividerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 6,
-  },
-  dividerDash: {
-    width: 6,
-    height: 2,
-    borderRadius: 1,
-    opacity: 0.45,
   },
   stub: {
     paddingVertical: spacing.md,
