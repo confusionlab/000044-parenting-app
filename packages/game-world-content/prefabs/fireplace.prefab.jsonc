@@ -3,7 +3,9 @@
   "name": "Fireplace",
   "defaultWidth": 402,
   "defaultHeight": 480,
-  "tags": ["world"],
+  "tags": [
+    "world"
+  ],
   "components": [
     {
       "id": "sprite",
@@ -11,19 +13,22 @@
       "asset": {
         "assetKey": "objects/fireplace",
         "kind": "image",
+        "color": null
       },
       "width": 402,
       "height": 480,
+      "text": null
     },
     {
       "id": "collision",
       "type": "collision",
       "insetTop": 12,
-      "insetRight": 62,
-      "insetBottom": 116,
+      "insetRight": 97,
+      "insetBottom": 104,
       "insetLeft": 20,
-      "margin": 0,
-    },
+      "margin": 0
+    }
   ],
   "parameters": [],
+  "interactionScript": null
 }

@@ -129,8 +129,8 @@
     {
       "id": "desk",
       "prefabId": "desk",
-      "x": 31,
-      "y": 509,
+      "x": 1209,
+      "y": 473,
       "width": null,
       "height": null,
       "parameterValues": {},
@@ -138,8 +138,8 @@
         {
           "id": "instance_transform",
           "type": "render_transform",
-          "scaleX": 0.558273930406575,
-          "scaleY": 0.558273930406575,
+          "scaleX": 0.5118169799234009,
+          "scaleY": 0.5118169799234009,
           "rotationDeg": 0
         }
       ]
@@ -147,8 +147,8 @@
     {
       "id": "sofa",
       "prefabId": "sofa",
-      "x": 1109,
-      "y": 362,
+      "x": 1092,
+      "y": 386,
       "width": null,
       "height": null,
       "parameterValues": {},

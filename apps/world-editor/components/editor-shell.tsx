@@ -424,6 +424,27 @@ function removePlacementComponentById(
   };
 }
 
+function moveArrayItem<T>(
+  items: readonly T[],
+  fromIndex: number,
+  toIndex: number,
+) {
+  if (
+    fromIndex === toIndex ||
+    fromIndex < 0 ||
+    fromIndex >= items.length ||
+    toIndex < 0 ||
+    toIndex >= items.length
+  ) {
+    return [...items];
+  }
+
+  const nextItems = [...items];
+  const [movedItem] = nextItems.splice(fromIndex, 1);
+  nextItems.splice(toIndex, 0, movedItem);
+  return nextItems;
+}
+
 function describeEditableValue(value: unknown) {
   if (isParameterBinding(value)) {
     return `$${value.key}`;
@@ -6793,6 +6814,10 @@ export function EditorShell() {
       }
       const prefab = prefabLookup.get(placement.prefabId) ?? null;
       const selectedPlacementId = placement.id;
+      const placementIndex = worldDocument.placements.findIndex(
+        (item) => item.id === placement.id,
+      );
+      const placementCount = worldDocument.placements.length;
       const parameters = prefab?.parameters ?? [];
       const prefabPath = prefab
         ? (prefabPathById.get(prefab.id) ?? null)
@@ -6873,6 +6898,30 @@ export function EditorShell() {
       const renderTransformOverride = getRenderTransformComponent(
         placement.components,
       );
+      const canMovePlacementBackward = placementIndex > 0;
+      const canMovePlacementForward =
+        placementIndex >= 0 && placementIndex < placementCount - 1;
+
+      function reorderSelectedPlacement(targetIndex: number) {
+        updateWorld((world) => {
+          const currentIndex = world.placements.findIndex(
+            (item) => item.id === selectedPlacementId,
+          );
+          if (currentIndex === -1) {
+            return world;
+          }
+
+          const nextIndex = clamp(targetIndex, 0, world.placements.length - 1);
+          if (currentIndex === nextIndex) {
+            return world;
+          }
+
+          return {
+            ...world,
+            placements: moveArrayItem(world.placements, currentIndex, nextIndex),
+          };
+        });
+      }
 
       return (
         <Panel
@@ -6939,6 +6988,50 @@ export function EditorShell() {
               >
                 Delete
               </Button>
+            </div>
+
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-head">
+                <div>
+                  <div className="editor-inline-card-title">Order</div>
+                  <p className="editor-inline-card-copy">
+                    Later items draw on top in the stage and runtime.
+                  </p>
+                </div>
+                <div className="editor-inline-card-copy">
+                  {placementIndex + 1} of {placementCount}
+                </div>
+              </div>
+              <div className="editor-pill-row">
+                <Button
+                  tone="ghost"
+                  onClick={() => reorderSelectedPlacement(0)}
+                  disabled={!canMovePlacementBackward}
+                >
+                  Send to back
+                </Button>
+                <Button
+                  tone="ghost"
+                  onClick={() => reorderSelectedPlacement(placementIndex - 1)}
+                  disabled={!canMovePlacementBackward}
+                >
+                  Backward
+                </Button>
+                <Button
+                  tone="ghost"
+                  onClick={() => reorderSelectedPlacement(placementIndex + 1)}
+                  disabled={!canMovePlacementForward}
+                >
+                  Forward
+                </Button>
+                <Button
+                  tone="ghost"
+                  onClick={() => reorderSelectedPlacement(placementCount - 1)}
+                  disabled={!canMovePlacementForward}
+                >
+                  Bring to front
+                </Button>
+              </div>
             </div>
 
             <div className="editor-two-column">

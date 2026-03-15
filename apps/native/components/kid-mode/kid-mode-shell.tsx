@@ -43,6 +43,7 @@ import { AppButton, SectionHeading, Surface } from "@repo/ui-native";
 
 import { getNativeEnvStatus } from "../../lib/env";
 import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
+import { KidTicketCard } from "./kid-ticket-card";
 import { useKidWorldCues } from "./use-kid-world-cues";
 import { useKidWorldPersistence } from "./use-kid-world-persistence";
 
@@ -970,64 +971,32 @@ function KidModeShellSession({
                         <Text style={styles.kidPanelTitle}>Tickets</Text>
                         <View style={styles.kidPanelList}>
                           {home.ticketCatalog.length ? (
-                            home.ticketCatalog.map((ticket) => {
+                            home.ticketCatalog.map((ticket, ticketIndex) => {
                               const canRequest =
                                 ticket.affordable && ticket.availability.allowed;
-                              const ticketButtonLabel = canRequest
-                                ? "Ask Parent"
-                                : ticket.affordable
-                                  ? "Wait"
-                                  : "Locked";
 
                               return (
-                                <Surface
+                                <KidTicketCard
                                   key={ticket.id}
-                                  tone={canRequest ? "sand" : "paper"}
-                                >
-                                  <View style={styles.kidInlineCardRow}>
-                                    <View style={styles.kidInlineCardMeta}>
-                                      <Text style={styles.kidInlineCardTitle}>
-                                        {ticket.name}
-                                      </Text>
-                                      <Text style={styles.kidInlineCardValue}>
-                                        {kidFormatPointAmount(
-                                          home,
-                                          ticket.pointTypeId,
-                                          ticket.costPoints,
-                                        )}
-                                      </Text>
-                                    </View>
-                                    <Pressable
-                                      accessibilityRole="button"
-                                      disabled={!canRequest}
-                                      onPress={() => {
-                                        setKidRequestError(null);
-                                        setKidPendingRequest({
-                                          kind: "ticket",
-                                          ticketDefinitionId: ticket.id,
-                                          ticketName: ticket.name,
-                                        });
-                                      }}
-                                      style={[
-                                        styles.kidInlineCardButton,
-                                        canRequest
-                                          ? styles.kidInlineCardButtonReady
-                                          : styles.kidInlineCardButtonDisabled,
-                                      ]}
-                                    >
-                                      <Text
-                                        style={[
-                                          styles.kidInlineCardButtonLabel,
-                                          canRequest
-                                            ? null
-                                            : styles.kidInlineCardButtonLabelDisabled,
-                                        ]}
-                                      >
-                                        {ticketButtonLabel}
-                                      </Text>
-                                    </Pressable>
-                                  </View>
-                                </Surface>
+                                  name={ticket.name}
+                                  cost={kidFormatPointAmount(
+                                    home,
+                                    ticket.pointTypeId,
+                                    ticket.costPoints,
+                                  )}
+                                  canRequest={canRequest}
+                                  affordable={ticket.affordable}
+                                  colorIndex={ticketIndex}
+                                  ticketNumber={ticketIndex + 1}
+                                  onPress={() => {
+                                    setKidRequestError(null);
+                                    setKidPendingRequest({
+                                      kind: "ticket",
+                                      ticketDefinitionId: ticket.id,
+                                      ticketName: ticket.name,
+                                    });
+                                  }}
+                                />
                               );
                             })
                           ) : (
