@@ -1224,10 +1224,9 @@ const styles = StyleSheet.create({
   },
   kidCloseButton: {
     backgroundColor: colors.ink,
-    minHeight: 64,
-    minWidth: 128,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    minHeight: 0,
+    paddingHorizontal: spacing.sm + spacing.xs,
+    paddingVertical: spacing.sm,
   },
   kidCloseButtonLabel: {
     color: colors.paperStrong,

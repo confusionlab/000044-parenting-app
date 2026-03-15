@@ -1400,14 +1400,12 @@ export function GameWorldRenderer({
           ) : null}
         </View>
 
-        <View style={styles.bottomHud}>
-          <View style={styles.inventoryPanel}>
-            <Text style={styles.inventoryTitle}>Bag</Text>
-            <View style={styles.inventoryRow}>
-              {effectiveState.inventory.length === 0 ? (
-                <Text style={styles.inventoryEmpty}>No items yet</Text>
-              ) : (
-                effectiveState.inventory.map((item) => {
+        {effectiveState.inventory.length > 0 ? (
+          <View style={styles.bottomHud}>
+            <View style={styles.inventoryPanel}>
+              <Text style={styles.inventoryTitle}>Bag</Text>
+              <View style={styles.inventoryRow}>
+                {effectiveState.inventory.map((item) => {
                   const selected = item.id === selectedInventoryItemId;
                   return (
                     <Pressable
@@ -1427,18 +1425,11 @@ export function GameWorldRenderer({
                       </Text>
                     </Pressable>
                   );
-                })
-              )}
+                })}
+              </View>
             </View>
-            <Text style={styles.inventoryHelper}>
-              {selectedInventoryLabel
-                ? `Using ${selectedInventoryLabel}. Tap object.`
-                : effectiveState.inventory.length > 0
-                  ? "Pick item, tap object."
-                  : "Items show up here."}
-            </Text>
           </View>
-        </View>
+        ) : null}
       </View>
 
       <View style={[styles.characterLayer, styles.pointerEventsNone]}>
