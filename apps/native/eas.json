@@ -15,6 +15,11 @@
       "environment": "preview",
       "channel": "preview"
     },
+    "productionInternal": {
+      "distribution": "internal",
+      "environment": "production",
+      "channel": "production"
+    },
     "production": {
       "environment": "production",
       "channel": "production"
