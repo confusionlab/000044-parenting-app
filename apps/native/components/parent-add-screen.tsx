@@ -751,7 +751,7 @@ export function ParentAddScreen({
     {
       key: "requests",
       label: "Requests",
-      icon: "?",
+      icon: "",
       content: (
         <RequestsPanel
           search={searchByPanel.requests}

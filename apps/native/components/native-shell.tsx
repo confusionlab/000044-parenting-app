@@ -2462,7 +2462,7 @@ function ConfigSection({
     {
       key: "quests",
       label: "Quests",
-      icon: "?",
+      icon: "",
       content: (
         <ReorderableConfigGroup
           title="Quests"

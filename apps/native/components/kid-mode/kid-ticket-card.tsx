@@ -39,7 +39,6 @@ export function KidTicketCard({
   const [ticketHeight, setTicketHeight] = useState(0);
 
   const tc = TICKET_COLORS[colorIndex % TICKET_COLORS.length]!;
-  const ticketNum = String(ticketNumber).padStart(3, "0");
   const buttonLabel = canRequest ? "Ask Parent!" : affordable ? "Wait" : "Locked";
 
   // Edge-to-edge gap between consecutive circles (fixed)
@@ -116,11 +115,6 @@ export function KidTicketCard({
 
       {/* Content */}
       <View style={styles.content}>
-        <View style={styles.headerRow}>
-          <Text style={[styles.serial, { color: tc.text }]}>No. {ticketNum}</Text>
-          <Text style={styles.emoji}>🎟️</Text>
-        </View>
-
         <Text style={styles.name}>{name}</Text>
         <Text style={[styles.cost, { color: tc.text }]}>{cost}</Text>
 
@@ -161,20 +155,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg + PUNCH_R,
     gap: 4,
   },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  serial: {
-    fontSize: 13,
-    fontWeight: "700",
-    letterSpacing: 1.5,
-    opacity: 0.8,
-  },
-  emoji: {
-    fontSize: 18,
-  },
   name: {
     fontSize: 34,
     fontWeight: "900",
@@ -182,12 +162,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: "#FFFFFF",
     marginTop: 4,
+    textAlign: "center",
   },
   cost: {
     fontSize: 18,
     fontWeight: "700",
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
+    textAlign: "center",
   },
   dividerRow: {
     flexDirection: "row",
@@ -215,5 +197,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "900",
     letterSpacing: 0.5,
+    textAlign: "center",
   },
 });
