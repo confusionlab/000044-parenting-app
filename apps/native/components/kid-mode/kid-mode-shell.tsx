@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Image,
   ImageBackground,
@@ -19,23 +25,34 @@ import {
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
+import { colors, radii, spacing } from "@repo/design-tokens";
 import {
-  colors,
-  radii,
-  spacing,
-} from "@repo/design-tokens";
+  continueScriptRun,
+  startScriptRun,
+  type ResolvedScriptRun,
+  type ScriptContext,
+} from "@repo/character-runtime";
+import { createStableId } from "@repo/domain";
 import { api } from "@repo/convex";
 import {
   getCharacterDefinition,
   getCompiledAssets,
   getExposedWorldParameters,
   getInitialWorldForScope,
+  getMainCharacterScriptForOccasion,
+  getPrefabInteractionScriptForWorld,
   getPrimaryCharacterDefinition,
   getPrimaryMapWorlds,
   getPrimaryWorldMap,
 } from "@repo/game-world-content";
-import type { ParameterValue } from "@repo/game-world-schema";
-import type { WorldPersistentState, WorldRuntimeState } from "@repo/game-world-runtime";
+import type {
+  CharacterDefinition,
+  ParameterValue,
+} from "@repo/game-world-schema";
+import type {
+  WorldPersistentState,
+  WorldRuntimeState,
+} from "@repo/game-world-runtime";
 import {
   GameWorldRenderer,
   WorldMap,
@@ -105,16 +122,26 @@ const kidPanelSectionColors: Record<KidPanel, string> = {
 
 type ScriptOccasion = "app_open" | "character_tap" | "prefab_interaction";
 
-type SpeechRun = {
-  runId: string;
-  occasion: ScriptOccasion;
-  status: "completed";
-  generatedAt: string;
-  lines: Array<{
-    beatId: string;
-    text: string;
-    source: "line" | "ai_line";
+type SpeechRun = ResolvedScriptRun;
+
+type KidSpeechHome = {
+  child: {
+    id: string;
+    name: string;
+    selectedCharacterId: string;
+  };
+  recentActivity: Array<{
+    kind: string;
+    title: string;
   }>;
+  activeQuests: Array<unknown>;
+  todayPointsSummary: {
+    total: number;
+    byPointType: Array<{
+      amount: number;
+      pointTypeName: string;
+    }>;
+  };
 };
 
 type KidPendingRequest =
@@ -172,9 +199,117 @@ function kidParameterTextMap(
     | undefined,
 ) {
   return Object.fromEntries(
-    (entries ?? [])
-      .map((entry) => [entry.parameterKey, entry.value]),
+    (entries ?? []).map((entry) => [entry.parameterKey, entry.value]),
   );
+}
+
+function kidFormatList(items: string[]) {
+  if (items.length <= 1) {
+    return items[0] ?? "0 points";
+  }
+  if (items.length === 2) {
+    return `${items[0]} and ${items[1]}`;
+  }
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
+function kidFormatPointsBreakdownToday(home: KidSpeechHome) {
+  return kidFormatList(
+    home.todayPointsSummary.byPointType.map(
+      (entry) => `${entry.amount} ${entry.pointTypeName}`,
+    ),
+  );
+}
+
+function kidGetRecentActionNames(home: KidSpeechHome) {
+  return home.recentActivity
+    .filter((entry) => entry.kind === "action")
+    .slice(0, 5)
+    .map((entry) => entry.title)
+    .filter(Boolean);
+}
+
+function kidGetCharacterSpeechName(
+  selectedCharacter: Pick<
+    CharacterDefinition,
+    "name" | "scriptVariables"
+  > | null,
+  selectedCharacterId: string,
+) {
+  return (
+    selectedCharacter?.scriptVariables.characterName ??
+    selectedCharacter?.name ??
+    selectedCharacterId
+  );
+}
+
+function kidBuildThinkingLineText(
+  selectedCharacter: Pick<
+    CharacterDefinition,
+    "name" | "scriptVariables"
+  > | null,
+  selectedCharacterId: string,
+) {
+  return `${kidGetCharacterSpeechName(selectedCharacter, selectedCharacterId)} is thinking...`;
+}
+
+function buildKidScriptContext({
+  familyId,
+  home,
+  selectedCharacter,
+  occasion,
+  worldId,
+  prefabId,
+}: {
+  familyId: string;
+  home: KidSpeechHome;
+  selectedCharacter: Pick<
+    CharacterDefinition,
+    "scriptVariables" | "name"
+  > | null;
+  occasion: ScriptOccasion;
+  worldId: string | null;
+  prefabId: string | null;
+}): ScriptContext {
+  const recentActionNames = kidGetRecentActionNames(home);
+
+  return {
+    version: "v1",
+    familyId,
+    childId: home.child.id,
+    childName: home.child.name,
+    selectedCharacterId: home.child.selectedCharacterId,
+    characterVariables: selectedCharacter?.scriptVariables ?? {},
+    worldId,
+    prefabId,
+    occasion,
+    activeQuestCount: home.activeQuests.length,
+    hasAnyPointsToday: home.todayPointsSummary.total > 0,
+    totalPointsToday: home.todayPointsSummary.total,
+    pointsBreakdownToday: kidFormatPointsBreakdownToday(home),
+    latestActionName: recentActionNames[0] ?? null,
+    recentActionNames,
+    recentUnlockName:
+      home.recentActivity.find((entry) => entry.kind === "unlock")?.title ??
+      null,
+  };
+}
+
+function buildSpeechRun(
+  runId: string,
+  occasion: ScriptOccasion,
+  generatedAt: string,
+  lines: SpeechRun["lines"],
+  trace: SpeechRun["trace"] = [],
+): SpeechRun {
+  return {
+    runId,
+    occasion,
+    status: "completed",
+    generatedAt,
+    lines,
+    trace,
+  };
 }
 
 function KidLabeledInput({
@@ -224,7 +359,7 @@ function KidModeShellSession({
 }) {
   const insets = useSafeAreaInsets();
   const home = useQuery(api.kid.kidHome, { familyId, childId });
-  const resolveOccasionRun = useAction(api.characterNode.resolveOccasionRun);
+  const generateAiBeatLine = useAction(api.characterNode.generateAiBeatLine);
   const saveWorldState = useMutation(api.kid.saveWorldState);
   const requestTicketPurchase = useMutation(api.events.requestTicketPurchase);
   const submitActionRequest = useMutation(api.events.submitChildActionRequest);
@@ -245,7 +380,9 @@ function KidModeShellSession({
   const [kidQuestRailHeight, setKidQuestRailHeight] = useState<number | null>(
     null,
   );
-  const [activeSpeechRun, setActiveSpeechRun] = useState<SpeechRun | null>(null);
+  const [activeSpeechRun, setActiveSpeechRun] = useState<SpeechRun | null>(
+    null,
+  );
   const [pendingSpeechOccasion, setPendingSpeechOccasion] =
     useState<ScriptOccasion | null>(null);
   const speechRequestTokenRef = useRef(0);
@@ -254,10 +391,7 @@ function KidModeShellSession({
   speechOwnerKeyRef.current = speechOwnerKey;
   const hasRequestedAppOpenRef = useRef<string | null>(null);
   const worldMap = useMemo(() => getPrimaryWorldMap(), []);
-  const availableWorlds = useMemo(
-    () => getPrimaryMapWorlds(),
-    [],
-  );
+  const availableWorlds = useMemo(() => getPrimaryMapWorlds(), []);
   const personalWorld = useMemo(() => getInitialWorldForScope("child"), []);
   const sharedWorld = useMemo(
     () => getInitialWorldForScope("family_shared"),
@@ -284,8 +418,7 @@ function KidModeShellSession({
   useKidWorldCues(kidRuntimeState);
 
   useEffect(() => {
-    const defaultWorldId =
-      personalWorld?.id ?? availableWorlds[0]?.id ?? null;
+    const defaultWorldId = personalWorld?.id ?? availableWorlds[0]?.id ?? null;
     if (defaultWorldId) {
       setKidActiveWorldId((current) => current ?? defaultWorldId);
     }
@@ -301,9 +434,7 @@ function KidModeShellSession({
     ) {
       return;
     }
-    setKidActiveWorldId(
-      personalWorld?.id ?? availableWorlds[0]?.id ?? null,
-    );
+    setKidActiveWorldId(personalWorld?.id ?? availableWorlds[0]?.id ?? null);
   }, [availableWorlds, personalWorld?.id, kidActiveWorldId]);
 
   const kidActiveWorld = useMemo(
@@ -344,7 +475,9 @@ function KidModeShellSession({
                   parameterValue.ownerScopeId === familyId)),
           )
           .filter(
-            (parameterValue): parameterValue is typeof parameterValue & {
+            (
+              parameterValue,
+            ): parameterValue is typeof parameterValue & {
               value: string;
             } => typeof parameterValue.value === "string",
           )
@@ -358,39 +491,38 @@ function KidModeShellSession({
       familyId,
       mediaIds: parameterMediaIds,
     }) ?? {};
-  const kidParameterValues = useMemo(
-    () => {
-      if (!worldParameterValues.length) {
-        return emptyParameterValues;
-      }
+  const kidParameterValues = useMemo(() => {
+    if (!worldParameterValues.length) {
+      return emptyParameterValues;
+    }
 
-      return kidParameterTextMap(
-        worldParameterValues
-          .filter(
-            (parameterValue) =>
-              (parameterValue.ownerScopeType === "child" &&
-                parameterValue.ownerScopeId === childId) ||
-              (parameterValue.ownerScopeType === "family_shared" &&
-                parameterValue.ownerScopeId === familyId),
-          )
-          .map((parameterValue) =>
-            imageParameterKeys.has(parameterValue.parameterKey) &&
-            typeof parameterValue.value === "string" &&
-            mediaUrlMap[parameterValue.value]
-              ? {
-                  ...parameterValue,
-                  value: mediaUrlMap[parameterValue.value] as ParameterValue,
-                }
-              : parameterValue,
-          ),
-      );
-    },
-    [childId, familyId, mediaUrlMap, worldParameterValues],
-  );
+    return kidParameterTextMap(
+      worldParameterValues
+        .filter(
+          (parameterValue) =>
+            (parameterValue.ownerScopeType === "child" &&
+              parameterValue.ownerScopeId === childId) ||
+            (parameterValue.ownerScopeType === "family_shared" &&
+              parameterValue.ownerScopeId === familyId),
+        )
+        .map((parameterValue) =>
+          imageParameterKeys.has(parameterValue.parameterKey) &&
+          typeof parameterValue.value === "string" &&
+          mediaUrlMap[parameterValue.value]
+            ? {
+                ...parameterValue,
+                value: mediaUrlMap[parameterValue.value] as ParameterValue,
+              }
+            : parameterValue,
+        ),
+    );
+  }, [childId, familyId, mediaUrlMap, worldParameterValues]);
   const kidAmbientLines = useMemo(
     () => activeSpeechRun?.lines.map((line) => line.text) ?? emptyAmbientLines,
     [activeSpeechRun],
   );
+  const kidAmbientSequenceKey = activeSpeechRun?.runId ?? null;
+  const kidAmbientSequencePending = pendingSpeechOccasion !== null;
   const kidPointBalances = useMemo(() => {
     if (!home) {
       return [] as Array<{
@@ -510,30 +642,128 @@ function KidModeShellSession({
         return false;
       }
 
+      const script =
+        occasion === "prefab_interaction"
+          ? options?.prefabId
+            ? getPrefabInteractionScriptForWorld(
+                kidActiveWorld.id,
+                options.prefabId,
+              )
+            : null
+          : getMainCharacterScriptForOccasion(occasion);
+      if (!script) {
+        return false;
+      }
+
+      const runId = createStableId("run");
+      const generatedAt = new Date().toISOString();
+      const context = buildKidScriptContext({
+        familyId,
+        home,
+        selectedCharacter,
+        occasion,
+        worldId: kidActiveWorld.id,
+        prefabId: options?.prefabId ?? null,
+      });
+      const thinkingLineText = kidBuildThinkingLineText(
+        selectedCharacter,
+        home.child.selectedCharacterId,
+      );
+
       const requestToken = speechRequestTokenRef.current + 1;
       speechRequestTokenRef.current = requestToken;
       setPendingSpeechOccasion(occasion);
+      setKidError(null);
 
       void (async () => {
         try {
-          const run = (await resolveOccasionRun({
-            familyId,
-            childId,
-            occasion,
-            worldId: kidActiveWorld.id,
-            prefabId: options?.prefabId ?? undefined,
-          })) as SpeechRun | null;
+          let step = startScriptRun({
+            runId,
+            generatedAt,
+            script,
+            context,
+          });
+
           if (speechOwnerKeyRef.current !== requestOwnerKey) {
             return;
           }
           if (speechRequestTokenRef.current !== requestToken) {
             return;
           }
-          setPendingSpeechOccasion(null);
-          if (!run || run.lines.length === 0) {
+          if (!step) {
+            setPendingSpeechOccasion(null);
             return;
           }
-          setActiveSpeechRun(run);
+
+          while (step.status === "pending_ai") {
+            const pendingStep = step;
+            if (pendingStep.runState.lines.length > 0) {
+              setActiveSpeechRun(
+                buildSpeechRun(
+                  runId,
+                  occasion,
+                  generatedAt,
+                  pendingStep.runState.lines,
+                  pendingStep.runState.trace,
+                ),
+              );
+            } else {
+              setActiveSpeechRun(null);
+            }
+
+            const showThinkingBubbleHandle = setTimeout(() => {
+              if (speechOwnerKeyRef.current !== requestOwnerKey) {
+                return;
+              }
+              if (speechRequestTokenRef.current !== requestToken) {
+                return;
+              }
+              setActiveSpeechRun(
+                buildSpeechRun(
+                  runId,
+                  occasion,
+                  generatedAt,
+                  [
+                    ...pendingStep.runState.lines,
+                    {
+                      beatId: `${pendingStep.beatId}:thinking`,
+                      text: thinkingLineText,
+                      source: "line",
+                    },
+                  ],
+                  pendingStep.runState.trace,
+                ),
+              );
+            }, 300);
+
+            const aiText = await Promise.race([
+              generateAiBeatLine({
+                familyId,
+                prompt: pendingStep.prompt,
+                context,
+              }).catch(() => null),
+              new Promise<null>((resolve) => {
+                setTimeout(() => resolve(null), 10000);
+              }),
+            ]);
+            clearTimeout(showThinkingBubbleHandle);
+
+            if (speechOwnerKeyRef.current !== requestOwnerKey) {
+              return;
+            }
+            if (speechRequestTokenRef.current !== requestToken) {
+              return;
+            }
+
+            step = continueScriptRun(pendingStep.runState, { aiText });
+          }
+
+          setPendingSpeechOccasion(null);
+          if (step.run.lines.length === 0) {
+            setActiveSpeechRun(null);
+            return;
+          }
+          setActiveSpeechRun(step.run);
         } catch (speechError) {
           if (speechRequestTokenRef.current !== requestToken) {
             return;
@@ -542,6 +772,7 @@ function KidModeShellSession({
             return;
           }
           setPendingSpeechOccasion(null);
+          setActiveSpeechRun(null);
           setKidError(
             speechError instanceof Error
               ? speechError.message
@@ -554,12 +785,12 @@ function KidModeShellSession({
     },
     [
       activeSpeechRun,
-      childId,
       familyId,
+      generateAiBeatLine,
       home,
       kidActiveWorld,
       pendingSpeechOccasion,
-      resolveOccasionRun,
+      selectedCharacter,
     ],
   );
 
@@ -609,6 +840,8 @@ function KidModeShellSession({
               onPersistentStateChange={handlePersistentStateChange}
               immersive
               ambientLines={kidAmbientLines}
+              ambientSequenceKey={kidAmbientSequenceKey}
+              ambientSequencePending={kidAmbientSequencePending}
               characterMotion={kidCharacterMotion}
               characterDefinition={selectedCharacter}
               onCharacterTap={() => {
@@ -715,9 +948,7 @@ function KidModeShellSession({
                   </Pressable>
                 </View>
 
-                <View
-                  style={styles.kidFullscreenBody}
-                >
+                <View style={styles.kidFullscreenBody}>
                   <ScrollView
                     contentContainerStyle={styles.kidFullscreenContent}
                   >
@@ -768,9 +999,7 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "actions" ? (
-                      <View
-                        style={styles.kidPanelSection}
-                      >
+                      <View style={styles.kidPanelSection}>
                         <Text style={styles.kidPanelTitle}>Actions</Text>
                         <View style={styles.kidPanelList}>
                           {home.availableActions.length ? (
@@ -821,7 +1050,9 @@ function KidModeShellSession({
                                           : styles.kidInlineCardButtonLabelDisabled,
                                       ]}
                                     >
-                                      {action.availability.allowed ? "Done" : "Wait"}
+                                      {action.availability.allowed
+                                        ? "Done"
+                                        : "Wait"}
                                     </Text>
                                   </Pressable>
                                 </View>
@@ -837,9 +1068,7 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "points" ? (
-                      <View
-                        style={styles.kidPanelSection}
-                      >
+                      <View style={styles.kidPanelSection}>
                         <Text style={styles.kidPanelTitle}>Points</Text>
                         <View style={styles.kidBalanceList}>
                           {kidPointBalances.length ? (
@@ -898,7 +1127,9 @@ function KidModeShellSession({
                                     kidQuestRailHeight !== null
                                       ? {
                                           height: kidQuestRailHeight,
-                                          width: kidQuestRailHeight * kidQuestScrollAspectRatio,
+                                          width:
+                                            kidQuestRailHeight *
+                                            kidQuestScrollAspectRatio,
                                         }
                                       : null,
                                   ]}
@@ -914,11 +1145,11 @@ function KidModeShellSession({
                                     <Text style={styles.kidQuestProgress}>
                                       {quest.progressLabel}
                                     </Text>
-                                  {quest.rewardLabel ? (
-                                    <Text style={styles.kidQuestReward}>
-                                      Prize: {quest.rewardLabel}
-                                    </Text>
-                                  ) : null}
+                                    {quest.rewardLabel ? (
+                                      <Text style={styles.kidQuestReward}>
+                                        Prize: {quest.rewardLabel}
+                                      </Text>
+                                    ) : null}
                                   </View>
                                 </ImageBackground>
                               ))}
@@ -933,15 +1164,14 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "tickets" ? (
-                      <View
-                        style={styles.kidPanelSection}
-                      >
+                      <View style={styles.kidPanelSection}>
                         <Text style={styles.kidPanelTitle}>Tickets</Text>
                         <View style={styles.kidPanelList}>
                           {home.ticketCatalog.length ? (
                             home.ticketCatalog.map((ticket, ticketIndex) => {
                               const canRequest =
-                                ticket.affordable && ticket.availability.allowed;
+                                ticket.affordable &&
+                                ticket.availability.allowed;
 
                               return (
                                 <KidTicketCard
@@ -956,9 +1186,13 @@ function KidModeShellSession({
                                   affordable={ticket.affordable}
                                   pointsNeededToEarn={Math.max(
                                     0,
-                                    ticket.costPoints - (home.balances[ticket.pointTypeId] ?? 0),
+                                    ticket.costPoints -
+                                      (home.balances[ticket.pointTypeId] ?? 0),
                                   )}
-                                  pointTypeName={kidGetPointTypeLabel(home, ticket.pointTypeId)}
+                                  pointTypeName={kidGetPointTypeLabel(
+                                    home,
+                                    ticket.pointTypeId,
+                                  )}
                                   colorIndex={ticketIndex}
                                   ticketNumber={ticketIndex + 1}
                                   onPress={() => {
@@ -1002,7 +1236,9 @@ function KidModeShellSession({
                             {kidGetRequestPrompt(kidPendingRequest)}
                           </Text>
                           {kidRequestError ? (
-                            <Text style={styles.kidErrorText}>{kidRequestError}</Text>
+                            <Text style={styles.kidErrorText}>
+                              {kidRequestError}
+                            </Text>
                           ) : null}
                           <View style={styles.kidConfirmActionRow}>
                             <Pressable
@@ -1014,7 +1250,11 @@ function KidModeShellSession({
                                 styles.kidConfirmButtonSecondary,
                               ]}
                             >
-                              <Text style={styles.kidConfirmButtonSecondaryLabel}>No</Text>
+                              <Text
+                                style={styles.kidConfirmButtonSecondaryLabel}
+                              >
+                                No
+                              </Text>
                             </Pressable>
                             <Pressable
                               accessibilityRole="button"
@@ -1023,10 +1263,14 @@ function KidModeShellSession({
                               style={[
                                 styles.kidConfirmButton,
                                 styles.kidConfirmButtonPrimary,
-                                kidSubmittingRequest ? styles.kidConfirmButtonDisabled : null,
+                                kidSubmittingRequest
+                                  ? styles.kidConfirmButtonDisabled
+                                  : null,
                               ]}
                             >
-                              <Text style={styles.kidConfirmButtonPrimaryLabel}>Yes</Text>
+                              <Text style={styles.kidConfirmButtonPrimaryLabel}>
+                                Yes
+                              </Text>
                             </Pressable>
                           </View>
                         </Surface>

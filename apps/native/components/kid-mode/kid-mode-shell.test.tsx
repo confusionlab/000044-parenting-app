@@ -12,31 +12,48 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockUseQuery, mockResolveOccasionRun, mockMutation } = vi.hoisted(
+const { mockUseQuery, mockGenerateAiBeatLine, mockMutation } = vi.hoisted(
   () => ({
     mockUseQuery: vi.fn(),
-    mockResolveOccasionRun: vi.fn(),
+    mockGenerateAiBeatLine: vi.fn(),
     mockMutation: vi.fn(),
   }),
 );
 
-// @ts-expect-error react-native-web is only used as a runtime mock in tests.
-vi.mock("react-native", async () => await import("react-native-web"));
+vi.mock("react-native", async () => {
+  // @ts-expect-error react-native-web is only used as a runtime mock in tests.
+  const reactNativeWeb = await import("react-native-web");
+  return {
+    ...reactNativeWeb,
+    Image: {
+      ...reactNativeWeb.Image,
+      resolveAssetSource: () => ({
+        width: 303,
+        height: 419,
+      }),
+    },
+  };
+});
 vi.mock("expo-status-bar", () => ({
   StatusBar: () => null,
+}));
+vi.mock("react-native-svg", () => ({}));
+vi.mock("phosphor-react-native", () => ({
+  MapPin: () => null,
+  Star: () => null,
 }));
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: ReactNode }) => <>{children}</>,
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock("convex/react", () => ({
-  useAction: () => mockResolveOccasionRun,
+  useAction: () => mockGenerateAiBeatLine,
   useMutation: () => mockMutation,
   useQuery: mockUseQuery,
 }));
 vi.mock("@repo/convex", () => ({
   api: {
-    characterNode: { resolveOccasionRun: "resolveOccasionRun" },
+    characterNode: { generateAiBeatLine: "generateAiBeatLine" },
     kid: { kidHome: "kidHome", saveWorldState: "saveWorldState" },
     media: { getMediaUrlMap: "getMediaUrlMap" },
     events: {
@@ -61,6 +78,86 @@ vi.mock("@repo/game-world-content", () => ({
   getCharacterDefinition: () => null,
   getCompiledAssets: () => [],
   getExposedWorldParameters: () => [],
+  getMainCharacterScriptForOccasion: (
+    occasion: "app_open" | "character_tap",
+  ) =>
+    occasion === "app_open"
+      ? {
+          id: "main_character_app_open",
+          occasion: "app_open",
+          entryBeatId: "open_intro",
+          beats: [
+            {
+              id: "open_intro",
+              type: "line",
+              text: "Hi {{childName}}. {{characterName}} is ready to wander with you.",
+              nextBeatId: "open_action_branch",
+            },
+            {
+              id: "open_action_branch",
+              type: "branch",
+              mode: "condition",
+              routes: [
+                {
+                  id: "action_today",
+                  condition: { type: "has_done_action_today" },
+                  nextBeatId: "open_action_ai",
+                },
+                {
+                  id: "default_open",
+                  condition: { type: "always" },
+                  nextBeatId: "open_default_line",
+                },
+              ],
+            },
+            {
+              id: "open_action_ai",
+              type: "ai_line",
+              prompt:
+                "Write one short playful line from {{characterName}} about {{childName}} doing {{latestActionName}} today.",
+              fallbackText:
+                "I heard you already did {{latestActionName}} today. That is a bright start.",
+              skipOnFailure: false,
+              nextBeatId: "open_wrap",
+            },
+            {
+              id: "open_default_line",
+              type: "line",
+              text: "Everything is calm and ready whenever you want to play.",
+              nextBeatId: "open_wrap",
+            },
+            {
+              id: "open_wrap",
+              type: "line",
+              text: "Let’s explore.",
+              nextBeatId: null,
+            },
+          ],
+        }
+      : {
+          id: "main_character_character_tap",
+          occasion: "character_tap",
+          entryBeatId: "tap_intro",
+          beats: [
+            {
+              id: "tap_intro",
+              type: "line",
+              text: "Tap hello.",
+              nextBeatId: null,
+            },
+          ],
+        },
+  getPrefabInteractionScriptForWorld: () => ({
+    entryBeatId: "inspect",
+    beats: [
+      {
+        id: "inspect",
+        type: "line",
+        text: "{{prefabId}} hello.",
+        nextBeatId: null,
+      },
+    ],
+  }),
   getInitialWorldForScope: (scopeType: "child" | "family_shared") =>
     scopeType === "child"
       ? {
@@ -149,6 +246,10 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
+function openKidUiPanel() {
+  fireEvent.click(screen.getAllByRole("button")[1]!);
+}
+
 describe("KidModeShell", () => {
   afterEach(() => {
     cleanup();
@@ -156,9 +257,10 @@ describe("KidModeShell", () => {
 
   beforeEach(() => {
     mockUseQuery.mockReset();
-    mockResolveOccasionRun.mockReset();
+    mockGenerateAiBeatLine.mockReset();
     mockMutation.mockReset();
     mockMutation.mockReturnValue(undefined);
+    mockGenerateAiBeatLine.mockResolvedValue(null);
   });
 
   it("keeps hook order stable across loading and loaded renders", () => {
@@ -171,6 +273,7 @@ describe("KidModeShell", () => {
         avatarEmoji: "🙂",
         name: "Luna",
         selectedCharacterId: "spark",
+        id: "child_1",
       },
       availableActions: [],
       balances: {},
@@ -207,11 +310,11 @@ describe("KidModeShell", () => {
       <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
     );
 
-    expect(screen.getByText("UI")).toBeTruthy();
-    expect(screen.getByText("Map")).toBeTruthy();
+    expect(screen.getByText("World renderer")).toBeTruthy();
+    expect(screen.getAllByRole("button").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("ignores stale speech runs when the active child changes", async () => {
+  it("ignores stale ai beat results when the active child changes", async () => {
     const firstHome = {
       worldStates: [],
       sharedUnlockedIds: [],
@@ -225,7 +328,13 @@ describe("KidModeShell", () => {
       },
       availableActions: [],
       balances: {},
-      recentActivity: [],
+      recentActivity: [
+        {
+          id: "activity_1",
+          title: "Brush teeth",
+          kind: "action",
+        },
+      ],
       activeQuests: [],
       plannedQuests: [],
       completedQuests: [],
@@ -253,22 +362,12 @@ describe("KidModeShell", () => {
       query === "kidHome" ? currentHome : {},
     );
 
-    const firstRun = deferred<{
-      generatedAt: string;
-      lines: Array<{ beatId: string; text: string }>;
-      occasion: "app_open";
-      runId: string;
-    } | null>();
-    const secondRun = deferred<{
-      generatedAt: string;
-      lines: Array<{ beatId: string; text: string }>;
-      occasion: "app_open";
-      runId: string;
-    } | null>();
+    const firstAi = deferred<string | null>();
+    const secondAi = deferred<string | null>();
 
-    mockResolveOccasionRun.mockImplementation(
-      ({ childId }: { childId: string }) =>
-        childId === "child_2" ? secondRun.promise : firstRun.promise,
+    mockGenerateAiBeatLine.mockImplementation(
+      ({ context }: { context: { childId: string } }) =>
+        context.childId === "child_2" ? secondAi.promise : firstAi.promise,
     );
 
     const view = render(
@@ -277,10 +376,12 @@ describe("KidModeShell", () => {
     const rendered = within(view.container);
 
     await waitFor(() =>
-      expect(mockResolveOccasionRun).toHaveBeenCalledWith(
+      expect(mockGenerateAiBeatLine).toHaveBeenCalledWith(
         expect.objectContaining({
-          childId: "child_1",
-          occasion: "app_open",
+          context: expect.objectContaining({
+            childId: "child_1",
+            occasion: "app_open",
+          }),
         }),
       ),
     );
@@ -292,39 +393,104 @@ describe("KidModeShell", () => {
 
     await waitFor(() =>
       expect(
-        mockResolveOccasionRun.mock.calls.some(
+        mockGenerateAiBeatLine.mock.calls.some(
           ([args]) =>
-            args.childId === "child_2" && args.occasion === "app_open",
+            args.context.childId === "child_2" &&
+            args.context.occasion === "app_open",
         ),
       ).toBe(true),
     );
 
     await act(async () => {
-      firstRun.resolve({
-        runId: "run_1",
-        occasion: "app_open",
-        generatedAt: "2026-03-14T00:00:00.000Z",
-        lines: [{ beatId: "intro", text: "Old child line" }],
-      });
-      await firstRun.promise;
+      firstAi.resolve("Old child line");
+      await firstAi.promise;
     });
 
     expect(rendered.queryByText("Old child line")).toBeNull();
 
     await act(async () => {
-      secondRun.resolve({
-        runId: "run_2",
-        occasion: "app_open",
-        generatedAt: "2026-03-14T00:00:01.000Z",
-        lines: [{ beatId: "intro", text: "New child line" }],
-      });
-      await secondRun.promise;
+      secondAi.resolve("New child line");
+      await secondAi.promise;
     });
 
     await waitFor(() =>
       expect(rendered.getByText("New child line")).toBeTruthy(),
     );
     expect(rendered.queryByText("Old child line")).toBeNull();
+  });
+
+  it("shows a thinking line while ai is pending and falls back after 10 seconds", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const loadedHome = {
+        worldStates: [],
+        sharedUnlockedIds: [],
+        unlockedIds: [],
+        worldParameterValues: [],
+        child: {
+          avatarEmoji: "🙂",
+          name: "Luna",
+          selectedCharacterId: "spark",
+          id: "child_1",
+        },
+        availableActions: [],
+        balances: {},
+        recentActivity: [
+          {
+            id: "activity_1",
+            title: "Brush teeth",
+            kind: "action",
+          },
+        ],
+        activeQuests: [],
+        plannedQuests: [],
+        completedQuests: [],
+        canceledQuests: [],
+        ticketCatalog: [],
+        pointTypes: [],
+        todayPointsSummary: {
+          total: 0,
+          byPointType: [],
+          featured: null,
+        },
+      } as const;
+
+      mockUseQuery.mockImplementation((query) =>
+        query === "kidHome" ? loadedHome : {},
+      );
+      mockGenerateAiBeatLine.mockImplementation(
+        () => new Promise<string | null>(() => undefined),
+      );
+
+      render(
+        <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
+      );
+
+      expect(
+        screen.getByText("Hi Luna. spark is ready to wander with you."),
+      ).toBeTruthy();
+      expect(screen.queryByText("spark is thinking...")).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(301);
+      });
+
+      expect(screen.getByText("spark is thinking...")).toBeTruthy();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10000);
+      });
+
+      expect(
+        screen.getByText(
+          "I heard you already did Brush teeth today. That is a bright start.",
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText("Let’s explore.")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("confirms action and ticket requests before sending them", async () => {
@@ -395,7 +561,7 @@ describe("KidModeShell", () => {
       <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText("UI"));
+    openKidUiPanel();
     fireEvent.click(screen.getByRole("button", { name: "Actions" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
@@ -420,7 +586,7 @@ describe("KidModeShell", () => {
     mockMutation.mockClear();
 
     fireEvent.click(screen.getByRole("button", { name: "Tickets" }));
-    fireEvent.click(screen.getByRole("button", { name: "Ask Parent" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask Parent!" }));
 
     expect(screen.getByText("Do you want Movie night?")).toBeTruthy();
     expect(mockMutation).not.toHaveBeenCalled();
@@ -519,10 +685,9 @@ describe("KidModeShell", () => {
       <KidModeShell familyId="family_1" childId="child_1" onExit={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByText("UI"));
+    openKidUiPanel();
     fireEvent.click(screen.getByRole("button", { name: "Quests" }));
 
-    expect(screen.getByText("Quests")).toBeTruthy();
     expect(screen.getByText("Brush teeth twice")).toBeTruthy();
     expect(screen.getByText("Do Brush teeth 2 times.")).toBeTruthy();
     expect(screen.getByText("1/2 done")).toBeTruthy();

@@ -51,7 +51,7 @@ export type AiLineHandler = (input: {
   context: ScriptContext;
 }) => Promise<string | null>;
 
-type ScriptSource =
+export type ScriptSource =
   | MainCharacterScriptDefinition
   | PrefabInteractionScriptDefinition;
 
@@ -63,6 +63,34 @@ type ResolveScriptRunInput = {
   llmHandler?: AiLineHandler;
   randomNumber?: () => number;
 };
+
+export type ScriptRunState = {
+  runId: string;
+  generatedAt: string;
+  script: ScriptSource;
+  context: ScriptContext;
+  currentBeatId: string | null;
+  awaitingAiBeatId: string | null;
+  lines: ResolvedScriptLine[];
+  trace: ResolvedScriptTrace;
+  visitedBeatIds: string[];
+};
+
+export type PendingScriptRun = {
+  status: "pending_ai";
+  beatId: string;
+  prompt: string;
+  fallbackText: string;
+  skipOnFailure: boolean;
+  runState: ScriptRunState;
+};
+
+export type ScriptRunStepResult =
+  | PendingScriptRun
+  | {
+      status: "completed";
+      run: ResolvedScriptRun;
+    };
 
 function getEntryBeatId(
   script: ScriptSource,
@@ -104,8 +132,9 @@ export function interpolateScriptText(
   context: ScriptContext,
 ): string {
   const variables: Record<string, string> = buildVariableMap(context);
-  return template.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_match, token) =>
-    variables[token] ?? "",
+  return template.replace(
+    /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g,
+    (_match, token) => variables[token] ?? "",
   );
 }
 
@@ -151,36 +180,46 @@ function chooseWeightedRouteIndex(
   return Math.max(0, weights.length - 1);
 }
 
-export async function resolveScriptRun(
-  input: ResolveScriptRunInput,
-): Promise<ResolvedScriptRun | null> {
-  const entryBeatId = getEntryBeatId(input.script, input.context.occasion);
-  if (!entryBeatId) {
-    return null;
-  }
+function getBeatById(script: ScriptSource) {
+  return new Map(script.beats.map((beat) => [beat.id, beat]));
+}
 
-  const beatById = new Map(input.script.beats.map((beat) => [beat.id, beat]));
-  const entryBeat = beatById.get(entryBeatId);
-  if (!entryBeat) {
-    throw new Error(`Missing entry beat "${entryBeatId}".`);
-  }
+function buildResolvedScriptRun(runState: ScriptRunState): ResolvedScriptRun {
+  return {
+    runId: runState.runId,
+    occasion: runState.context.occasion,
+    status: "completed",
+    generatedAt: runState.generatedAt,
+    lines: runState.lines,
+    trace: runState.trace,
+  };
+}
 
-  const lines: ResolvedScriptLine[] = [];
-  const trace: ResolvedScriptTrace = [];
-  const visited = new Set<string>();
-  const randomNumber = input.randomNumber ?? Math.random;
-  let currentBeat: ScriptBeat | undefined = entryBeat;
+function walkScriptRun(
+  runState: ScriptRunState,
+  randomNumber: () => number,
+): ScriptRunStepResult {
+  const beatById = getBeatById(runState.script);
+  const lines = [...runState.lines];
+  const trace = [...runState.trace];
+  const visited = new Set(runState.visitedBeatIds);
+  let currentBeatId = runState.currentBeatId;
 
-  while (currentBeat) {
+  while (currentBeatId) {
+    const currentBeat = beatById.get(currentBeatId);
+    if (!currentBeat) {
+      throw new Error(`Missing beat "${currentBeatId}".`);
+    }
+
     if (visited.has(currentBeat.id)) {
       throw new Error(
         `Scripts must be acyclic in v1. Beat "${currentBeat.id}" was visited twice.`,
       );
     }
-    visited.add(currentBeat.id);
 
     if (currentBeat.type === "line") {
-      const text = interpolateScriptText(currentBeat.text, input.context)
+      visited.add(currentBeat.id);
+      const text = interpolateScriptText(currentBeat.text, runState.context)
         .replace(/\s{2,}/g, " ")
         .trim();
       if (text) {
@@ -191,46 +230,44 @@ export async function resolveScriptRun(
         });
       }
       trace.push({ beatId: currentBeat.id, type: currentBeat.type });
-      currentBeat = currentBeat.nextBeatId
-        ? beatById.get(currentBeat.nextBeatId)
-        : undefined;
+      currentBeatId = currentBeat.nextBeatId;
       continue;
     }
 
     if (currentBeat.type === "ai_line") {
-      const prompt = interpolateScriptText(currentBeat.prompt, input.context).trim();
+      const prompt = interpolateScriptText(
+        currentBeat.prompt,
+        runState.context,
+      ).trim();
       const fallbackText = currentBeat.fallbackText
-        ? interpolateScriptText(currentBeat.fallbackText, input.context).trim()
+        ? interpolateScriptText(
+            currentBeat.fallbackText,
+            runState.context,
+          ).trim()
         : "";
-      const aiText = prompt && input.llmHandler
-        ? await input.llmHandler({
-            prompt,
-            context: input.context,
-          })
-        : null;
-      const text = (aiText ?? fallbackText).trim();
-      if (!text && !currentBeat.skipOnFailure) {
-        throw new Error(
-          `AI beat "${currentBeat.id}" did not resolve and cannot be skipped.`,
-        );
-      }
-      if (text) {
-        lines.push({
-          beatId: currentBeat.id,
-          text,
-          source: "ai_line",
-        });
-      }
-      trace.push({ beatId: currentBeat.id, type: currentBeat.type });
-      currentBeat = currentBeat.nextBeatId
-        ? beatById.get(currentBeat.nextBeatId)
-        : undefined;
-      continue;
+
+      return {
+        status: "pending_ai",
+        beatId: currentBeat.id,
+        prompt,
+        fallbackText,
+        skipOnFailure: currentBeat.skipOnFailure,
+        runState: {
+          ...runState,
+          currentBeatId: currentBeat.id,
+          awaitingAiBeatId: currentBeat.id,
+          lines,
+          trace,
+          visitedBeatIds: [...visited],
+        },
+      };
     }
+
+    visited.add(currentBeat.id);
 
     if (currentBeat.mode === "condition") {
       const route = currentBeat.routes.find((candidate) =>
-        evaluateCondition(candidate.condition, input.context),
+        evaluateCondition(candidate.condition, runState.context),
       );
       if (!route) {
         throw new Error(
@@ -242,7 +279,7 @@ export async function resolveScriptRun(
         type: currentBeat.type,
         selectedRouteId: route.id,
       });
-      currentBeat = beatById.get(route.nextBeatId);
+      currentBeatId = route.nextBeatId;
       continue;
     }
 
@@ -259,15 +296,129 @@ export async function resolveScriptRun(
       type: currentBeat.type,
       selectedRouteId: route.id,
     });
-    currentBeat = beatById.get(route.nextBeatId);
+    currentBeatId = route.nextBeatId;
   }
 
   return {
-    runId: input.runId,
-    occasion: input.context.occasion,
     status: "completed",
-    generatedAt: input.generatedAt,
-    lines,
-    trace,
+    run: buildResolvedScriptRun({
+      ...runState,
+      currentBeatId: null,
+      awaitingAiBeatId: null,
+      lines,
+      trace,
+      visitedBeatIds: [...visited],
+    }),
   };
+}
+
+export function startScriptRun(
+  input: Omit<ResolveScriptRunInput, "llmHandler">,
+): ScriptRunStepResult | null {
+  const entryBeatId = getEntryBeatId(input.script, input.context.occasion);
+  if (!entryBeatId) {
+    return null;
+  }
+
+  if (!getBeatById(input.script).has(entryBeatId)) {
+    throw new Error(`Missing entry beat "${entryBeatId}".`);
+  }
+
+  return walkScriptRun(
+    {
+      runId: input.runId,
+      generatedAt: input.generatedAt,
+      script: input.script,
+      context: input.context,
+      currentBeatId: entryBeatId,
+      awaitingAiBeatId: null,
+      lines: [],
+      trace: [],
+      visitedBeatIds: [],
+    },
+    input.randomNumber ?? Math.random,
+  );
+}
+
+export function continueScriptRun(
+  runState: ScriptRunState,
+  options: {
+    aiText: string | null;
+    randomNumber?: () => number;
+  },
+): ScriptRunStepResult {
+  const awaitingAiBeatId = runState.awaitingAiBeatId;
+  if (!awaitingAiBeatId || runState.currentBeatId !== awaitingAiBeatId) {
+    throw new Error("Script run is not waiting on an AI beat.");
+  }
+
+  const beat = getBeatById(runState.script).get(awaitingAiBeatId);
+  if (!beat || beat.type !== "ai_line") {
+    throw new Error(`AI beat "${awaitingAiBeatId}" was not found.`);
+  }
+
+  const visited = new Set(runState.visitedBeatIds);
+  if (visited.has(beat.id)) {
+    throw new Error(
+      `Scripts must be acyclic in v1. Beat "${beat.id}" was visited twice.`,
+    );
+  }
+  visited.add(beat.id);
+
+  const lines = [...runState.lines];
+  const trace = [...runState.trace];
+  const fallbackText = beat.fallbackText
+    ? interpolateScriptText(beat.fallbackText, runState.context).trim()
+    : "";
+  const text = (options.aiText ?? fallbackText).trim();
+  if (!text && !beat.skipOnFailure) {
+    throw new Error(
+      `AI beat "${beat.id}" did not resolve and cannot be skipped.`,
+    );
+  }
+  if (text) {
+    lines.push({
+      beatId: beat.id,
+      text,
+      source: "ai_line",
+    });
+  }
+  trace.push({ beatId: beat.id, type: beat.type });
+
+  return walkScriptRun(
+    {
+      ...runState,
+      currentBeatId: beat.nextBeatId,
+      awaitingAiBeatId: null,
+      lines,
+      trace,
+      visitedBeatIds: [...visited],
+    },
+    options.randomNumber ?? Math.random,
+  );
+}
+
+export async function resolveScriptRun(
+  input: ResolveScriptRunInput,
+): Promise<ResolvedScriptRun | null> {
+  let result = startScriptRun(input);
+  if (!result) {
+    return null;
+  }
+
+  while (result.status === "pending_ai") {
+    const aiText =
+      result.prompt && input.llmHandler
+        ? await input.llmHandler({
+            prompt: result.prompt,
+            context: result.runState.context,
+          })
+        : null;
+    result = continueScriptRun(result.runState, {
+      aiText,
+      randomNumber: input.randomNumber,
+    });
+  }
+
+  return result.run;
 }

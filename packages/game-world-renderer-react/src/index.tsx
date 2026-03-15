@@ -86,6 +86,8 @@ type GameWorldRendererProps = {
   miniGameRegistry?: MiniGameRegistry;
   immersive?: boolean;
   ambientLines?: string[];
+  ambientSequenceKey?: string | null;
+  ambientSequencePending?: boolean;
   characterMotion?: CharacterJumpMotionConfig;
   characterDefinition?: CharacterDefinition | null;
   onCharacterTap?: () => void;
@@ -120,6 +122,10 @@ type ScheduledFrame =
 
 type RuntimeManifest = CompiledWorldManifest | MaterializedWorldManifest;
 type WorldObject = MaterializedWorldObject;
+type ObjectTransformEntry =
+  | { scaleX: number }
+  | { scaleY: number }
+  | { rotate: string };
 
 const characterSizePx = 78;
 const characterRadiusPx = characterSizePx / 2;
@@ -386,25 +392,35 @@ function objectHasRenderableSurface(object: WorldObject) {
 
 function getObjectVisualTransform(object: WorldObject) {
   const renderTransform = getWorldObjectRenderTransform(object);
-  const transform = [
-    renderTransform.scaleX < 0 ? { scaleX: -1 } : null,
-    renderTransform.scaleY < 0 ? { scaleY: -1 } : null,
-    Math.abs(renderTransform.rotationDeg) > 0.0001
-      ? { rotate: `${renderTransform.rotationDeg}deg` }
-      : null,
-  ].filter(Boolean) as ViewStyle["transform"];
+  const transform: ObjectTransformEntry[] = [];
+  if (renderTransform.scaleX < 0) {
+    transform.push({ scaleX: -1 });
+  }
+  if (renderTransform.scaleY < 0) {
+    transform.push({ scaleY: -1 });
+  }
+  if (Math.abs(renderTransform.rotationDeg) > 0.0001) {
+    transform.push({ rotate: `${renderTransform.rotationDeg}deg` });
+  }
 
-  return transform.length > 0 ? transform : null;
+  return transform.length > 0
+    ? (transform as NonNullable<ViewStyle["transform"]>)
+    : null;
 }
 
 function getObjectContentTransform(object: WorldObject) {
   const renderTransform = getWorldObjectRenderTransform(object);
-  const transform = [
-    renderTransform.scaleX < 0 ? { scaleX: -1 } : null,
-    renderTransform.scaleY < 0 ? { scaleY: -1 } : null,
-  ].filter(Boolean) as ViewStyle["transform"];
+  const transform: ObjectTransformEntry[] = [];
+  if (renderTransform.scaleX < 0) {
+    transform.push({ scaleX: -1 });
+  }
+  if (renderTransform.scaleY < 0) {
+    transform.push({ scaleY: -1 });
+  }
 
-  return transform.length > 0 ? transform : null;
+  return transform.length > 0
+    ? (transform as NonNullable<ViewStyle["transform"]>)
+    : null;
 }
 
 function getObjectStyle(
@@ -512,6 +528,8 @@ export function GameWorldRenderer({
   miniGameRegistry,
   immersive = false,
   ambientLines = [],
+  ambientSequenceKey = null,
+  ambientSequencePending = false,
   characterMotion,
   characterDefinition = null,
   onCharacterTap,
@@ -520,6 +538,7 @@ export function GameWorldRenderer({
 }: GameWorldRendererProps) {
   const parameterValuesKey = serializeParameterValues(parameterValues);
   const ambientLinesKey = JSON.stringify(ambientLines);
+  const ambientSequenceIdentity = ambientSequenceKey ?? ambientLinesKey;
   const worldSessionKey = getWorldSessionKey(manifest, parameterValuesKey);
   const characterMotionConfig =
     resolveCharacterJumpMotionConfig(characterMotion);
@@ -709,7 +728,20 @@ export function GameWorldRenderer({
   useEffect(() => {
     setAmbientBeatIndex(0);
     setAmbientSequenceDone(ambientLines.length === 0);
-  }, [ambientLines.length, ambientLinesKey, manifest.id]);
+  }, [ambientLines.length, ambientSequenceIdentity, manifest.id]);
+
+  useEffect(() => {
+    if (ambientLines.length === 0) {
+      setAmbientSequenceDone(true);
+      return;
+    }
+    setAmbientBeatIndex((current) =>
+      Math.min(current, ambientLines.length - 1),
+    );
+    if (ambientSequenceDone) {
+      setAmbientSequenceDone(false);
+    }
+  }, [ambientLines.length, ambientSequenceDone]);
 
   useEffect(() => {
     if (
@@ -990,9 +1022,6 @@ export function GameWorldRenderer({
     ? (ambientLines[ambientBeatIndex] ?? null)
     : null;
   const activeLine = latestLineEffect?.text ?? activeAmbientLine;
-  const selectedInventoryLabel =
-    effectiveState.inventory.find((item) => item.id === selectedInventoryItemId)
-      ?.label ?? selectedInventoryItemId;
   const statusChips = [
     latestAnimationEffect
       ? `Anim: ${latestAnimationEffect.animationKey}`
@@ -1015,6 +1044,10 @@ export function GameWorldRenderer({
       setAmbientBeatIndex((current) =>
         Math.min(current + 1, ambientLines.length - 1),
       );
+      return true;
+    }
+
+    if (ambientSequencePending) {
       return true;
     }
 
@@ -1392,10 +1425,10 @@ export function GameWorldRenderer({
           {statusChips.length > 0 ? (
             <View style={styles.chipRow}>
               {statusChips.map((chip) => (
-              <View key={chip} style={styles.chip}>
-                <Text style={styles.chipText}>{chip}</Text>
-              </View>
-            ))}
+                <View key={chip} style={styles.chip}>
+                  <Text style={styles.chipText}>{chip}</Text>
+                </View>
+              ))}
             </View>
           ) : null}
         </View>

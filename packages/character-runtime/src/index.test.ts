@@ -5,7 +5,12 @@ import type {
   PrefabInteractionScriptDefinition,
 } from "@repo/game-world-schema";
 
-import { interpolateScriptText, resolveScriptRun } from "./index";
+import {
+  continueScriptRun,
+  interpolateScriptText,
+  resolveScriptRun,
+  startScriptRun,
+} from "./index";
 
 const appOpenScript: MainCharacterScriptDefinition = {
   id: "main_character_app_open",
@@ -232,5 +237,58 @@ describe("character runtime", () => {
     });
 
     expect(run?.lines[0]?.text).toBe("Tap adventure B.");
+  });
+
+  it("can pause on ai beats and resume the same run later", () => {
+    const initial = startScriptRun({
+      runId: "run_stepwise",
+      generatedAt: "2026-03-14T00:00:00.000Z",
+      script: appOpenScript,
+      context: {
+        version: "v1",
+        familyId: "family_1",
+        childId: "child_1",
+        childName: "Luna",
+        selectedCharacterId: "spark",
+        characterVariables: {
+          characterName: "Spark",
+        },
+        worldId: "home_base",
+        prefabId: null,
+        occasion: "app_open",
+        activeQuestCount: 3,
+        hasAnyPointsToday: true,
+        totalPointsToday: 18,
+        pointsBreakdownToday: "18 stars",
+        latestActionName: "Brush teeth",
+        recentActionNames: ["Brush teeth"],
+        recentUnlockName: "Moon gate",
+      },
+    });
+
+    expect(initial?.status).toBe("pending_ai");
+    if (!initial || initial.status !== "pending_ai") {
+      throw new Error("Expected the run to pause on an ai beat.");
+    }
+
+    expect(initial.runState.lines.map((line) => line.text)).toEqual([
+      "Hi Luna. Spark is here.",
+    ]);
+    expect(initial.prompt).toBe("Write one short line about 3 quests.");
+
+    const resumed = continueScriptRun(initial.runState, {
+      aiText: "AI resumed line",
+    });
+
+    expect(resumed.status).toBe("completed");
+    if (resumed.status !== "completed") {
+      throw new Error("Expected the resumed run to complete.");
+    }
+
+    expect(resumed.run.lines.map((line) => line.text)).toEqual([
+      "Hi Luna. Spark is here.",
+      "AI resumed line",
+      "Let’s play.",
+    ]);
   });
 });

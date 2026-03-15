@@ -8,7 +8,6 @@
  * @module
  */
 
-import type * as character from "../character.js";
 import type * as characterNode from "../characterNode.js";
 import type * as config from "../config.js";
 import type * as dashboard from "../dashboard.js";
@@ -32,7 +31,6 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  character: typeof character;
   characterNode: typeof characterNode;
   config: typeof config;
   dashboard: typeof dashboard;
