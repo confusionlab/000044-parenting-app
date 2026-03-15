@@ -7,12 +7,10 @@ import type {
 
 import { interpolateScriptText, resolveScriptRun } from "./index";
 
-const mainScript: MainCharacterScriptDefinition = {
-  id: "main_character",
-  entryByOccasion: {
-    app_open: "open_intro",
-    character_tap: "tap_intro",
-  },
+const appOpenScript: MainCharacterScriptDefinition = {
+  id: "main_character_app_open",
+  occasion: "app_open",
+  entryBeatId: "open_intro",
   beats: [
     {
       id: "open_intro",
@@ -57,6 +55,14 @@ const mainScript: MainCharacterScriptDefinition = {
       text: "Let’s play.",
       nextBeatId: null,
     },
+  ],
+};
+
+const characterTapScript: MainCharacterScriptDefinition = {
+  id: "main_character_character_tap",
+  occasion: "character_tap",
+  entryBeatId: "tap_intro",
+  beats: [
     {
       id: "tap_intro",
       type: "branch",
@@ -123,7 +129,7 @@ describe("character runtime", () => {
     const run = await resolveScriptRun({
       runId: "run_1",
       generatedAt: "2026-03-14T00:00:00.000Z",
-      script: mainScript,
+      script: appOpenScript,
       context: {
         version: "v1",
         familyId: "family_1",
@@ -201,7 +207,7 @@ describe("character runtime", () => {
     const run = await resolveScriptRun({
       runId: "run_3",
       generatedAt: "2026-03-14T00:00:00.000Z",
-      script: mainScript,
+      script: characterTapScript,
       context: {
         version: "v1",
         familyId: "family_1",

@@ -3,6 +3,7 @@ import type {
   CharacterDefinition,
   CompiledWorldManifest,
   MainCharacterScriptDefinition,
+  MainCharacterScriptOccasion,
   MapDefinition,
   ParameterDefinition,
   PrefabDefinition,
@@ -128,11 +129,10 @@ export function getUnlockDefinitions(): readonly UnlockDefinition[] {
   }).unlocks ?? []) as readonly UnlockDefinition[];
 }
 
-export function getMainCharacterScript(
-  scriptId = "main_character",
+export function getMainCharacterScriptForOccasion(
+  occasion: MainCharacterScriptOccasion,
 ): MainCharacterScriptDefinition | null {
-  return (getScripts().find((script) => script.id === scriptId) ??
-    getScripts()[0] ??
+  return (getScripts().find((script) => script.occasion === occasion) ??
     null) as MainCharacterScriptDefinition | null;
 }
 

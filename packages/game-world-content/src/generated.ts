@@ -3430,11 +3430,9 @@ export const compiledContent = {
   ],
   "scripts": [
     {
-      "id": "main_character",
-      "entryByOccasion": {
-        "app_open": "open_intro",
-        "character_tap": "tap_intro"
-      },
+      "id": "main_character_app_open",
+      "occasion": "app_open",
+      "entryBeatId": "open_intro",
       "beats": [
         {
           "id": "open_intro",
@@ -3535,7 +3533,14 @@ export const compiledContent = {
           "type": "line",
           "text": "Let’s explore.",
           "nextBeatId": null
-        },
+        }
+      ]
+    },
+    {
+      "id": "main_character_character_tap",
+      "occasion": "character_tap",
+      "entryBeatId": "tap_intro",
+      "beats": [
         {
           "id": "tap_intro",
           "type": "branch",

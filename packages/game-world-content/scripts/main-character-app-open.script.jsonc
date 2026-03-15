@@ -1,9 +1,7 @@
 {
-  "id": "main_character",
-  "entryByOccasion": {
-    "app_open": "open_intro",
-    "character_tap": "tap_intro"
-  },
+  "id": "main_character_app_open",
+  "occasion": "app_open",
+  "entryBeatId": "open_intro",
   "beats": [
     {
       "id": "open_intro",
@@ -91,52 +89,6 @@
       "id": "open_wrap",
       "type": "line",
       "text": "Let’s explore.",
-      "nextBeatId": null
-    },
-    {
-      "id": "tap_intro",
-      "type": "branch",
-      "mode": "random",
-      "routes": [
-        {
-          "id": "tap_route_story",
-          "weight": 2,
-          "nextBeatId": "tap_story_line"
-        },
-        {
-          "id": "tap_route_cozy",
-          "weight": 1,
-          "nextBeatId": "tap_cozy_line"
-        },
-        {
-          "id": "tap_route_points",
-          "weight": 1,
-          "nextBeatId": "tap_points_line"
-        }
-      ]
-    },
-    {
-      "id": "tap_story_line",
-      "type": "line",
-      "text": "{{characterName}} thinks there is a tiny surprise hiding somewhere.",
-      "nextBeatId": "tap_wrap"
-    },
-    {
-      "id": "tap_cozy_line",
-      "type": "line",
-      "text": "Let’s look for the coziest corner in this world.",
-      "nextBeatId": "tap_wrap"
-    },
-    {
-      "id": "tap_points_line",
-      "type": "line",
-      "text": "I want to see what kind of sparkle {{pointsBreakdownToday}} can unlock next.",
-      "nextBeatId": "tap_wrap"
-    },
-    {
-      "id": "tap_wrap",
-      "type": "line",
-      "text": "Pick somewhere fun and I’ll come along.",
       "nextBeatId": null
     }
   ]

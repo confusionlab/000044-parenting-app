@@ -64,21 +64,15 @@ type ResolveScriptRunInput = {
   randomNumber?: () => number;
 };
 
-function isMainCharacterScriptDefinition(
-  script: ScriptSource,
-): script is MainCharacterScriptDefinition {
-  return "entryByOccasion" in script;
-}
-
 function getEntryBeatId(
   script: ScriptSource,
   occasion: ScriptContext["occasion"],
 ): string | null {
-  if (isMainCharacterScriptDefinition(script)) {
+  if ("occasion" in script) {
     if (occasion === "prefab_interaction") {
       return null;
     }
-    return script.entryByOccasion[occasion] ?? null;
+    return script.occasion === occasion ? script.entryBeatId : null;
   }
   if (occasion !== "prefab_interaction") {
     return null;

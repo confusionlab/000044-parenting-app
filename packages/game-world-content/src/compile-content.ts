@@ -70,7 +70,9 @@ async function readJsoncFiles<T>(
   schema: { parse: (input: unknown) => T },
 ): Promise<T[]> {
   const entries = await fs.readdir(directory);
-  const files = entries.filter((entry) => entry.endsWith(".jsonc"));
+  const files = entries
+    .filter((entry) => entry.endsWith(".jsonc"))
+    .sort((left, right) => left.localeCompare(right));
   const contents = await Promise.all(
     files.map(async (filename) => {
       const source = await fs.readFile(path.join(directory, filename), "utf8");
@@ -110,6 +112,27 @@ function createAssetLookup(entries: AssetManifestEntry[]) {
   }
 
   return lookup;
+}
+
+function validateMainCharacterScripts(
+  scripts: readonly MainCharacterScriptDefinition[],
+) {
+  const seenIds = new Set<string>();
+  const seenOccasions = new Set<string>();
+
+  for (const script of scripts) {
+    if (seenIds.has(script.id)) {
+      throw new Error(`Duplicate main-character script id "${script.id}".`);
+    }
+    seenIds.add(script.id);
+
+    if (seenOccasions.has(script.occasion)) {
+      throw new Error(
+        `Duplicate main-character script occasion "${script.occasion}".`,
+      );
+    }
+    seenOccasions.add(script.occasion);
+  }
 }
 
 function hydrateAssetRef(
@@ -784,6 +807,7 @@ export async function compileAuthoringGraph() {
     hydratePrefab(prefab, assetLookup),
   );
   validateExposedParameterCatalog(hydratedPrefabs);
+  validateMainCharacterScripts(scripts);
   const prefabMap = new Map(
     hydratedPrefabs.map((prefab) => [prefab.id, prefab]),
   );

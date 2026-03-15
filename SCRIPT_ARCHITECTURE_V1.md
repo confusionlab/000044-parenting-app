@@ -35,6 +35,7 @@ There are two authored script surfaces:
    - Purpose: author `prefab_interaction`
 
 Global scripts are not tied to a character id. Character-specific flavor comes from character variables.
+Each top-level main-character script file owns exactly one occasion.
 
 ## Shared Variable Model
 
@@ -55,11 +56,9 @@ The runtime exposes a single interpolation layer that any text-bearing field can
 
 ```jsonc
 {
-  "id": "main_character",
-  "entryByOccasion": {
-    "app_open": "open_intro",
-    "character_tap": "tap_intro"
-  },
+  "id": "main_character_app_open",
+  "occasion": "app_open",
+  "entryBeatId": "open_intro",
   "beats": [
     {
       "id": "open_intro",
@@ -100,6 +99,9 @@ The runtime exposes a single interpolation layer that any text-bearing field can
   ]
 }
 ```
+
+Each occasion has its own file under `packages/game-world-content/scripts/`.
+Occasions never converge because there is no shared top-level beat graph.
 
 ### Prefab Interaction Script
 

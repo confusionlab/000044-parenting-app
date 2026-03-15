@@ -684,22 +684,12 @@ export const mapDefinitionSchema = z.object({
 export const mainCharacterScriptDefinitionSchema = z
   .object({
     id: z.string(),
-    entryByOccasion: z
-      .object({
-        app_open: z.string().min(1).optional(),
-        character_tap: z.string().min(1).optional(),
-      })
-      .refine(
-        (value) => Boolean(value.app_open || value.character_tap),
-        "At least one main-character occasion entry is required.",
-      ),
+    occasion: mainCharacterScriptOccasionSchema,
+    entryBeatId: z.string().min(1),
     beats: z.array(scriptBeatSchema).min(1),
   })
   .superRefine((script, ctx) => {
-    const entryBeatIds = Object.values(script.entryByOccasion).filter(
-      (entryBeatId): entryBeatId is string => typeof entryBeatId === "string",
-    );
-    refineScriptGraph(script.beats, entryBeatIds, ctx);
+    refineScriptGraph(script.beats, [script.entryBeatId], ctx);
   });
 
 export const characterMotionPresetSchema = z.enum([

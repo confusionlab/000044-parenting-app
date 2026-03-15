@@ -6,6 +6,7 @@ import {
   getWorldObjectCollisionBoundsAtPosition,
   getWorldObjectFootprintBoundsAtPosition,
   getWorldObjectRenderTransform,
+  mainCharacterScriptDefinitionSchema,
   materializeCompiledWorldObject,
   prefabDefinitionSchema,
   worldDefinitionSchema,
@@ -204,6 +205,29 @@ describe("game world schema", () => {
 
     expect(prefab.interactionScript?.entryBeatId).toBe("intro");
     expect(prefab.interactionScript?.beats[0]?.type).toBe("branch");
+  });
+
+  it("parses main-character scripts as single-occasion files", () => {
+    const script = parseJsoncDocument(
+      `{
+        "id": "main_character_app_open",
+        "occasion": "app_open",
+        "entryBeatId": "intro",
+        "beats": [
+          {
+            "id": "intro",
+            "type": "line",
+            "text": "Hello {{childName}}",
+            "nextBeatId": null
+          }
+        ]
+      }`,
+      mainCharacterScriptDefinitionSchema,
+    );
+
+    expect(script.occasion).toBe("app_open");
+    expect(script.entryBeatId).toBe("intro");
+    expect(script.beats).toHaveLength(1);
   });
 
   it("parses collision prefab components", () => {

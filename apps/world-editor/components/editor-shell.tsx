@@ -916,12 +916,8 @@ function renameScriptBeatReferences(
 
   return {
     ...script,
-    entryByOccasion: Object.fromEntries(
-      Object.entries(script.entryByOccasion).map(([occasion, beatId]) => [
-        occasion,
-        beatId === previousBeatId ? nextBeatId : beatId,
-      ]),
-    ),
+    entryBeatId:
+      script.entryBeatId === previousBeatId ? nextBeatId : script.entryBeatId,
     beats: script.beats.map((beat) => {
       const renamedBeat =
         beat.id === previousBeatId ? { ...beat, id: nextBeatId } : beat;
@@ -8437,20 +8433,17 @@ export function EditorShell() {
       );
     }
 
-    const scriptedOccasions = scriptOccasionOptions.filter((occasion) =>
-      Boolean(scriptDocument.entryByOccasion[occasion]),
-    );
     return (
       <Panel
         title={scriptDocument.id || "Script"}
-        subtitle="Graph overview"
+        subtitle="Occasion script"
         className="editor-panel-fill editor-panel-scroll"
       >
         <div className="editor-stack">
           <div className="editor-two-column">
             <SummaryTile
-              label="Occasions"
-              value={String(scriptedOccasions.length)}
+              label="Occasion"
+              value={formatTitle(scriptDocument.occasion)}
             />
             <SummaryTile
               label="Beats"
@@ -8458,15 +8451,20 @@ export function EditorShell() {
             />
           </div>
           <div className="editor-inline-card">
-            <div className="editor-inline-card-title">Occasion entries</div>
+            <div className="editor-inline-card-title">Entry beat</div>
             <div className="editor-pill-row">
-              {scriptOccasionOptions.map((occasion) => (
-                <span key={occasion} className="editor-pill">
-                  {occasion}:{" "}
-                  {scriptDocument.entryByOccasion[occasion] ?? "not set"}
-                </span>
-              ))}
+              <span className="editor-pill">
+                {scriptDocument.entryBeatId || "not set"}
+              </span>
             </div>
+          </div>
+          <div className="editor-inline-card">
+            <div className="editor-inline-card-title">Scope</div>
+            <p className="editor-inline-card-copy">
+              This file only runs for{" "}
+              <code>{scriptDocument.occasion}</code>. Prefab interaction
+              scripts stay inside each prefab file.
+            </p>
           </div>
           <div className="editor-inline-card">
             <div className="editor-inline-card-title">Variables</div>
@@ -9244,46 +9242,48 @@ export function EditorShell() {
                 }))
               }
             />
+            <SelectField
+              label="Occasion"
+              value={scriptDocument.occasion}
+              onChange={(value) =>
+                updateScript((script) => ({
+                  ...script,
+                  occasion: value as MainCharacterScriptDefinition["occasion"],
+                }))
+              }
+              options={scriptOccasionOptions.map((occasion) => ({
+                value: occasion,
+                label: formatTitle(occasion),
+              }))}
+            />
+          </div>
+
+          <div className="editor-two-column">
+            <SelectField
+              label="Entry beat"
+              value={scriptDocument.entryBeatId}
+              onChange={(value) =>
+                updateScript((script) => ({
+                  ...script,
+                  entryBeatId: value,
+                }))
+              }
+              options={availableBeatIds.map((beatId) => ({
+                value: beatId,
+                label: beatId,
+              }))}
+            />
             <SummaryTile
-              label="Shared beats"
+              label="Beats"
               value={String(scriptDocument.beats.length)}
             />
           </div>
 
-          <div className="editor-stack-tight">
-            <div className="editor-label">Occasion entries</div>
-            <div className="editor-two-column">
-              {scriptOccasionOptions.map((occasion) => (
-                <SelectField
-                  key={occasion}
-                  label={formatTitle(occasion)}
-                  value={scriptDocument.entryByOccasion[occasion] ?? ""}
-                  onChange={(value) =>
-                    updateScript((script) => ({
-                      ...script,
-                      entryByOccasion: {
-                        ...script.entryByOccasion,
-                        [occasion]: value || undefined,
-                      },
-                    }))
-                  }
-                  options={[
-                    { value: "", label: "Not set" },
-                    ...availableBeatIds.map((beatId) => ({
-                      value: beatId,
-                      label: beatId,
-                    })),
-                  ]}
-                />
-              ))}
-            </div>
-          </div>
-
           <div className="editor-inline-card">
-            <div className="editor-inline-card-title">Prefab interactions</div>
+            <div className="editor-inline-card-title">Occasion scope</div>
             <p className="editor-inline-card-copy">
-              `prefab_interaction` lives inside each prefab file. This tab is
-              for the shared `app_open` and `character_tap` graph.
+              This file runs only for <code>{scriptDocument.occasion}</code>.
+              Prefab interaction scripts live inside each prefab file.
             </p>
           </div>
 

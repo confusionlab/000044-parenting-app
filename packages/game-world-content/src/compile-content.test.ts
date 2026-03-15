@@ -190,7 +190,10 @@ describe("compileAuthoringGraph", () => {
     expect(
       compiled.characters.some((character) => character.id === "spark"),
     ).toBe(true);
-    expect(compiled.scripts[0]?.id).toBe("main_character");
+    expect(compiled.scripts.map((script) => script.occasion)).toEqual([
+      "app_open",
+      "character_tap",
+    ]);
     expect(
       compiled.unlocks.some((unlock) => unlock.id === "unlock_garden_lantern"),
     ).toBe(true);

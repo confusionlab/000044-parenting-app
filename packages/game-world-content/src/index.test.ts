@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getMainCharacterScript,
+  getMainCharacterScriptForOccasion,
   getPrefabInteractionScriptForWorld,
 } from "./index";
 
 describe("game-world content lookups", () => {
-  it("returns the main character script by its authored id", () => {
-    expect(getMainCharacterScript()?.id).toBe("main_character");
+  it("returns the main character script for the requested occasion", () => {
+    expect(getMainCharacterScriptForOccasion("app_open")?.occasion).toBe(
+      "app_open",
+    );
+    expect(getMainCharacterScriptForOccasion("character_tap")?.occasion).toBe(
+      "character_tap",
+    );
   });
 
   it("only returns prefab interaction scripts for prefabs present in the requested world", () => {

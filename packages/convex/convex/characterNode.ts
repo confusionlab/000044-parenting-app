@@ -8,7 +8,7 @@ import {
 } from "@repo/character-runtime";
 import {
   getCompiledWorld,
-  getMainCharacterScript,
+  getMainCharacterScriptForOccasion,
   getPrefabInteractionScriptForWorld,
 } from "@repo/game-world-content";
 import { action } from "./_generated/server";
@@ -130,7 +130,7 @@ export const resolveOccasionRun = action({
       });
     }
 
-    const script = getMainCharacterScript();
+    const script = getMainCharacterScriptForOccasion(args.occasion);
     if (!script) {
       return null;
     }
