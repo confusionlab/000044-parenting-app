@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -69,6 +70,7 @@ import {
   getObjectImageUrl,
   getObjectLabel,
   objectUsesImageSprite,
+  resolveAssetKeyUrl,
 } from "./presentation";
 export type { MiniGameComponentProps, MiniGameRegistry } from "./mini-games";
 export type { CharacterJumpMotionConfig } from "./character-motion";
@@ -126,11 +128,19 @@ type ObjectTransformEntry =
   | { scaleX: number }
   | { scaleY: number }
   | { rotate: string };
+type BackgroundTextureTile = {
+  key: string;
+  left: number;
+  top: number;
+};
 
 const characterSizePx = 78;
 const characterRadiusPx = characterSizePx / 2;
 const objectHitSlopPx = 24;
 const defaultDragSnapDistancePx = 96;
+const defaultTextureTileSizePx = 128;
+const minTextureTileSizePx = 24;
+const maxTextureTileSizePx = 1024;
 
 function clampAxis(offset: number, viewport: number, world: number) {
   if (viewport >= world) {
@@ -233,6 +243,125 @@ function getCharacterBubbleColors(
         borderColor: "#E9D27C",
       };
   }
+}
+
+function normalizeTextureScale(value: number) {
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+function clampTextureTileSize(value: number) {
+  return Math.max(minTextureTileSizePx, Math.min(maxTextureTileSizePx, value));
+}
+
+function BackgroundTextureLayer({
+  textureUrl,
+  textureScale,
+  worldWidth,
+  worldHeight,
+}: {
+  textureUrl: string;
+  textureScale: number;
+  worldWidth: number;
+  worldHeight: number;
+}) {
+  const normalizedScale = normalizeTextureScale(textureScale);
+  const [textureSize, setTextureSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS === "web") {
+      return;
+    }
+
+    let cancelled = false;
+    Image.getSize(
+      textureUrl,
+      (width, height) => {
+        if (!cancelled) {
+          setTextureSize({ width, height });
+        }
+      },
+      () => {
+        if (!cancelled) {
+          setTextureSize(null);
+        }
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [textureUrl]);
+
+  const tileWidth = clampTextureTileSize(
+    (textureSize?.width ?? defaultTextureTileSizePx) * normalizedScale,
+  );
+  const tileHeight = clampTextureTileSize(
+    (textureSize?.height ?? defaultTextureTileSizePx) * normalizedScale,
+  );
+  const columnCount = Math.max(1, Math.ceil(worldWidth / tileWidth) + 1);
+  const rowCount = Math.max(1, Math.ceil(worldHeight / tileHeight) + 1);
+  const tiles = useMemo<BackgroundTextureTile[]>(
+    () =>
+      Array.from({ length: columnCount * rowCount }, (_, index) => {
+        const column = index % columnCount;
+        const row = Math.floor(index / columnCount);
+        return {
+          key: `${column}-${row}`,
+          left: column * tileWidth,
+          top: row * tileHeight,
+        };
+      }),
+    [columnCount, rowCount, tileHeight, tileWidth],
+  );
+
+  if (Platform.OS === "web") {
+    return (
+      <View
+        style={[
+          styles.pointerEventsNone,
+          styles.backgroundTextureLayer,
+          {
+            width: worldWidth / normalizedScale,
+            height: worldHeight / normalizedScale,
+            transform: [{ scale: normalizedScale }],
+            backgroundImage: `url("${textureUrl}")`,
+            backgroundPosition: "left top",
+            backgroundRepeat: "repeat",
+          } as ViewStyle,
+        ]}
+      />
+    );
+  }
+
+  return (
+    <View
+      style={[
+        styles.pointerEventsNone,
+        styles.backgroundTextureLayer,
+        { width: worldWidth, height: worldHeight },
+      ]}
+    >
+      {tiles.map((tile) => (
+        <Image
+          key={tile.key}
+          source={{ uri: textureUrl }}
+          style={[
+            styles.backgroundTextureTile,
+            {
+              left: tile.left,
+              top: tile.top,
+              width: tileWidth,
+              height: tileHeight,
+            },
+          ]}
+          resizeMode="stretch"
+        />
+      ))}
+    </View>
+  );
 }
 
 function scheduleFrame(callback: () => void): ScheduledFrame {
@@ -558,6 +687,15 @@ export function GameWorldRenderer({
         assetBaseUrl,
       ),
     [assetBaseUrl, assetLookup, characterDefinition],
+  );
+  const backgroundTextureUrl = useMemo(
+    () =>
+      resolveAssetKeyUrl(
+        runtimeManifest.background.textureAssetKey,
+        assetLookup,
+        assetBaseUrl,
+      ),
+    [assetBaseUrl, assetLookup, runtimeManifest.background.textureAssetKey],
   );
   const characterBubbleColors = useMemo(
     () => getCharacterBubbleColors(characterDefinition?.ui.speechBubbleTone),
@@ -1280,20 +1418,19 @@ export function GameWorldRenderer({
           {
             width: runtimeManifest.width,
             height: runtimeManifest.height,
-            backgroundColor: runtimeManifest.background.groundColor,
+            backgroundColor: runtimeManifest.background.color,
             transform: [{ translateX: offset.x }, { translateY: offset.y }],
           },
         ]}
       >
-        <View
-          style={[
-            styles.pointerEventsNone,
-            styles.sky,
-            {
-              backgroundColor: runtimeManifest.background.skyColor,
-            },
-          ]}
-        />
+        {backgroundTextureUrl ? (
+          <BackgroundTextureLayer
+            textureUrl={backgroundTextureUrl}
+            textureScale={runtimeManifest.background.textureScale}
+            worldWidth={runtimeManifest.width}
+            worldHeight={runtimeManifest.height}
+          />
+        ) : null}
         {renderedObjects.map((object) => {
           const position = getObjectPosition(object, effectiveState);
           const hint = getObjectHint(object);
@@ -1588,18 +1725,20 @@ const styles = StyleSheet.create({
     borderRadius: 0,
     borderWidth: 0,
   },
-  sky: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 220,
-  },
   gestureSurface: {
     ...StyleSheet.absoluteFillObject,
   },
   world: {
     position: "relative",
+  },
+  backgroundTextureLayer: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    overflow: "hidden",
+  },
+  backgroundTextureTile: {
+    position: "absolute",
   },
   hudLayer: {
     ...StyleSheet.absoluteFillObject,

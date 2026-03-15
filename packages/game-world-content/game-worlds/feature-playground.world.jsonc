@@ -6,9 +6,10 @@
   "width": 2200,
   "height": 1400,
   "background": {
-    "skyColor": "#DFF6FF",
-    "groundColor": "#F3EAD9",
+    "color": "#DFF6FF",
     "accentColor": "#FFB703",
+    "textureAssetKey": null,
+    "textureScale": 1,
   },
   "placements": [
     {

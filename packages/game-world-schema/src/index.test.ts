@@ -104,9 +104,10 @@ describe("game world schema", () => {
         "width": 640,
         "height": 480,
         "background": {
-          "skyColor": "#fff",
-          "groundColor": "#eee",
-          "accentColor": "#ddd"
+          "color": "#fff",
+          "accentColor": "#ddd",
+          "textureAssetKey": null,
+          "textureScale": 1
         },
         "placements": [
           {

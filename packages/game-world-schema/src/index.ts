@@ -653,9 +653,10 @@ export const worldDefinitionSchema = z.object({
   width: z.number().positive(),
   height: z.number().positive(),
   background: z.object({
-    skyColor: z.string(),
-    groundColor: z.string(),
+    color: z.string(),
     accentColor: z.string(),
+    textureAssetKey: z.string().nullable().default(null),
+    textureScale: z.number().positive().default(1),
   }),
   placements: z.array(placementSchema),
   navigation: z.array(worldNavigationSchema).default([]),

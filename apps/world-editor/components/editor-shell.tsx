@@ -4,6 +4,7 @@ import { parse } from "jsonc-parser";
 import {
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -171,11 +172,10 @@ const MIN_INSPECTOR_WIDTH = 280;
 const MAX_INSPECTOR_WIDTH = 560;
 const MIN_STAGE_RATIO = 0.35;
 const MAX_STAGE_RATIO = 0.8;
-const SCRIPT_GRAPH_NODE_WIDTH = 248;
-const SCRIPT_GRAPH_COLUMN_GAP = 84;
-const SCRIPT_GRAPH_ROW_GAP = 196;
+const SCRIPT_GRAPH_NODE_WIDTH = 424;
+const SCRIPT_GRAPH_COLUMN_GAP = 112;
+const SCRIPT_GRAPH_ROW_GAP = 80;
 const SCRIPT_GRAPH_CANVAS_PADDING = 24;
-const SCRIPT_GRAPH_ROUTE_PREVIEW_LIMIT = 4;
 
 const stringParameterTypes = ["text", "enum"] as const;
 const numberParameterTypes = ["number"] as const;
@@ -577,11 +577,16 @@ function resolveAssetUrl(
   assetLookup: Map<string, AssetManifestEntry>,
   assetBaseUrl: string | null,
 ) {
-  if (!asset || !assetBaseUrl || typeof asset.assetKey !== "string") {
+  if (!asset || typeof asset.assetKey !== "string") {
     return null;
   }
   const storageKey = assetLookup.get(asset.assetKey)?.storageKey ?? null;
-  return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
+  if (storageKey && assetBaseUrl) {
+    return buildAssetDeliveryUrl(assetBaseUrl, storageKey);
+  }
+  return /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(asset.assetKey.trim())
+    ? asset.assetKey.trim()
+    : null;
 }
 
 function resolveManagedAssetUrl(
@@ -589,11 +594,42 @@ function resolveManagedAssetUrl(
   assetLookup: Map<string, AssetManifestEntry>,
   assetBaseUrl: string | null,
 ) {
-  if (!assetKey || !assetBaseUrl) {
+  if (!assetKey) {
     return null;
   }
   const storageKey = assetLookup.get(assetKey)?.storageKey ?? null;
-  return storageKey ? buildAssetDeliveryUrl(assetBaseUrl, storageKey) : null;
+  if (storageKey && assetBaseUrl) {
+    return buildAssetDeliveryUrl(assetBaseUrl, storageKey);
+  }
+  return /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(assetKey.trim())
+    ? assetKey.trim()
+    : null;
+}
+
+function normalizeTextureScale(value: number) {
+  return Number.isFinite(value) && value > 0 ? value : 1;
+}
+
+function buildBackgroundTextureLayerStyle(
+  textureUrl: string | null,
+  textureScale: number,
+  width: number,
+  height: number,
+): CSSProperties | null {
+  if (!textureUrl) {
+    return null;
+  }
+
+  const normalizedScale = normalizeTextureScale(textureScale);
+  return {
+    width: `${width / normalizedScale}px`,
+    height: `${height / normalizedScale}px`,
+    transform: `scale(${normalizedScale})`,
+    transformOrigin: "top left",
+    backgroundImage: `url("${textureUrl}")`,
+    backgroundPosition: "left top",
+    backgroundRepeat: "repeat",
+  };
 }
 
 function buildAssetSurfaceStyle(
@@ -1120,6 +1156,17 @@ function WorldRuntimePreview({
   const latestAnimationEffect = getLatestAnimationEffect(effectiveState);
   const latestAudioEffect = getLatestAudioEffect(effectiveState);
   const latestNavigationEffect = getLatestNavigationEffect(effectiveState);
+  const backgroundTextureUrl = resolveManagedAssetUrl(
+    world.background.textureAssetKey,
+    assetLookup,
+    assetBaseUrl,
+  );
+  const backgroundTextureStyle = buildBackgroundTextureLayerStyle(
+    backgroundTextureUrl,
+    world.background.textureScale,
+    world.width,
+    world.height,
+  );
   const miniGameStars = effectiveState.activeMiniGame
     ? Array.from(
         {
@@ -1146,12 +1193,14 @@ function WorldRuntimePreview({
     <div className="editor-runtime-stack">
       <div
         className="editor-runtime-stage"
-        style={{ background: world.background.groundColor }}
+        style={{ background: world.background.color }}
       >
-        <div
-          className="editor-runtime-sky"
-          style={{ background: world.background.skyColor }}
-        />
+        {backgroundTextureStyle ? (
+          <div
+            className="editor-runtime-background-texture"
+            style={backgroundTextureStyle}
+          />
+        ) : null}
 
         <div className="editor-runtime-hud">
           <div className="editor-pill-row">
@@ -1587,6 +1636,62 @@ function ManagedAssetField({
           <option value="" disabled>
             {filteredAssets.length > 0 ? emptyLabel : "No synced assets found"}
           </option>
+          {filteredAssets.map((asset) => (
+            <option key={asset.storageKey} value={asset.assetKey}>
+              {asset.assetKey} ({asset.relativePath})
+            </option>
+          ))}
+        </select>
+        {selectedAsset ? (
+          <div className="editor-source-note">{selectedAsset.relativePath}</div>
+        ) : null}
+      </div>
+    </Field>
+  );
+}
+
+function NullableManagedAssetField({
+  label,
+  value,
+  onChange,
+  assets,
+  hint,
+  searchPlaceholder,
+  emptyLabel,
+}: {
+  label: string;
+  value: string | null;
+  onChange: (value: string | null) => void;
+  assets: ManagedAssetCatalogEntry[];
+  hint?: string;
+  searchPlaceholder: string;
+  emptyLabel: string;
+}) {
+  const [query, setQuery] = useState("");
+  const selectedAsset = value
+    ? (assets.find((asset) => asset.assetKey === value) ?? null)
+    : null;
+  const filteredAssets = assets.filter(
+    (asset) =>
+      asset.assetKey === value || matchesManagedAssetQuery(asset, query),
+  );
+
+  return (
+    <Field label={label} hint={hint}>
+      <div className="editor-stack-tight">
+        <input
+          className="editor-input"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          placeholder={searchPlaceholder}
+        />
+        <select
+          className="editor-select"
+          value={selectedAsset ? (value ?? "") : ""}
+          size={Math.min(8, Math.max(3, filteredAssets.length + 1))}
+          onChange={(event) => onChange(event.currentTarget.value || null)}
+        >
+          <option value="">{emptyLabel}</option>
           {filteredAssets.map((asset) => (
             <option key={asset.storageKey} value={asset.assetKey}>
               {asset.assetKey} ({asset.relativePath})
@@ -2110,25 +2215,6 @@ function summarizeScriptCondition(condition: ScriptCondition) {
   }
 }
 
-function summarizeBeatBody(beat: ScriptBeat) {
-  const source =
-    beat.type === "line"
-      ? beat.text
-      : beat.type === "ai_line"
-        ? beat.prompt
-        : beat.mode === "condition"
-          ? "Choose the first matching route."
-          : "Choose a weighted route.";
-  const normalized = source.replace(/\s+/g, " ").trim();
-  if (!normalized) {
-    return "No copy yet.";
-  }
-  if (normalized.length <= 90) {
-    return normalized;
-  }
-  return `${normalized.slice(0, 87).trimEnd()}...`;
-}
-
 type ScriptGraphEdgePreview = {
   key: string;
   targetId: string | null;
@@ -2140,6 +2226,7 @@ type ScriptGraphEdgePreview = {
 
 type ScriptGraphNodePreview = {
   beat: ScriptBeat;
+  beatIndex: number;
   beatType: ScriptBeatType;
   depth: number;
   row: number;
@@ -2164,7 +2251,7 @@ type ScriptGraphConnection = {
 type ScriptGraphModel = {
   nodes: ScriptGraphNodePreview[];
   connections: ScriptGraphConnection[];
-  detachedBeats: ScriptBeat[];
+  detachedNodes: ScriptGraphNodePreview[];
   missingReferenceCount: number;
   entryExists: boolean;
   branchCount: number;
@@ -2173,6 +2260,19 @@ type ScriptGraphModel = {
   width: number;
   height: number;
 };
+
+function estimateScriptGraphNodeHeight(beat: ScriptBeat) {
+  switch (beat.type) {
+    case "line":
+      return 360;
+    case "ai_line":
+      return 460;
+    case "branch":
+      return beat.mode === "condition"
+        ? 280 + beat.routes.length * 228
+        : 260 + beat.routes.length * 172;
+  }
+}
 
 function getScriptBeatGraphEdges(
   beat: ScriptBeat,
@@ -2235,20 +2335,31 @@ function findNearestOpenRow(preferredRow: number, occupiedRows: Set<number>) {
   return roundedPreferred;
 }
 
-function buildScriptBeatAnchorId(prefix: string, beatId: string) {
-  return `${prefix}-${encodeURIComponent(beatId)}`;
-}
-
 function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
   const beatIds = script.beats.map((beat) => beat.id);
   const existingBeatIds = new Set(beatIds);
   const orderById = new Map(beatIds.map((beatId, index) => [beatId, index]));
+  const beatIndexById = new Map(
+    beatIds.map((beatId, index) => [beatId, index]),
+  );
   const outgoingById = new Map(
     script.beats.map((beat) => [
       beat.id,
       getScriptBeatGraphEdges(beat, existingBeatIds),
     ]),
   );
+  const incomingCountById = new Map<string, number>();
+  for (const beat of script.beats) {
+    for (const edge of outgoingById.get(beat.id) ?? []) {
+      if (!edge.targetId || !edge.targetExists) {
+        continue;
+      }
+      incomingCountById.set(
+        edge.targetId,
+        (incomingCountById.get(edge.targetId) ?? 0) + 1,
+      );
+    }
+  }
 
   const depthById = new Map<string, number>();
   const reachableIds: string[] = [];
@@ -2303,9 +2414,9 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
   for (const beat of reachableSorted) {
     const depth = depthById.get(beat.id) ?? 0;
     const occupiedRows = occupiedRowsByDepth.get(depth) ?? new Set<number>();
-    const preferredRows = predecessorHints.get(beat.id)?.map(
-      (hint) => hint.preferredRow,
-    );
+    const preferredRows = predecessorHints
+      .get(beat.id)
+      ?.map((hint) => hint.preferredRow);
     const preferredRow =
       beat.id === script.entryBeatId
         ? 0
@@ -2320,7 +2431,11 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
 
     const outgoing = outgoingById.get(beat.id) ?? [];
     for (const edge of outgoing) {
-      if (!edge.targetId || !edge.targetExists || !reachableSet.has(edge.targetId)) {
+      if (
+        !edge.targetId ||
+        !edge.targetExists ||
+        !reachableSet.has(edge.targetId)
+      ) {
         continue;
       }
       const hints = predecessorHints.get(edge.targetId) ?? [];
@@ -2332,40 +2447,50 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
     }
   }
 
-  const minRow = Math.min(...Array.from(rowById.values(), (value) => value), 0);
-  const maxRow = Math.max(...Array.from(rowById.values(), (value) => value), 0);
+  const estimatedHeightById = new Map(
+    script.beats.map((beat) => [beat.id, estimateScriptGraphNodeHeight(beat)]),
+  );
+  const rows = Array.from(
+    new Set(reachableSorted.map((beat) => rowById.get(beat.id) ?? 0)),
+  ).sort((left, right) => left - right);
+  const rowTopByRow = new Map<number, number>();
+  let currentTop = SCRIPT_GRAPH_CANVAS_PADDING;
+  for (const row of rows) {
+    rowTopByRow.set(row, currentTop);
+    const rowHeight = Math.max(
+      ...reachableSorted
+        .filter((beat) => (rowById.get(beat.id) ?? 0) === row)
+        .map((beat) => estimatedHeightById.get(beat.id) ?? 0),
+      0,
+    );
+    currentTop += rowHeight + SCRIPT_GRAPH_ROW_GAP;
+  }
 
   const nodes: ScriptGraphNodePreview[] = reachableSorted.map((beat) => {
     const beatType = getScriptBeatTypeKey(beat);
     const outgoing = outgoingById.get(beat.id) ?? [];
-    const incomingCount =
-      predecessorHints.get(beat.id)?.filter((hint) => reachableSet.has(hint.fromId))
-        .length ?? 0;
-    const visibleRouteCount = Math.min(
-      SCRIPT_GRAPH_ROUTE_PREVIEW_LIMIT,
-      outgoing.length,
-    );
-    const boxHeight = 124 + visibleRouteCount * 24 + (outgoing.length > visibleRouteCount ? 22 : 0);
+    const incomingCount = incomingCountById.get(beat.id) ?? 0;
+    const boxHeight = estimatedHeightById.get(beat.id) ?? 360;
     const depth = depthById.get(beat.id) ?? 0;
     const row = rowById.get(beat.id) ?? 0;
     return {
       beat,
+      beatIndex: beatIndexById.get(beat.id) ?? 0,
       beatType,
       depth,
       row,
       x:
         SCRIPT_GRAPH_CANVAS_PADDING +
         depth * (SCRIPT_GRAPH_NODE_WIDTH + SCRIPT_GRAPH_COLUMN_GAP),
-      y:
-        SCRIPT_GRAPH_CANVAS_PADDING +
-        (row - minRow) * SCRIPT_GRAPH_ROW_GAP,
+      y: rowTopByRow.get(row) ?? SCRIPT_GRAPH_CANVAS_PADDING,
       boxHeight,
       incomingCount,
       outgoing,
       isEntry: beat.id === script.entryBeatId,
       isMerge: incomingCount > 1,
       isTerminal:
-        outgoing.filter((edge) => edge.targetExists && edge.targetId).length === 0,
+        outgoing.filter((edge) => edge.targetExists && edge.targetId).length ===
+        0,
     };
   });
 
@@ -2391,7 +2516,28 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
     }
   }
 
-  const detachedBeats = script.beats.filter((beat) => !reachableSet.has(beat.id));
+  const detachedNodes = script.beats
+    .filter((beat) => !reachableSet.has(beat.id))
+    .map((beat) => {
+      const outgoing = outgoingById.get(beat.id) ?? [];
+      return {
+        beat,
+        beatIndex: beatIndexById.get(beat.id) ?? 0,
+        beatType: getScriptBeatTypeKey(beat),
+        depth: -1,
+        row: -1,
+        x: 0,
+        y: 0,
+        boxHeight: estimatedHeightById.get(beat.id) ?? 360,
+        incomingCount: incomingCountById.get(beat.id) ?? 0,
+        outgoing,
+        isEntry: beat.id === script.entryBeatId,
+        isMerge: (incomingCountById.get(beat.id) ?? 0) > 1,
+        isTerminal:
+          outgoing.filter((edge) => edge.targetExists && edge.targetId)
+            .length === 0,
+      };
+    });
   const width =
     nodes.length > 0
       ? Math.max(
@@ -2407,15 +2553,14 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
     nodes.length > 0
       ? Math.max(
           220,
-          SCRIPT_GRAPH_CANVAS_PADDING * 2 +
-            (maxRow - minRow + 1) * SCRIPT_GRAPH_ROW_GAP,
+          currentTop - SCRIPT_GRAPH_ROW_GAP + SCRIPT_GRAPH_CANVAS_PADDING,
         )
       : 220;
 
   return {
     nodes,
     connections,
-    detachedBeats,
+    detachedNodes,
     missingReferenceCount,
     entryExists,
     branchCount: script.beats.filter((beat) => beat.type === "branch").length,
@@ -2438,20 +2583,109 @@ function renderScriptConnectionPath(
   return `M ${startX} ${startY} C ${startX + curveOffset} ${startY}, ${endX - curveOffset} ${endY}, ${endX} ${endY}`;
 }
 
-function ScriptFlowGraph({
+function ScriptGraphBeatCard({
+  node,
+  availableBeatIds,
+  onChangeBeat,
+  onDeleteBeat,
+  onMoveBeat,
+  style,
+  detached = false,
+}: {
+  node: ScriptGraphNodePreview;
+  availableBeatIds: string[];
+  onChangeBeat: (beatIndex: number, nextBeat: ScriptBeat) => void;
+  onDeleteBeat: (beatIndex: number) => void;
+  onMoveBeat: (beatIndex: number, direction: -1 | 1) => void;
+  style?: CSSProperties;
+  detached?: boolean;
+}) {
+  return (
+    <div
+      className="editor-script-graph-node"
+      data-entry={node.isEntry}
+      data-terminal={node.isTerminal}
+      data-merge={node.isMerge}
+      data-type={node.beatType}
+      data-detached={detached}
+      style={style}
+    >
+      <div className="editor-section-head">
+        <div className="editor-stack-tight">
+          <div className="editor-panel-kicker">Beat {node.beatIndex + 1}</div>
+          <div className="editor-inline-card-title">{node.beat.id}</div>
+          <div className="editor-pill-row">
+            <span className="editor-script-graph-chip">
+              {SCRIPT_BEAT_TYPE_META[node.beatType].label}
+            </span>
+            {node.isEntry ? (
+              <span className="editor-script-graph-chip">Entry</span>
+            ) : null}
+            {node.isMerge ? (
+              <span className="editor-script-graph-chip">Merge</span>
+            ) : null}
+            {node.isTerminal ? (
+              <span className="editor-script-graph-chip">End</span>
+            ) : null}
+            {detached ? (
+              <span className="editor-script-graph-chip">Detached</span>
+            ) : null}
+          </div>
+          <div className="editor-inline-card-copy">
+            {describeScriptBeat(node.beat)}
+          </div>
+        </div>
+        <div className="editor-inline-actions">
+          <Button
+            tone="ghost"
+            onClick={() => onMoveBeat(node.beatIndex, -1)}
+            disabled={node.beatIndex === 0}
+          >
+            Up
+          </Button>
+          <Button
+            tone="ghost"
+            onClick={() => onMoveBeat(node.beatIndex, 1)}
+            disabled={node.beatIndex === availableBeatIds.length - 1}
+          >
+            Down
+          </Button>
+        </div>
+      </div>
+
+      <ScriptBeatEditor
+        beat={node.beat}
+        availableBeatIds={availableBeatIds}
+        onChange={(nextBeat) => onChangeBeat(node.beatIndex, nextBeat)}
+        onDelete={() => onDeleteBeat(node.beatIndex)}
+      />
+    </div>
+  );
+}
+
+function ScriptGraphEditor({
   script,
-  anchorPrefix,
   title = "Flow map",
-  copy = "A guided graph view for branching and merges. Click any beat card to jump to its form below.",
+  copy = "Edit beats directly inside the flow map so branches and merges stay visible while you author.",
+  onChangeBeat,
+  onDeleteBeat,
+  onMoveBeat,
 }: {
   script: AuthoredScriptGraph;
-  anchorPrefix: string;
   title?: string;
   copy?: string;
+  onChangeBeat: (beatIndex: number, nextBeat: ScriptBeat) => void;
+  onDeleteBeat: (beatIndex: number) => void;
+  onMoveBeat: (beatIndex: number, direction: -1 | 1) => void;
 }) {
   const graph = useMemo(
     () => buildScriptGraphModel(script),
     [script.beats, script.entryBeatId],
+  );
+  const markerId = useId();
+  const availableBeatIds = useMemo(
+    () => script.beats.map((beat) => beat.id),
+    [script.beats],
   );
 
   return (
@@ -2469,7 +2703,7 @@ function ScriptFlowGraph({
         <SummaryTile label="Merges" value={String(graph.mergeCount)} />
         <SummaryTile
           label="Detached"
-          value={String(graph.detachedBeats.length)}
+          value={String(graph.detachedNodes.length)}
         />
       </div>
 
@@ -2477,7 +2711,7 @@ function ScriptFlowGraph({
         <div className="editor-inline-card">
           <div className="editor-inline-card-title">Entry beat missing</div>
           <p className="editor-inline-card-copy">
-            Pick an existing entry beat to render the authored flow map.
+            Pick an existing entry beat to reconnect the authored flow.
           </p>
         </div>
       ) : graph.nodes.length > 0 ? (
@@ -2497,7 +2731,7 @@ function ScriptFlowGraph({
               >
                 <defs>
                   <marker
-                    id={`${anchorPrefix}-arrow`}
+                    id={markerId}
                     markerWidth="10"
                     markerHeight="10"
                     refX="8"
@@ -2523,105 +2757,40 @@ function ScriptFlowGraph({
                       className="editor-script-graph-line"
                       data-kind={connection.kind}
                       d={renderScriptConnectionPath(fromNode, toNode)}
-                      markerEnd={`url(#${anchorPrefix}-arrow)`}
+                      markerEnd={`url(#${markerId})`}
                     />
                   );
                 })}
               </svg>
 
-              {graph.nodes.map((node) => {
-                const visibleRoutes = node.outgoing.slice(
-                  0,
-                  SCRIPT_GRAPH_ROUTE_PREVIEW_LIMIT,
-                );
-                return (
-                  <button
-                    key={node.beat.id}
-                    className="editor-script-graph-node"
-                    data-entry={node.isEntry}
-                    data-terminal={node.isTerminal}
-                    data-merge={node.isMerge}
-                    data-type={node.beatType}
-                    onClick={() =>
-                      document
-                        .getElementById(
-                          buildScriptBeatAnchorId(anchorPrefix, node.beat.id),
-                        )
-                        ?.scrollIntoView({
-                          behavior: "smooth",
-                          block: "center",
-                        })
-                    }
-                    style={{
-                      left: `${node.x}px`,
-                      top: `${node.y}px`,
-                      minHeight: `${node.boxHeight}px`,
-                    }}
-                    title={`Jump to ${node.beat.id}`}
-                    type="button"
-                  >
-                    <div className="editor-script-graph-node-head">
-                      <div className="editor-pill-row">
-                        <span className="editor-script-graph-chip">
-                          {SCRIPT_BEAT_TYPE_META[node.beatType].label}
-                        </span>
-                        {node.isEntry ? (
-                          <span className="editor-script-graph-chip">Entry</span>
-                        ) : null}
-                        {node.isMerge ? (
-                          <span className="editor-script-graph-chip">Merge</span>
-                        ) : null}
-                        {node.isTerminal ? (
-                          <span className="editor-script-graph-chip">End</span>
-                        ) : null}
-                      </div>
-                      <strong>{node.beat.id}</strong>
-                    </div>
-
-                    <p className="editor-script-graph-node-copy">
-                      {summarizeBeatBody(node.beat)}
-                    </p>
-
-                    <div className="editor-script-graph-route-list">
-                      {visibleRoutes.length > 0 ? (
-                        visibleRoutes.map((edge) => (
-                          <div
-                            key={edge.key}
-                            className="editor-script-graph-route"
-                            data-missing={!edge.targetExists}
-                          >
-                            <span>{edge.label}</span>
-                            <strong>
-                              {edge.targetId ?? "End run"}
-                              {!edge.targetExists ? " missing" : ""}
-                            </strong>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="editor-script-graph-route" data-terminal>
-                          <span>Stops</span>
-                          <strong>End run</strong>
-                        </div>
-                      )}
-                      {node.outgoing.length > visibleRoutes.length ? (
-                        <div className="editor-script-graph-route editor-script-graph-route-more">
-                          <span>More routes</span>
-                          <strong>
-                            +{node.outgoing.length - visibleRoutes.length}
-                          </strong>
-                        </div>
-                      ) : null}
-                    </div>
-                  </button>
-                );
-              })}
+              {graph.nodes.map((node) => (
+                <ScriptGraphBeatCard
+                  key={node.beat.id}
+                  node={node}
+                  availableBeatIds={availableBeatIds}
+                  onChangeBeat={onChangeBeat}
+                  onDeleteBeat={onDeleteBeat}
+                  onMoveBeat={onMoveBeat}
+                  style={{
+                    left: `${node.x}px`,
+                    top: `${node.y}px`,
+                    minHeight: `${node.boxHeight}px`,
+                  }}
+                />
+              ))}
             </div>
           </div>
         </div>
       ) : (
         <EmptyState
-          title="No reachable beats"
-          body="Add beats and connect the entry path to see the flow map."
+          title={
+            script.beats.length === 0 ? "No beats yet" : "No connected path"
+          }
+          body={
+            script.beats.length === 0
+              ? "Add a beat to start authoring."
+              : "Fix the entry beat or reconnect a path to restore the flow map."
+          }
         />
       )}
 
@@ -2636,31 +2805,28 @@ function ScriptFlowGraph({
         </div>
       ) : null}
 
-      {graph.detachedBeats.length > 0 ? (
-        <div className="editor-inline-card">
-          <div className="editor-inline-card-title">Detached beats</div>
-          <p className="editor-inline-card-copy">
-            These beats are not reachable from the current entry beat.
-          </p>
-          <div className="editor-chip-grid">
-            {graph.detachedBeats.map((beat) => (
-              <button
-                key={beat.id}
-                className="editor-tag"
-                onClick={() =>
-                  document
-                    .getElementById(
-                      buildScriptBeatAnchorId(anchorPrefix, beat.id),
-                    )
-                    ?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "center",
-                    })
-                }
-                type="button"
-              >
-                {beat.id}
-              </button>
+      {graph.detachedNodes.length > 0 ? (
+        <div className="editor-stack-tight">
+          <div className="editor-section-head">
+            <div>
+              <div className="editor-inline-card-title">Detached beats</div>
+              <p className="editor-inline-card-copy">
+                These beats are still editable, but nothing currently leads into
+                them from the entry path.
+              </p>
+            </div>
+          </div>
+          <div className="editor-script-graph-detached-grid">
+            {graph.detachedNodes.map((node) => (
+              <ScriptGraphBeatCard
+                key={node.beat.id}
+                node={node}
+                detached
+                availableBeatIds={availableBeatIds}
+                onChangeBeat={onChangeBeat}
+                onDeleteBeat={onDeleteBeat}
+                onMoveBeat={onMoveBeat}
+              />
             ))}
           </div>
         </div>
@@ -2804,6 +2970,17 @@ function WorldSceneEditor({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const panMovedRef = useRef(false);
+  const backgroundTextureUrl = resolveManagedAssetUrl(
+    world.background.textureAssetKey,
+    assetLookup,
+    assetBaseUrl,
+  );
+  const backgroundTextureStyle = buildBackgroundTextureLayerStyle(
+    backgroundTextureUrl,
+    world.background.textureScale,
+    world.width,
+    world.height,
+  );
   const [dragState, setDragState] = useState<
     | null
     | {
@@ -2962,7 +3139,7 @@ function WorldSceneEditor({
               width: `${world.width}px`,
               height: `${world.height}px`,
               transform: `scale(${zoom})`,
-              background: world.background.groundColor,
+              background: world.background.color,
               cursor: panState ? "grabbing" : "grab",
             }}
             onClick={() => {
@@ -3032,10 +3209,12 @@ function WorldSceneEditor({
               placePrefab(prefabId, event.clientX, event.clientY);
             }}
           >
-            <div
-              className="editor-scene-sky"
-              style={{ background: world.background.skyColor }}
-            />
+            {backgroundTextureStyle ? (
+              <div
+                className="editor-scene-background-texture"
+                style={backgroundTextureStyle}
+              />
+            ) : null}
 
             {world.placements.map((placement) => {
               const prefab = prefabLookup.get(placement.prefabId) ?? null;
@@ -7166,13 +7345,6 @@ export function EditorShell() {
                     )}
                   />
 
-                  <ScriptFlowGraph
-                    script={prefabDocument.interactionScript}
-                    anchorPrefix="prefab-script-beat"
-                    title="Interaction flow"
-                    copy="See the prefab script as a guided graph before editing the individual beats."
-                  />
-
                   <div className="editor-stack-tight">
                     <div className="editor-label">Add beat</div>
                     <div className="editor-chip-grid">
@@ -7207,72 +7379,78 @@ export function EditorShell() {
                     </div>
                   </div>
 
-                  {prefabDocument.interactionScript!.beats.map(
-                    (beat, index) => (
-                      <div
-                        key={`${beat.id}-${index}`}
-                        className="editor-inline-card"
-                        id={buildScriptBeatAnchorId(
-                          "prefab-script-beat",
-                          beat.id,
-                        )}
-                      >
-                        <div className="editor-section-head">
-                          <div>
-                            <div className="editor-panel-kicker">
-                              Beat {index + 1}
-                            </div>
-                            <div className="editor-inline-card-copy">
-                              {describeScriptBeat(beat)}
-                            </div>
-                          </div>
-                        </div>
-                        <ScriptBeatEditor
-                          beat={beat}
-                          availableBeatIds={prefabDocument.interactionScript!.beats.map(
-                            (item) => item.id,
-                          )}
-                          onChange={(nextBeat) =>
-                            updatePrefab((prefab) => {
-                              if (!prefab.interactionScript) {
-                                return prefab;
-                              }
-                              const nextInteractionScript =
-                                renamePrefabInteractionBeatReferences(
-                                  {
-                                    ...prefab.interactionScript,
-                                    beats: prefab.interactionScript.beats.map(
-                                      (item, itemIndex) =>
-                                        itemIndex === index ? nextBeat : item,
-                                    ),
-                                  },
-                                  beat.id,
-                                  nextBeat.id,
-                                );
-                              return {
-                                ...prefab,
-                                interactionScript: nextInteractionScript,
-                              };
-                            })
-                          }
-                          onDelete={() =>
-                            updatePrefab((prefab) => ({
-                              ...prefab,
-                              interactionScript: prefab.interactionScript
-                                ? {
-                                    ...prefab.interactionScript,
-                                    beats:
-                                      prefab.interactionScript.beats.filter(
-                                        (_, itemIndex) => itemIndex !== index,
-                                      ),
-                                  }
-                                : null,
-                            }))
-                          }
-                        />
-                      </div>
-                    ),
-                  )}
+                  <ScriptGraphEditor
+                    script={prefabDocument.interactionScript}
+                    title="Interaction flow"
+                    copy="Edit the prefab interaction directly in the graph so every split stays visible."
+                    onChangeBeat={(beatIndex, nextBeat) =>
+                      updatePrefab((prefab) => {
+                        if (!prefab.interactionScript) {
+                          return prefab;
+                        }
+                        const previousBeat =
+                          prefab.interactionScript.beats[beatIndex];
+                        if (!previousBeat) {
+                          return prefab;
+                        }
+                        const nextInteractionScript =
+                          renamePrefabInteractionBeatReferences(
+                            {
+                              ...prefab.interactionScript,
+                              beats: prefab.interactionScript.beats.map(
+                                (item, itemIndex) =>
+                                  itemIndex === beatIndex ? nextBeat : item,
+                              ),
+                            },
+                            previousBeat.id,
+                            nextBeat.id,
+                          );
+                        return {
+                          ...prefab,
+                          interactionScript: nextInteractionScript,
+                        };
+                      })
+                    }
+                    onDeleteBeat={(beatIndex) =>
+                      updatePrefab((prefab) => ({
+                        ...prefab,
+                        interactionScript: prefab.interactionScript
+                          ? {
+                              ...prefab.interactionScript,
+                              beats: prefab.interactionScript.beats.filter(
+                                (_, itemIndex) => itemIndex !== beatIndex,
+                              ),
+                            }
+                          : null,
+                      }))
+                    }
+                    onMoveBeat={(beatIndex, direction) =>
+                      updatePrefab((prefab) => {
+                        if (!prefab.interactionScript) {
+                          return prefab;
+                        }
+                        const nextIndex = beatIndex + direction;
+                        if (
+                          nextIndex < 0 ||
+                          nextIndex >= prefab.interactionScript.beats.length
+                        ) {
+                          return prefab;
+                        }
+                        const nextBeats = [...prefab.interactionScript.beats];
+                        [nextBeats[beatIndex], nextBeats[nextIndex]] = [
+                          nextBeats[nextIndex],
+                          nextBeats[beatIndex],
+                        ];
+                        return {
+                          ...prefab,
+                          interactionScript: {
+                            ...prefab.interactionScript,
+                            beats: nextBeats,
+                          },
+                        };
+                      })
+                    }
+                  />
                 </>
               )}
             </div>
@@ -7363,22 +7541,12 @@ export function EditorShell() {
             />
             <div className="editor-two-column">
               <ColorField
-                label="Sky"
-                value={worldDocument.background.skyColor}
+                label="Background"
+                value={worldDocument.background.color}
                 onChange={(value) =>
                   updateWorld((world) => ({
                     ...world,
-                    background: { ...world.background, skyColor: value },
-                  }))
-                }
-              />
-              <ColorField
-                label="Ground"
-                value={worldDocument.background.groundColor}
-                onChange={(value) =>
-                  updateWorld((world) => ({
-                    ...world,
-                    background: { ...world.background, groundColor: value },
+                    background: { ...world.background, color: value },
                   }))
                 }
               />
@@ -7393,6 +7561,38 @@ export function EditorShell() {
                 }
               />
             </div>
+            <NullableManagedAssetField
+              label="Texture"
+              value={worldDocument.background.textureAssetKey}
+              onChange={(value) =>
+                updateWorld((world) => ({
+                  ...world,
+                  background: {
+                    ...world.background,
+                    textureAssetKey: value,
+                  },
+                }))
+              }
+              assets={managedAssets.filter(isManagedImageAsset)}
+              hint="Repeats across the whole scene."
+              searchPlaceholder="Search synced images"
+              emptyLabel="No background texture"
+            />
+            <NumberField
+              label="Texture scale"
+              value={worldDocument.background.textureScale}
+              min={0.1}
+              step={0.1}
+              onChange={(value) =>
+                updateWorld((world) => ({
+                  ...world,
+                  background: {
+                    ...world.background,
+                    textureScale: value,
+                  },
+                }))
+              }
+            />
           </div>
         </Panel>
       );
@@ -7512,7 +7712,11 @@ export function EditorShell() {
 
           return {
             ...world,
-            placements: moveArrayItem(world.placements, currentIndex, nextIndex),
+            placements: moveArrayItem(
+              world.placements,
+              currentIndex,
+              nextIndex,
+            ),
           };
         });
       }
@@ -9059,9 +9263,8 @@ export function EditorShell() {
           <div className="editor-inline-card">
             <div className="editor-inline-card-title">Scope</div>
             <p className="editor-inline-card-copy">
-              This file only runs for{" "}
-              <code>{scriptDocument.occasion}</code>. Prefab interaction
-              scripts stay inside each prefab file.
+              This file only runs for <code>{scriptDocument.occasion}</code>.
+              Prefab interaction scripts stay inside each prefab file.
             </p>
           </div>
           <div className="editor-inline-card">
@@ -9087,16 +9290,6 @@ export function EditorShell() {
                 </span>
               ))}
             </div>
-          </div>
-          <div className="editor-stack">
-            {scriptDocument.beats.map((beat) => (
-              <div key={beat.id} className="editor-inline-card">
-                <div className="editor-inline-card-title">{beat.id}</div>
-                <div className="editor-inline-card-copy">
-                  {describeScriptBeat(beat)}
-                </div>
-              </div>
-            ))}
           </div>
         </div>
       </Panel>
@@ -9820,8 +10013,6 @@ export function EditorShell() {
       );
     }
 
-    const availableBeatIds = scriptDocument.beats.map((beat) => beat.id);
-
     return (
       <Panel
         title={scriptDocument.id || "Script"}
@@ -9866,9 +10057,9 @@ export function EditorShell() {
                   entryBeatId: value,
                 }))
               }
-              options={availableBeatIds.map((beatId) => ({
-                value: beatId,
-                label: beatId,
+              options={scriptDocument.beats.map((beat) => ({
+                value: beat.id,
+                label: beat.id,
               }))}
             />
             <SummaryTile
@@ -9884,11 +10075,6 @@ export function EditorShell() {
               Prefab interaction scripts live inside each prefab file.
             </p>
           </div>
-
-          <ScriptFlowGraph
-            script={scriptDocument}
-            anchorPrefix="main-script-beat"
-          />
 
           <div className="editor-stack-tight">
             <div className="editor-label">Add beat</div>
@@ -9915,98 +10101,54 @@ export function EditorShell() {
             </div>
           </div>
 
-          <div className="editor-stack">
-            {scriptDocument.beats.map((beat, index) => (
-              <div
-                key={`${beat.id}-${index}`}
-                className="editor-inline-card"
-                id={buildScriptBeatAnchorId("main-script-beat", beat.id)}
-              >
-                <div className="editor-section-head">
-                  <div>
-                    <div className="editor-panel-kicker">Beat {index + 1}</div>
-                    <div className="editor-inline-card-copy">
-                      {describeScriptBeat(beat)}
-                    </div>
-                  </div>
-                  <div className="editor-inline-actions">
-                    <Button
-                      tone="ghost"
-                      onClick={() => {
-                        if (index === 0) {
-                          return;
-                        }
-                        updateScript((script) => {
-                          const nextBeats = [...script.beats];
-                          [nextBeats[index - 1], nextBeats[index]] = [
-                            nextBeats[index],
-                            nextBeats[index - 1],
-                          ];
-                          return {
-                            ...script,
-                            beats: nextBeats,
-                          };
-                        });
-                      }}
-                    >
-                      Up
-                    </Button>
-                    <Button
-                      tone="ghost"
-                      onClick={() => {
-                        if (index === scriptDocument.beats.length - 1) {
-                          return;
-                        }
-                        updateScript((script) => {
-                          const nextBeats = [...script.beats];
-                          [nextBeats[index], nextBeats[index + 1]] = [
-                            nextBeats[index + 1],
-                            nextBeats[index],
-                          ];
-                          return {
-                            ...script,
-                            beats: nextBeats,
-                          };
-                        });
-                      }}
-                    >
-                      Down
-                    </Button>
-                  </div>
-                </div>
-
-                <ScriptBeatEditor
-                  beat={beat}
-                  availableBeatIds={availableBeatIds}
-                  onChange={(nextBeat) =>
-                    updateScript((script) => {
-                      const updatedBeats = script.beats.map(
-                        (item, itemIndex) =>
-                          itemIndex === index ? nextBeat : item,
-                      );
-                      const nextScript = {
-                        ...script,
-                        beats: updatedBeats,
-                      };
-                      return renameScriptBeatReferences(
-                        nextScript,
-                        beat.id,
-                        nextBeat.id,
-                      );
-                    })
-                  }
-                  onDelete={() =>
-                    updateScript((script) => ({
-                      ...script,
-                      beats: script.beats.filter(
-                        (_, itemIndex) => itemIndex !== index,
-                      ),
-                    }))
-                  }
-                />
-              </div>
-            ))}
-          </div>
+          <ScriptGraphEditor
+            script={scriptDocument}
+            onChangeBeat={(beatIndex, nextBeat) =>
+              updateScript((script) => {
+                const previousBeat = script.beats[beatIndex];
+                if (!previousBeat) {
+                  return script;
+                }
+                const updatedBeats = script.beats.map((item, itemIndex) =>
+                  itemIndex === beatIndex ? nextBeat : item,
+                );
+                const nextScript = {
+                  ...script,
+                  beats: updatedBeats,
+                };
+                return renameScriptBeatReferences(
+                  nextScript,
+                  previousBeat.id,
+                  nextBeat.id,
+                );
+              })
+            }
+            onDeleteBeat={(beatIndex) =>
+              updateScript((script) => ({
+                ...script,
+                beats: script.beats.filter(
+                  (_, itemIndex) => itemIndex !== beatIndex,
+                ),
+              }))
+            }
+            onMoveBeat={(beatIndex, direction) =>
+              updateScript((script) => {
+                const nextIndex = beatIndex + direction;
+                if (nextIndex < 0 || nextIndex >= script.beats.length) {
+                  return script;
+                }
+                const nextBeats = [...script.beats];
+                [nextBeats[beatIndex], nextBeats[nextIndex]] = [
+                  nextBeats[nextIndex],
+                  nextBeats[beatIndex],
+                ];
+                return {
+                  ...script,
+                  beats: nextBeats,
+                };
+              })
+            }
+          />
         </div>
       </Panel>
     );

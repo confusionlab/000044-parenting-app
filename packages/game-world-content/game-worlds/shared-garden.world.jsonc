@@ -6,9 +6,10 @@
   "width": 2000,
   "height": 1300,
   "background": {
-    "skyColor": "#E6F7FF",
-    "groundColor": "#D6EFC7",
-    "accentColor": "#FFC857"
+    "color": "#E6F7FF",
+    "accentColor": "#FFC857",
+    "textureAssetKey": null,
+    "textureScale": 1,
   },
   "placements": [
     {
@@ -17,9 +18,9 @@
       "x": 980,
       "y": 590,
       "parameterValues": {
-        "fountain_color": "#A8D8FF"
+        "fountain_color": "#A8D8FF",
       },
-      "components": []
+      "components": [],
     },
     {
       "id": "garden_banner",
@@ -29,7 +30,7 @@
       "width": null,
       "height": null,
       "parameterValues": {
-        "banner_text": "Garden flag"
+        "banner_text": "Garden flag",
       },
       "components": [
         {
@@ -39,11 +40,11 @@
           "conditions": [
             {
               "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_garden_banner"
-            }
-          ]
-        }
-      ]
+              "unlockDefinitionId": "unlock_garden_banner",
+            },
+          ],
+        },
+      ],
     },
     {
       "id": "cloud_boat",
@@ -62,15 +63,15 @@
               "key": "dock",
               "x": 1280,
               "y": 360,
-              "label": "Dock"
+              "label": "Dock",
             },
             {
               "key": "sky",
               "x": 1540,
               "y": 220,
-              "label": "Sky"
-            }
-          ]
+              "label": "Sky",
+            },
+          ],
         },
         {
           "id": "visibility",
@@ -79,11 +80,11 @@
           "conditions": [
             {
               "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_cloud_boat"
-            }
-          ]
-        }
-      ]
+              "unlockDefinitionId": "unlock_cloud_boat",
+            },
+          ],
+        },
+      ],
     },
     {
       "id": "garden_music_box",
@@ -101,17 +102,17 @@
           "conditions": [
             {
               "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_garden_music_box"
-            }
-          ]
+              "unlockDefinitionId": "unlock_garden_music_box",
+            },
+          ],
         },
         {
           "id": "label",
           "type": "label",
           "text": "Garden music box",
-          "tone": "highlight"
-        }
-      ]
+          "tone": "highlight",
+        },
+      ],
     },
     {
       "id": "home_path",
@@ -124,16 +125,16 @@
           "type": "label",
           "text": "Back home",
           "tone": "soft",
-          "id": "label"
+          "id": "label",
         },
         {
           "type": "navigation_link",
           "targetWorldId": "home_base",
           "label": "Go",
-          "id": "navigation"
-        }
-      ]
-    }
+          "id": "navigation",
+        },
+      ],
+    },
   ],
   "navigation": [
     {
@@ -141,8 +142,8 @@
       "label": "Map to home",
       "targetWorldId": "home_base",
       "x": 340,
-      "y": 320
-    }
+      "y": 320,
+    },
   ],
-  "entryMessageTag": "daily_open"
+  "entryMessageTag": "daily_open",
 }

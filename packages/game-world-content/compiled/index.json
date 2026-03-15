@@ -1486,14 +1486,15 @@
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "1ba66c7968eb",
+      "contentRevision": "105a86d8a93a",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
       "background": {
-        "skyColor": "#DFF6FF",
-        "groundColor": "#F3EAD9",
-        "accentColor": "#FFB703"
+        "color": "#DFF6FF",
+        "accentColor": "#FFB703",
+        "textureAssetKey": null,
+        "textureScale": 1
       },
       "objects": [
         {
@@ -2494,14 +2495,15 @@
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "5c135b68394c",
+      "contentRevision": "9363835bb4eb",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
       "background": {
-        "skyColor": "#D8F0FF",
-        "groundColor": "#F7E9C6",
-        "accentColor": "#9EE3D5"
+        "color": "#D8F0FF",
+        "accentColor": "#9EE3D5",
+        "textureAssetKey": null,
+        "textureScale": 1
       },
       "objects": [
         {
@@ -2936,14 +2938,15 @@
       "id": "shared_garden",
       "mapId": "storybook_map",
       "name": "Shared Garden",
-      "contentRevision": "8e32371ee181",
+      "contentRevision": "039479611810",
       "scopeType": "family_shared",
       "width": 2000,
       "height": 1300,
       "background": {
-        "skyColor": "#E6F7FF",
-        "groundColor": "#D6EFC7",
-        "accentColor": "#FFC857"
+        "color": "#E6F7FF",
+        "accentColor": "#FFC857",
+        "textureAssetKey": null,
+        "textureScale": 1
       },
       "objects": [
         {

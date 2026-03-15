@@ -44,9 +44,10 @@ const baseManifest: CompiledWorldManifest = {
   width: 640,
   height: 480,
   background: {
-    skyColor: "#dff5ff",
-    groundColor: "#fdeac7",
+    color: "#dff5ff",
     accentColor: "#ffb85c",
+    textureAssetKey: null,
+    textureScale: 1,
   },
   objects: [],
   navigation: [],

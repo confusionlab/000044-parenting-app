@@ -6,9 +6,10 @@
   "width": 1800,
   "height": 1200,
   "background": {
-    "skyColor": "#D8F0FF",
-    "groundColor": "#F7E9C6",
-    "accentColor": "#9EE3D5"
+    "color": "#D8F0FF",
+    "accentColor": "#9EE3D5",
+    "textureAssetKey": null,
+    "textureScale": 1,
   },
   "placements": [
     {
@@ -25,9 +26,9 @@
           "type": "render_transform",
           "scaleX": 0.6333981547819221,
           "scaleY": 0.6333981547819221,
-          "rotationDeg": 0
-        }
-      ]
+          "rotationDeg": 0,
+        },
+      ],
     },
     {
       "id": "quest_board",
@@ -37,9 +38,9 @@
       "width": null,
       "height": null,
       "parameterValues": {
-        "board_title": "Cozy quests"
+        "board_title": "Cozy quests",
       },
-      "components": []
+      "components": [],
     },
     {
       "id": "garden_door",
@@ -54,36 +55,36 @@
           "type": "behavior",
           "id": "go_to_garden",
           "trigger": {
-            "type": "tap"
+            "type": "tap",
           },
           "conditions": [
             {
               "type": "state_equals",
               "targetId": null,
               "stateKey": "door",
-              "value": "open"
-            }
+              "value": "open",
+            },
           ],
           "actions": [
             {
               "type": "open_world",
-              "targetWorldId": "shared_garden"
-            }
-          ]
+              "targetWorldId": "shared_garden",
+            },
+          ],
         },
         {
           "id": "label",
           "type": "label",
           "text": "Family garden",
-          "tone": "soft"
+          "tone": "soft",
         },
         {
           "id": "navigation",
           "type": "navigation_link",
           "targetWorldId": "shared_garden",
-          "label": "Go"
-        }
-      ]
+          "label": "Go",
+        },
+      ],
     },
     {
       "id": "lantern_unlock",
@@ -93,7 +94,7 @@
       "width": null,
       "height": null,
       "parameterValues": {
-        "lantern_label": "Garden glow"
+        "lantern_label": "Garden glow",
       },
       "components": [
         {
@@ -103,11 +104,11 @@
           "conditions": [
             {
               "type": "unlock_granted",
-              "unlockDefinitionId": "unlock_garden_lantern"
-            }
-          ]
-        }
-      ]
+              "unlockDefinitionId": "unlock_garden_lantern",
+            },
+          ],
+        },
+      ],
     },
     {
       "id": "music_box",
@@ -122,9 +123,9 @@
           "id": "label",
           "type": "label",
           "text": "Star music box",
-          "tone": "highlight"
-        }
-      ]
+          "tone": "highlight",
+        },
+      ],
     },
     {
       "id": "fireplace",
@@ -140,9 +141,9 @@
           "type": "render_transform",
           "scaleX": 0.6134325159947347,
           "scaleY": 0.6134325159947347,
-          "rotationDeg": 0
-        }
-      ]
+          "rotationDeg": 0,
+        },
+      ],
     },
     {
       "id": "desk",
@@ -158,11 +159,11 @@
           "type": "render_transform",
           "scaleX": 0.5118169799234009,
           "scaleY": 0.5118169799234009,
-          "rotationDeg": 0
-        }
-      ]
-    }
+          "rotationDeg": 0,
+        },
+      ],
+    },
   ],
   "navigation": [],
-  "entryMessageTag": "daily_open"
+  "entryMessageTag": "daily_open",
 }

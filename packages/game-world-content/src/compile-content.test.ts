@@ -28,9 +28,10 @@ function createWorld(
     width: 640,
     height: 480,
     background: {
-      skyColor: "#DCEEFF",
-      groundColor: "#F5F0E4",
+      color: "#DCEEFF",
       accentColor: "#F0BA62",
+      textureAssetKey: null,
+      textureScale: 1,
     },
     objects: [],
     navigation: [],

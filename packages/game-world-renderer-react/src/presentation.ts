@@ -13,6 +13,10 @@ type ManifestObject =
   | MaterializedWorldObject;
 type ResolvedManifestObject = ReturnType<typeof materializeCompiledWorldObject>;
 
+function isAbsoluteUrl(value: string) {
+  return /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(value.trim());
+}
+
 function getSpriteComponent(manifestObject: ManifestObject) {
   const resolvedObject = materializeCompiledWorldObject(manifestObject);
   return resolvedObject.components.find(
@@ -39,17 +43,32 @@ export function getObjectImageUrl(
     sprite?.asset.kind === "image" &&
     typeof sprite.asset.assetKey === "string"
   ) {
-    const storageKey =
-      assetLookup.get(sprite.asset.assetKey)?.storageKey ?? null;
-    if (storageKey && assetBaseUrl) {
-      return buildAssetDeliveryUrl(assetBaseUrl, storageKey);
-    }
-    if (/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(sprite.asset.assetKey.trim())) {
-      return sprite.asset.assetKey.trim();
-    }
+    return resolveAssetKeyUrl(sprite.asset.assetKey, assetLookup, assetBaseUrl);
   }
 
   return null;
+}
+
+export function resolveAssetKeyUrl(
+  assetKey: string | null | undefined,
+  assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
+): string | null {
+  if (!assetKey) {
+    return null;
+  }
+
+  const trimmedAssetKey = assetKey.trim();
+  if (!trimmedAssetKey) {
+    return null;
+  }
+
+  const storageKey = assetLookup.get(trimmedAssetKey)?.storageKey ?? null;
+  if (storageKey && assetBaseUrl) {
+    return buildAssetDeliveryUrl(assetBaseUrl, storageKey);
+  }
+
+  return isAbsoluteUrl(trimmedAssetKey) ? trimmedAssetKey : null;
 }
 
 export function getObjectColor(manifestObject: ManifestObject): string {
