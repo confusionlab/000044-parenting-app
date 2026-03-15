@@ -957,6 +957,7 @@ a {
 .editor-scene-object,
 .editor-runtime-object {
   position: absolute;
+  appearance: none;
   display: grid;
   gap: 4px;
   align-content: end;
@@ -969,8 +970,18 @@ a {
   cursor: grab;
   text-align: left;
   overflow: hidden;
+  background-color: transparent;
+  background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
+}
+
+.editor-scene-object[data-image-surface="true"],
+.editor-runtime-object[data-image-surface="true"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .editor-scene-object[data-active="true"],

@@ -2,7 +2,11 @@ import type {
   CompiledWorldManifest,
   MaterializedWorldManifest,
 } from "@repo/game-world-schema";
-import { getWorldObjectInitialStates } from "@repo/game-world-schema";
+import {
+  getWorldObjectFootprintBoundsAtPosition,
+  getWorldObjectInitialStates,
+  materializeCompiledWorldObject,
+} from "@repo/game-world-schema";
 
 import type {
   ActiveMiniGame,
@@ -28,9 +32,7 @@ function cloneObjectStateRecord(
   };
 }
 
-function cloneObjectPersistentStates(
-  objects: WorldPersistentState["objects"],
-) {
+function cloneObjectPersistentStates(objects: WorldPersistentState["objects"]) {
   return Object.fromEntries(
     Object.entries(objects).map(([objectId, objectState]) => [
       objectId,
@@ -52,14 +54,27 @@ function clampPosition(
   objectId: string,
   candidate: { x: number; y: number },
 ) {
-  const object = manifest.objects.find((worldObject) => worldObject.id === objectId);
+  const sourceObject = manifest.objects.find(
+    (worldObject) => worldObject.id === objectId,
+  );
+  const object = sourceObject
+    ? materializeCompiledWorldObject(sourceObject)
+    : null;
   if (!object) {
     return null;
   }
+  const footprintAtOrigin = getWorldObjectFootprintBoundsAtPosition(object, {
+    x: 0,
+    y: 0,
+  });
+  const minX = -footprintAtOrigin.left;
+  const maxX = manifest.width - footprintAtOrigin.right;
+  const minY = -footprintAtOrigin.top;
+  const maxY = manifest.height - footprintAtOrigin.bottom;
 
   return {
-    x: Math.max(0, Math.min(manifest.width - object.width, candidate.x)),
-    y: Math.max(0, Math.min(manifest.height - object.height, candidate.y)),
+    x: minX > maxX ? minX : Math.max(minX, Math.min(maxX, candidate.x)),
+    y: minY > maxY ? minY : Math.max(minY, Math.min(maxY, candidate.y)),
   };
 }
 
@@ -74,9 +89,14 @@ function createObjectPersistentState(
   };
 }
 
-function createBasePersistentState(manifest: RuntimeManifest): WorldPersistentState {
+function createBasePersistentState(
+  manifest: RuntimeManifest,
+): WorldPersistentState {
   const objects = Object.fromEntries(
-    manifest.objects.map((object) => [object.id, createObjectPersistentState(object)]),
+    manifest.objects.map((object) => [
+      object.id,
+      createObjectPersistentState(object),
+    ]),
   );
 
   return {
@@ -108,7 +128,9 @@ function sanitizeStringRecord(record: unknown): Record<string, string> {
   );
 }
 
-function isVisibilityOverride(value: unknown): value is WorldObjectVisibilityOverride {
+function isVisibilityOverride(
+  value: unknown,
+): value is WorldObjectVisibilityOverride {
   return value === "default" || value === "visible" || value === "hidden";
 }
 
@@ -131,9 +153,7 @@ function sanitizeObjectPersistentStates(
 
     const baseObject = sanitized[objectId];
     const nextStates =
-      "states" in value
-        ? sanitizeStringRecord(value.states)
-        : {};
+      "states" in value ? sanitizeStringRecord(value.states) : {};
     const rawVisibility = "visibility" in value ? value.visibility : undefined;
     const nextVisibility = isVisibilityOverride(rawVisibility)
       ? rawVisibility
@@ -157,7 +177,7 @@ function sanitizeObjectPersistentStates(
       rawX === null || rawY === null
         ? baseObject.position
         : (clampPosition(manifest, objectId, { x: rawX, y: rawY }) ??
-            baseObject.position);
+          baseObject.position);
     const rawTapCount = "tapCount" in value ? value.tapCount : undefined;
     const nextTapCount =
       typeof rawTapCount === "number" &&
@@ -191,7 +211,8 @@ function sanitizeInventory(items: unknown) {
       continue;
     }
     const id = "id" in item && typeof item.id === "string" ? item.id : null;
-    const label = "label" in item && typeof item.label === "string" ? item.label : null;
+    const label =
+      "label" in item && typeof item.label === "string" ? item.label : null;
     if (!id || !label) {
       continue;
     }
@@ -243,7 +264,10 @@ export function createInitialWorldState(
   persistedState?: Partial<WorldPersistentState> | null,
 ): WorldRuntimeState {
   const base = createBasePersistentState(manifest);
-  const reusablePersistedState = canReusePersistedState(manifest, persistedState)
+  const reusablePersistedState = canReusePersistedState(
+    manifest,
+    persistedState,
+  )
     ? persistedState
     : null;
 
@@ -286,7 +310,9 @@ export function restoreWorldRuntimeState(
   return createInitialWorldState(manifest, persistedState);
 }
 
-export function serializePersistentWorldState(state: WorldRuntimeState): WorldPersistentState {
+export function serializePersistentWorldState(
+  state: WorldRuntimeState,
+): WorldPersistentState {
   return {
     version: WORLD_STATE_VERSION,
     contentRevision: state.contentRevision,
@@ -374,7 +400,9 @@ export function closeMiniGame(state: WorldRuntimeState): WorldRuntimeState {
   };
 }
 
-export function resetTransientWorldState(state: WorldRuntimeState): WorldRuntimeState {
+export function resetTransientWorldState(
+  state: WorldRuntimeState,
+): WorldRuntimeState {
   return {
     ...state,
     effects: [],
@@ -391,10 +419,9 @@ export function attachMiniGame(
   };
 }
 
-export function getLatestRuntimeEffect<TType extends WorldRuntimeEffect["type"]>(
-  state: WorldRuntimeState,
-  type: TType,
-) {
+export function getLatestRuntimeEffect<
+  TType extends WorldRuntimeEffect["type"],
+>(state: WorldRuntimeState, type: TType) {
   for (let index = state.effects.length - 1; index >= 0; index -= 1) {
     const effect = state.effects[index];
     if (effect?.type === type) {

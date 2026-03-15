@@ -471,7 +471,12 @@ describe("game world runtime", () => {
 
   it("supports unlock-based tap gating without mutating the object definition", () => {
     const initialState = createInitialWorldState(manifest);
-    const lockedDoorTap = runTapInteraction(manifest, initialState, "quest_door", []);
+    const lockedDoorTap = runTapInteraction(
+      manifest,
+      initialState,
+      "quest_door",
+      [],
+    );
     expect(getLatestLineEffect(lockedDoorTap.state)?.text).toBe(
       "This path opens after the banner quest.",
     );
@@ -482,9 +487,9 @@ describe("game world runtime", () => {
       "quest_door",
       ["unlock_garden_banner"],
     );
-    expect(getLatestNavigationEffect(unlockedDoorTap.state)?.targetWorldId).toBe(
-      "home_base",
-    );
+    expect(
+      getLatestNavigationEffect(unlockedDoorTap.state)?.targetWorldId,
+    ).toBe("home_base");
   });
 
   it("runs unlock-granted rules once per session", () => {
@@ -581,10 +586,13 @@ describe("game world runtime", () => {
       entryMessageTag: "daily_open",
     };
 
-    const resolvedManifest = applyConfigurableParameters(parameterizedManifest, {
-      sticker_display_name: "Comet sticker",
-      sticker_snap_to_path: false,
-    });
+    const resolvedManifest = applyConfigurableParameters(
+      parameterizedManifest,
+      {
+        sticker_display_name: "Comet sticker",
+        sticker_snap_to_path: false,
+      },
+    );
     const [resolvedObject] = getVisibleObjects(
       resolvedManifest,
       createInitialWorldState(resolvedManifest),
@@ -598,9 +606,59 @@ describe("game world runtime", () => {
     );
 
     expect(label?.type === "label" ? label.text : null).toBe("Comet sticker");
-    expect(
-      draggable?.type === "draggable" ? draggable.snapToPath : null,
-    ).toBe(false);
+    expect(draggable?.type === "draggable" ? draggable.snapToPath : null).toBe(
+      false,
+    );
+  });
+
+  it("clamps scaled objects using their transformed size", () => {
+    const scaledManifest: CompiledWorldManifest = {
+      ...manifest,
+      objects: [
+        {
+          id: "big_sign",
+          prefabId: "sign",
+          x: 10,
+          y: 20,
+          width: 120,
+          height: 60,
+          components: [
+            {
+              id: "transform",
+              type: "render_transform",
+              scaleX: 2,
+              scaleY: 2,
+              rotationDeg: 0,
+            },
+          ],
+          parameterValues: {},
+        },
+      ],
+    };
+
+    const moved = restoreWorldRuntimeState(scaledManifest, {
+      version: 3,
+      contentRevision: scaledManifest.contentRevision,
+      objects: {
+        big_sign: {
+          states: {},
+          position: {
+            x: 1180,
+            y: 860,
+          },
+          visibility: "default",
+          tapCount: 0,
+        },
+      },
+      inventory: [],
+      visitCount: 0,
+      lastEnteredAt: null,
+    });
+
+    expect(moved.objects.big_sign?.position).toEqual({
+      x: 1200 - 240,
+      y: 900 - 120,
+    });
   });
 
   it("runs mini-game completion rules and persists the durable state cleanly", () => {
@@ -665,8 +723,8 @@ describe("game world runtime", () => {
       visibility: "hidden",
       tapCount: 4,
     });
-    expect(getVisibleObjects(manifest, restored, []).map((object) => object.id)).not.toContain(
-      "welcome_sign",
-    );
+    expect(
+      getVisibleObjects(manifest, restored, []).map((object) => object.id),
+    ).not.toContain("welcome_sign");
   });
 });

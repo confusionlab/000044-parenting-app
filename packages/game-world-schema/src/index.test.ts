@@ -4,6 +4,8 @@ import {
   buildAssetDeliveryUrl,
   getWorldObjectCollisionBounds,
   getWorldObjectCollisionBoundsAtPosition,
+  getWorldObjectFootprintBoundsAtPosition,
+  getWorldObjectRenderTransform,
   materializeCompiledWorldObject,
   prefabDefinitionSchema,
   worldDefinitionSchema,
@@ -306,6 +308,21 @@ describe("game world schema", () => {
             valueType: "number",
           },
         },
+        {
+          id: "transform",
+          type: "render_transform",
+          scaleX: {
+            kind: "parameter",
+            key: "object_scale_x",
+            valueType: "number",
+          },
+          scaleY: {
+            kind: "parameter",
+            key: "object_scale_y",
+            valueType: "number",
+          },
+          rotationDeg: 0,
+        },
       ],
       parameterValues: {
         sticker_display_name: "Comet sticker",
@@ -313,6 +330,8 @@ describe("game world schema", () => {
         sticker_path_target_x: 1885,
         collision_inset_top: 16,
         collision_margin: 10,
+        object_scale_x: -1.5,
+        object_scale_y: -1.5,
       },
     });
 
@@ -336,19 +355,57 @@ describe("game world schema", () => {
         ? movementPath.points.find((point) => point.key === "glow")?.x
         : null,
     ).toBe(1885);
+    expect(object.width).toBe(216);
+    expect(object.height).toBe(168);
+    expect(getWorldObjectRenderTransform(object)).toEqual({
+      scaleX: -1.5,
+      scaleY: -1.5,
+      rotationDeg: 0,
+    });
     expect(collisionBounds).toEqual({
-      left: 0 + 4 - 10,
-      top: 0 + 16 - 10,
-      right: 144 - 8 + 10,
-      bottom: 112 - 12 + 10,
+      left: 0 + 4 * 1.5 - 10 * 1.5,
+      top: 0 + 16 * 1.5 - 10 * 1.5,
+      right: 216 - 8 * 1.5 + 10 * 1.5,
+      bottom: 168 - 12 * 1.5 + 10 * 1.5,
     });
     expect(
       getWorldObjectCollisionBoundsAtPosition(object, { x: 220, y: 140 }),
     ).toEqual({
-      left: 220 + 4 - 10,
-      top: 140 + 16 - 10,
-      right: 220 + 144 - 8 + 10,
-      bottom: 140 + 112 - 12 + 10,
+      left: 220 + 4 * 1.5 - 10 * 1.5,
+      top: 140 + 16 * 1.5 - 10 * 1.5,
+      right: 220 + 216 - 8 * 1.5 + 10 * 1.5,
+      bottom: 140 + 168 - 12 * 1.5 + 10 * 1.5,
     });
+  });
+
+  it("computes rotated footprint bounds from render transforms", () => {
+    const object = materializeCompiledWorldObject({
+      id: "rotated_desk",
+      prefabId: "desk",
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 60,
+      components: [
+        {
+          id: "transform",
+          type: "render_transform",
+          scaleX: 1,
+          scaleY: 1,
+          rotationDeg: 90,
+        },
+      ],
+      parameterValues: {},
+    });
+
+    const bounds = getWorldObjectFootprintBoundsAtPosition(object, {
+      x: 0,
+      y: 0,
+    });
+
+    expect(bounds.left).toBeCloseTo(20);
+    expect(bounds.top).toBeCloseTo(-20);
+    expect(bounds.right).toBeCloseTo(80);
+    expect(bounds.bottom).toBeCloseTo(80);
   });
 });

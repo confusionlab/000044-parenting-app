@@ -289,6 +289,13 @@ const prefabComponentBaseSchema = z.object({
   id: z.string(),
 });
 
+const renderTransformComponentSchema = prefabComponentBaseSchema.extend({
+  type: z.literal("render_transform"),
+  scaleX: bindableNumberSchema.default(1),
+  scaleY: bindableNumberSchema.default(1),
+  rotationDeg: bindableNumberSchema.default(0),
+});
+
 const spriteComponentSchema = prefabComponentBaseSchema
   .extend({
     type: z.literal("sprite"),
@@ -321,6 +328,7 @@ const spriteComponentSchema = prefabComponentBaseSchema
 
 export const prefabComponentSchema = z.discriminatedUnion("type", [
   spriteComponentSchema,
+  renderTransformComponentSchema,
   prefabComponentBaseSchema.extend({
     type: z.literal("label"),
     text: bindableTextSchema,
@@ -783,6 +791,12 @@ export type MainCharacterScriptDefinition = z.infer<
 export type CharacterDefinition = z.infer<typeof characterDefinitionSchema>;
 export type CompiledWorldManifest = z.infer<typeof compiledWorldManifestSchema>;
 
+type WorldObjectRenderTransform = {
+  scaleX: number;
+  scaleY: number;
+  rotationDeg: number;
+};
+
 export type ResolvedParameterValue<T> = T extends {
   kind: "parameter";
   valueType: "number";
@@ -805,6 +819,7 @@ export type MaterializedWorldObject = Omit<
   CompiledWorldManifest["objects"][number],
   "components"
 > & {
+  renderTransform: WorldObjectRenderTransform;
   components: ResolvedParameterValue<
     CompiledWorldManifest["objects"][number]["components"]
   >;
@@ -820,6 +835,68 @@ export type MaterializedWorldManifest = Omit<
 type WorldObjectSource =
   | CompiledWorldManifest["objects"][number]
   | MaterializedWorldObject;
+
+const defaultWorldObjectRenderTransform: WorldObjectRenderTransform = {
+  scaleX: 1,
+  scaleY: 1,
+  rotationDeg: 0,
+};
+
+type WorldObjectBounds = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+function normalizeRenderScale(value: number | null | undefined) {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    Math.abs(value) > 0.0001
+    ? value
+    : 1;
+}
+
+function normalizeRotationDeg(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return 0;
+  }
+  const wrapped = value % 360;
+  if (wrapped <= -180) {
+    return wrapped + 360;
+  }
+  if (wrapped > 180) {
+    return wrapped - 360;
+  }
+  return wrapped;
+}
+
+function getRenderScaleMagnitude(value: number) {
+  return Math.abs(value);
+}
+
+function normalizeWorldObjectRenderTransform(
+  component: Partial<WorldObjectRenderTransform> | null | undefined,
+): WorldObjectRenderTransform {
+  return {
+    scaleX: normalizeRenderScale(component?.scaleX),
+    scaleY: normalizeRenderScale(component?.scaleY),
+    rotationDeg: normalizeRotationDeg(component?.rotationDeg),
+  };
+}
+
+function getRenderTransformComponent(
+  components: MaterializedWorldObject["components"],
+) {
+  return components.find(
+    (
+      component,
+    ): component is Extract<
+      MaterializedWorldObject["components"][number],
+      { type: "render_transform" }
+    > => component.type === "render_transform",
+  );
+}
 
 export function isParameterBinding(value: unknown): value is ParameterBinding {
   return (
@@ -969,14 +1046,35 @@ export function materializeCompiledWorldObject(
     object.parameterValues,
     parameterOverrides,
   );
+  const components = resolveParameterBindings(
+    object.components,
+    parameterValues,
+  ) as MaterializedWorldObject["components"];
+  const previousRenderTransform =
+    "renderTransform" in object
+      ? normalizeWorldObjectRenderTransform(object.renderTransform)
+      : defaultWorldObjectRenderTransform;
+  const renderTransform =
+    "renderTransform" in object
+      ? normalizeWorldObjectRenderTransform({
+          ...object.renderTransform,
+          ...getRenderTransformComponent(components),
+        })
+      : normalizeWorldObjectRenderTransform(
+          getRenderTransformComponent(components),
+        );
+  const baseWidth =
+    object.width / getRenderScaleMagnitude(previousRenderTransform.scaleX);
+  const baseHeight =
+    object.height / getRenderScaleMagnitude(previousRenderTransform.scaleY);
 
   return {
     ...object,
+    width: baseWidth * getRenderScaleMagnitude(renderTransform.scaleX),
+    height: baseHeight * getRenderScaleMagnitude(renderTransform.scaleY),
     parameterValues,
-    components: resolveParameterBindings(
-      object.components,
-      parameterValues,
-    ) as MaterializedWorldObject["components"],
+    renderTransform,
+    components,
   };
 }
 
@@ -994,6 +1092,82 @@ export function materializeCompiledWorldManifest(
 
 function resolveWorldObject(object: WorldObjectSource) {
   return materializeCompiledWorldObject(object);
+}
+
+export function getWorldObjectRenderTransform(
+  object: WorldObjectSource,
+): WorldObjectRenderTransform {
+  const resolvedObject = resolveWorldObject(object);
+  return resolvedObject.renderTransform;
+}
+
+function rotateBoundsAroundObjectCenter(
+  bounds: WorldObjectBounds,
+  size: { width: number; height: number },
+  rotationDeg: number,
+) {
+  if (Math.abs(rotationDeg) < 0.0001) {
+    return bounds;
+  }
+
+  const radians = (rotationDeg * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const centerX = size.width / 2;
+  const centerY = size.height / 2;
+  const corners = [
+    { x: bounds.left, y: bounds.top },
+    { x: bounds.right, y: bounds.top },
+    { x: bounds.right, y: bounds.bottom },
+    { x: bounds.left, y: bounds.bottom },
+  ].map((point) => {
+    const offsetX = point.x - centerX;
+    const offsetY = point.y - centerY;
+    return {
+      x: centerX + offsetX * cos - offsetY * sin,
+      y: centerY + offsetX * sin + offsetY * cos,
+    };
+  });
+
+  return {
+    left: Math.min(...corners.map((point) => point.x)),
+    top: Math.min(...corners.map((point) => point.y)),
+    right: Math.max(...corners.map((point) => point.x)),
+    bottom: Math.max(...corners.map((point) => point.y)),
+  };
+}
+
+function offsetBounds(
+  bounds: WorldObjectBounds,
+  position: { x: number; y: number },
+): WorldObjectBounds {
+  return {
+    left: position.x + bounds.left,
+    top: position.y + bounds.top,
+    right: position.x + bounds.right,
+    bottom: position.y + bounds.bottom,
+  };
+}
+
+export function getWorldObjectFootprintBoundsAtPosition(
+  object: WorldObjectSource,
+  position: { x: number; y: number },
+) {
+  const resolvedObject = resolveWorldObject(object);
+  const localBounds = rotateBoundsAroundObjectCenter(
+    {
+      left: 0,
+      top: 0,
+      right: resolvedObject.width,
+      bottom: resolvedObject.height,
+    },
+    {
+      width: resolvedObject.width,
+      height: resolvedObject.height,
+    },
+    resolvedObject.renderTransform.rotationDeg,
+  );
+  return offsetBounds(localBounds, position);
 }
 
 export function getWorldObjectBehaviorComponents(object: WorldObjectSource) {
@@ -1071,21 +1245,29 @@ export function getWorldObjectCollisionBoundsAtPosition(
   if (!collision) {
     return null;
   }
+  const renderTransform = resolvedObject.renderTransform;
+  const scaleX = getRenderScaleMagnitude(renderTransform.scaleX);
+  const scaleY = getRenderScaleMagnitude(renderTransform.scaleY);
+  const scaledInsetTop = collision.insetTop * scaleY;
+  const scaledInsetRight = collision.insetRight * scaleX;
+  const scaledInsetBottom = collision.insetBottom * scaleY;
+  const scaledInsetLeft = collision.insetLeft * scaleX;
+  const scaledMargin = collision.margin * Math.max(scaleX, scaleY);
+  const localBounds = rotateBoundsAroundObjectCenter(
+    {
+      left: scaledInsetLeft - scaledMargin,
+      top: scaledInsetTop - scaledMargin,
+      right: resolvedObject.width - scaledInsetRight + scaledMargin,
+      bottom: resolvedObject.height - scaledInsetBottom + scaledMargin,
+    },
+    {
+      width: resolvedObject.width,
+      height: resolvedObject.height,
+    },
+    renderTransform.rotationDeg,
+  );
 
-  return {
-    left: position.x + collision.insetLeft - collision.margin,
-    top: position.y + collision.insetTop - collision.margin,
-    right:
-      position.x +
-      resolvedObject.width -
-      collision.insetRight +
-      collision.margin,
-    bottom:
-      position.y +
-      resolvedObject.height -
-      collision.insetBottom +
-      collision.margin,
-  };
+  return offsetBounds(localBounds, position);
 }
 
 export function buildAssetDeliveryUrl(

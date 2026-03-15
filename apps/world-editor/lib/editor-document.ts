@@ -50,6 +50,10 @@ export type PlacementComponent = WorldPlacement["components"][number];
 export type WorldNavigationItem = WorldDefinition["navigation"][number];
 export type MapNode = MapDefinition["nodes"][number];
 export type PrefabComponent = PrefabDefinition["components"][number];
+export type RenderTransformComponent = Extract<
+  PrefabComponent,
+  { type: "render_transform" }
+>;
 export type ParameterDefinition = PrefabDefinition["parameters"][number];
 export type ScriptRoute = Extract<
   ScriptBeat,
@@ -390,6 +394,18 @@ export function createBehaviorComponent(
     conditions: [createLogicCondition("always")],
     actions: [createLogicAction("show_line")],
   });
+}
+
+export function createRenderTransformComponent(
+  id = "instance_transform",
+): RenderTransformComponent {
+  return prefabComponentSchema.parse({
+    id,
+    type: "render_transform",
+    scaleX: 1,
+    scaleY: 1,
+    rotationDeg: 0,
+  }) as RenderTransformComponent;
 }
 
 export function createPrefabComponent(

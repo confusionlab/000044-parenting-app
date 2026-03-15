@@ -16,9 +16,11 @@ import {
   applyParameterOverrides,
   buildAssetDeliveryUrl,
   buildParameterDefaults,
+  getWorldObjectFootprintBoundsAtPosition,
   getWorldObjectInteractionHint,
   getWorldObjectLabel,
   getWorldObjectNavigationLinkComponent,
+  getWorldObjectRenderTransform,
   mergePrefabComponents,
   isParameterBinding,
   materializeCompiledWorldObject,
@@ -67,6 +69,7 @@ import {
   createMapNode,
   createPrefabDefinition,
   createPrefabComponent,
+  createRenderTransformComponent,
   createUnlockDefinition,
   createScriptCondition,
   createScriptBeat,
@@ -273,6 +276,118 @@ function getResolvedPlacementObject(
   });
 }
 
+const instanceRenderTransformComponentId = "instance_transform";
+
+type RenderTransformValues = {
+  scaleX: number;
+  scaleY: number;
+  rotationDeg: number;
+};
+
+function normalizeRenderScaleValue(value: number | null | undefined) {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    Math.abs(value) > 0.0001
+    ? value
+    : 1;
+}
+
+function normalizeRotationDeg(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return 0;
+  }
+  const wrapped = value % 360;
+  if (wrapped <= -180) {
+    return wrapped + 360;
+  }
+  if (wrapped > 180) {
+    return wrapped - 360;
+  }
+  return wrapped;
+}
+
+function clampEditorRenderScale(value: number, fallback: number) {
+  if (!Number.isFinite(value)) {
+    return normalizeRenderScaleValue(fallback);
+  }
+  const sign =
+    value === 0
+      ? Math.sign(fallback) || 1
+      : Math.sign(value) || Math.sign(fallback) || 1;
+  return sign * clamp(Math.abs(value === 0 ? fallback : value), 0.1, 4);
+}
+
+function normalizeRenderTransformValues(
+  component: Partial<RenderTransformValues> | null | undefined,
+): RenderTransformValues {
+  return {
+    scaleX: normalizeRenderScaleValue(component?.scaleX),
+    scaleY: normalizeRenderScaleValue(component?.scaleY),
+    rotationDeg: normalizeRotationDeg(component?.rotationDeg),
+  };
+}
+
+function renderTransformEquals(
+  left: RenderTransformValues,
+  right: RenderTransformValues,
+) {
+  return (
+    Math.abs(left.scaleX - right.scaleX) < 0.0001 &&
+    Math.abs(left.scaleY - right.scaleY) < 0.0001 &&
+    Math.abs(left.rotationDeg - right.rotationDeg) < 0.0001
+  );
+}
+
+function getRenderTransformComponent(components: readonly PrefabComponent[]) {
+  return components.find(
+    (
+      component,
+    ): component is Extract<PrefabComponent, { type: "render_transform" }> =>
+      component.type === "render_transform",
+  );
+}
+
+function getResolvedPrefabRenderTransform(
+  prefab: PrefabDefinition | null,
+  parameterOverrides: Record<string, ParameterValue> = {},
+) {
+  const component = getResolvedPrefabComponents(
+    prefab,
+    parameterOverrides,
+  ).find((item) => item.type === "render_transform");
+  return normalizeRenderTransformValues(component);
+}
+
+function upsertPlacementRenderTransform(
+  placement: WorldPlacement,
+  prefab: PrefabDefinition | null,
+  nextTransform: RenderTransformValues,
+) {
+  const normalizedNext = normalizeRenderTransformValues(nextTransform);
+  const overrideComponent = getRenderTransformComponent(placement.components);
+  const baseComponent = getRenderTransformComponent(prefab?.components ?? []);
+  const inheritedTransform = getResolvedPrefabRenderTransform(
+    prefab,
+    placement.parameterValues,
+  );
+
+  if (renderTransformEquals(normalizedNext, inheritedTransform)) {
+    return overrideComponent
+      ? removePlacementComponentById(placement, overrideComponent.id)
+      : placement;
+  }
+
+  const componentId =
+    overrideComponent?.id ??
+    baseComponent?.id ??
+    instanceRenderTransformComponentId;
+
+  return upsertPlacementComponent(placement, {
+    ...createRenderTransformComponent(componentId),
+    ...normalizedNext,
+  });
+}
+
 function upsertPlacementComponent(
   placement: WorldPlacement,
   nextComponent: PrefabComponent,
@@ -391,10 +506,18 @@ function placementSize(
   placement: WorldPlacement,
   prefab: PrefabDefinition | null,
 ) {
+  const resolvedPlacementObject = getResolvedPlacementObject(placement, prefab);
   return {
-    width: placement.width ?? prefab?.defaultWidth ?? 120,
-    height: placement.height ?? prefab?.defaultHeight ?? 120,
+    width: resolvedPlacementObject.width,
+    height: resolvedPlacementObject.height,
   };
+}
+
+function formatEditorNumber(value: number) {
+  if (Number.isInteger(value)) {
+    return String(value);
+  }
+  return value.toFixed(2).replace(/\.?0+$/, "");
 }
 
 function resolveAssetColor(
@@ -498,10 +621,6 @@ function getPrefabSpriteAsset(prefab: PrefabDefinition | null) {
   return sprite?.type === "sprite" ? sprite.asset : null;
 }
 
-function prefabUsesImageSurface(prefab: PrefabDefinition | null) {
-  return getPrefabSpriteAsset(prefab)?.kind === "image";
-}
-
 function prefabColor(
   prefab: PrefabDefinition | null,
   assetLookup: Map<string, AssetManifestEntry>,
@@ -540,17 +659,6 @@ function placementLabel(
   prefab: PrefabDefinition | null,
 ) {
   return getWorldObjectLabel(getResolvedPlacementObject(placement, prefab));
-}
-
-function placementHint(
-  placement: WorldPlacement,
-  prefab: PrefabDefinition | null,
-) {
-  return (
-    getWorldObjectInteractionHint(
-      getResolvedPlacementObject(placement, prefab),
-    ) ?? "Object"
-  );
 }
 
 function getWorldObjectSpriteAsset(
@@ -611,6 +719,66 @@ function objectSurfaceStyle(
   );
 }
 
+function objectSurfaceTransformStyle(
+  worldObject:
+    | CompiledWorldManifest["objects"][number]
+    | ReturnType<typeof materializeCompiledWorldObject>,
+): CSSProperties {
+  const renderTransform = getWorldObjectRenderTransform(worldObject);
+  const scaleX = renderTransform.scaleX < 0 ? -1 : 1;
+  const scaleY = renderTransform.scaleY < 0 ? -1 : 1;
+  const transforms = [
+    Math.abs(renderTransform.rotationDeg) > 0.0001
+      ? `rotate(${renderTransform.rotationDeg}deg)`
+      : null,
+    scaleX !== 1 || scaleY !== 1 ? `scale(${scaleX}, ${scaleY})` : null,
+  ].filter(Boolean);
+  if (transforms.length === 0) {
+    return {};
+  }
+
+  return {
+    transform: transforms.join(" "),
+  };
+}
+
+function objectContentTransformStyle(
+  worldObject:
+    | CompiledWorldManifest["objects"][number]
+    | ReturnType<typeof materializeCompiledWorldObject>,
+): CSSProperties {
+  const renderTransform = getWorldObjectRenderTransform(worldObject);
+  const scaleX = renderTransform.scaleX < 0 ? -1 : 1;
+  const scaleY = renderTransform.scaleY < 0 ? -1 : 1;
+  if (scaleX === 1 && scaleY === 1) {
+    return {};
+  }
+
+  return {
+    transform: `scale(${scaleX}, ${scaleY})`,
+  };
+}
+
+function getPlacementBounds(
+  worldObject:
+    | CompiledWorldManifest["objects"][number]
+    | ReturnType<typeof materializeCompiledWorldObject>,
+  worldWidth: number,
+  worldHeight: number,
+) {
+  const footprintBounds = getWorldObjectFootprintBoundsAtPosition(worldObject, {
+    x: 0,
+    y: 0,
+  });
+
+  return {
+    minX: -footprintBounds.left,
+    maxX: worldWidth - footprintBounds.right,
+    minY: -footprintBounds.top,
+    maxY: worldHeight - footprintBounds.bottom,
+  };
+}
+
 function objectLabel(
   worldObject:
     | CompiledWorldManifest["objects"][number]
@@ -656,6 +824,8 @@ function describeComponent(component: PrefabComponent) {
   switch (component.type) {
     case "sprite":
       return `${describeEditableValue(component.asset.assetKey)} • ${describeEditableValue(component.width)}x${describeEditableValue(component.height)}`;
+    case "render_transform":
+      return `Scale ${describeEditableValue(component.scaleX)} x ${describeEditableValue(component.scaleY)} • ${describeEditableValue(component.rotationDeg)}deg`;
     case "label":
       return describeEditableValue(component.text);
     case "interaction_hotspot":
@@ -971,11 +1141,16 @@ function WorldRuntimePreview({
           const label = objectLabel(worldObject);
           const hint = objectHint(worldObject);
           const showSurfaceText = !worldObjectUsesImageSurface(worldObject);
+          const surfaceTransformStyle =
+            objectSurfaceTransformStyle(worldObject);
+          const contentTransformStyle =
+            objectContentTransformStyle(worldObject);
           return (
             <button
               key={worldObject.id}
               aria-label={label}
               className="editor-runtime-object"
+              data-image-surface={showSurfaceText ? "false" : "true"}
               onClick={() => {
                 const result = selectedItemId
                   ? runItemUseInteraction(
@@ -1005,6 +1180,7 @@ function WorldRuntimePreview({
                 width: `${(worldObject.width / world.width) * 100}%`,
                 height: `${(worldObject.height / world.height) * 100}%`,
                 ...objectSurfaceStyle(worldObject, assetLookup, assetBaseUrl),
+                ...surfaceTransformStyle,
                 outline: selectedItemId
                   ? "2px solid rgba(255, 183, 3, 0.86)"
                   : "none",
@@ -1013,10 +1189,17 @@ function WorldRuntimePreview({
               type="button"
             >
               {showSurfaceText ? (
-                <>
+                <div
+                  style={{
+                    display: "grid",
+                    gap: 4,
+                    justifyItems: "start",
+                    ...contentTransformStyle,
+                  }}
+                >
                   <strong>{label}</strong>
                   {hint ? <small>{hint}</small> : null}
-                </>
+                </div>
               ) : null}
             </button>
           );
@@ -1997,6 +2180,8 @@ function WorldSceneEditor({
     id: string;
     startPointer: { x: number; y: number };
     startValue: { x: number; y: number };
+    minX: number;
+    minY: number;
     maxX: number;
     maxY: number;
   }>(null);
@@ -2028,12 +2213,12 @@ function WorldSceneEditor({
       );
       const nextX = clamp(
         activeDrag.startValue.x + (point.x - activeDrag.startPointer.x),
-        0,
+        activeDrag.minX,
         activeDrag.maxX,
       );
       const nextY = clamp(
         activeDrag.startValue.y + (point.y - activeDrag.startPointer.y),
-        0,
+        activeDrag.minY,
         activeDrag.maxY,
       );
       if (activeDrag.entity === "placement") {
@@ -2060,6 +2245,11 @@ function WorldSceneEditor({
       return;
     }
     const prefab = prefabLookup.get(prefabId) ?? null;
+    const placement = createWorldPlacement(prefab, []);
+    const resolvedPlacementObject = getResolvedPlacementObject(
+      placement,
+      prefab,
+    );
     const point = getStagePoint(
       stageRef.current,
       clientX,
@@ -2067,19 +2257,16 @@ function WorldSceneEditor({
       world.width,
       world.height,
     );
-    const size = placementSize(createWorldPlacement(prefab, []), prefab);
+    const size = placementSize(placement, prefab);
+    const bounds = getPlacementBounds(
+      resolvedPlacementObject,
+      world.width,
+      world.height,
+    );
     onCreatePlacement(
       prefabId,
-      clamp(
-        point.x - Math.round(size.width / 2),
-        0,
-        Math.max(0, world.width - size.width),
-      ),
-      clamp(
-        point.y - Math.round(size.height / 2),
-        0,
-        Math.max(0, world.height - size.height),
-      ),
+      clamp(point.x - Math.round(size.width / 2), bounds.minX, bounds.maxX),
+      clamp(point.y - Math.round(size.height / 2), bounds.minY, bounds.maxY),
     );
   }
 
@@ -2177,10 +2364,30 @@ function WorldSceneEditor({
 
             {world.placements.map((placement) => {
               const prefab = prefabLookup.get(placement.prefabId) ?? null;
-              const size = placementSize(placement, prefab);
-              const label = placementLabel(placement, prefab);
-              const hint = placementHint(placement, prefab);
-              const showSurfaceText = !prefabUsesImageSurface(prefab);
+              const resolvedPlacementObject = getResolvedPlacementObject(
+                placement,
+                prefab,
+              );
+              const size = {
+                width: resolvedPlacementObject.width,
+                height: resolvedPlacementObject.height,
+              };
+              const label = objectLabel(resolvedPlacementObject);
+              const hint = objectHint(resolvedPlacementObject) ?? "Object";
+              const showSurfaceText = !worldObjectUsesImageSurface(
+                resolvedPlacementObject,
+              );
+              const surfaceTransformStyle = objectSurfaceTransformStyle(
+                resolvedPlacementObject,
+              );
+              const contentTransformStyle = objectContentTransformStyle(
+                resolvedPlacementObject,
+              );
+              const placementBounds = getPlacementBounds(
+                resolvedPlacementObject,
+                world.width,
+                world.height,
+              );
               return (
                 <button
                   key={placement.id}
@@ -2189,12 +2396,14 @@ function WorldSceneEditor({
                   data-active={
                     selectedKey === `world:placement:${placement.id}`
                   }
+                  data-image-surface={showSurfaceText ? "false" : "true"}
                   style={{
                     left: `${placement.x}px`,
                     top: `${placement.y}px`,
                     width: `${size.width}px`,
                     height: `${size.height}px`,
                     ...prefabSurfaceStyle(prefab, assetLookup, assetBaseUrl),
+                    ...surfaceTransformStyle,
                   }}
                   title={hint ? `${label} - ${hint}` : label}
                   onClick={(event) => {
@@ -2216,17 +2425,26 @@ function WorldSceneEditor({
                       id: placement.id,
                       startPointer: point,
                       startValue: { x: placement.x, y: placement.y },
-                      maxX: Math.max(0, world.width - size.width),
-                      maxY: Math.max(0, world.height - size.height),
+                      minX: placementBounds.minX,
+                      minY: placementBounds.minY,
+                      maxX: placementBounds.maxX,
+                      maxY: placementBounds.maxY,
                     });
                   }}
                   type="button"
                 >
                   {showSurfaceText ? (
-                    <>
+                    <div
+                      style={{
+                        display: "grid",
+                        gap: 4,
+                        justifyItems: "start",
+                        ...contentTransformStyle,
+                      }}
+                    >
                       <strong>{label}</strong>
                       <small>{hint}</small>
-                    </>
+                    </div>
                   ) : null}
                 </button>
               );
@@ -2257,6 +2475,8 @@ function WorldSceneEditor({
                     id: link.id,
                     startPointer: point,
                     startValue: { x: link.x, y: link.y },
+                    minX: 0,
+                    minY: 0,
                     maxX: world.width,
                     maxY: world.height,
                   });
@@ -6195,6 +6415,16 @@ export function EditorShell() {
           { type: "behavior" }
         > => component.type === "behavior",
       );
+      const placementRenderTransform = getWorldObjectRenderTransform(
+        resolvedPlacementObject,
+      );
+      const inheritedRenderTransform = getResolvedPrefabRenderTransform(
+        prefab,
+        placement.parameterValues,
+      );
+      const renderTransformOverride = getRenderTransformComponent(
+        placement.components,
+      );
 
       return (
         <Panel
@@ -6379,6 +6609,105 @@ export function EditorShell() {
                 }
               />
             </div>
+            <div className="editor-inline-card">
+              <div className="editor-inline-card-head">
+                <div>
+                  <div className="editor-inline-card-title">Transform</div>
+                  <p className="editor-inline-card-copy">Instance only.</p>
+                </div>
+                {renderTransformOverride ? (
+                  <Button
+                    tone="ghost"
+                    onClick={() =>
+                      updateWorld((world) => ({
+                        ...world,
+                        placements: world.placements.map((item) =>
+                          item.id === placement.id
+                            ? removePlacementComponentById(
+                                item,
+                                renderTransformOverride.id,
+                              )
+                            : item,
+                        ),
+                      }))
+                    }
+                  >
+                    Reset
+                  </Button>
+                ) : null}
+              </div>
+              <div className="editor-two-column">
+                <NumberField
+                  label="Scale X"
+                  value={placementRenderTransform.scaleX}
+                  min={-4}
+                  max={4}
+                  step={0.1}
+                  hint="Negative flips horizontally."
+                  onChange={(value) =>
+                    updateWorld((world) => ({
+                      ...world,
+                      placements: world.placements.map((item) =>
+                        item.id === placement.id
+                          ? upsertPlacementRenderTransform(item, prefab, {
+                              ...placementRenderTransform,
+                              scaleX: clampEditorRenderScale(
+                                value,
+                                placementRenderTransform.scaleX,
+                              ),
+                            })
+                          : item,
+                      ),
+                    }))
+                  }
+                />
+                <NumberField
+                  label="Scale Y"
+                  value={placementRenderTransform.scaleY}
+                  min={-4}
+                  max={4}
+                  step={0.1}
+                  hint={`Final size ${formatEditorNumber(resolvedPlacementObject.width)} x ${formatEditorNumber(resolvedPlacementObject.height)}. Negative flips vertically.`}
+                  onChange={(value) =>
+                    updateWorld((world) => ({
+                      ...world,
+                      placements: world.placements.map((item) =>
+                        item.id === placement.id
+                          ? upsertPlacementRenderTransform(item, prefab, {
+                              ...placementRenderTransform,
+                              scaleY: clampEditorRenderScale(
+                                value,
+                                placementRenderTransform.scaleY,
+                              ),
+                            })
+                          : item,
+                      ),
+                    }))
+                  }
+                />
+              </div>
+              <NumberField
+                label="Rotation"
+                value={placementRenderTransform.rotationDeg}
+                min={-180}
+                max={180}
+                step={1}
+                hint={`Inherited ${formatEditorNumber(inheritedRenderTransform.scaleX)} x ${formatEditorNumber(inheritedRenderTransform.scaleY)} at ${formatEditorNumber(inheritedRenderTransform.rotationDeg)}deg.`}
+                onChange={(value) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((item) =>
+                      item.id === placement.id
+                        ? upsertPlacementRenderTransform(item, prefab, {
+                            ...placementRenderTransform,
+                            rotationDeg: normalizeRotationDeg(value),
+                          })
+                        : item,
+                    ),
+                  }))
+                }
+              />
+            </div>
             <TextField
               label="Text"
               value={
@@ -6508,7 +6837,7 @@ export function EditorShell() {
                   Add behavior
                 </Button>
               </div>
-              {placement.components.length === 0 ? (
+              {placementBehaviorComponents.length === 0 ? (
                 <div className="editor-inline-card">
                   <div className="editor-inline-card-title">No behaviors</div>
                 </div>

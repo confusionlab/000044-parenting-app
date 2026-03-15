@@ -14,9 +14,10 @@ import { colors, radii, spacing } from "@repo/design-tokens";
 import {
   buildAssetDeliveryUrl,
   getWorldObjectCollisionBoundsAtPosition,
-  getWorldObjectBadges,
   getWorldObjectDraggableComponent,
+  getWorldObjectFootprintBoundsAtPosition,
   getWorldObjectInteractionHint,
+  getWorldObjectRenderTransform,
   worldObjectHasRenderableSurface,
   worldObjectSupportsItemUseInteraction,
   worldObjectSupportsTapInteraction,
@@ -304,9 +305,18 @@ function clampObjectPosition(
   position: { x: number; y: number },
   world: { width: number; height: number },
 ) {
+  const footprintAtOrigin = getWorldObjectFootprintBoundsAtPosition(object, {
+    x: 0,
+    y: 0,
+  });
+  const minX = -footprintAtOrigin.left;
+  const maxX = world.width - footprintAtOrigin.right;
+  const minY = -footprintAtOrigin.top;
+  const maxY = world.height - footprintAtOrigin.bottom;
+
   return {
-    x: Math.max(0, Math.min(world.width - object.width, position.x)),
-    y: Math.max(0, Math.min(world.height - object.height, position.y)),
+    x: minX > maxX ? minX : Math.max(minX, Math.min(maxX, position.x)),
+    y: minY > maxY ? minY : Math.max(minY, Math.min(maxY, position.y)),
   };
 }
 
@@ -374,12 +384,36 @@ function objectHasRenderableSurface(object: WorldObject) {
   return worldObjectHasRenderableSurface(object);
 }
 
+function getObjectVisualTransform(object: WorldObject) {
+  const renderTransform = getWorldObjectRenderTransform(object);
+  const transform = [
+    renderTransform.scaleX < 0 ? { scaleX: -1 } : null,
+    renderTransform.scaleY < 0 ? { scaleY: -1 } : null,
+    Math.abs(renderTransform.rotationDeg) > 0.0001
+      ? { rotate: `${renderTransform.rotationDeg}deg` }
+      : null,
+  ].filter(Boolean) as ViewStyle["transform"];
+
+  return transform.length > 0 ? transform : null;
+}
+
+function getObjectContentTransform(object: WorldObject) {
+  const renderTransform = getWorldObjectRenderTransform(object);
+  const transform = [
+    renderTransform.scaleX < 0 ? { scaleX: -1 } : null,
+    renderTransform.scaleY < 0 ? { scaleY: -1 } : null,
+  ].filter(Boolean) as ViewStyle["transform"];
+
+  return transform.length > 0 ? transform : null;
+}
+
 function getObjectStyle(
   object: WorldObject,
   position: { x: number; y: number },
   selectedInventoryItemId: string | null,
   dragging = false,
 ): ViewStyle {
+  const usesImageSurface = objectUsesImageSprite(object);
   const isRiveActor = object.components.some(
     (component) => component.type === "rive_actor",
   );
@@ -388,6 +422,7 @@ function getObjectStyle(
   );
   const isItemTarget = worldObjectSupportsItemUseInteraction(object);
   const isDraggable = getDraggableComponent(object) !== null;
+  const visualTransform = getObjectVisualTransform(object);
 
   return {
     position: "absolute",
@@ -395,22 +430,31 @@ function getObjectStyle(
     top: position.y,
     width: object.width,
     height: object.height,
-    borderRadius: radii.md,
     overflow: "hidden",
     backgroundColor: getObjectColor(object),
-    borderWidth: selectedInventoryItemId ? 3 : 2,
-    borderColor:
-      dragging || selectedInventoryItemId ? colors.sun : colors.paperStrong,
-    padding: spacing.sm,
-    justifyContent: "space-between",
-    boxShadow: dragging
-      ? "0px 8px 16px rgba(24, 49, 74, 0.24)"
-      : "0px 8px 12px rgba(24, 49, 74, 0.18)",
-    elevation: dragging ? 8 : 5,
     opacity: isRiveActor ? 0.92 : 1,
-    borderStyle:
-      isMovementObject || isItemTarget || isDraggable ? "dashed" : "solid",
     zIndex: dragging ? 20 : 1,
+    ...(visualTransform ? { transform: visualTransform } : {}),
+    ...(usesImageSurface
+      ? {}
+      : {
+          borderRadius: radii.md,
+          borderWidth: selectedInventoryItemId ? 3 : 2,
+          borderColor:
+            dragging || selectedInventoryItemId
+              ? colors.sun
+              : colors.paperStrong,
+          padding: spacing.sm,
+          justifyContent: "space-between",
+          boxShadow: dragging
+            ? "0px 8px 16px rgba(24, 49, 74, 0.24)"
+            : "0px 8px 12px rgba(24, 49, 74, 0.18)",
+          elevation: dragging ? 8 : 5,
+          borderStyle:
+            isMovementObject || isItemTarget || isDraggable
+              ? "dashed"
+              : "solid",
+        }),
   };
 }
 
@@ -418,43 +462,38 @@ function getObjectHint(object: WorldObject) {
   return getWorldObjectInteractionHint(object);
 }
 
-function getObjectBadges(object: WorldObject) {
-  return getWorldObjectBadges(object);
-}
-
 function renderObjectContents(
   object: WorldObject,
-  badges: string[],
   hint: string | null,
   assetLookup: Map<string, AssetManifestEntry>,
   assetBaseUrl: string | null,
 ) {
   const imageUrl = getObjectImageUrl(object, assetLookup, assetBaseUrl);
-  const showTextChrome = !objectUsesImageSprite(object);
+  const usesImageSurface = objectUsesImageSprite(object);
+  const contentTransform = getObjectContentTransform(object);
+
+  if (usesImageSurface) {
+    return imageUrl ? (
+      <Image
+        source={{ uri: imageUrl }}
+        style={styles.objectImage}
+        resizeMode="cover"
+      />
+    ) : null;
+  }
 
   return (
     <>
-      {imageUrl ? (
-        <Image
-          source={{ uri: imageUrl }}
-          style={styles.objectImage}
-          resizeMode="cover"
-        />
-      ) : null}
-      <View style={styles.objectChrome}>
-        <View style={styles.objectBadgeRow}>
-          {badges.map((badge) => (
-            <View key={`${object.id}-${badge}`} style={styles.objectBadge}>
-              <Text style={styles.objectBadgeText}>{badge}</Text>
-            </View>
-          ))}
+      <View
+        style={[
+          styles.objectChrome,
+          contentTransform ? { transform: contentTransform } : null,
+        ]}
+      >
+        <View>
+          <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
+          {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
         </View>
-        {showTextChrome ? (
-          <View>
-            <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
-            {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
-          </View>
-        ) : null}
       </View>
     </>
   );
@@ -1224,7 +1263,6 @@ export function GameWorldRenderer({
         />
         {renderedObjects.map((object) => {
           const position = getObjectPosition(object, effectiveState);
-          const badges = getObjectBadges(object);
           const hint = getObjectHint(object);
           const draggable = getDraggableComponent(object);
           const interactive = objectIsInteractive(object);
@@ -1247,13 +1285,7 @@ export function GameWorldRenderer({
                   styles.pointerEventsNone,
                 ]}
               >
-                {renderObjectContents(
-                  object,
-                  badges,
-                  hint,
-                  assetLookup,
-                  assetBaseUrl,
-                )}
+                {renderObjectContents(object, hint, assetLookup, assetBaseUrl)}
               </View>
             );
           }
@@ -1267,13 +1299,7 @@ export function GameWorldRenderer({
                 isDragging,
               )}
             >
-              {renderObjectContents(
-                object,
-                badges,
-                hint,
-                assetLookup,
-                assetBaseUrl,
-              )}
+              {renderObjectContents(object, hint, assetLookup, assetBaseUrl)}
             </View>
           );
 
@@ -1669,14 +1695,8 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 21,
   },
-  objectBadgeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 4,
-  },
   objectImage: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: radii.md,
   },
   objectChrome: {
     flex: 1,
@@ -1687,17 +1707,6 @@ const styles = StyleSheet.create({
   },
   pointerEventsBoxNone: {
     pointerEvents: "box-none",
-  },
-  objectBadge: {
-    borderRadius: radii.pill,
-    backgroundColor: "rgba(255,255,255,0.8)",
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 2,
-  },
-  objectBadgeText: {
-    color: colors.inkSoft,
-    fontSize: 10,
-    fontWeight: "700",
   },
   objectLabel: {
     color: colors.ink,
