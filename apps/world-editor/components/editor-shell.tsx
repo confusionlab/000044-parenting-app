@@ -2453,17 +2453,22 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
   const rows = Array.from(
     new Set(reachableSorted.map((beat) => rowById.get(beat.id) ?? 0)),
   ).sort((left, right) => left - right);
-  const rowTopByRow = new Map<number, number>();
+  const minRow = Math.min(...rows, 0);
+  const maxRow = Math.max(...rows, 0);
+  const depths = Array.from(
+    new Set(reachableSorted.map((beat) => depthById.get(beat.id) ?? 0)),
+  ).sort((left, right) => left - right);
+  const depthTopByDepth = new Map<number, number>();
   let currentTop = SCRIPT_GRAPH_CANVAS_PADDING;
-  for (const row of rows) {
-    rowTopByRow.set(row, currentTop);
-    const rowHeight = Math.max(
+  for (const depth of depths) {
+    depthTopByDepth.set(depth, currentTop);
+    const depthHeight = Math.max(
       ...reachableSorted
-        .filter((beat) => (rowById.get(beat.id) ?? 0) === row)
+        .filter((beat) => (depthById.get(beat.id) ?? 0) === depth)
         .map((beat) => estimatedHeightById.get(beat.id) ?? 0),
       0,
     );
-    currentTop += rowHeight + SCRIPT_GRAPH_ROW_GAP;
+    currentTop += depthHeight + SCRIPT_GRAPH_ROW_GAP;
   }
 
   const nodes: ScriptGraphNodePreview[] = reachableSorted.map((beat) => {
@@ -2481,8 +2486,8 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
       row,
       x:
         SCRIPT_GRAPH_CANVAS_PADDING +
-        depth * (SCRIPT_GRAPH_NODE_WIDTH + SCRIPT_GRAPH_COLUMN_GAP),
-      y: rowTopByRow.get(row) ?? SCRIPT_GRAPH_CANVAS_PADDING,
+        (row - minRow) * (SCRIPT_GRAPH_NODE_WIDTH + SCRIPT_GRAPH_COLUMN_GAP),
+      y: depthTopByDepth.get(depth) ?? SCRIPT_GRAPH_CANVAS_PADDING,
       boxHeight,
       incomingCount,
       outgoing,
@@ -2543,9 +2548,8 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
       ? Math.max(
           320,
           SCRIPT_GRAPH_CANVAS_PADDING * 2 +
-            (Math.max(...nodes.map((node) => node.depth), 0) + 1) *
-              SCRIPT_GRAPH_NODE_WIDTH +
-            Math.max(...nodes.map((node) => node.depth), 0) *
+            (maxRow - minRow + 1) * SCRIPT_GRAPH_NODE_WIDTH +
+            (maxRow - minRow) *
               SCRIPT_GRAPH_COLUMN_GAP,
         )
       : 320;
@@ -2575,12 +2579,12 @@ function renderScriptConnectionPath(
   fromNode: ScriptGraphNodePreview,
   toNode: ScriptGraphNodePreview,
 ) {
-  const startX = fromNode.x + SCRIPT_GRAPH_NODE_WIDTH;
-  const startY = fromNode.y + fromNode.boxHeight / 2;
-  const endX = toNode.x;
-  const endY = toNode.y + toNode.boxHeight / 2;
-  const curveOffset = Math.max(36, Math.abs(endX - startX) * 0.35);
-  return `M ${startX} ${startY} C ${startX + curveOffset} ${startY}, ${endX - curveOffset} ${endY}, ${endX} ${endY}`;
+  const startX = fromNode.x + SCRIPT_GRAPH_NODE_WIDTH / 2;
+  const startY = fromNode.y + fromNode.boxHeight;
+  const endX = toNode.x + SCRIPT_GRAPH_NODE_WIDTH / 2;
+  const endY = toNode.y;
+  const curveOffset = Math.max(40, Math.abs(endY - startY) * 0.35);
+  return `M ${startX} ${startY} C ${startX} ${startY + curveOffset}, ${endX} ${endY - curveOffset}, ${endX} ${endY}`;
 }
 
 function ScriptGraphBeatCard({
