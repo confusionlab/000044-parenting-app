@@ -172,9 +172,9 @@ const MIN_INSPECTOR_WIDTH = 280;
 const MAX_INSPECTOR_WIDTH = 560;
 const MIN_STAGE_RATIO = 0.35;
 const MAX_STAGE_RATIO = 0.8;
-const SCRIPT_GRAPH_NODE_WIDTH = 424;
-const SCRIPT_GRAPH_COLUMN_GAP = 112;
-const SCRIPT_GRAPH_ROW_GAP = 80;
+const SCRIPT_GRAPH_NODE_WIDTH = 292;
+const SCRIPT_GRAPH_COLUMN_GAP = 52;
+const SCRIPT_GRAPH_ROW_GAP = 44;
 const SCRIPT_GRAPH_CANVAS_PADDING = 24;
 
 const stringParameterTypes = ["text", "enum"] as const;
@@ -2215,6 +2215,33 @@ function summarizeScriptCondition(condition: ScriptCondition) {
   }
 }
 
+function summarizeBeatBody(beat: ScriptBeat) {
+  if (beat.type === "line") {
+    const normalized = beat.text.replace(/\s+/g, " ").trim();
+    return normalized || "No line yet.";
+  }
+
+  if (beat.type === "ai_line") {
+    const normalized = beat.prompt.replace(/\s+/g, " ").trim();
+    return normalized || "No prompt yet.";
+  }
+
+  if (beat.mode === "condition") {
+    return beat.routes
+      .slice(0, 3)
+      .map(
+        (route) =>
+          `${summarizeScriptCondition(route.condition)} -> ${route.nextBeatId}`,
+      )
+      .join(" / ");
+  }
+
+  return beat.routes
+    .slice(0, 3)
+    .map((route) => `${route.id} x${route.weight} -> ${route.nextBeatId}`)
+    .join(" / ");
+}
+
 type ScriptGraphEdgePreview = {
   key: string;
   targetId: string | null;
@@ -2264,13 +2291,11 @@ type ScriptGraphModel = {
 function estimateScriptGraphNodeHeight(beat: ScriptBeat) {
   switch (beat.type) {
     case "line":
-      return 360;
+      return 136;
     case "ai_line":
-      return 460;
+      return 150;
     case "branch":
-      return beat.mode === "condition"
-        ? 280 + beat.routes.length * 228
-        : 260 + beat.routes.length * 172;
+      return 148 + Math.min(beat.routes.length, 3) * 22;
   }
 }
 
@@ -2589,30 +2614,26 @@ function renderScriptConnectionPath(
 
 function ScriptGraphBeatCard({
   node,
-  availableBeatIds,
-  onChangeBeat,
-  onDeleteBeat,
-  onMoveBeat,
+  onOpen,
   style,
   detached = false,
 }: {
   node: ScriptGraphNodePreview;
-  availableBeatIds: string[];
-  onChangeBeat: (beatIndex: number, nextBeat: ScriptBeat) => void;
-  onDeleteBeat: (beatIndex: number) => void;
-  onMoveBeat: (beatIndex: number, direction: -1 | 1) => void;
+  onOpen: (beatIndex: number) => void;
   style?: CSSProperties;
   detached?: boolean;
 }) {
   return (
-    <div
+    <button
       className="editor-script-graph-node"
       data-entry={node.isEntry}
       data-terminal={node.isTerminal}
       data-merge={node.isMerge}
       data-type={node.beatType}
       data-detached={detached}
+      onClick={() => onOpen(node.beatIndex)}
       style={style}
+      type="button"
     >
       <div className="editor-section-head">
         <div className="editor-stack-tight">
@@ -2639,30 +2660,115 @@ function ScriptGraphBeatCard({
             {describeScriptBeat(node.beat)}
           </div>
         </div>
-        <div className="editor-inline-actions">
-          <Button
-            tone="ghost"
-            onClick={() => onMoveBeat(node.beatIndex, -1)}
-            disabled={node.beatIndex === 0}
-          >
-            Up
-          </Button>
-          <Button
-            tone="ghost"
-            onClick={() => onMoveBeat(node.beatIndex, 1)}
-            disabled={node.beatIndex === availableBeatIds.length - 1}
-          >
-            Down
-          </Button>
-        </div>
+        <span className="editor-script-graph-open">Edit</span>
       </div>
 
-      <ScriptBeatEditor
-        beat={node.beat}
-        availableBeatIds={availableBeatIds}
-        onChange={(nextBeat) => onChangeBeat(node.beatIndex, nextBeat)}
-        onDelete={() => onDeleteBeat(node.beatIndex)}
-      />
+      <p className="editor-script-graph-node-copy">
+        {summarizeBeatBody(node.beat)}
+      </p>
+    </button>
+  );
+}
+
+function ScriptBeatModal({
+  open,
+  node,
+  availableBeatIds,
+  onClose,
+  onChangeBeat,
+  onDeleteBeat,
+  onMoveBeat,
+}: {
+  open: boolean;
+  node: ScriptGraphNodePreview | null;
+  availableBeatIds: string[];
+  onClose: () => void;
+  onChangeBeat: (beatIndex: number, nextBeat: ScriptBeat) => void;
+  onDeleteBeat: (beatIndex: number) => void;
+  onMoveBeat: (beatIndex: number, direction: -1 | 1) => void;
+}) {
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, open]);
+
+  if (!open || !node) {
+    return null;
+  }
+
+  return (
+    <div
+      className="editor-modal-backdrop"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        className="editor-modal editor-script-beat-modal"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Edit ${node.beat.id}`}
+      >
+        <div className="editor-modal-head">
+          <div>
+            <div className="editor-panel-kicker">Beat {node.beatIndex + 1}</div>
+            <h2 className="editor-script-beat-modal-title">{node.beat.id}</h2>
+            <p className="editor-inline-card-copy">
+              Edit this beat without losing the graph view.
+            </p>
+          </div>
+          <div className="editor-inline-actions">
+            <Button
+              tone="ghost"
+              onClick={() => onMoveBeat(node.beatIndex, -1)}
+              disabled={node.beatIndex === 0}
+            >
+              Up
+            </Button>
+            <Button
+              tone="ghost"
+              onClick={() => onMoveBeat(node.beatIndex, 1)}
+              disabled={node.beatIndex === availableBeatIds.length - 1}
+            >
+              Down
+            </Button>
+            <Button
+              tone="ghost"
+              onClick={() => {
+                onDeleteBeat(node.beatIndex);
+                onClose();
+              }}
+            >
+              Delete
+            </Button>
+            <Button tone="ghost" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+
+        <div className="editor-modal-group">
+          <ScriptBeatEditor
+            beat={node.beat}
+            availableBeatIds={availableBeatIds}
+            onChange={(nextBeat) => onChangeBeat(node.beatIndex, nextBeat)}
+            onDelete={() => {
+              onDeleteBeat(node.beatIndex);
+              onClose();
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -2687,10 +2793,30 @@ function ScriptGraphEditor({
     [script.beats, script.entryBeatId],
   );
   const markerId = useId();
+  const [activeBeatIndex, setActiveBeatIndex] = useState<number | null>(null);
   const availableBeatIds = useMemo(
     () => script.beats.map((beat) => beat.id),
     [script.beats],
   );
+  const activeNode = useMemo(() => {
+    if (activeBeatIndex === null) {
+      return null;
+    }
+    return (
+      graph.nodes.find((node) => node.beatIndex === activeBeatIndex) ??
+      graph.detachedNodes.find((node) => node.beatIndex === activeBeatIndex) ??
+      null
+    );
+  }, [activeBeatIndex, graph.detachedNodes, graph.nodes]);
+
+  useEffect(() => {
+    if (
+      activeBeatIndex !== null &&
+      !script.beats.some((_, beatIndex) => beatIndex === activeBeatIndex)
+    ) {
+      setActiveBeatIndex(null);
+    }
+  }, [activeBeatIndex, script.beats]);
 
   return (
     <div className="editor-script-graph-shell">
@@ -2771,10 +2897,7 @@ function ScriptGraphEditor({
                 <ScriptGraphBeatCard
                   key={node.beat.id}
                   node={node}
-                  availableBeatIds={availableBeatIds}
-                  onChangeBeat={onChangeBeat}
-                  onDeleteBeat={onDeleteBeat}
-                  onMoveBeat={onMoveBeat}
+                  onOpen={setActiveBeatIndex}
                   style={{
                     left: `${node.x}px`,
                     top: `${node.y}px`,
@@ -2826,15 +2949,22 @@ function ScriptGraphEditor({
                 key={node.beat.id}
                 node={node}
                 detached
-                availableBeatIds={availableBeatIds}
-                onChangeBeat={onChangeBeat}
-                onDeleteBeat={onDeleteBeat}
-                onMoveBeat={onMoveBeat}
+                onOpen={setActiveBeatIndex}
               />
             ))}
           </div>
         </div>
       ) : null}
+
+      <ScriptBeatModal
+        open={activeBeatIndex !== null}
+        node={activeNode}
+        availableBeatIds={availableBeatIds}
+        onClose={() => setActiveBeatIndex(null)}
+        onChangeBeat={onChangeBeat}
+        onDeleteBeat={onDeleteBeat}
+        onMoveBeat={onMoveBeat}
+      />
     </div>
   );
 }

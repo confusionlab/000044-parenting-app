@@ -39,6 +39,14 @@ function formatJson(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
+function asArray<T>(value: readonly T[] | T[] | null | undefined): T[] {
+  return Array.isArray(value) ? [...value] : [];
+}
+
+function asObject<T extends object>(value: T | null | undefined): T {
+  return (value && typeof value === "object" ? value : {}) as T;
+}
+
 const exposedWorldParameters = getExposedWorldParameters();
 const characterDefinitions = getCharacterDefinitions();
 const characterDefinitionById = new Map(
@@ -185,38 +193,51 @@ function DashboardSection({ familyId }: { familyId: string }) {
     return <Card title="Loading" subtitle="Pulling the family dashboard..." />;
   }
 
-  const childIds = selectedChildIds.length > 0 ? selectedChildIds : dashboard.children.map((child) => child.id);
+  const children = asArray(dashboard.children);
+  const actions = asArray(dashboard.actions);
+  const activeQuests = asArray(dashboard.activeQuests);
+  const plannedQuests = asArray(dashboard.plannedQuests);
+  const completedQuests = asArray(dashboard.completedQuests);
+  const canceledQuests = asArray(dashboard.canceledQuests);
+  const balancesByChild = asObject<Record<string, Record<string, number>>>(
+    dashboard.balancesByChild,
+  );
+  const actionAvailabilityByChild = asObject<
+    Record<string, Record<string, { allowed?: boolean }>>
+  >(dashboard.actionAvailabilityByChild);
+
+  const childIds = selectedChildIds.length > 0 ? selectedChildIds : children.map((child) => child.id);
   const describeQuestOwner = (
     ownerScopeType: "child" | "family_shared",
     ownerScopeId: string,
   ) =>
     ownerScopeType === "family_shared"
       ? "Family"
-      : (dashboard.children.find((child) => child.id === ownerScopeId)?.name ??
+      : (children.find((child) => child.id === ownerScopeId)?.name ??
         "Child");
   const questLaneCards = [
     {
       key: `family_shared:${dashboard.family.id}`,
       label: "Family",
-      activeCount: dashboard.activeQuests.filter(
+      activeCount: activeQuests.filter(
         (quest) =>
           quest.ownerScopeType === "family_shared" &&
           quest.ownerScopeId === dashboard.family.id,
       ).length,
-      queuedCount: dashboard.plannedQuests.filter(
+      queuedCount: plannedQuests.filter(
         (quest) =>
           quest.ownerScopeType === "family_shared" &&
           quest.ownerScopeId === dashboard.family.id,
       ).length,
     },
-    ...dashboard.children.map((child) => ({
+    ...children.map((child) => ({
       key: `child:${child.id}`,
       label: `${child.avatarEmoji} ${child.name}`,
-      activeCount: dashboard.activeQuests.filter(
+      activeCount: activeQuests.filter(
         (quest) =>
           quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
       ).length,
-      queuedCount: dashboard.plannedQuests.filter(
+      queuedCount: plannedQuests.filter(
         (quest) =>
           quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
       ).length,
@@ -227,7 +248,7 @@ function DashboardSection({ familyId }: { familyId: string }) {
       key: "active",
       title: "Active now",
       emptyLabel: "No quests are active right now.",
-      quests: dashboard.activeQuests.map((quest) => ({
+      quests: activeQuests.map((quest) => ({
         key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`,
         questName: quest.questName,
         ownerLabel: describeQuestOwner(
@@ -243,7 +264,7 @@ function DashboardSection({ familyId }: { familyId: string }) {
       key: "queued",
       title: "Queued next",
       emptyLabel: "No quests are waiting.",
-      quests: dashboard.plannedQuests.map((quest) => ({
+      quests: plannedQuests.map((quest) => ({
         key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-queued`,
         questName: quest.questName,
         ownerLabel: describeQuestOwner(
@@ -259,7 +280,7 @@ function DashboardSection({ familyId }: { familyId: string }) {
       key: "completed",
       title: "Recently completed",
       emptyLabel: "No finished quests yet.",
-      quests: dashboard.completedQuests.slice(0, 6).map((quest) => ({
+      quests: completedQuests.slice(0, 6).map((quest) => ({
         key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-completed`,
         questName: quest.questName,
         ownerLabel: describeQuestOwner(
@@ -275,7 +296,7 @@ function DashboardSection({ familyId }: { familyId: string }) {
       key: "canceled",
       title: "Canceled",
       emptyLabel: "No canceled quests.",
-      quests: dashboard.canceledQuests.slice(0, 4).map((quest) => ({
+      quests: canceledQuests.slice(0, 4).map((quest) => ({
         key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-canceled`,
         questName: quest.questName,
         ownerLabel: describeQuestOwner(
@@ -294,10 +315,10 @@ function DashboardSection({ familyId }: { familyId: string }) {
       <Grid>
         <Card title="Children" subtitle="Pick one, many, or everyone.">
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-            <Button tone="ghost" onClick={() => setSelectedChildIds(dashboard.children.map((child) => child.id))}>
+            <Button tone="ghost" onClick={() => setSelectedChildIds(children.map((child) => child.id))}>
               All
             </Button>
-            {dashboard.children.map((child) => {
+            {children.map((child) => {
               const active = selectedChildIds.includes(child.id);
               return (
                 <button
@@ -345,11 +366,11 @@ function DashboardSection({ familyId }: { familyId: string }) {
           <TextArea value={noteText} onChange={(event) => setNoteText(event.target.value)} placeholder="Optional note" />
         </div>
         <Grid minWidth={220}>
-          {dashboard.actions
+          {actions
             .filter((action) => action.status === "active")
             .map((action) => {
               const limitedChild = childIds.find(
-                (childId) => !dashboard.actionAvailabilityByChild[childId]?.[action.id]?.allowed,
+                (childId) => !actionAvailabilityByChild[childId]?.[action.id]?.allowed,
               );
               return (
                 <Card key={action.id} tone={limitedChild ? "sand" : "paper"}>
@@ -385,11 +406,11 @@ function DashboardSection({ familyId }: { familyId: string }) {
       <Grid>
         <Card title="Balances">
           <Stack>
-            {dashboard.children.map((child) => (
+            {children.map((child) => (
               <div key={child.id} style={{ display: "flex", justifyContent: "space-between" }}>
                 <strong>{child.name}</strong>
                 <span>
-                  {Object.values(dashboard.balancesByChild[child.id] ?? {}).reduce((sum, value) => sum + value, 0)} pts
+                  {Object.values(balancesByChild[child.id] ?? {}).reduce((sum, value) => sum + value, 0)} pts
                 </span>
               </div>
             ))}
@@ -484,12 +505,15 @@ function ApprovalsSection({ familyId }: { familyId: string }) {
     return <Card title="Loading" subtitle="Pulling pending approvals..." />;
   }
 
+  const pendingActionRequests = asArray(approvals.pendingActionRequests);
+  const pendingTicketRequests = asArray(approvals.pendingTicketRequests);
+
   return (
     <Grid>
       <Card title="Action requests">
         <Stack>
-          {approvals.pendingActionRequests.length === 0 ? <Badge tone="grass">No pending actions</Badge> : null}
-          {approvals.pendingActionRequests.map((request) => (
+          {pendingActionRequests.length === 0 ? <Badge tone="grass">No pending actions</Badge> : null}
+          {pendingActionRequests.map((request) => (
             <Card key={request.requestId} tone="sky">
               <Stack>
                 <strong>{request.actionName}</strong>
@@ -510,8 +534,8 @@ function ApprovalsSection({ familyId }: { familyId: string }) {
       </Card>
       <Card title="Ticket requests">
         <Stack>
-          {approvals.pendingTicketRequests.length === 0 ? <Badge tone="grass">No pending tickets</Badge> : null}
-          {approvals.pendingTicketRequests.map((request) => (
+          {pendingTicketRequests.length === 0 ? <Badge tone="grass">No pending tickets</Badge> : null}
+          {pendingTicketRequests.map((request) => (
             <Card key={request.requestId} tone="sand">
               <Stack>
                 <strong>{request.ticketName}</strong>
@@ -542,10 +566,12 @@ function HistorySection({ familyId }: { familyId: string }) {
     return <Card title="Loading" subtitle="Collecting history..." />;
   }
 
+  const historyEntries = asArray(history);
+
   return (
     <Card title="Recent history" subtitle="Append-only events with correction flow.">
       <Stack>
-        {history.map((entry) => (
+        {historyEntries.map((entry) => (
           <div
             key={entry.id}
             style={{
@@ -587,11 +613,14 @@ function FamilySection({ familyId }: { familyId: string }) {
     return <Card title="Loading" subtitle="Pulling family details..." />;
   }
 
+  const memberships = asArray(family.memberships);
+  const children = asArray(family.children);
+
   return (
     <Grid>
       <Card title="Parents">
         <Stack>
-          {family.memberships.map((member) => (
+          {memberships.map((member) => (
             <div key={member.id} style={{ display: "flex", justifyContent: "space-between" }}>
               <strong>{member.displayName}</strong>
               <Badge tone="sky">{member.role}</Badge>
@@ -612,7 +641,7 @@ function FamilySection({ familyId }: { familyId: string }) {
           <Button type="submit">Add child</Button>
         </form>
         <Stack>
-          {family.children.map((child) => (
+          {children.map((child) => (
             <div key={child.id}>
               {child.avatarEmoji} {child.name}
             </div>
@@ -676,21 +705,23 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const [uploadingWorldParameterKey, setUploadingWorldParameterKey] = useState<string | null>(null);
   const [worldParameterError, setWorldParameterError] = useState<string | null>(null);
   const editable = data?.editable;
-  const savedAiTone = editable?.aiProfile?.tonePrefs.join(", ") ?? "";
-  const childCharacterSignature =
-    editable?.children
-      .map((child) => `${child.id}:${child.selectedCharacterId}`)
-      .join("|") ?? "";
+  const editableChildren = asArray(editable?.children);
+  const savedAiTone = Array.isArray(editable?.aiProfile?.tonePrefs)
+    ? editable.aiProfile.tonePrefs.join(", ")
+    : "";
+  const childCharacterSignature = editableChildren
+    .map((child) => `${child.id}:${child.selectedCharacterId}`)
+    .join("|");
 
   useEffect(() => {
     setAiTone(savedAiTone);
   }, [savedAiTone]);
 
   useEffect(() => {
-    if (!questOwnerId && editable?.children[0]?.id) {
-      setQuestOwnerId(editable.children[0].id);
+    if (!questOwnerId && editableChildren[0]?.id) {
+      setQuestOwnerId(editableChildren[0].id);
     }
-  }, [editable?.children, questOwnerId]);
+  }, [editableChildren, questOwnerId]);
 
   useEffect(() => {
     if (!childCharacterSignature) {
@@ -717,12 +748,19 @@ function ConfigSection({ familyId }: { familyId: string }) {
     return <Card title="Loading" subtitle="Pulling config panels..." />;
   }
   const loadedEditable = editable;
+  const pointTypes = asArray(loadedEditable.pointTypes);
+  const categories = asArray(loadedEditable.categories);
+  const actionDefinitions = asArray(loadedEditable.actionDefinitions);
+  const ticketDefinitions = asArray(loadedEditable.ticketDefinitions);
+  const quests = asArray(loadedEditable.quests);
+  const loadedChildren = asArray(loadedEditable.children);
+  const worldParameterValues = asArray(loadedEditable.worldParameterValues);
 
-  const firstPointType = loadedEditable.pointTypes.find((item) => item.status === "active");
-  const firstActionCategory = loadedEditable.categories.find((item) => item.panelType === "actions" && item.status === "active");
-  const firstTicketCategory = loadedEditable.categories.find((item) => item.panelType === "tickets" && item.status === "active");
-  const defaultQuestOwnerId = loadedEditable.children[0]?.id ?? null;
-  const sortedQuests = [...loadedEditable.quests].sort((left, right) => {
+  const firstPointType = pointTypes.find((item) => item.status === "active");
+  const firstActionCategory = categories.find((item) => item.panelType === "actions" && item.status === "active");
+  const firstTicketCategory = categories.find((item) => item.panelType === "tickets" && item.status === "active");
+  const defaultQuestOwnerId = loadedChildren[0]?.id ?? null;
+  const sortedQuests = [...quests].sort((left, right) => {
     if (left.ownerScopeType !== right.ownerScopeType) {
       return left.ownerScopeType.localeCompare(right.ownerScopeType);
     }
@@ -774,7 +812,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
       return "Family";
     }
     return (
-      loadedEditable.children.find((child) => child.id === ownerScopeId)?.name ??
+      loadedChildren.find((child) => child.id === ownerScopeId)?.name ??
       "Child"
     );
   }
@@ -796,7 +834,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
         safetyStatus: "approved",
       });
 
-      const changedChildren = loadedEditable.children.filter((child) => {
+      const changedChildren = loadedChildren.filter((child) => {
         const nextCharacterId =
           childCharacterDrafts[child.id] ?? child.selectedCharacterId;
         return nextCharacterId !== child.selectedCharacterId;
@@ -826,7 +864,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
     ownerScopeId: string,
     parameterKey: string,
   ) {
-    return loadedEditable.worldParameterValues.find(
+    return worldParameterValues.find(
       (entry) =>
         entry.ownerScopeType === ownerScopeType &&
         entry.ownerScopeId === ownerScopeId &&
@@ -1255,7 +1293,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
             <Button type="submit">Add point type</Button>
           </form>
           <Stack>
-            {editable.pointTypes.map((pointType) => (
+            {pointTypes.map((pointType) => (
               <div key={pointType.id} style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>{pointType.name}</span>
                 <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "pointTypes", id: pointType.id })}>
@@ -1269,7 +1307,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
           <form
             onSubmit={async (event) => {
               event.preventDefault();
-              await upsertCategory({ familyId, panelType: "actions", name: categoryName, sortOrder: editable.categories.length });
+              await upsertCategory({ familyId, panelType: "actions", name: categoryName, sortOrder: categories.length });
               setCategoryName("");
             }}
             style={{ display: "grid", gap: 10 }}
@@ -1278,7 +1316,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
             <Button type="submit">Add category</Button>
           </form>
           <Stack>
-            {editable.categories.map((category) => (
+            {categories.map((category) => (
               <div key={category.id} style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>{category.name}</span>
                 <Badge tone={category.panelType === "actions" ? "sky" : "sand"}>{category.panelType}</Badge>
@@ -1302,7 +1340,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
                 pointsAwarded: Number(actionPoints),
                 categoryId: firstActionCategory?.id,
                 rateLimitPolicyJson: formatJson({ type: "none" }),
-                sortOrder: editable.actionDefinitions.length,
+                sortOrder: actionDefinitions.length,
               });
               setActionName("");
             }}
@@ -1313,7 +1351,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
             <Button type="submit">Add action</Button>
           </form>
           <Stack>
-            {editable.actionDefinitions.map((action) => (
+            {actionDefinitions.map((action) => (
               <div key={action.id} style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>{action.name}</span>
                 <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "actionDefinitions", id: action.id })}>
@@ -1337,7 +1375,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
                 costPoints: Number(ticketCost),
                 categoryId: firstTicketCategory?.id,
                 rateLimitPolicyJson: formatJson({ type: "once_per_day" }),
-                sortOrder: editable.ticketDefinitions.length,
+                sortOrder: ticketDefinitions.length,
               });
               setTicketName("");
             }}
@@ -1348,7 +1386,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
             <Button type="submit">Add ticket</Button>
           </form>
           <Stack>
-            {editable.ticketDefinitions.map((ticket) => (
+            {ticketDefinitions.map((ticket) => (
               <div key={ticket.id} style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>{ticket.name}</span>
                 <Button tone="ghost" onClick={() => archiveEntity({ familyId, entityType: "ticketDefinitions", id: ticket.id })}>
@@ -1364,7 +1402,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
           <form
             onSubmit={async (event) => {
               event.preventDefault();
-              const action = editable.actionDefinitions.find((item) => item.status === "active");
+              const action = actionDefinitions.find((item) => item.status === "active");
               if (
                 !action ||
                 (questScopeType === "child" &&
@@ -1426,12 +1464,12 @@ function ConfigSection({ familyId }: { familyId: string }) {
                   borderRadius: 16,
                   border: "1px solid var(--color-line)",
                   background: "var(--color-paper-strong)",
-                  padding: "12px 14px",
-                  color: "var(--color-ink)",
-                  font: "inherit",
-                }}
-              >
-                {loadedEditable.children.map((child) => (
+                padding: "12px 14px",
+                color: "var(--color-ink)",
+                font: "inherit",
+              }}
+            >
+                {loadedChildren.map((child) => (
                   <option key={child.id} value={child.id}>
                     {child.name}
                   </option>
@@ -1514,7 +1552,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
             <TextArea value={aiTone} onChange={(event) => setAiTone(event.target.value)} placeholder="Tone hints" />
             {characterOptions.length > 0 ? (
               <div style={{ display: "grid", gap: 12 }}>
-                {editable.children.map((child) => {
+                {loadedChildren.map((child) => {
                   const selectedCharacterId =
                     childCharacterDrafts[child.id] ?? child.selectedCharacterId;
                   const selectedCharacter =
@@ -1587,7 +1625,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
               </div>
             ) : null}
             {childWorldParameters.length > 0
-              ? editable.children.map((child) => (
+              ? loadedChildren.map((child) => (
                   <div
                     key={child.id}
                     style={{
