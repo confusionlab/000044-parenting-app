@@ -128,6 +128,7 @@ type KidSpeechHome = {
     id: string;
     name: string;
     selectedCharacterId: string;
+    characterDisplayName: string;
   };
   recentActivity: Array<{
     kind: string;
@@ -233,11 +234,13 @@ function kidGetCharacterSpeechName(
     CharacterDefinition,
     "name" | "scriptVariables"
   > | null,
+  characterDisplayName: string,
   selectedCharacterId: string,
 ) {
   return (
-    selectedCharacter?.scriptVariables.characterName ??
-    selectedCharacter?.name ??
+    characterDisplayName ||
+    selectedCharacter?.scriptVariables.characterName ||
+    selectedCharacter?.name ||
     selectedCharacterId
   );
 }
@@ -247,9 +250,14 @@ function kidBuildThinkingLineText(
     CharacterDefinition,
     "name" | "scriptVariables"
   > | null,
+  characterDisplayName: string,
   selectedCharacterId: string,
 ) {
-  return `${kidGetCharacterSpeechName(selectedCharacter, selectedCharacterId)} is thinking...`;
+  return `${kidGetCharacterSpeechName(
+    selectedCharacter,
+    characterDisplayName,
+    selectedCharacterId,
+  )} is thinking...`;
 }
 
 function buildKidScriptContext({
@@ -271,6 +279,11 @@ function buildKidScriptContext({
   prefabId: string | null;
 }): ScriptContext {
   const recentActionNames = kidGetRecentActionNames(home);
+  const characterName = kidGetCharacterSpeechName(
+    selectedCharacter,
+    home.child.characterDisplayName,
+    home.child.selectedCharacterId,
+  );
 
   return {
     version: "v1",
@@ -278,7 +291,10 @@ function buildKidScriptContext({
     childId: home.child.id,
     childName: home.child.name,
     selectedCharacterId: home.child.selectedCharacterId,
-    characterVariables: selectedCharacter?.scriptVariables ?? {},
+    characterVariables: {
+      ...(selectedCharacter?.scriptVariables ?? {}),
+      characterName,
+    },
     worldId,
     prefabId,
     occasion,
@@ -673,6 +689,7 @@ function KidModeShellSession({
       });
       const thinkingLineText = kidBuildThinkingLineText(
         selectedCharacter,
+        home.child.characterDisplayName,
         home.child.selectedCharacterId,
       );
 

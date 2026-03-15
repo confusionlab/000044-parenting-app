@@ -1120,6 +1120,7 @@ function ConfigSection({
   const [questTarget, setQuestTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
   const [childCharacterDrafts, setChildCharacterDrafts] = useState<Record<string, string>>({});
+  const [childCharacterNameDrafts, setChildCharacterNameDrafts] = useState<Record<string, string>>({});
   const [aiProfilePending, setAiProfilePending] = useState(false);
   const [aiProfileError, setAiProfileError] = useState<string | null>(null);
   const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
@@ -1205,10 +1206,13 @@ function ConfigSection({
   const pointItems = pointItemsOverride ?? derivedPointItems;
   const questItems = questItemsOverride ?? derivedQuestItems;
   const savedAiTone = editable?.aiProfile?.tonePrefs.join(", ") ?? "";
-  const childCharacterSignature =
-    editable?.children
-      .map((child) => `${child.id}:${child.selectedCharacterId}`)
-      .join("|") ?? "";
+  const childCharacterSignature = JSON.stringify(
+    editable?.children.map((child) => ({
+      id: child.id,
+      selectedCharacterId: child.selectedCharacterId,
+      characterDisplayName: child.characterDisplayName,
+    })) ?? [],
+  );
 
   useEffect(() => {
     setHasPendingChanges(hasPendingChanges);
@@ -1222,22 +1226,25 @@ function ConfigSection({
   useEffect(() => {
     if (!childCharacterSignature) {
       setChildCharacterDrafts({});
+      setChildCharacterNameDrafts({});
       return;
     }
 
-    const nextDrafts = childCharacterSignature
-      .split("|")
-      .reduce<Record<string, string>>((drafts, entry) => {
-        const separatorIndex = entry.indexOf(":");
-        if (separatorIndex <= 0) {
-          return drafts;
-        }
-        const childId = entry.slice(0, separatorIndex);
-        const selectedCharacterId = entry.slice(separatorIndex + 1);
-        drafts[childId] = selectedCharacterId;
-        return drafts;
-      }, {});
-    setChildCharacterDrafts(nextDrafts);
+    const parsed = JSON.parse(childCharacterSignature) as Array<{
+      id: string;
+      selectedCharacterId: string;
+      characterDisplayName: string;
+    }>;
+    setChildCharacterDrafts(
+      Object.fromEntries(
+        parsed.map((child) => [child.id, child.selectedCharacterId]),
+      ),
+    );
+    setChildCharacterNameDrafts(
+      Object.fromEntries(
+        parsed.map((child) => [child.id, child.characterDisplayName]),
+      ),
+    );
   }, [childCharacterSignature]);
 
   useEffect(() => {
@@ -1307,7 +1314,12 @@ function ConfigSection({
       const changedChildren = loadedEditable.children.filter((child) => {
         const nextCharacterId =
           childCharacterDrafts[child.id] ?? child.selectedCharacterId;
-        return nextCharacterId !== child.selectedCharacterId;
+        const nextCharacterDisplayName =
+          childCharacterNameDrafts[child.id] ?? child.characterDisplayName;
+        return (
+          nextCharacterId !== child.selectedCharacterId ||
+          nextCharacterDisplayName !== child.characterDisplayName
+        );
       });
 
       await Promise.all(
@@ -1317,6 +1329,8 @@ function ConfigSection({
             childId: child.id,
             selectedCharacterId:
               childCharacterDrafts[child.id] ?? child.selectedCharacterId,
+            characterDisplayName:
+              childCharacterNameDrafts[child.id] ?? child.characterDisplayName,
           }),
         ),
       );
@@ -2516,6 +2530,9 @@ function ConfigSection({
                 {loadedEditable.children.map((child) => {
                   const selectedCharacterId =
                     childCharacterDrafts[child.id] ?? child.selectedCharacterId;
+                  const characterDisplayName =
+                    childCharacterNameDrafts[child.id] ??
+                    child.characterDisplayName;
                   const selectedCharacter =
                     characterDefinitionById.get(selectedCharacterId) ?? null;
 
@@ -2539,6 +2556,16 @@ function ConfigSection({
                             [child.id]: value,
                           }))
                         }
+                      />
+                      <LabeledInput
+                        value={characterDisplayName}
+                        onChangeText={(value) =>
+                          setChildCharacterNameDrafts((current) => ({
+                            ...current,
+                            [child.id]: value,
+                          }))
+                        }
+                        placeholder="Character name"
                       />
                     </View>
                   );

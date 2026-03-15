@@ -64,6 +64,7 @@ export const childProfileSchema = z.object({
   colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   avatarEmoji: z.string().min(1).max(8),
   selectedCharacterId: z.string(),
+  characterDisplayName: z.string().min(1),
   createdAt: z.string(),
   sortOrder: z.number().int().nonnegative(),
 });

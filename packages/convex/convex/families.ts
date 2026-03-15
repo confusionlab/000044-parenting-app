@@ -12,6 +12,14 @@ import { requireFamilyMembership, requireMembership } from "./lib/auth";
 import { asChild, asFamily } from "./lib/serializers";
 import { hashPin } from "./lib/security";
 
+function resolveCharacterDisplayName(characterId: string) {
+  return (
+    getCharacterDefinition(characterId)?.scriptVariables.characterName ??
+    getCharacterDefinition(characterId)?.name ??
+    characterId
+  );
+}
+
 async function seedDefaults(
   ctx: MutationCtx,
   params: {
@@ -230,6 +238,7 @@ async function insertChild(
   name: string,
   sortOrder: number,
 ) {
+  const selectedCharacterId = "spark";
   const palette = [
     ["#7CC6FE", "🌙"],
     ["#FFB38A", "🌞"],
@@ -244,7 +253,8 @@ async function insertChild(
     name,
     colorHex,
     avatarEmoji,
-    selectedCharacterId: "spark",
+    selectedCharacterId,
+    characterDisplayName: resolveCharacterDisplayName(selectedCharacterId),
     createdAt: new Date().toISOString(),
     sortOrder,
   });
@@ -401,6 +411,7 @@ export const setChildCharacter = mutation({
     familyId: v.string(),
     childId: v.string(),
     selectedCharacterId: v.string(),
+    characterDisplayName: v.string(),
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
@@ -414,14 +425,20 @@ export const setChildCharacter = mutation({
     if (!getCharacterDefinition(args.selectedCharacterId)) {
       throw new Error("Character not found.");
     }
+    const characterDisplayName = args.characterDisplayName.trim();
+    if (!characterDisplayName) {
+      throw new Error("Character name is required.");
+    }
 
     await ctx.db.patch(child._id, {
       selectedCharacterId: args.selectedCharacterId,
+      characterDisplayName,
     });
 
     return {
       childId: args.childId,
       selectedCharacterId: args.selectedCharacterId,
+      characterDisplayName,
     };
   },
 });

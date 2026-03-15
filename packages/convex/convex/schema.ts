@@ -42,6 +42,7 @@ export default defineSchema({
     colorHex: v.string(),
     avatarEmoji: v.string(),
     selectedCharacterId: v.string(),
+    characterDisplayName: v.optional(v.string()),
     createdAt: v.string(),
     sortOrder: v.number(),
   })

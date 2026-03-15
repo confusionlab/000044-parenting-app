@@ -30,6 +30,7 @@ import {
   type WorldPersonalizationProfile,
   type WorldParameterValue,
 } from "@repo/domain";
+import { getCharacterDefinition } from "@repo/game-world-content";
 import { parseJsonSafely } from "./security";
 
 export function asFamily(doc: Record<string, unknown>): Family {
@@ -49,7 +50,20 @@ export function asInvite(doc: Record<string, unknown>): FamilyInvite {
 }
 
 export function asChild(doc: Record<string, unknown>): ChildProfile {
-  return childProfileSchema.parse(doc);
+  const fallbackCharacterName =
+    getCharacterDefinition(String(doc.selectedCharacterId ?? ""))?.scriptVariables
+      .characterName ??
+    String(doc.selectedCharacterId ?? "Character");
+  const characterDisplayName =
+    typeof doc.characterDisplayName === "string" &&
+    doc.characterDisplayName.trim().length > 0
+      ? doc.characterDisplayName.trim()
+      : fallbackCharacterName;
+
+  return childProfileSchema.parse({
+    ...doc,
+    characterDisplayName,
+  });
 }
 
 export function asCategory(doc: Record<string, unknown>): CatalogCategory {

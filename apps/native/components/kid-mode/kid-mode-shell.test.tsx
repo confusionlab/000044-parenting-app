@@ -275,6 +275,7 @@ describe("KidModeShell", () => {
         avatarEmoji: "🙂",
         name: "Luna",
         selectedCharacterId: "spark",
+        characterDisplayName: "Captain Comet",
         id: "child_1",
       },
       availableActions: [],
@@ -326,6 +327,7 @@ describe("KidModeShell", () => {
         avatarEmoji: "🙂",
         name: "Luna",
         selectedCharacterId: "spark",
+        characterDisplayName: "Captain Comet",
         id: "child_1",
       },
       availableActions: [],
@@ -356,6 +358,7 @@ describe("KidModeShell", () => {
         id: "child_2",
         name: "Nova",
         selectedCharacterId: "moss",
+        characterDisplayName: "Pebble",
       },
     } as const;
 
@@ -383,6 +386,9 @@ describe("KidModeShell", () => {
           context: expect.objectContaining({
             childId: "child_1",
             occasion: "app_open",
+            characterVariables: expect.objectContaining({
+              characterName: "Captain Comet",
+            }),
           }),
         }),
       ),
@@ -434,6 +440,7 @@ describe("KidModeShell", () => {
           avatarEmoji: "🙂",
           name: "Luna",
           selectedCharacterId: "spark",
+          characterDisplayName: "Captain Comet",
           id: "child_1",
         },
         availableActions: [],
@@ -470,15 +477,15 @@ describe("KidModeShell", () => {
       );
 
       expect(
-        screen.getByText("Hi Luna. spark is ready to wander with you."),
+        screen.getByText("Hi Luna. Captain Comet is ready to wander with you."),
       ).toBeTruthy();
-      expect(screen.queryByText("spark is thinking...")).toBeNull();
+      expect(screen.queryByText("Captain Comet is thinking...")).toBeNull();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(301);
       });
 
-      expect(screen.getByText("spark is thinking...")).toBeTruthy();
+      expect(screen.getByText("Captain Comet is thinking...")).toBeTruthy();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(10000);
@@ -505,6 +512,7 @@ describe("KidModeShell", () => {
         avatarEmoji: "🙂",
         name: "Luna",
         selectedCharacterId: "spark",
+        characterDisplayName: "Captain Comet",
         id: "child_1",
       },
       availableActions: [
@@ -614,6 +622,7 @@ describe("KidModeShell", () => {
         avatarEmoji: "🙂",
         name: "Luna",
         selectedCharacterId: "spark",
+        characterDisplayName: "Captain Comet",
         id: "child_1",
       },
       availableActions: [],
