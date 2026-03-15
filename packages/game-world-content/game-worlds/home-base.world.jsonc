@@ -12,6 +12,24 @@
   },
   "placements": [
     {
+      "id": "sofa",
+      "prefabId": "sofa",
+      "x": 1094,
+      "y": 388,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": [
+        {
+          "id": "instance_transform",
+          "type": "render_transform",
+          "scaleX": 0.6333981547819221,
+          "scaleY": 0.6333981547819221,
+          "rotationDeg": 0
+        }
+      ]
+    },
+    {
       "id": "quest_board",
       "prefabId": "quest_board",
       "x": 272,
@@ -140,24 +158,6 @@
           "type": "render_transform",
           "scaleX": 0.5118169799234009,
           "scaleY": 0.5118169799234009,
-          "rotationDeg": 0
-        }
-      ]
-    },
-    {
-      "id": "sofa",
-      "prefabId": "sofa",
-      "x": 1092,
-      "y": 386,
-      "width": null,
-      "height": null,
-      "parameterValues": {},
-      "components": [
-        {
-          "id": "instance_transform",
-          "type": "render_transform",
-          "scaleX": 0.6333981547819221,
-          "scaleY": 0.6333981547819221,
           "rotationDeg": 0
         }
       ]

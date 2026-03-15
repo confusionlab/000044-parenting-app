@@ -988,6 +988,10 @@ a {
 .editor-map-node[data-active="true"],
 .editor-scene-link[data-active="true"] {
   outline: 2px solid #f3f6f9;
+}
+
+.editor-map-node[data-active="true"],
+.editor-scene-link[data-active="true"] {
   z-index: 2;
 }
 

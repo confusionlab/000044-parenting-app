@@ -2495,7 +2495,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "a0a4c663e171",
+      "contentRevision": "5c135b68394c",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2505,6 +2505,45 @@ export const compiledContent = {
         "accentColor": "#9EE3D5"
       },
       "objects": [
+        {
+          "id": "sofa",
+          "prefabId": "sofa",
+          "x": 1094,
+          "y": 388,
+          "width": 394,
+          "height": 344,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/sofa",
+                "kind": "image",
+                "color": null
+              },
+              "width": 394,
+              "height": 344,
+              "text": null
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 35,
+              "insetRight": 16,
+              "insetBottom": 51,
+              "insetLeft": 37,
+              "margin": 0
+            },
+            {
+              "id": "instance_transform",
+              "type": "render_transform",
+              "scaleX": 0.6333981547819221,
+              "scaleY": 0.6333981547819221,
+              "rotationDeg": 0
+            }
+          ],
+          "parameterValues": {}
+        },
         {
           "id": "quest_board",
           "prefabId": "quest_board",
@@ -2885,45 +2924,6 @@ export const compiledContent = {
               "type": "render_transform",
               "scaleX": 0.5118169799234009,
               "scaleY": 0.5118169799234009,
-              "rotationDeg": 0
-            }
-          ],
-          "parameterValues": {}
-        },
-        {
-          "id": "sofa",
-          "prefabId": "sofa",
-          "x": 1092,
-          "y": 386,
-          "width": 394,
-          "height": 344,
-          "components": [
-            {
-              "id": "sprite",
-              "type": "sprite",
-              "asset": {
-                "assetKey": "objects/sofa",
-                "kind": "image",
-                "color": null
-              },
-              "width": 394,
-              "height": 344,
-              "text": null
-            },
-            {
-              "id": "collision",
-              "type": "collision",
-              "insetTop": 35,
-              "insetRight": 16,
-              "insetBottom": 51,
-              "insetLeft": 37,
-              "margin": 0
-            },
-            {
-              "id": "instance_transform",
-              "type": "render_transform",
-              "scaleX": 0.6333981547819221,
-              "scaleY": 0.6333981547819221,
               "rotationDeg": 0
             }
           ],

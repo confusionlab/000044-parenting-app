@@ -96,6 +96,13 @@ const kidCharacterMotion: CharacterJumpMotionConfig = {
   shadowOpacityDrop: 0.1,
 };
 
+const kidPanelSectionColors: Record<KidPanel, string> = {
+  actions: "#ffecf7",
+  points: "#e8f6ff",
+  quests: "#e2f8d8",
+  tickets: "#efe1ff",
+};
+
 type ScriptOccasion = "app_open" | "character_tap" | "prefab_interaction";
 
 type SpeechRun = {
@@ -677,12 +684,17 @@ function KidModeShellSession({
                 styles.kidModalOverlay,
                 styles.pointerEventsBoxNone,
                 {
-                  paddingTop: insets.top,
+                  paddingTop: 0,
                   paddingBottom: insets.bottom,
                 },
               ]}
             >
-              <View style={styles.kidFullscreenPanel}>
+              <View
+                style={[
+                  styles.kidFullscreenPanel,
+                  { backgroundColor: kidPanelSectionColors[kidPanel] },
+                ]}
+              >
                 <View style={styles.kidFullscreenHeader}>
                   <Pressable
                     onPress={() => {
@@ -703,7 +715,9 @@ function KidModeShellSession({
                   </Pressable>
                 </View>
 
-                <View style={styles.kidFullscreenBody}>
+                <View
+                  style={styles.kidFullscreenBody}
+                >
                   <ScrollView
                     contentContainerStyle={styles.kidFullscreenContent}
                   >
@@ -754,7 +768,9 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "actions" ? (
-                      <View style={styles.kidPanelSection}>
+                      <View
+                        style={styles.kidPanelSection}
+                      >
                         <Text style={styles.kidPanelTitle}>Actions</Text>
                         <View style={styles.kidPanelList}>
                           {home.availableActions.length ? (
@@ -821,7 +837,9 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "points" ? (
-                      <View style={styles.kidPanelSection}>
+                      <View
+                        style={styles.kidPanelSection}
+                      >
                         <Text style={styles.kidPanelTitle}>Points</Text>
                         <View style={styles.kidBalanceList}>
                           {kidPointBalances.length ? (
@@ -848,7 +866,12 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "quests" ? (
-                      <View style={[styles.kidPanelSection, styles.kidQuestPanelSection]}>
+                      <View
+                        style={[
+                          styles.kidPanelSection,
+                          styles.kidQuestPanelSection,
+                        ]}
+                      >
                         <Text style={styles.kidPanelTitle}>Quests</Text>
                         <View
                           style={styles.kidQuestRail}
@@ -910,7 +933,9 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "tickets" ? (
-                      <View style={styles.kidPanelSection}>
+                      <View
+                        style={styles.kidPanelSection}
+                      >
                         <Text style={styles.kidPanelTitle}>Tickets</Text>
                         <View style={styles.kidPanelList}>
                           {home.ticketCatalog.length ? (
@@ -957,7 +982,11 @@ function KidModeShellSession({
                     ) : null}
                   </ScrollView>
 
-                  <KidBottomNav value={kidPanel} onChange={setKidPanel} />
+                  <KidBottomNav
+                    value={kidPanel}
+                    onChange={setKidPanel}
+                    backgroundColor={kidPanelSectionColors[kidPanel]}
+                  />
                 </View>
 
                 {kidPendingRequest ? (
@@ -1181,8 +1210,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: "#eadfc9",
+    borderBottomWidth: 0,
+    borderBottomColor: "transparent",
   },
   kidHeaderButton: {
     borderRadius: radii.pill,
@@ -1304,6 +1333,8 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   kidPanelSection: {
+    padding: spacing.lg,
+    borderRadius: 28,
     gap: spacing.md,
   },
   kidQuestPanelSection: {
@@ -1311,9 +1342,9 @@ const styles = StyleSheet.create({
   },
   kidPanelTitle: {
     color: colors.ink,
-    fontSize: 40,
-    lineHeight: 44,
-    fontWeight: "800",
+    fontSize: 50,
+    lineHeight: 54,
+    fontWeight: "900",
     letterSpacing: -0.8,
   },
   kidPanelList: {
@@ -1398,18 +1429,18 @@ const styles = StyleSheet.create({
   kidInlineCardTitle: {
     color: colors.ink,
     fontWeight: "800",
-    fontSize: 28,
-    lineHeight: 32,
+    fontSize: 40,
+    lineHeight: 44,
   },
   kidInlineCardValue: {
     color: colors.inkSoft,
-    fontSize: 20,
-    lineHeight: 24,
+    fontSize: 30,
+    lineHeight: 34,
     fontWeight: "700",
   },
   kidInlineCardButton: {
-    minWidth: 118,
-    minHeight: 64,
+    minWidth: 132,
+    minHeight: 72,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.lg,
     justifyContent: "center",
@@ -1423,7 +1454,7 @@ const styles = StyleSheet.create({
   },
   kidInlineCardButtonLabel: {
     color: colors.ink,
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: "800",
   },
   kidInlineCardButtonLabelDisabled: {
@@ -1442,7 +1473,7 @@ const styles = StyleSheet.create({
   },
   kidBalanceCardLabel: {
     color: colors.inkSoft,
-    fontSize: 22,
+    fontSize: 28,
     fontWeight: "700",
   },
   kidBalanceCardValue: {
@@ -1498,36 +1529,36 @@ const styles = StyleSheet.create({
   },
   kidQuestTitle: {
     color: colors.ink,
-    fontSize: 28,
-    lineHeight: 32,
+    fontSize: 38,
+    lineHeight: 42,
     fontWeight: "800",
     textAlign: "center",
   },
   kidQuestProgress: {
     color: colors.inkSoft,
-    fontSize: 19,
-    lineHeight: 24,
+    fontSize: 24,
+    lineHeight: 30,
     fontWeight: "700",
     textAlign: "center",
   },
   kidQuestReward: {
     color: colors.inkSoft,
-    fontSize: 18,
-    lineHeight: 22,
+    fontSize: 23,
+    lineHeight: 28,
     fontWeight: "800",
     textAlign: "center",
   },
   kidQuestDetail: {
     color: colors.inkSoft,
-    fontSize: 17,
-    lineHeight: 22,
+    fontSize: 22,
+    lineHeight: 28,
     fontWeight: "700",
     textAlign: "center",
   },
   kidEmptyStateText: {
     color: colors.inkSoft,
-    fontSize: 20,
-    lineHeight: 26,
+    fontSize: 28,
+    lineHeight: 34,
     fontWeight: "700",
   },
   kidListSubtitle: {
