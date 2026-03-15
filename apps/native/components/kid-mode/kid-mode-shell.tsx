@@ -32,7 +32,6 @@ import {
   type ResolvedScriptRun,
   type ScriptContext,
 } from "@repo/character-runtime";
-import { createStableId } from "@repo/domain";
 import { api } from "@repo/convex";
 import {
   getCharacterDefinition,
@@ -310,6 +309,13 @@ function buildSpeechRun(
     lines,
     trace,
   };
+}
+
+function createLocalRunId() {
+  const randomPart = Math.floor(Math.random() * 0x100000000)
+    .toString(36)
+    .padStart(7, "0");
+  return `run_${Date.now().toString(36)}${randomPart}`;
 }
 
 function KidLabeledInput({
@@ -655,7 +661,7 @@ function KidModeShellSession({
         return false;
       }
 
-      const runId = createStableId("run");
+      const runId = createLocalRunId();
       const generatedAt = new Date().toISOString();
       const context = buildKidScriptContext({
         familyId,
