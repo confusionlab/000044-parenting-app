@@ -400,10 +400,13 @@ function placementSize(
 function resolveAssetColor(
   asset: AssetRef | null | undefined,
   assetLookup: Map<string, AssetManifestEntry>,
-  fallbackColor: string,
-) {
+  fallbackColor: string | null,
+): string | null {
   if (!asset) {
     return fallbackColor;
+  }
+  if (asset.kind === "image") {
+    return null;
   }
   return (
     (typeof asset.color === "string" ? asset.color : null) ??
@@ -442,17 +445,22 @@ function buildAssetSurfaceStyle(
   asset: AssetRef | null | undefined,
   assetLookup: Map<string, AssetManifestEntry>,
   assetBaseUrl: string | null,
-  fallbackColor: string,
+  fallbackColor: string | null,
 ): CSSProperties {
   const backgroundColor = resolveAssetColor(asset, assetLookup, fallbackColor);
   const assetUrl = resolveAssetUrl(asset, assetLookup, assetBaseUrl);
+  const style: CSSProperties = {};
+
+  if (backgroundColor) {
+    style.backgroundColor = backgroundColor;
+  }
 
   if (!assetUrl) {
-    return { backgroundColor };
+    return style;
   }
 
   return {
-    backgroundColor,
+    ...style,
     backgroundImage: `url("${assetUrl}")`,
     backgroundPosition: "center",
     backgroundSize: "cover",
@@ -490,10 +498,14 @@ function getPrefabSpriteAsset(prefab: PrefabDefinition | null) {
   return sprite?.type === "sprite" ? sprite.asset : null;
 }
 
+function prefabUsesImageSurface(prefab: PrefabDefinition | null) {
+  return getPrefabSpriteAsset(prefab)?.kind === "image";
+}
+
 function prefabColor(
   prefab: PrefabDefinition | null,
   assetLookup: Map<string, AssetManifestEntry>,
-) {
+): string | null {
   const spriteAsset = getPrefabSpriteAsset(prefab);
   if (spriteAsset) {
     return resolveAssetColor(spriteAsset, assetLookup, "#F5F3EA");
@@ -553,12 +565,20 @@ function getWorldObjectSpriteAsset(
   return sprite?.type === "sprite" ? sprite.asset : null;
 }
 
+function worldObjectUsesImageSurface(
+  worldObject:
+    | CompiledWorldManifest["objects"][number]
+    | ReturnType<typeof materializeCompiledWorldObject>,
+) {
+  return getWorldObjectSpriteAsset(worldObject)?.kind === "image";
+}
+
 function objectColor(
   worldObject:
     | CompiledWorldManifest["objects"][number]
     | ReturnType<typeof materializeCompiledWorldObject>,
   assetLookup: Map<string, AssetManifestEntry>,
-) {
+): string | null {
   const resolvedObject = materializeCompiledWorldObject(worldObject);
   const spriteAsset = getWorldObjectSpriteAsset(resolvedObject);
   if (spriteAsset) {
@@ -948,10 +968,13 @@ function WorldRuntimePreview({
             effectiveState,
             worldObject.id,
           );
+          const label = objectLabel(worldObject);
           const hint = objectHint(worldObject);
+          const showSurfaceText = !worldObjectUsesImageSurface(worldObject);
           return (
             <button
               key={worldObject.id}
+              aria-label={label}
               className="editor-runtime-object"
               onClick={() => {
                 const result = selectedItemId
@@ -986,10 +1009,15 @@ function WorldRuntimePreview({
                   ? "2px solid rgba(255, 183, 3, 0.86)"
                   : "none",
               }}
+              title={hint ? `${label} - ${hint}` : label}
               type="button"
             >
-              <strong>{objectLabel(worldObject)}</strong>
-              {hint ? <small>{hint}</small> : null}
+              {showSurfaceText ? (
+                <>
+                  <strong>{label}</strong>
+                  {hint ? <small>{hint}</small> : null}
+                </>
+              ) : null}
             </button>
           );
         })}
@@ -2150,9 +2178,13 @@ function WorldSceneEditor({
             {world.placements.map((placement) => {
               const prefab = prefabLookup.get(placement.prefabId) ?? null;
               const size = placementSize(placement, prefab);
+              const label = placementLabel(placement, prefab);
+              const hint = placementHint(placement, prefab);
+              const showSurfaceText = !prefabUsesImageSurface(prefab);
               return (
                 <button
                   key={placement.id}
+                  aria-label={label}
                   className="editor-scene-object"
                   data-active={
                     selectedKey === `world:placement:${placement.id}`
@@ -2164,6 +2196,7 @@ function WorldSceneEditor({
                     height: `${size.height}px`,
                     ...prefabSurfaceStyle(prefab, assetLookup, assetBaseUrl),
                   }}
+                  title={hint ? `${label} - ${hint}` : label}
                   onClick={(event) => {
                     event.stopPropagation();
                     onSelectKey(`world:placement:${placement.id}`);
@@ -2189,8 +2222,12 @@ function WorldSceneEditor({
                   }}
                   type="button"
                 >
-                  <strong>{placementLabel(placement, prefab)}</strong>
-                  <small>{placementHint(placement, prefab)}</small>
+                  {showSurfaceText ? (
+                    <>
+                      <strong>{label}</strong>
+                      <small>{hint}</small>
+                    </>
+                  ) : null}
                 </button>
               );
             })}
@@ -3053,15 +3090,25 @@ function PrefabComponentEditor({
                 <SelectField
                   label="Kind"
                   value={component.asset.kind}
-                  onChange={(value) =>
+                  onChange={(value) => {
+                    const nextKind = value as "shape" | "image" | "pattern";
+                    const nextColor =
+                      nextKind === "image"
+                        ? null
+                        : component.asset.kind === "image" &&
+                            component.asset.color === null
+                          ? "#A2D2FF"
+                          : component.asset.color;
                     onChange({
                       ...component,
                       asset: {
                         ...component.asset,
-                        kind: value as "shape" | "image" | "pattern",
+                        kind: nextKind,
+                        color: nextColor,
                       },
-                    })
-                  }
+                      text: nextKind === "image" ? null : component.text,
+                    });
+                  }}
                   options={[
                     { value: "shape", label: "Shape" },
                     { value: "image", label: "Image" },
@@ -3148,26 +3195,30 @@ function PrefabComponentEditor({
                   min={1}
                 />
               </div>
-              <BindableColorField
-                label={
-                  component.asset.kind === "image" ? "Fallback color" : "Color"
-                }
-                value={component.asset.color ?? "#A2D2FF"}
-                onChange={(value) =>
-                  onChange({
-                    ...component,
-                    asset: { ...component.asset, color: value },
-                  })
-                }
-                parameters={parameters}
-              />
-              <BindableTextField
-                label="Overlay text"
-                value={component.text}
-                onChange={(value) => onChange({ ...component, text: value })}
-                parameters={parameters}
-                nullable
-              />
+              {component.asset.kind === "image" ? null : (
+                <>
+                  <BindableColorField
+                    label="Color"
+                    value={component.asset.color ?? "#A2D2FF"}
+                    onChange={(value) =>
+                      onChange({
+                        ...component,
+                        asset: { ...component.asset, color: value },
+                      })
+                    }
+                    parameters={parameters}
+                  />
+                  <BindableTextField
+                    label="Overlay text"
+                    value={component.text}
+                    onChange={(value) =>
+                      onChange({ ...component, text: value })
+                    }
+                    parameters={parameters}
+                    nullable
+                  />
+                </>
+              )}
             </div>
           ) : null}
 

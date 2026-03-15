@@ -212,7 +212,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "objects/desk",
             "kind": "image",
-            "color": "#C89D73"
+            "color": null
           },
           "width": 390,
           "height": 376,
@@ -246,7 +246,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "objects/fireplace",
             "kind": "image",
-            "color": "#B69A61"
+            "color": null
           },
           "width": 402,
           "height": 480,
@@ -542,7 +542,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "characters/cat/base",
             "kind": "image",
-            "color": "#FFC857"
+            "color": null
           },
           "width": 110,
           "height": 132,
@@ -808,11 +808,7 @@ export const compiledContent = {
               "valueType": "image"
             },
             "kind": "image",
-            "color": {
-              "kind": "parameter",
-              "key": "sticker_frame_color",
-              "valueType": "enum"
-            }
+            "color": null
           },
           "width": 144,
           "height": 112,
@@ -880,7 +876,7 @@ export const compiledContent = {
           "actions": [
             {
               "type": "show_line",
-              "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters."
+              "text": "This sticker demo is wired to text, image, number, and toggle parameters."
             }
           ]
         }
@@ -910,28 +906,6 @@ export const compiledContent = {
           "valueType": "number",
           "defaultValue": 1900,
           "options": [],
-          "exposeToParents": true,
-          "ownerScopeType": "child"
-        },
-        {
-          "key": "sticker_frame_color",
-          "label": "Frame color",
-          "valueType": "enum",
-          "defaultValue": "#FFD9E8",
-          "options": [
-            {
-              "value": "#FFD9E8",
-              "label": "Blush"
-            },
-            {
-              "value": "#DDF4FF",
-              "label": "Sky"
-            },
-            {
-              "value": "#DFF7E1",
-              "label": "Mint"
-            }
-          ],
           "exposeToParents": true,
           "ownerScopeType": "child"
         },
@@ -1193,7 +1167,7 @@ export const compiledContent = {
           "asset": {
             "assetKey": "objects/sofa",
             "kind": "image",
-            "color": "#DAB785"
+            "color": null
           },
           "width": 394,
           "height": 344,
@@ -1513,7 +1487,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "fe5f8b3af056",
+      "contentRevision": "1ba66c7968eb",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -2167,11 +2141,7 @@ export const compiledContent = {
                   "valueType": "image"
                 },
                 "kind": "image",
-                "color": {
-                  "kind": "parameter",
-                  "key": "sticker_frame_color",
-                  "valueType": "enum"
-                }
+                "color": null
               },
               "width": 144,
               "height": 112,
@@ -2239,7 +2209,7 @@ export const compiledContent = {
               "actions": [
                 {
                   "type": "show_line",
-                  "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters."
+                  "text": "This sticker demo is wired to text, image, number, and toggle parameters."
                 }
               ]
             }
@@ -2248,7 +2218,6 @@ export const compiledContent = {
             "sticker_display_name": "Comet sticker",
             "sticker_art": "stickers/comet/base",
             "sticker_path_target_x": 1885,
-            "sticker_frame_color": "#DDF4FF",
             "sticker_snap_to_path": false
           }
         },
@@ -2457,7 +2426,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "characters/cat/base",
                 "kind": "image",
-                "color": "#FFC857"
+                "color": null
               },
               "width": 110,
               "height": 132,
@@ -2526,7 +2495,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "8f677dfb165d",
+      "contentRevision": "a8553b124089",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2690,7 +2659,7 @@ export const compiledContent = {
               "asset": {
                 "assetKey": "characters/cat/base",
                 "kind": "image",
-                "color": "#FFC857"
+                "color": null
               },
               "width": 110,
               "height": 132,
@@ -2839,6 +2808,102 @@ export const compiledContent = {
                   "text": "A star medal twirls into your bag."
                 }
               ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "fireplace",
+          "prefabId": "fireplace",
+          "x": 277,
+          "y": 257,
+          "width": 402,
+          "height": 480,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/fireplace",
+                "kind": "image",
+                "color": null
+              },
+              "width": 402,
+              "height": 480,
+              "text": null
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 12,
+              "insetRight": 62,
+              "insetBottom": 116,
+              "insetLeft": 20,
+              "margin": 0
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "desk",
+          "prefabId": "desk",
+          "x": 0,
+          "y": 452,
+          "width": 390,
+          "height": 376,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/desk",
+                "kind": "image",
+                "color": null
+              },
+              "width": 390,
+              "height": 376,
+              "text": null
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 140,
+              "insetRight": 54,
+              "insetBottom": 12,
+              "insetLeft": 54,
+              "margin": 0
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "sofa",
+          "prefabId": "sofa",
+          "x": 1109,
+          "y": 362,
+          "width": 394,
+          "height": 344,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/sofa",
+                "kind": "image",
+                "color": null
+              },
+              "width": 394,
+              "height": 344,
+              "text": null
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 96,
+              "insetRight": 16,
+              "insetBottom": 18,
+              "insetLeft": 16,
+              "margin": 0
             }
           ],
           "parameterValues": {}

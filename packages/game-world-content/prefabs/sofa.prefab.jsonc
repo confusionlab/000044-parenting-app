@@ -11,11 +11,9 @@
       "asset": {
         "assetKey": "objects/sofa",
         "kind": "image",
-        "color": "#DAB785",
       },
       "width": 394,
       "height": 344,
-      "text": null,
     },
     {
       "id": "collision",

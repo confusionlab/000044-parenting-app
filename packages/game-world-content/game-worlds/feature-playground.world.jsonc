@@ -8,7 +8,7 @@
   "background": {
     "skyColor": "#DFF6FF",
     "groundColor": "#F3EAD9",
-    "accentColor": "#FFB703"
+    "accentColor": "#FFB703",
   },
   "placements": [
     {
@@ -19,9 +19,9 @@
       "width": null,
       "height": null,
       "parameterValues": {
-        "sign_text": "Tap every object"
+        "sign_text": "Tap every object",
       },
-      "components": []
+      "components": [],
     },
     {
       "id": "key_pedestal",
@@ -36,9 +36,9 @@
           "id": "label",
           "type": "label",
           "text": "Key pedestal",
-          "tone": "soft"
-        }
-      ]
+          "tone": "soft",
+        },
+      ],
     },
     {
       "id": "locked_gate",
@@ -53,9 +53,9 @@
           "id": "label",
           "type": "label",
           "text": "Locked gate",
-          "tone": "warning"
-        }
-      ]
+          "tone": "warning",
+        },
+      ],
     },
     {
       "id": "cloud_cart",
@@ -70,51 +70,51 @@
           "type": "behavior",
           "id": "locked_line",
           "trigger": {
-            "type": "tap"
+            "type": "tap",
           },
           "conditions": [
             {
               "type": "state_equals",
               "targetId": "locked_gate",
               "stateKey": "feature_gate",
-              "value": "closed"
-            }
+              "value": "closed",
+            },
           ],
           "actions": [
             {
               "type": "show_line",
-              "text": "The cloud cart is docked. Drag it around to test direct movement."
-            }
-          ]
+              "text": "The cloud cart is docked. Drag it around to test direct movement.",
+            },
+          ],
         },
         {
           "type": "behavior",
           "id": "ready_line",
           "trigger": {
-            "type": "tap"
+            "type": "tap",
           },
           "conditions": [
             {
               "type": "state_equals",
               "targetId": "locked_gate",
               "stateKey": "feature_gate",
-              "value": "open"
-            }
+              "value": "open",
+            },
           ],
           "actions": [
             {
               "type": "show_line",
-              "text": "The cloud cart is ready. Drag it between the dock and the sky."
-            }
-          ]
+              "text": "The cloud cart is ready. Drag it between the dock and the sky.",
+            },
+          ],
         },
         {
           "id": "label",
           "type": "label",
           "text": "Cloud cart",
-          "tone": "soft"
-        }
-      ]
+          "tone": "soft",
+        },
+      ],
     },
     {
       "id": "collision_test_wall",
@@ -129,9 +129,9 @@
           "id": "label",
           "type": "label",
           "text": "Wall test",
-          "tone": "warning"
-        }
-      ]
+          "tone": "warning",
+        },
+      ],
     },
     {
       "id": "secret_banner",
@@ -141,32 +141,32 @@
       "width": null,
       "height": null,
       "parameterValues": {
-        "banner_text": "Flag curtain up"
+        "banner_text": "Flag curtain up",
       },
       "components": [
         {
           "type": "behavior",
           "id": "fold_banner",
           "trigger": {
-            "type": "tap"
+            "type": "tap",
           },
           "conditions": [
             {
-              "type": "always"
-            }
+              "type": "always",
+            },
           ],
           "actions": [
             {
               "type": "hide_object",
-              "targetId": "secret_banner"
+              "targetId": "secret_banner",
             },
             {
               "type": "show_line",
-              "text": "The secret banner folds back into its hiding spot."
-            }
-          ]
-        }
-      ]
+              "text": "The secret banner folds back into its hiding spot.",
+            },
+          ],
+        },
+      ],
     },
     {
       "id": "music_box",
@@ -181,9 +181,9 @@
           "id": "label",
           "type": "label",
           "text": "Music box",
-          "tone": "highlight"
-        }
-      ]
+          "tone": "highlight",
+        },
+      ],
     },
     {
       "id": "river_friend",
@@ -198,21 +198,21 @@
           "type": "behavior",
           "id": "new_behavior",
           "trigger": {
-            "type": "tap"
+            "type": "tap",
           },
           "conditions": [
             {
-              "type": "always"
-            }
+              "type": "always",
+            },
           ],
           "actions": [
             {
               "type": "show_line",
-              "text": "A warm little line."
-            }
-          ]
-        }
-      ]
+              "text": "A warm little line.",
+            },
+          ],
+        },
+      ],
     },
     {
       "id": "gate_sparkles",
@@ -227,7 +227,7 @@
           "id": "label",
           "type": "label",
           "text": "Gate sparkles",
-          "tone": "highlight"
+          "tone": "highlight",
         },
         {
           "id": "visibility",
@@ -238,11 +238,11 @@
               "type": "state_equals",
               "targetId": "locked_gate",
               "stateKey": "feature_gate",
-              "value": "open"
-            }
-          ]
-        }
-      ]
+              "value": "open",
+            },
+          ],
+        },
+      ],
     },
     {
       "id": "parameter_sticker",
@@ -255,10 +255,9 @@
         "sticker_display_name": "Comet sticker",
         "sticker_art": "stickers/comet/base",
         "sticker_path_target_x": 1885,
-        "sticker_frame_color": "#DDF4FF",
-        "sticker_snap_to_path": false
+        "sticker_snap_to_path": false,
       },
-      "components": []
+      "components": [],
     },
     {
       "id": "unlock_statue",
@@ -273,9 +272,9 @@
           "id": "label",
           "type": "label",
           "text": "Unlock statue",
-          "tone": "soft"
-        }
-      ]
+          "tone": "soft",
+        },
+      ],
     },
     {
       "id": "back_home_path",
@@ -290,15 +289,15 @@
           "id": "label",
           "type": "label",
           "text": "Back home",
-          "tone": "soft"
+          "tone": "soft",
         },
         {
           "id": "navigation",
           "type": "navigation_link",
           "targetWorldId": "home_base",
-          "label": "Go"
-        }
-      ]
+          "label": "Go",
+        },
+      ],
     },
     {
       "id": "feature_controller",
@@ -313,20 +312,20 @@
           "type": "behavior",
           "id": "enter_world_intro",
           "trigger": {
-            "type": "enter_world"
+            "type": "enter_world",
           },
           "conditions": [
             {
               "type": "scope_matches",
-              "scopeType": "child"
-            }
+              "scopeType": "child",
+            },
           ],
           "actions": [
             {
               "type": "show_line",
-              "text": "Feature Lab is live. Tap, use, unlock, and wander."
-            }
-          ]
+              "text": "Feature Lab is live. Tap, use, unlock, and wander.",
+            },
+          ],
         },
         {
           "type": "behavior",
@@ -335,36 +334,36 @@
             "type": "state_changed",
             "targetId": "locked_gate",
             "stateKey": "feature_gate",
-            "equals": "open"
+            "equals": "open",
           },
           "conditions": [
             {
-              "type": "always"
-            }
+              "type": "always",
+            },
           ],
           "actions": [
             {
               "type": "reveal_object",
-              "targetId": "secret_banner"
+              "targetId": "secret_banner",
             },
             {
               "type": "move_object",
               "targetId": "cloud_cart",
               "x": null,
               "y": null,
-              "pointKey": "sky"
+              "pointKey": "sky",
             },
             {
               "type": "play_audio",
-              "cueKey": "unlock-bells"
+              "cueKey": "unlock-bells",
             },
             {
               "type": "show_line",
-              "text": "The banner flips out and the cloud cart drifts into the air."
-            }
-          ]
-        }
-      ]
+              "text": "The banner flips out and the cloud cart drifts into the air.",
+            },
+          ],
+        },
+      ],
     },
     {
       "id": "lantern_4",
@@ -374,8 +373,8 @@
       "width": null,
       "height": null,
       "parameterValues": {},
-      "components": []
-    }
+      "components": [],
+    },
   ],
   "navigation": [
     {
@@ -383,8 +382,8 @@
       "label": "Map to home",
       "targetWorldId": "home_base",
       "x": 220,
-      "y": 240
-    }
+      "y": 240,
+    },
   ],
-  "entryMessageTag": "daily_open"
+  "entryMessageTag": "daily_open",
 }

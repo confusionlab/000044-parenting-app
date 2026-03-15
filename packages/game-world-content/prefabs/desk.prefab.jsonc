@@ -11,11 +11,9 @@
       "asset": {
         "assetKey": "objects/desk",
         "kind": "image",
-        "color": "#C89D73",
       },
       "width": 390,
       "height": 376,
-      "text": null,
     },
     {
       "id": "collision",

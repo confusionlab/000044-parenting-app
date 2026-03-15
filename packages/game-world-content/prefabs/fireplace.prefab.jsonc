@@ -11,11 +11,9 @@
       "asset": {
         "assetKey": "objects/fireplace",
         "kind": "image",
-        "color": "#B69A61",
       },
       "width": 402,
       "height": 480,
-      "text": null,
     },
     {
       "id": "collision",

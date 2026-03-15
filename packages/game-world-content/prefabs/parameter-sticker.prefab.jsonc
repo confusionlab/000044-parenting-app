@@ -14,11 +14,6 @@
           "valueType": "image",
         },
         "kind": "image",
-        "color": {
-          "kind": "parameter",
-          "key": "sticker_frame_color",
-          "valueType": "enum",
-        },
       },
       "width": 144,
       "height": 112,
@@ -86,7 +81,7 @@
       "actions": [
         {
           "type": "show_line",
-          "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters.",
+          "text": "This sticker demo is wired to text, image, number, and toggle parameters.",
         },
       ],
     },
@@ -111,27 +106,6 @@
       "label": "Glow path X",
       "valueType": "number",
       "defaultValue": 1900,
-      "ownerScopeType": "child",
-    },
-    {
-      "key": "sticker_frame_color",
-      "label": "Frame color",
-      "valueType": "enum",
-      "defaultValue": "#FFD9E8",
-      "options": [
-        {
-          "value": "#FFD9E8",
-          "label": "Blush",
-        },
-        {
-          "value": "#DDF4FF",
-          "label": "Sky",
-        },
-        {
-          "value": "#DFF7E1",
-          "label": "Mint",
-        },
-      ],
       "ownerScopeType": "child",
     },
     {

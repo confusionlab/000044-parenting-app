@@ -11,11 +11,9 @@
       "asset": {
         "assetKey": "characters/cat/base",
         "kind": "image",
-        "color": "#FFC857",
       },
       "width": 110,
       "height": 132,
-      "text": null,
     },
     {
       "id": "label",

@@ -63,6 +63,34 @@ describe("game world schema", () => {
     expect(prefab.tags).toEqual(["navigation", "progression", "doors"]);
   });
 
+  it("rejects fallback color and overlay text on image sprites", () => {
+    expect(() =>
+      parseJsoncDocument(
+        `{
+          "id": "photo_frame",
+          "name": "Photo Frame",
+          "defaultWidth": 120,
+          "defaultHeight": 120,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/frame",
+                "kind": "image",
+                "color": "#ffeeaa"
+              },
+              "width": 120,
+              "height": 120,
+              "text": "Hello"
+            }
+          ]
+        }`,
+        prefabDefinitionSchema,
+      ),
+    ).toThrow("Image sprites cannot define a fallback color.");
+  });
+
   it("parses behavior components attached to objects", () => {
     const world = parseJsoncDocument(
       `{

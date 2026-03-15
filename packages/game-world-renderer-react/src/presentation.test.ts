@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { AssetManifestEntry, CompiledWorldManifest } from "@repo/game-world-schema";
+import type {
+  AssetManifestEntry,
+  CompiledWorldManifest,
+} from "@repo/game-world-schema";
 
 import {
   getObjectColor,
@@ -19,7 +22,9 @@ describe("game-world renderer presentation", () => {
       y: 20,
       width: 48,
       height: 48,
-      components: [{ id: "label", type: "label", text: "Front Door", tone: "soft" }],
+      components: [
+        { id: "label", type: "label", text: "Front Door", tone: "soft" },
+      ],
       parameterValues: { fallbackText: "Ignored" },
     };
 
@@ -92,7 +97,7 @@ describe("game-world renderer presentation", () => {
               valueType: "image",
             },
             kind: "image",
-            color: "#ddeeff",
+            color: null,
           },
           width: 72,
           height: 72,
@@ -117,9 +122,10 @@ describe("game-world renderer presentation", () => {
       ],
     ]);
 
-    expect(getObjectImageUrl(object, assetLookup, "https://assets.example.com")).toBe(
-      "https://assets.example.com/sprites/kite.png",
-    );
+    expect(
+      getObjectImageUrl(object, assetLookup, "https://assets.example.com"),
+    ).toBe("https://assets.example.com/sprites/kite.png");
+    expect(getObjectColor(object)).toBe("transparent");
   });
 
   it("uses direct runtime image URLs when no manifest asset exists", () => {
@@ -154,11 +160,7 @@ describe("game-world renderer presentation", () => {
     };
 
     expect(
-      getObjectImageUrl(
-        object,
-        new Map<string, AssetManifestEntry>(),
-        null,
-      ),
+      getObjectImageUrl(object, new Map<string, AssetManifestEntry>(), null),
     ).toBe("https://private.example.com/signed-kite.png");
   });
 

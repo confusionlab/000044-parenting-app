@@ -14,7 +14,11 @@ import {
   type CompiledContentBundle,
 } from "./compile-content";
 
-function createWorld(id: string, mapId: string, scopeType: "child" | "family_shared"): CompiledWorldManifest {
+function createWorld(
+  id: string,
+  mapId: string,
+  scopeType: "child" | "family_shared",
+): CompiledWorldManifest {
   return {
     id,
     mapId,
@@ -34,7 +38,10 @@ function createWorld(id: string, mapId: string, scopeType: "child" | "family_sha
   };
 }
 
-function createBundle(maps: MapDefinition[], worlds: CompiledWorldManifest[]): CompiledContentBundle {
+function createBundle(
+  maps: MapDefinition[],
+  worlds: CompiledWorldManifest[],
+): CompiledContentBundle {
   return {
     maps,
     prefabs: [],
@@ -50,26 +57,36 @@ describe("compileAuthoringGraph", () => {
     const compiled = await compileAuthoringGraph();
     const home = compiled.worlds.find((world) => world.id === "home_base");
     const door = home?.objects.find((object) => object.id === "garden_door");
-    const demo = compiled.worlds.find((world) => world.id === "feature_playground");
-    const lantern = demo?.objects.find((object) => object.id === "lantern");
-    const sparkles = demo?.objects.find((object) => object.id === "gate_sparkles");
+    const demo = compiled.worlds.find(
+      (world) => world.id === "feature_playground",
+    );
+    const lantern = demo?.objects.find((object) => object.id === "lantern_4");
+    const sparkles = demo?.objects.find(
+      (object) => object.id === "gate_sparkles",
+    );
     const parameterSticker = demo?.objects.find(
       (object) => object.id === "parameter_sticker",
     );
     const resolvedSticker = parameterSticker
       ? materializeCompiledWorldObject(parameterSticker)
       : null;
-    const resolvedFeatureSign = demo?.objects.find((object) => object.id === "feature_sign")
+    const resolvedFeatureSign = demo?.objects.find(
+      (object) => object.id === "feature_sign",
+    )
       ? materializeCompiledWorldObject(
           demo.objects.find((object) => object.id === "feature_sign")!,
         )
       : null;
-    const resolvedQuestBoard = home?.objects.find((object) => object.id === "quest_board")
+    const resolvedQuestBoard = home?.objects.find(
+      (object) => object.id === "quest_board",
+    )
       ? materializeCompiledWorldObject(
           home.objects.find((object) => object.id === "quest_board")!,
         )
       : null;
-    const sharedGarden = compiled.worlds.find((world) => world.id === "shared_garden");
+    const sharedGarden = compiled.worlds.find(
+      (world) => world.id === "shared_garden",
+    );
     const resolvedFountain = sharedGarden?.objects.find(
       (object) => object.id === "main_fountain",
     )
@@ -77,11 +94,19 @@ describe("compileAuthoringGraph", () => {
           sharedGarden.objects.find((object) => object.id === "main_fountain")!,
         )
       : null;
-    const secretBanner = demo?.objects.find((object) => object.id === "secret_banner");
+    const secretBanner = demo?.objects.find(
+      (object) => object.id === "secret_banner",
+    );
 
     expect(home?.objects.length).toBeGreaterThan(0);
-    expect(door?.components.some((component) => component.type === "navigation_link")).toBe(true);
-    expect(lantern?.components.some((component) => component.type === "behavior")).toBe(true);
+    expect(
+      door?.components.some(
+        (component) => component.type === "navigation_link",
+      ),
+    ).toBe(true);
+    expect(
+      lantern?.components.some((component) => component.type === "behavior"),
+    ).toBe(true);
     expect(
       demo?.objects
         .find((object) => object.id === "locked_gate")
@@ -95,12 +120,13 @@ describe("compileAuthoringGraph", () => {
       demo?.objects.some((object) => object.id === "feature_controller"),
     ).toBe(true);
     expect(
-      sparkles?.components.some((component) => component.type === "visibility_rule"),
+      sparkles?.components.some(
+        (component) => component.type === "visibility_rule",
+      ),
     ).toBe(true);
     expect(parameterSticker?.parameterValues).toMatchObject({
       sticker_display_name: "Comet sticker",
       sticker_path_target_x: 1885,
-      sticker_frame_color: "#DDF4FF",
       sticker_snap_to_path: false,
     });
     const stickerLabel = resolvedSticker?.components.find(
@@ -130,7 +156,7 @@ describe("compileAuthoringGraph", () => {
     );
     expect(
       stickerSprite?.type === "sprite" ? stickerSprite.asset.color : null,
-    ).toBe("#DDF4FF");
+    ).toBeNull();
     expect(
       stickerSprite?.type === "sprite" ? stickerSprite.asset.assetKey : null,
     ).toBe("stickers/comet/base");
@@ -151,22 +177,26 @@ describe("compileAuthoringGraph", () => {
     expect(
       fountainSprite?.type === "sprite" ? fountainSprite.asset.color : null,
     ).toBe("#A8D8FF");
-    expect(demo?.objects.find((object) => object.id === "cloud_cart")?.components.some((component) => component.type === "draggable")).toBe(true);
+    expect(
+      demo?.objects
+        .find((object) => object.id === "cloud_cart")
+        ?.components.some((component) => component.type === "draggable"),
+    ).toBe(true);
     expect(
       secretBanner?.components.some(
         (component) => component.type === "visibility_rule",
       ),
     ).toBe(false);
-    expect(compiled.characters.some((character) => character.id === "spark")).toBe(
-      true,
-    );
+    expect(
+      compiled.characters.some((character) => character.id === "spark"),
+    ).toBe(true);
     expect(compiled.scripts[0]?.id).toBe("main_character");
     expect(
       compiled.unlocks.some((unlock) => unlock.id === "unlock_garden_lantern"),
     ).toBe(true);
     expect(
-      compiled.prefabs.find((prefab) => prefab.id === "music_box")?.interactionScript
-        ?.entryBeatId,
+      compiled.prefabs.find((prefab) => prefab.id === "music_box")
+        ?.interactionScript?.entryBeatId,
     ).toBe("music_intro");
   });
 
@@ -179,9 +209,30 @@ describe("compileAuthoringGraph", () => {
         family_shared: "shared_garden",
       },
       nodes: [
-        { id: "node_home_a", worldId: "home_base", label: "Home Base", x: 120, y: 120, scopeType: "child" },
-        { id: "node_home_b", worldId: "home_base", label: "Home Base Copy", x: 320, y: 120, scopeType: "child" },
-        { id: "node_shared", worldId: "shared_garden", label: "Shared Garden", x: 220, y: 320, scopeType: "family_shared" },
+        {
+          id: "node_home_a",
+          worldId: "home_base",
+          label: "Home Base",
+          x: 120,
+          y: 120,
+          scopeType: "child",
+        },
+        {
+          id: "node_home_b",
+          worldId: "home_base",
+          label: "Home Base Copy",
+          x: 320,
+          y: 120,
+          scopeType: "child",
+        },
+        {
+          id: "node_shared",
+          worldId: "shared_garden",
+          label: "Shared Garden",
+          x: 220,
+          y: 320,
+          scopeType: "family_shared",
+        },
       ],
     };
 
@@ -193,7 +244,9 @@ describe("compileAuthoringGraph", () => {
       ],
     );
 
-    expect(() => validateNavigationTargets(bundle)).toThrow('Map "storybook_map" must include world "home_base" exactly once.');
+    expect(() => validateNavigationTargets(bundle)).toThrow(
+      'Map "storybook_map" must include world "home_base" exactly once.',
+    );
   });
 
   it("rejects map nodes that point to a world from another map", () => {
@@ -205,9 +258,30 @@ describe("compileAuthoringGraph", () => {
         family_shared: "shared_garden",
       },
       nodes: [
-        { id: "node_home", worldId: "home_base", label: "Home Base", x: 120, y: 120, scopeType: "child" },
-        { id: "node_shared", worldId: "shared_garden", label: "Shared Garden", x: 220, y: 320, scopeType: "family_shared" },
-        { id: "node_bonus", worldId: "bonus_world", label: "Bonus", x: 420, y: 320, scopeType: "child" },
+        {
+          id: "node_home",
+          worldId: "home_base",
+          label: "Home Base",
+          x: 120,
+          y: 120,
+          scopeType: "child",
+        },
+        {
+          id: "node_shared",
+          worldId: "shared_garden",
+          label: "Shared Garden",
+          x: 220,
+          y: 320,
+          scopeType: "family_shared",
+        },
+        {
+          id: "node_bonus",
+          worldId: "bonus_world",
+          label: "Bonus",
+          x: 420,
+          y: 320,
+          scopeType: "child",
+        },
       ],
     };
 
@@ -218,7 +292,16 @@ describe("compileAuthoringGraph", () => {
         child: "bonus_world",
         family_shared: "bonus_world",
       },
-      nodes: [{ id: "node_bonus_map", worldId: "bonus_world", label: "Bonus", x: 180, y: 180, scopeType: "child" }],
+      nodes: [
+        {
+          id: "node_bonus_map",
+          worldId: "bonus_world",
+          label: "Bonus",
+          x: 180,
+          y: 180,
+          scopeType: "child",
+        },
+      ],
     };
 
     const bundle = createBundle(
@@ -230,7 +313,9 @@ describe("compileAuthoringGraph", () => {
       ],
     );
 
-    expect(() => validateNavigationTargets(bundle)).toThrow('Map "storybook_map" cannot include world "bonus_world" from map "bonus_map".');
+    expect(() => validateNavigationTargets(bundle)).toThrow(
+      'Map "storybook_map" cannot include world "bonus_world" from map "bonus_map".',
+    );
   });
 
   it("rejects unlock definitions that point to missing authored objects", () => {
@@ -316,7 +401,11 @@ describe("compileAuthoringGraph", () => {
   });
 
   it("rejects unlock definitions whose destination scope does not match the target world", () => {
-    const world = createWorld("shared_garden", "storybook_map", "family_shared");
+    const world = createWorld(
+      "shared_garden",
+      "storybook_map",
+      "family_shared",
+    );
     world.objects = [
       {
         id: "garden_banner",
@@ -364,7 +453,11 @@ describe("compileAuthoringGraph", () => {
         parameterValues: {},
       },
     ];
-    const sharedWorld = createWorld("shared_garden", "storybook_map", "family_shared");
+    const sharedWorld = createWorld(
+      "shared_garden",
+      "storybook_map",
+      "family_shared",
+    );
     sharedWorld.objects = [
       {
         id: "garden_banner",

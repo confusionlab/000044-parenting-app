@@ -13,13 +13,9 @@ type ManifestObject =
   | MaterializedWorldObject;
 type ResolvedManifestObject = ReturnType<typeof materializeCompiledWorldObject>;
 
-export function getObjectImageUrl(
-  manifestObject: ManifestObject,
-  assetLookup: Map<string, AssetManifestEntry>,
-  assetBaseUrl: string | null,
-): string | null {
+function getSpriteComponent(manifestObject: ManifestObject) {
   const resolvedObject = materializeCompiledWorldObject(manifestObject);
-  const sprite = resolvedObject.components.find(
+  return resolvedObject.components.find(
     (
       component,
     ): component is Extract<
@@ -27,8 +23,24 @@ export function getObjectImageUrl(
       { type: "sprite" }
     > => component.type === "sprite",
   );
-  if (sprite?.asset.kind === "image" && typeof sprite.asset.assetKey === "string") {
-    const storageKey = assetLookup.get(sprite.asset.assetKey)?.storageKey ?? null;
+}
+
+export function objectUsesImageSprite(manifestObject: ManifestObject): boolean {
+  return getSpriteComponent(manifestObject)?.asset.kind === "image";
+}
+
+export function getObjectImageUrl(
+  manifestObject: ManifestObject,
+  assetLookup: Map<string, AssetManifestEntry>,
+  assetBaseUrl: string | null,
+): string | null {
+  const sprite = getSpriteComponent(manifestObject);
+  if (
+    sprite?.asset.kind === "image" &&
+    typeof sprite.asset.assetKey === "string"
+  ) {
+    const storageKey =
+      assetLookup.get(sprite.asset.assetKey)?.storageKey ?? null;
     if (storageKey && assetBaseUrl) {
       return buildAssetDeliveryUrl(assetBaseUrl, storageKey);
     }
@@ -42,14 +54,10 @@ export function getObjectImageUrl(
 
 export function getObjectColor(manifestObject: ManifestObject): string {
   const resolvedObject = materializeCompiledWorldObject(manifestObject);
-  const sprite = resolvedObject.components.find(
-    (
-      component,
-    ): component is Extract<
-      ResolvedManifestObject["components"][number],
-      { type: "sprite" }
-    > => component.type === "sprite",
-  );
+  const sprite = getSpriteComponent(manifestObject);
+  if (objectUsesImageSprite(manifestObject)) {
+    return "transparent";
+  }
   if (sprite?.asset.color) {
     return sprite.asset.color;
   }

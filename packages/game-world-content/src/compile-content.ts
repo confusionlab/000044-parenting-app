@@ -128,7 +128,10 @@ function hydrateAssetRef(
 
   const hydrated = assetRefSchema.parse({
     ...asset,
-    color: asset.color ?? manifestEntry?.color ?? null,
+    color:
+      asset.kind === "image"
+        ? null
+        : (asset.color ?? manifestEntry?.color ?? null),
   });
 
   if (
@@ -342,19 +345,27 @@ function validateStateTargets(world: CompiledWorldManifest) {
     if (!targetId || objectIds.has(targetId)) {
       return;
     }
-    throw new Error(`World "${world.id}" ${label} references missing object "${targetId}".`);
+    throw new Error(
+      `World "${world.id}" ${label} references missing object "${targetId}".`,
+    );
   }
 
   for (const object of world.objects) {
     for (const component of object.components) {
-      if (component.type === "behavior" && component.trigger.type === "state_changed") {
+      if (
+        component.type === "behavior" &&
+        component.trigger.type === "state_changed"
+      ) {
         assertTargetExists(
           component.trigger.targetId,
           `object "${object.id}" state_changed trigger`,
         );
       }
 
-      if (component.type === "behavior" || component.type === "visibility_rule") {
+      if (
+        component.type === "behavior" ||
+        component.type === "visibility_rule"
+      ) {
         for (const condition of component.conditions) {
           if (condition.type === "state_equals") {
             assertTargetExists(
@@ -455,7 +466,10 @@ function compileWorld(
       placement.components,
     );
     validateObjectStateComponents(world.id, placement.id, mergedComponents);
-    const components = bindObjectComponentTargets(placement.id, mergedComponents);
+    const components = bindObjectComponentTargets(
+      placement.id,
+      mergedComponents,
+    );
 
     const parameterValues = applyParameterOverrides(
       buildParameterDefaults(prefab.parameters),
@@ -682,27 +696,32 @@ export function validateUnlockTargets(
     }
   }
 
-  function assertUnlockExists(
-    unlockDefinitionId: string,
-    label: string,
-  ) {
+  function assertUnlockExists(unlockDefinitionId: string, label: string) {
     if (unlockIds.has(unlockDefinitionId)) {
       return;
     }
-    throw new Error(`${label} references missing unlock "${unlockDefinitionId}".`);
+    throw new Error(
+      `${label} references missing unlock "${unlockDefinitionId}".`,
+    );
   }
 
   for (const world of bundle.worlds) {
     for (const object of world.objects) {
       for (const component of object.components) {
-        if (component.type === "behavior" && component.trigger.type === "unlock_granted") {
+        if (
+          component.type === "behavior" &&
+          component.trigger.type === "unlock_granted"
+        ) {
           assertUnlockExists(
             component.trigger.unlockDefinitionId,
             `World "${world.id}" object "${object.id}" unlock_granted trigger`,
           );
         }
 
-        if (component.type === "behavior" || component.type === "visibility_rule") {
+        if (
+          component.type === "behavior" ||
+          component.type === "visibility_rule"
+        ) {
           for (const condition of component.conditions) {
             if (
               condition.type === "unlock_granted" ||

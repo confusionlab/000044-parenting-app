@@ -289,14 +289,38 @@ const prefabComponentBaseSchema = z.object({
   id: z.string(),
 });
 
-export const prefabComponentSchema = z.discriminatedUnion("type", [
-  prefabComponentBaseSchema.extend({
+const spriteComponentSchema = prefabComponentBaseSchema
+  .extend({
     type: z.literal("sprite"),
     asset: assetRefSchema,
     width: bindableNumberSchema,
     height: bindableNumberSchema,
     text: bindableNullableTextSchema,
-  }),
+  })
+  .superRefine((component, context) => {
+    if (component.asset.kind !== "image") {
+      return;
+    }
+
+    if (component.asset.color !== null) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Image sprites cannot define a fallback color.",
+        path: ["asset", "color"],
+      });
+    }
+
+    if (component.text !== null) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Image sprites cannot define overlay text.",
+        path: ["text"],
+      });
+    }
+  });
+
+export const prefabComponentSchema = z.discriminatedUnion("type", [
+  spriteComponentSchema,
   prefabComponentBaseSchema.extend({
     type: z.literal("label"),
     text: bindableTextSchema,

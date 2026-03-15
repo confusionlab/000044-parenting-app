@@ -67,6 +67,7 @@ import {
   getObjectColor,
   getObjectImageUrl,
   getObjectLabel,
+  objectUsesImageSprite,
 } from "./presentation";
 export type { MiniGameComponentProps, MiniGameRegistry } from "./mini-games";
 export type { CharacterJumpMotionConfig } from "./character-motion";
@@ -283,10 +284,7 @@ function getDraggableComponent(object: WorldObject) {
   return getWorldObjectDraggableComponent(object);
 }
 
-function getMovementPathPoints(
-  manifest: RuntimeManifest,
-  object: WorldObject,
-) {
+function getMovementPathPoints(manifest: RuntimeManifest, object: WorldObject) {
   const draggable = getDraggableComponent(object);
   const pathTargetId = draggable?.pathObjectId ?? object.id;
   const pathTargetSource = manifest.objects.find(
@@ -365,9 +363,7 @@ function snapDraggedObjectPosition(
   return closestPoint;
 }
 
-function objectIsInteractive(
-  object: WorldObject,
-) {
+function objectIsInteractive(object: WorldObject) {
   return (
     worldObjectSupportsTapInteraction(object) ||
     worldObjectSupportsItemUseInteraction(object)
@@ -434,6 +430,7 @@ function renderObjectContents(
   assetBaseUrl: string | null,
 ) {
   const imageUrl = getObjectImageUrl(object, assetLookup, assetBaseUrl);
+  const showTextChrome = !objectUsesImageSprite(object);
 
   return (
     <>
@@ -444,9 +441,6 @@ function renderObjectContents(
           resizeMode="cover"
         />
       ) : null}
-      {imageUrl ? (
-        <View style={[styles.objectImageWash, styles.pointerEventsNone]} />
-      ) : null}
       <View style={styles.objectChrome}>
         <View style={styles.objectBadgeRow}>
           {badges.map((badge) => (
@@ -455,10 +449,12 @@ function renderObjectContents(
             </View>
           ))}
         </View>
-        <View>
-          <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
-          {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
-        </View>
+        {showTextChrome ? (
+          <View>
+            <Text style={styles.objectLabel}>{getObjectLabel(object)}</Text>
+            {hint ? <Text style={styles.objectHint}>{hint}</Text> : null}
+          </View>
+        ) : null}
       </View>
     </>
   );
@@ -486,7 +482,8 @@ export function GameWorldRenderer({
   const parameterValuesKey = serializeParameterValues(parameterValues);
   const ambientLinesKey = JSON.stringify(ambientLines);
   const worldSessionKey = getWorldSessionKey(manifest, parameterValuesKey);
-  const characterMotionConfig = resolveCharacterJumpMotionConfig(characterMotion);
+  const characterMotionConfig =
+    resolveCharacterJumpMotionConfig(characterMotion);
   const assetLookup = useMemo(
     () => new Map(assets.map((asset) => [asset.assetKey, asset])),
     [assets],
@@ -513,7 +510,8 @@ export function GameWorldRenderer({
     runtimeManifest.background.accentColor ??
     "#F0BA62";
   const characterCoreColor =
-    characterDefinition?.visuals.coreColor ?? runtimeManifest.background.accentColor;
+    characterDefinition?.visuals.coreColor ??
+    runtimeManifest.background.accentColor;
   const initialCharacterPosition = clampCharacterPosition(
     {
       x: runtimeManifest.width / 2,
@@ -567,7 +565,9 @@ export function GameWorldRenderer({
   const characterPoseRef = useRef<CharacterPose>(
     createGroundedCharacterPose(initialCharacterPosition),
   );
-  const characterTargetRef = useRef<CharacterPosition>(initialCharacterPosition);
+  const characterTargetRef = useRef<CharacterPosition>(
+    initialCharacterPosition,
+  );
   const pendingCameraOffsetRef = useRef<WorldOffset | null>(null);
   const cameraOffsetFrameRef = useRef<ScheduledFrame | null>(null);
   const activeCharacterJumpRef = useRef<{
@@ -616,12 +616,7 @@ export function GameWorldRenderer({
     setSelectedInventoryItemId(null);
     setActiveDraggedObjectId(null);
     dragStartPositionRef.current = {};
-  }, [
-    effectiveState,
-    needsStateReset,
-    unlockedIds,
-    worldSessionKey,
-  ]);
+  }, [effectiveState, needsStateReset, unlockedIds, worldSessionKey]);
 
   useEffect(() => {
     const previous = previousUnlockedIdsRef.current;
@@ -648,7 +643,9 @@ export function GameWorldRenderer({
   useEffect(() => {
     if (
       selectedInventoryItemId &&
-      !effectiveState.inventory.some((item) => item.id === selectedInventoryItemId)
+      !effectiveState.inventory.some(
+        (item) => item.id === selectedInventoryItemId,
+      )
     ) {
       setSelectedInventoryItemId(null);
     }
@@ -763,10 +760,15 @@ export function GameWorldRenderer({
       characterRouteObstacles,
       characterMotionConfig,
     );
-    const nextJump = planCharacterJump(start, settledTarget, characterMotionConfig, {
-      worldBounds: characterRouteBounds,
-      obstacles: characterRouteObstacles,
-    });
+    const nextJump = planCharacterJump(
+      start,
+      settledTarget,
+      characterMotionConfig,
+      {
+        worldBounds: characterRouteBounds,
+        obstacles: characterRouteObstacles,
+      },
+    );
 
     if (!nextJump) {
       characterGroundPositionRef.current = start;
@@ -883,11 +885,7 @@ export function GameWorldRenderer({
     characterTargetRef.current = nextCharacterPosition;
     applyCharacterPose(createGroundedCharacterPose(nextCharacterPosition));
     stopCharacterFollow();
-  }, [
-    manifest.id,
-    runtimeManifest.height,
-    runtimeManifest.width,
-  ]);
+  }, [manifest.id, runtimeManifest.height, runtimeManifest.width]);
 
   useEffect(
     () => () => {
@@ -941,7 +939,9 @@ export function GameWorldRenderer({
         getObjectPosition(object, effectiveState),
       ),
     )
-    .filter((obstacle): obstacle is CharacterRouteObstacle => obstacle !== null);
+    .filter(
+      (obstacle): obstacle is CharacterRouteObstacle => obstacle !== null,
+    );
   const renderedObjects = visibleObjects.filter(objectHasRenderableSurface);
   const latestLineEffect = getLatestLineEffect(effectiveState);
   const latestAnimationEffect = getLatestAnimationEffect(effectiveState);
@@ -955,7 +955,9 @@ export function GameWorldRenderer({
     effectiveState.inventory.find((item) => item.id === selectedInventoryItemId)
       ?.label ?? selectedInventoryItemId;
   const statusChips = [
-    latestAnimationEffect ? `Anim: ${latestAnimationEffect.animationKey}` : null,
+    latestAnimationEffect
+      ? `Anim: ${latestAnimationEffect.animationKey}`
+      : null,
     latestAudioEffect ? `Audio: ${latestAudioEffect.cueKey}` : null,
     selectedInventoryItemId ? `Using: ${selectedInventoryItemId}` : null,
   ].filter((value): value is string => value !== null);
@@ -1014,7 +1016,12 @@ export function GameWorldRenderer({
           selectedInventoryItemId,
           unlockedIds,
         )
-      : runTapInteraction(runtimeManifest, effectiveState, object.id, unlockedIds);
+      : runTapInteraction(
+          runtimeManifest,
+          effectiveState,
+          object.id,
+          unlockedIds,
+        );
 
     if (selectedInventoryItemId) {
       setSelectedInventoryItemId((current) =>
@@ -1289,10 +1296,10 @@ export function GameWorldRenderer({
                   .minDistance(1)
                   .hitSlop(objectHitSlopPx)
                   .onBegin(() => {
-                      dragStartPositionRef.current[object.id] = getObjectPosition(
-                        object,
-                        effectiveState,
-                      );
+                    dragStartPositionRef.current[object.id] = getObjectPosition(
+                      object,
+                      effectiveState,
+                    );
                     setActiveDraggedObjectId(object.id);
                   })
                   .onUpdate((event) => {
@@ -1402,7 +1409,7 @@ export function GameWorldRenderer({
                 })
               )}
             </View>
-              <Text style={styles.inventoryHelper}>
+            <Text style={styles.inventoryHelper}>
               {selectedInventoryLabel
                 ? `Using ${selectedInventoryLabel}. Tap object.`
                 : effectiveState.inventory.length > 0
@@ -1670,11 +1677,6 @@ const styles = StyleSheet.create({
   objectImage: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: radii.md,
-  },
-  objectImageWash: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: radii.md,
-    backgroundColor: "rgba(255,255,255,0.12)",
   },
   objectChrome: {
     flex: 1,

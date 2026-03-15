@@ -107,6 +107,36 @@
           "tone": "highlight"
         }
       ]
+    },
+    {
+      "id": "fireplace",
+      "prefabId": "fireplace",
+      "x": 277,
+      "y": 257,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": []
+    },
+    {
+      "id": "desk",
+      "prefabId": "desk",
+      "x": 0,
+      "y": 452,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": []
+    },
+    {
+      "id": "sofa",
+      "prefabId": "sofa",
+      "x": 1109,
+      "y": 362,
+      "width": null,
+      "height": null,
+      "parameterValues": {},
+      "components": []
     }
   ],
   "navigation": [],
