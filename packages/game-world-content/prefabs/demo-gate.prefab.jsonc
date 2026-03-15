@@ -3,87 +3,88 @@
   "name": "Demo Gate",
   "defaultWidth": 150,
   "defaultHeight": 220,
+  "tags": ["doors", "progression", "interactive"],
   "components": [
     {
       "type": "sprite",
       "asset": {
         "assetKey": "demo_gate",
         "kind": "shape",
-        "color": "#A0C4FF"
+        "color": "#A0C4FF",
       },
       "width": 150,
       "height": 220,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Use key",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": "Locked gate",
       "tone": "warning",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "state_value",
       "stateKey": "feature_gate",
       "value": "closed",
-      "id": "feature_gate_state"
+      "id": "feature_gate_state",
     },
     {
       "type": "behavior",
       "id": "unlock_gate",
       "trigger": {
         "type": "item_used",
-        "itemId": "brass_key"
+        "itemId": "brass_key",
       },
       "conditions": [
         {
           "type": "has_item",
-          "itemId": "brass_key"
-        }
+          "itemId": "brass_key",
+        },
       ],
       "actions": [
         {
           "type": "consume_item",
-          "itemId": "brass_key"
+          "itemId": "brass_key",
         },
         {
           "type": "set_state",
           "stateKey": "feature_gate",
-          "value": "open"
+          "value": "open",
         },
         {
           "type": "play_animation",
-          "animationKey": "gate-lift"
+          "animationKey": "gate-lift",
         },
         {
           "type": "show_line",
-          "text": "The gate clicks and the lab starts waking up."
-        }
-      ]
+          "text": "The gate clicks and the lab starts waking up.",
+        },
+      ],
     },
     {
       "type": "behavior",
       "id": "item_used_fallback",
       "trigger": {
         "type": "item_used",
-        "itemId": null
+        "itemId": null,
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
       "actions": [
         {
           "type": "show_line",
-          "text": "That item does not open the demo gate."
-        }
-      ]
-    }
+          "text": "That item does not open the demo gate.",
+        },
+      ],
+    },
   ],
-  "parameters": []
+  "parameters": [],
 }

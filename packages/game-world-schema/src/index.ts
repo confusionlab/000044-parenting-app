@@ -52,10 +52,18 @@ const bindableTextSchema = z.union([
 ]);
 
 const bindableNullableTextSchema = z
-  .union([z.string(), textParameterBindingSchema, enumParameterBindingSchema, z.null()])
+  .union([
+    z.string(),
+    textParameterBindingSchema,
+    enumParameterBindingSchema,
+    z.null(),
+  ])
   .default(null);
 
-const bindableNumberSchema = z.union([z.number(), numberParameterBindingSchema]);
+const bindableNumberSchema = z.union([
+  z.number(),
+  numberParameterBindingSchema,
+]);
 
 const bindableBooleanSchema = z.union([
   z.boolean(),
@@ -63,7 +71,12 @@ const bindableBooleanSchema = z.union([
 ]);
 
 const bindableColorSchema = z
-  .union([z.string(), textParameterBindingSchema, enumParameterBindingSchema, z.null()])
+  .union([
+    z.string(),
+    textParameterBindingSchema,
+    enumParameterBindingSchema,
+    z.null(),
+  ])
   .default(null);
 
 const bindableAssetKeySchema = z.union([
@@ -575,6 +588,7 @@ export const prefabDefinitionSchema = z.object({
   name: z.string(),
   defaultWidth: z.number().positive(),
   defaultHeight: z.number().positive(),
+  tags: z.array(z.string().trim().min(1)).default([]),
   components: z.array(prefabComponentSchema),
   parameters: z.array(parameterDefinitionSchema).default([]),
   interactionScript: prefabInteractionScriptSchema.nullable().default(null),
@@ -587,9 +601,7 @@ export const placementSchema = z.object({
   y: z.number(),
   width: z.number().positive().nullable().default(null),
   height: z.number().positive().nullable().default(null),
-  parameterValues: z
-    .record(z.string(), parameterValueSchema)
-    .default({}),
+  parameterValues: z.record(z.string(), parameterValueSchema).default({}),
   components: z.array(placementComponentSchema).default([]),
 });
 
@@ -774,7 +786,10 @@ export type MaterializedWorldObject = Omit<
   >;
 };
 
-export type MaterializedWorldManifest = Omit<CompiledWorldManifest, "objects"> & {
+export type MaterializedWorldManifest = Omit<
+  CompiledWorldManifest,
+  "objects"
+> & {
   objects: MaterializedWorldObject[];
 };
 
@@ -824,7 +839,9 @@ export function mergePrefabComponents(
   ensureUniqueComponentIds(baseComponents, "Base component list");
   ensureUniqueComponentIds(overrideComponents, "Override component list");
 
-  const baseById = new Map(baseComponents.map((component) => [component.id, component]));
+  const baseById = new Map(
+    baseComponents.map((component) => [component.id, component]),
+  );
   const merged = [...baseComponents];
 
   for (const overrideComponent of overrideComponents) {
@@ -883,9 +900,7 @@ export function applyParameterOverrides(
     ...defaults,
     ...Object.fromEntries(
       Object.entries(overrides).filter(([key, value]) =>
-        key in defaults
-          ? typeof defaults[key] === typeof value
-          : false,
+        key in defaults ? typeof defaults[key] === typeof value : false,
       ),
     ),
   };
@@ -953,16 +968,18 @@ export function materializeCompiledWorldManifest(
   };
 }
 
-function resolveWorldObject(
-  object: WorldObjectSource,
-) {
+function resolveWorldObject(object: WorldObjectSource) {
   return materializeCompiledWorldObject(object);
 }
 
 export function getWorldObjectBehaviorComponents(object: WorldObjectSource) {
   return resolveWorldObject(object).components.filter(
-    (component): component is Extract<MaterializedWorldObject["components"][number], { type: "behavior" }> =>
-      component.type === "behavior",
+    (
+      component,
+    ): component is Extract<
+      MaterializedWorldObject["components"][number],
+      { type: "behavior" }
+    > => component.type === "behavior",
   );
 }
 
@@ -1018,10 +1035,7 @@ export function getWorldObjectCollisionBounds(object: WorldObjectSource) {
     y: resolvedObject.y,
   };
 
-  return getWorldObjectCollisionBoundsAtPosition(
-    resolvedObject,
-    position,
-  );
+  return getWorldObjectCollisionBoundsAtPosition(resolvedObject, position);
 }
 
 export function getWorldObjectCollisionBoundsAtPosition(
@@ -1054,7 +1068,9 @@ export function buildAssetDeliveryUrl(
   assetBaseUrl: string,
   storageKey: string,
 ) {
-  const normalizedAssetBaseUrl = assetBaseUrl.trim().match(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//)
+  const normalizedAssetBaseUrl = assetBaseUrl
+    .trim()
+    .match(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//)
     ? assetBaseUrl.trim()
     : `https://${assetBaseUrl.trim()}`;
   const base = normalizedAssetBaseUrl.endsWith("/")
@@ -1065,8 +1081,8 @@ export function buildAssetDeliveryUrl(
 
 export function getWorldObjectInitialStates(object: WorldObjectSource) {
   return Object.fromEntries(
-    resolveWorldObject(object).components
-      .filter(
+    resolveWorldObject(object)
+      .components.filter(
         (
           component,
         ): component is Extract<
@@ -1078,7 +1094,9 @@ export function getWorldObjectInitialStates(object: WorldObjectSource) {
   );
 }
 
-export function getWorldObjectNavigationLinkComponent(object: WorldObjectSource) {
+export function getWorldObjectNavigationLinkComponent(
+  object: WorldObjectSource,
+) {
   const navigationLink = resolveWorldObject(object).components.find(
     (component) => component.type === "navigation_link",
   );
@@ -1087,18 +1105,23 @@ export function getWorldObjectNavigationLinkComponent(object: WorldObjectSource)
 
 export function getWorldObjectVisibilityRules(object: WorldObjectSource) {
   return resolveWorldObject(object).components.filter(
-    (component): component is Extract<MaterializedWorldObject["components"][number], { type: "visibility_rule" }> =>
-      component.type === "visibility_rule",
+    (
+      component,
+    ): component is Extract<
+      MaterializedWorldObject["components"][number],
+      { type: "visibility_rule" }
+    > => component.type === "visibility_rule",
   );
 }
 
-export function worldObjectSupportsTapInteraction(object: WorldObjectSource): boolean {
+export function worldObjectSupportsTapInteraction(
+  object: WorldObjectSource,
+): boolean {
   const resolvedObject = resolveWorldObject(object);
   return (
     resolvedObject.components.some(
       (component) =>
-        component.type === "navigation_link" ||
-        component.type === "draggable",
+        component.type === "navigation_link" || component.type === "draggable",
     ) ||
     getWorldObjectBehaviorComponents(resolvedObject).some(
       (component) => component.trigger.type === "tap",
@@ -1114,7 +1137,9 @@ export function worldObjectSupportsItemUseInteraction(
   );
 }
 
-export function getWorldObjectInteractionHint(object: WorldObjectSource): string | null {
+export function getWorldObjectInteractionHint(
+  object: WorldObjectSource,
+): string | null {
   const resolvedObject = resolveWorldObject(object);
   const hotspot = resolvedObject.components.find(
     (component) => component.type === "interaction_hotspot",
@@ -1124,11 +1149,15 @@ export function getWorldObjectInteractionHint(object: WorldObjectSource): string
   const hasTapBehavior = getWorldObjectBehaviorComponents(resolvedObject).some(
     (component) => component.trigger.type === "tap",
   );
-  const hasItemUseBehavior = worldObjectSupportsItemUseInteraction(resolvedObject);
+  const hasItemUseBehavior =
+    worldObjectSupportsItemUseInteraction(resolvedObject);
 
   if (
     hotspot?.type === "interaction_hotspot" &&
-    (navigationLink !== null || draggable !== null || hasTapBehavior || hasItemUseBehavior)
+    (navigationLink !== null ||
+      draggable !== null ||
+      hasTapBehavior ||
+      hasItemUseBehavior)
   ) {
     return draggable ? `${hotspot.label} or drag` : hotspot.label;
   }
@@ -1195,7 +1224,9 @@ export function getWorldObjectBadges(object: WorldObjectSource): string[] {
   return [...badges];
 }
 
-export function worldObjectHasRenderableSurface(object: WorldObjectSource): boolean {
+export function worldObjectHasRenderableSurface(
+  object: WorldObjectSource,
+): boolean {
   const resolvedObject = resolveWorldObject(object);
   return (
     resolvedObject.components.some((component) => {
@@ -1210,7 +1241,6 @@ export function worldObjectHasRenderableSurface(object: WorldObjectSource): bool
         default:
           return false;
       }
-    }) ||
-    worldObjectSupportsItemUseInteraction(resolvedObject)
+    }) || worldObjectSupportsItemUseInteraction(resolvedObject)
   );
 }

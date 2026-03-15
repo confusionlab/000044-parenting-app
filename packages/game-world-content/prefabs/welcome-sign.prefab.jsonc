@@ -3,47 +3,47 @@
   "name": "Welcome Sign",
   "defaultWidth": 184,
   "defaultHeight": 120,
+  "tags": ["signage", "parameterized", "interactive"],
   "components": [
     {
       "type": "sprite",
       "asset": {
         "assetKey": "welcome_sign",
         "kind": "shape",
-        "color": "#FDE6A9"
+        "color": "#FDE6A9",
       },
       "width": 184,
       "height": 120,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Read sign",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": {
         "kind": "parameter",
         "key": "sign_text",
-        "valueType": "text"
+        "valueType": "text",
       },
       "tone": "highlight",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "behavior",
       "id": "read_sign",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
-      "actions": [
-      ]
-    }
+      "actions": [],
+    },
   ],
   "parameters": [
     {
@@ -51,8 +51,8 @@
       "label": "Sign text",
       "valueType": "text",
       "defaultValue": "Try every object",
-      "ownerScopeType": "child"
-    }
+      "ownerScopeType": "child",
+    },
   ],
   "interactionScript": {
     "entryBeatId": "sign_intro",
@@ -61,7 +61,7 @@
         "id": "sign_intro",
         "type": "line",
         "text": "{{characterName}} says this sign always looks extra official.",
-        "nextBeatId": "sign_world_branch"
+        "nextBeatId": "sign_world_branch",
       },
       {
         "id": "sign_world_branch",
@@ -72,29 +72,29 @@
             "id": "feature_playground",
             "condition": {
               "type": "world_id_is",
-              "worldId": "feature_playground"
+              "worldId": "feature_playground",
             },
-            "nextBeatId": "sign_feature_line"
+            "nextBeatId": "sign_feature_line",
           },
           {
             "id": "default_sign",
             "condition": { "type": "always" },
-            "nextBeatId": "sign_default_line"
-          }
-        ]
+            "nextBeatId": "sign_default_line",
+          },
+        ],
       },
       {
         "id": "sign_feature_line",
         "type": "line",
         "text": "This one is practically shouting, \"Try every object here.\"",
-        "nextBeatId": null
+        "nextBeatId": null,
       },
       {
         "id": "sign_default_line",
         "type": "line",
         "text": "A good sign makes the whole place feel ready.",
-        "nextBeatId": null
-      }
-    ]
-  }
+        "nextBeatId": null,
+      },
+    ],
+  },
 }

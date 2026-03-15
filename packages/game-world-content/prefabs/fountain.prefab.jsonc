@@ -3,6 +3,7 @@
   "name": "Fountain",
   "defaultWidth": 180,
   "defaultHeight": 160,
+  "tags": ["props", "ambient", "interactive"],
   "components": [
     {
       "type": "sprite",
@@ -12,38 +13,37 @@
         "color": {
           "kind": "parameter",
           "key": "fountain_color",
-          "valueType": "enum"
-        }
+          "valueType": "enum",
+        },
       },
       "width": 180,
       "height": 160,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Listen",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": "Wish fountain",
       "tone": "soft",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "behavior",
       "id": "listen",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
-      "actions": [
-      ]
-    }
+      "actions": [],
+    },
   ],
   "parameters": [
     {
@@ -54,19 +54,19 @@
       "options": [
         {
           "value": "#9EE3D5",
-          "label": "Mint"
+          "label": "Mint",
         },
         {
           "value": "#A8D8FF",
-          "label": "Sky"
+          "label": "Sky",
         },
         {
           "value": "#FFD6A5",
-          "label": "Peach"
-        }
+          "label": "Peach",
+        },
       ],
-      "ownerScopeType": "family_shared"
-    }
+      "ownerScopeType": "family_shared",
+    },
   ],
   "interactionScript": {
     "entryBeatId": "fountain_intro",
@@ -75,7 +75,7 @@
         "id": "fountain_intro",
         "type": "line",
         "text": "{{characterName}} hears the fountain making a soft splashy song.",
-        "nextBeatId": "fountain_points_branch"
+        "nextBeatId": "fountain_points_branch",
       },
       {
         "id": "fountain_points_branch",
@@ -85,27 +85,27 @@
           {
             "id": "fountain_points",
             "condition": { "type": "has_any_points_today" },
-            "nextBeatId": "fountain_points_line"
+            "nextBeatId": "fountain_points_line",
           },
           {
             "id": "fountain_default",
             "condition": { "type": "always" },
-            "nextBeatId": "fountain_default_line"
-          }
-        ]
+            "nextBeatId": "fountain_default_line",
+          },
+        ],
       },
       {
         "id": "fountain_points_line",
         "type": "line",
         "text": "It sounds proud of today’s sparkle: {{pointsBreakdownToday}}.",
-        "nextBeatId": null
+        "nextBeatId": null,
       },
       {
         "id": "fountain_default_line",
         "type": "line",
         "text": "Maybe it is saving up one good wish for later.",
-        "nextBeatId": null
-      }
-    ]
-  }
+        "nextBeatId": null,
+      },
+    ],
+  },
 }

@@ -3,44 +3,45 @@
   "name": "Music Box",
   "defaultWidth": 128,
   "defaultHeight": 120,
+  "tags": ["props", "audio", "interactive"],
   "components": [
     {
       "type": "sprite",
       "asset": {
         "assetKey": "music_box",
         "kind": "shape",
-        "color": "#FFD6A5"
+        "color": "#FFD6A5",
       },
       "width": 128,
       "height": 120,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Play tune",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": "Music box",
       "tone": "highlight",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "behavior",
       "id": "play_tune",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
       "actions": [
         {
           "type": "play_audio",
-          "cueKey": "tiny-bells"
+          "cueKey": "tiny-bells",
         },
         {
           "type": "launch_mini_game",
@@ -48,39 +49,39 @@
           "label": "Tap Stars",
           "payload": {
             "starCount": 4,
-            "palette": "gold"
-          }
-        }
-      ]
+            "palette": "gold",
+          },
+        },
+      ],
     },
     {
       "type": "behavior",
       "id": "reward_stars",
       "trigger": {
         "type": "mini_game_completed",
-        "miniGameId": "tap_stars"
+        "miniGameId": "tap_stars",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
       "actions": [
         {
           "type": "grant_item",
           "itemId": "star_medal",
-          "label": "Star medal"
+          "label": "Star medal",
         },
         {
           "type": "play_audio",
-          "cueKey": "reward-chime"
+          "cueKey": "reward-chime",
         },
         {
           "type": "show_line",
-          "text": "A star medal twirls into your bag."
-        }
-      ]
-    }
+          "text": "A star medal twirls into your bag.",
+        },
+      ],
+    },
   ],
   "parameters": [],
   "interactionScript": {
@@ -90,7 +91,7 @@
         "id": "music_intro",
         "type": "line",
         "text": "{{characterName}} loves how the {{prefabId}} starts with a tiny chime.",
-        "nextBeatId": "music_random_branch"
+        "nextBeatId": "music_random_branch",
       },
       {
         "id": "music_random_branch",
@@ -100,14 +101,14 @@
           {
             "id": "music_route_ai",
             "weight": 1,
-            "nextBeatId": "music_ai"
+            "nextBeatId": "music_ai",
           },
           {
             "id": "music_route_line",
             "weight": 2,
-            "nextBeatId": "music_line"
-          }
-        ]
+            "nextBeatId": "music_line",
+          },
+        ],
       },
       {
         "id": "music_ai",
@@ -115,20 +116,20 @@
         "prompt": "Write one short child-safe line from {{characterName}} about a magical music box opening a tiny star game.",
         "fallbackText": "It sounds like a tiny treasure chest full of twinkly notes.",
         "skipOnFailure": false,
-        "nextBeatId": "music_wrap"
+        "nextBeatId": "music_wrap",
       },
       {
         "id": "music_line",
         "type": "line",
         "text": "That tune feels like it is sprinkling stars right into the air.",
-        "nextBeatId": "music_wrap"
+        "nextBeatId": "music_wrap",
       },
       {
         "id": "music_wrap",
         "type": "line",
         "text": "If we listen closely, we might catch the next sparkle too.",
-        "nextBeatId": null
-      }
-    ]
-  }
+        "nextBeatId": null,
+      },
+    ],
+  },
 }

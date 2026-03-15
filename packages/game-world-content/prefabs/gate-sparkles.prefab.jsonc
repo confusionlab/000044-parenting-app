@@ -3,34 +3,35 @@
   "name": "Gate Sparkles",
   "defaultWidth": 132,
   "defaultHeight": 96,
+  "tags": ["effects", "progression"],
   "components": [
     {
       "type": "sprite",
       "asset": {
         "assetKey": "gate_sparkles",
         "kind": "shape",
-        "color": "#FFF1A6"
+        "color": "#FFF1A6",
       },
       "width": 132,
       "height": 96,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Catch sparkles",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": "Gate sparkles",
       "tone": "highlight",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "state_value",
       "stateKey": "sparkle_visibility",
       "value": "hidden",
-      "id": "sparkle_state"
+      "id": "sparkle_state",
     },
     {
       "type": "visibility_rule",
@@ -40,33 +41,33 @@
           "type": "state_equals",
           "targetId": null,
           "stateKey": "sparkle_visibility",
-          "value": "shown"
-        }
+          "value": "shown",
+        },
       ],
-      "id": "visibility"
+      "id": "visibility",
     },
     {
       "type": "behavior",
       "id": "celebrate_gate",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
       "actions": [
         {
           "type": "play_audio",
-          "cueKey": "sparkle-burst"
+          "cueKey": "sparkle-burst",
         },
         {
           "type": "show_line",
-          "text": "These sparkles only appear after the gate opens."
-        }
-      ]
-    }
+          "text": "These sparkles only appear after the gate opens.",
+        },
+      ],
+    },
   ],
-  "parameters": []
+  "parameters": [],
 }

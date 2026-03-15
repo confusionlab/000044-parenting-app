@@ -15,6 +15,7 @@ Authoring rule:
 - world-level coordination should be done with hidden controller objects
 - placement overrides are sparse component overrides by matching component `id`
 - parameters are runtime-resolved, typed inputs for parent-facing customization
+- prefab `tags` are authoring-only library metadata for editor organization
 
 Asset rule:
 

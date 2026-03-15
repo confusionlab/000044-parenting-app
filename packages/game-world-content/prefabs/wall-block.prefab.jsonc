@@ -3,6 +3,7 @@
   "name": "Wall Block",
   "defaultWidth": 240,
   "defaultHeight": 180,
+  "tags": ["terrain", "collision"],
   "components": [
     {
       "id": "sprite",
@@ -10,17 +11,17 @@
       "asset": {
         "assetKey": "wall_block",
         "kind": "shape",
-        "color": "#C98F5A"
+        "color": "#C98F5A",
       },
       "width": 240,
       "height": 180,
-      "text": null
+      "text": null,
     },
     {
       "id": "label",
       "type": "label",
       "text": "Wall block",
-      "tone": "warning"
+      "tone": "warning",
     },
     {
       "id": "collision",
@@ -29,8 +30,8 @@
       "insetRight": 10,
       "insetBottom": 8,
       "insetLeft": 10,
-      "margin": 14
-    }
+      "margin": 14,
+    },
   ],
-  "parameters": []
+  "parameters": [],
 }

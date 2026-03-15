@@ -43,7 +43,24 @@ describe("game world schema", () => {
     );
 
     expect(prefab.id).toBe("door");
+    expect(prefab.tags).toEqual([]);
     expect(prefab.components[0]?.type).toBe("interaction_hotspot");
+  });
+
+  it("parses prefab tags for authoring organization", () => {
+    const prefab = parseJsoncDocument(
+      `{
+        "id": "door",
+        "name": "Door",
+        "defaultWidth": 120,
+        "defaultHeight": 180,
+        "tags": ["navigation", "progression", " doors "],
+        "components": []
+      }`,
+      prefabDefinitionSchema,
+    );
+
+    expect(prefab.tags).toEqual(["navigation", "progression", "doors"]);
   });
 
   it("parses behavior components attached to objects", () => {
@@ -271,7 +288,9 @@ describe("game world schema", () => {
       },
     });
 
-    const label = object.components.find((component) => component.type === "label");
+    const label = object.components.find(
+      (component) => component.type === "label",
+    );
     const draggable = object.components.find(
       (component) => component.type === "draggable",
     );
@@ -281,9 +300,9 @@ describe("game world schema", () => {
     const collisionBounds = getWorldObjectCollisionBounds(object);
 
     expect(label?.type === "label" ? label.text : null).toBe("Comet sticker");
-    expect(
-      draggable?.type === "draggable" ? draggable.snapToPath : null,
-    ).toBe(false);
+    expect(draggable?.type === "draggable" ? draggable.snapToPath : null).toBe(
+      false,
+    );
     expect(
       movementPath?.type === "movement_path"
         ? movementPath.points.find((point) => point.key === "glow")?.x

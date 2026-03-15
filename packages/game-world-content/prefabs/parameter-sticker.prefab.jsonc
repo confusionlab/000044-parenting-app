@@ -3,6 +3,7 @@
   "name": "Parameter Sticker",
   "defaultWidth": 144,
   "defaultHeight": 112,
+  "tags": ["parameterized", "draggable", "props"],
   "components": [
     {
       "type": "sprite",
@@ -10,33 +11,33 @@
         "assetKey": {
           "kind": "parameter",
           "key": "sticker_art",
-          "valueType": "image"
+          "valueType": "image",
         },
         "kind": "image",
         "color": {
           "kind": "parameter",
           "key": "sticker_frame_color",
-          "valueType": "enum"
-        }
+          "valueType": "enum",
+        },
       },
       "width": 144,
       "height": 112,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Drag sticker",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": {
         "kind": "parameter",
         "key": "sticker_display_name",
-        "valueType": "text"
+        "valueType": "text",
       },
       "tone": "soft",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "movement_path",
@@ -45,20 +46,20 @@
           "key": "rest",
           "x": 1740,
           "y": 760,
-          "label": "Rest"
+          "label": "Rest",
         },
         {
           "key": "glow",
           "x": {
             "kind": "parameter",
             "key": "sticker_path_target_x",
-            "valueType": "number"
+            "valueType": "number",
           },
           "y": 680,
-          "label": "Glow"
-        }
+          "label": "Glow",
+        },
       ],
-      "id": "path"
+      "id": "path",
     },
     {
       "type": "draggable",
@@ -66,29 +67,29 @@
       "snapToPath": {
         "kind": "parameter",
         "key": "sticker_snap_to_path",
-        "valueType": "toggle"
+        "valueType": "toggle",
       },
       "pathObjectId": null,
-      "id": "draggable"
+      "id": "draggable",
     },
     {
       "type": "behavior",
       "id": "explain_parameters",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
       "actions": [
         {
           "type": "show_line",
-          "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters."
-        }
-      ]
-    }
+          "text": "This sticker demo is wired to text, image, number, enum, and toggle parameters.",
+        },
+      ],
+    },
   ],
   "parameters": [
     {
@@ -96,21 +97,21 @@
       "label": "Display name",
       "valueType": "text",
       "defaultValue": "Moon sticker",
-      "ownerScopeType": "child"
+      "ownerScopeType": "child",
     },
     {
       "key": "sticker_art",
       "label": "Sticker art",
       "valueType": "image",
       "defaultValue": "stickers/moon/base",
-      "ownerScopeType": "child"
+      "ownerScopeType": "child",
     },
     {
       "key": "sticker_path_target_x",
       "label": "Glow path X",
       "valueType": "number",
       "defaultValue": 1900,
-      "ownerScopeType": "child"
+      "ownerScopeType": "child",
     },
     {
       "key": "sticker_frame_color",
@@ -120,25 +121,25 @@
       "options": [
         {
           "value": "#FFD9E8",
-          "label": "Blush"
+          "label": "Blush",
         },
         {
           "value": "#DDF4FF",
-          "label": "Sky"
+          "label": "Sky",
         },
         {
           "value": "#DFF7E1",
-          "label": "Mint"
-        }
+          "label": "Mint",
+        },
       ],
-      "ownerScopeType": "child"
+      "ownerScopeType": "child",
     },
     {
       "key": "sticker_snap_to_path",
       "label": "Snap to path",
       "valueType": "toggle",
       "defaultValue": true,
-      "ownerScopeType": "child"
-    }
-  ]
+      "ownerScopeType": "child",
+    },
+  ],
 }

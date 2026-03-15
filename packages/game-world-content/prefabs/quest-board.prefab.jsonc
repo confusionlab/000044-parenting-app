@@ -3,47 +3,47 @@
   "name": "Quest Board",
   "defaultWidth": 152,
   "defaultHeight": 180,
+  "tags": ["quests", "ui", "parameterized"],
   "components": [
     {
       "type": "sprite",
       "asset": {
         "assetKey": "quest_board_card",
         "kind": "shape",
-        "color": "#FFE3A1"
+        "color": "#FFE3A1",
       },
       "width": 152,
       "height": 180,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Check quests",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": {
         "kind": "parameter",
         "key": "board_title",
-        "valueType": "text"
+        "valueType": "text",
       },
       "tone": "highlight",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "behavior",
       "id": "check_board",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
-      "actions": [
-      ]
-    }
+      "actions": [],
+    },
   ],
   "parameters": [
     {
@@ -51,8 +51,8 @@
       "label": "Board title",
       "valueType": "text",
       "defaultValue": "Today's Stars",
-      "ownerScopeType": "child"
-    }
+      "ownerScopeType": "child",
+    },
   ],
   "interactionScript": {
     "entryBeatId": "quest_board_intro",
@@ -65,27 +65,27 @@
           {
             "id": "quest_board_has_quests",
             "condition": { "type": "has_active_quests" },
-            "nextBeatId": "quest_board_active_line"
+            "nextBeatId": "quest_board_active_line",
           },
           {
             "id": "quest_board_default",
             "condition": { "type": "always" },
-            "nextBeatId": "quest_board_default_line"
-          }
-        ]
+            "nextBeatId": "quest_board_default_line",
+          },
+        ],
       },
       {
         "id": "quest_board_active_line",
         "type": "line",
         "text": "{{characterName}} sees {{activeQuestCount}} quests waiting for a brave little checkmark.",
-        "nextBeatId": null
+        "nextBeatId": null,
       },
       {
         "id": "quest_board_default_line",
         "type": "line",
         "text": "This board looks ready for the next adventure to pin itself up.",
-        "nextBeatId": null
-      }
-    ]
-  }
+        "nextBeatId": null,
+      },
+    ],
+  },
 }

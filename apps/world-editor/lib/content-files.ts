@@ -2,7 +2,12 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { CompiledContentBundle, EditorFileEntry, EditorFileKind, EditorFilePayload } from "./editor-types";
+import type {
+  CompiledContentBundle,
+  EditorFileEntry,
+  EditorFileKind,
+  EditorFilePayload,
+} from "./editor-types";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(currentDir, "../../..");
@@ -33,7 +38,10 @@ function makeLabel(filename: string, suffix: string): string {
     .join(" ");
 }
 
-export function resolveContentPath(relativePath: string, options?: { writableOnly?: boolean }) {
+export function resolveContentPath(
+  relativePath: string,
+  options?: { writableOnly?: boolean },
+) {
   const normalized = path.posix.normalize(relativePath.replaceAll("\\", "/"));
   if (
     normalized.startsWith("../") ||
@@ -77,11 +85,15 @@ export async function listEditorFiles(): Promise<EditorFileEntry[]> {
   return groups.flat();
 }
 
-export async function readEditorFile(relativePath: string): Promise<EditorFilePayload> {
+export async function readEditorFile(
+  relativePath: string,
+): Promise<EditorFilePayload> {
   const absolutePath = resolveContentPath(relativePath);
   const source = await fs.readFile(absolutePath, "utf8");
   const stat = await fs.stat(absolutePath);
-  const file = (await listEditorFiles()).find((entry) => entry.relativePath === relativePath);
+  const file = (await listEditorFiles()).find(
+    (entry) => entry.relativePath === relativePath,
+  );
   if (!file) {
     throw new Error("File not found.");
   }
@@ -92,10 +104,18 @@ export async function readEditorFile(relativePath: string): Promise<EditorFilePa
   };
 }
 
-export async function writeEditorFile(relativePath: string, source: string): Promise<EditorFilePayload> {
+export async function writeEditorFile(
+  relativePath: string,
+  source: string,
+): Promise<EditorFilePayload> {
   const absolutePath = resolveContentPath(relativePath, { writableOnly: true });
   await fs.writeFile(absolutePath, source, "utf8");
   return readEditorFile(relativePath);
+}
+
+export async function deleteEditorFile(relativePath: string) {
+  const absolutePath = resolveContentPath(relativePath, { writableOnly: true });
+  await fs.unlink(absolutePath);
 }
 
 export async function readCompiledBundle(): Promise<CompiledContentBundle> {

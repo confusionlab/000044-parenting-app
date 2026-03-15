@@ -51,7 +51,10 @@ export type WorldNavigationItem = WorldDefinition["navigation"][number];
 export type MapNode = MapDefinition["nodes"][number];
 export type PrefabComponent = PrefabDefinition["components"][number];
 export type ParameterDefinition = PrefabDefinition["parameters"][number];
-export type ScriptRoute = Extract<ScriptBeat, { type: "branch" }>["routes"][number];
+export type ScriptRoute = Extract<
+  ScriptBeat,
+  { type: "branch" }
+>["routes"][number];
 export type UnlockCatalogEntry = UnlockCatalog["unlocks"][number];
 
 export const unlockStatusOptions = ["active", "retired"] as const;
@@ -376,7 +379,9 @@ export function createLogicAction(
   }
 }
 
-export function createBehaviorComponent(existingIds: string[]): BehaviorComponent {
+export function createBehaviorComponent(
+  existingIds: string[],
+): BehaviorComponent {
   return behaviorComponentSchema.parse({
     type: "behavior",
     id: makeUniqueId("new_behavior", existingIds),
@@ -471,6 +476,22 @@ export function createPrefabComponent(
         tone: "soft",
       });
   }
+}
+
+export function createPrefabDefinition(
+  existingIds: string[],
+): PrefabDefinition {
+  const id = makeUniqueId("new_prefab", existingIds);
+  return prefabDefinitionSchema.parse({
+    id,
+    name: formatTitle(id),
+    defaultWidth: 120,
+    defaultHeight: 120,
+    tags: [],
+    components: [],
+    parameters: [],
+    interactionScript: null,
+  });
 }
 
 export function createParameterDefinition(
@@ -578,7 +599,11 @@ export function createScriptBeat(
           {
             id: "route_b",
             weight: 1,
-            nextBeatId: makeUniqueId("alt_line", [...existingIds, id, "next_line"]),
+            nextBeatId: makeUniqueId("alt_line", [
+              ...existingIds,
+              id,
+              "next_line",
+            ]),
           },
         ],
       };

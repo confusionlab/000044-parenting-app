@@ -42,6 +42,11 @@ export const compiledContent = {
       "name": "Cloud Cart",
       "defaultWidth": 170,
       "defaultHeight": 104,
+      "tags": [
+        "props",
+        "moving",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -100,6 +105,11 @@ export const compiledContent = {
       "name": "Demo Gate",
       "defaultWidth": 150,
       "defaultHeight": 220,
+      "tags": [
+        "doors",
+        "progression",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -192,6 +202,11 @@ export const compiledContent = {
       "name": "Fountain",
       "defaultWidth": 180,
       "defaultHeight": 160,
+      "tags": [
+        "props",
+        "ambient",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -308,6 +323,10 @@ export const compiledContent = {
       "name": "Gate Sparkles",
       "defaultWidth": 132,
       "defaultHeight": 96,
+      "tags": [
+        "effects",
+        "progression"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -382,6 +401,11 @@ export const compiledContent = {
       "name": "Key Pedestal",
       "defaultWidth": 112,
       "defaultHeight": 132,
+      "tags": [
+        "items",
+        "progression",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -438,6 +462,11 @@ export const compiledContent = {
       "name": "Lantern",
       "defaultWidth": 88,
       "defaultHeight": 132,
+      "tags": [
+        "props",
+        "lights",
+        "parameterized"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -555,6 +584,11 @@ export const compiledContent = {
       "name": "Music Box",
       "defaultWidth": 128,
       "defaultHeight": 120,
+      "tags": [
+        "props",
+        "audio",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -690,6 +724,11 @@ export const compiledContent = {
       "name": "Parameter Sticker",
       "defaultWidth": 144,
       "defaultHeight": 112,
+      "tags": [
+        "parameterized",
+        "draggable",
+        "props"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -845,6 +884,11 @@ export const compiledContent = {
       "name": "Quest Board",
       "defaultWidth": 152,
       "defaultHeight": 180,
+      "tags": [
+        "quests",
+        "ui",
+        "parameterized"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -942,6 +986,11 @@ export const compiledContent = {
       "name": "River Friend",
       "defaultWidth": 132,
       "defaultHeight": 148,
+      "tags": [
+        "characters",
+        "rive",
+        "interactive"
+      ],
       "components": [
         {
           "id": "rive",
@@ -1014,6 +1063,11 @@ export const compiledContent = {
       "name": "Secret Banner",
       "defaultWidth": 178,
       "defaultHeight": 128,
+      "tags": [
+        "props",
+        "parameterized",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -1061,6 +1115,11 @@ export const compiledContent = {
       "name": "Unlock Statue",
       "defaultWidth": 132,
       "defaultHeight": 180,
+      "tags": [
+        "unlocks",
+        "progression",
+        "props"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -1119,6 +1178,10 @@ export const compiledContent = {
       "name": "Wall Block",
       "defaultWidth": 240,
       "defaultHeight": 180,
+      "tags": [
+        "terrain",
+        "collision"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -1156,6 +1219,11 @@ export const compiledContent = {
       "name": "Welcome Sign",
       "defaultWidth": 184,
       "defaultHeight": 120,
+      "tags": [
+        "signage",
+        "parameterized",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",
@@ -1260,6 +1328,9 @@ export const compiledContent = {
       "name": "World Controller",
       "defaultWidth": 1,
       "defaultHeight": 1,
+      "tags": [
+        "system"
+      ],
       "components": [],
       "parameters": [],
       "interactionScript": null
@@ -1269,6 +1340,11 @@ export const compiledContent = {
       "name": "World Door",
       "defaultWidth": 140,
       "defaultHeight": 180,
+      "tags": [
+        "doors",
+        "navigation",
+        "interactive"
+      ],
       "components": [
         {
           "id": "sprite",

@@ -3,6 +3,7 @@
   "name": "Lantern",
   "defaultWidth": 88,
   "defaultHeight": 132,
+  "tags": ["props", "lights", "parameterized"],
   "components": [
     {
       "id": "sprite",
@@ -10,11 +11,11 @@
       "asset": {
         "assetKey": "characters/cat/base",
         "kind": "image",
-        "color": "#FFC857"
+        "color": "#FFC857",
       },
       "width": 110,
       "height": 132,
-      "text": null
+      "text": null,
     },
     {
       "id": "label",
@@ -22,31 +23,31 @@
       "text": {
         "kind": "parameter",
         "key": "lantern_label",
-        "valueType": "text"
+        "valueType": "text",
       },
-      "tone": "highlight"
+      "tone": "highlight",
     },
     {
       "id": "hotspot",
       "type": "interaction_hotspot",
-      "label": "Toggle light"
+      "label": "Toggle light",
     },
     {
       "id": "lantern_state",
       "type": "state_value",
       "stateKey": "lantern",
-      "value": "dim"
+      "value": "dim",
     },
     {
       "type": "behavior",
       "id": "toggle_lantern",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
       "actions": [
         {
@@ -54,10 +55,10 @@
           "targetId": null,
           "stateKey": "lantern",
           "onValue": "lit",
-          "offValue": "dim"
-        }
-      ]
-    }
+          "offValue": "dim",
+        },
+      ],
+    },
   ],
   "parameters": [
     {
@@ -67,8 +68,8 @@
       "defaultValue": "Starlight",
       "options": [],
       "exposeToParents": true,
-      "ownerScopeType": "child"
-    }
+      "ownerScopeType": "child",
+    },
   ],
   "interactionScript": {
     "entryBeatId": "lantern_intro",
@@ -77,7 +78,7 @@
         "id": "lantern_intro",
         "type": "line",
         "text": "{{characterName}} sees the lantern blink between cozy and brave.",
-        "nextBeatId": "lantern_unlock_branch"
+        "nextBeatId": "lantern_unlock_branch",
       },
       {
         "id": "lantern_unlock_branch",
@@ -87,27 +88,27 @@
           {
             "id": "lantern_unlock",
             "condition": { "type": "has_recent_unlock" },
-            "nextBeatId": "lantern_unlock_line"
+            "nextBeatId": "lantern_unlock_line",
           },
           {
             "id": "lantern_default",
             "condition": { "type": "always" },
-            "nextBeatId": "lantern_default_line"
-          }
-        ]
+            "nextBeatId": "lantern_default_line",
+          },
+        ],
       },
       {
         "id": "lantern_unlock_line",
         "type": "line",
         "text": "It is glowing like it heard about {{recentUnlockName}} already.",
-        "nextBeatId": null
+        "nextBeatId": null,
       },
       {
         "id": "lantern_default_line",
         "type": "line",
         "text": "A little light can make the whole path feel friendlier.",
-        "nextBeatId": null
-      }
-    ]
-  }
+        "nextBeatId": null,
+      },
+    ],
+  },
 }

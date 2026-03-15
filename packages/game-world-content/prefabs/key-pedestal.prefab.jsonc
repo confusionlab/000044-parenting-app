@@ -3,52 +3,53 @@
   "name": "Key Pedestal",
   "defaultWidth": 112,
   "defaultHeight": 132,
+  "tags": ["items", "progression", "interactive"],
   "components": [
     {
       "type": "sprite",
       "asset": {
         "assetKey": "key_pedestal",
         "kind": "shape",
-        "color": "#F7C59F"
+        "color": "#F7C59F",
       },
       "width": 112,
       "height": 132,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Pick up key",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": "Key pedestal",
       "tone": "soft",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "behavior",
       "id": "pick_up_key",
       "trigger": {
-        "type": "tap"
+        "type": "tap",
       },
       "conditions": [
         {
-          "type": "always"
-        }
+          "type": "always",
+        },
       ],
       "actions": [
         {
           "type": "grant_item",
           "itemId": "brass_key",
-          "label": "Brass key"
+          "label": "Brass key",
         },
         {
           "type": "show_line",
-          "text": "You pocket the brass key for the gate."
-        }
-      ]
-    }
+          "text": "You pocket the brass key for the gate.",
+        },
+      ],
+    },
   ],
-  "parameters": []
+  "parameters": [],
 }

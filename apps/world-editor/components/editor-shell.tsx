@@ -65,6 +65,7 @@ import {
   createBehaviorTrigger,
   createLogicCondition,
   createMapNode,
+  createPrefabDefinition,
   createPrefabComponent,
   createUnlockDefinition,
   createScriptCondition,
@@ -328,6 +329,34 @@ function parseCommaList(value: string) {
 
 function parseUniqueCommaList(value: string) {
   return Array.from(new Set(parseCommaList(value)));
+}
+
+function normalizePrefabTag(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+function sanitizePrefabTags(tags: readonly string[]) {
+  const nextTags: string[] = [];
+  const seen = new Set<string>();
+
+  for (const tag of tags) {
+    const normalized = normalizePrefabTag(tag);
+    if (!normalized) {
+      continue;
+    }
+    const dedupeKey = normalized.toLowerCase();
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
+    seen.add(dedupeKey);
+    nextTags.push(normalized);
+  }
+
+  return nextTags;
+}
+
+function getPrefabTags(prefab: PrefabDefinition | null | undefined) {
+  return sanitizePrefabTags(prefab?.tags ?? []);
 }
 
 function toggleStringListValue(values: string[], candidate: string) {
@@ -661,7 +690,8 @@ function renameScriptBeatReferences(
       ]),
     ),
     beats: script.beats.map((beat) => {
-      const renamedBeat = beat.id === previousBeatId ? { ...beat, id: nextBeatId } : beat;
+      const renamedBeat =
+        beat.id === previousBeatId ? { ...beat, id: nextBeatId } : beat;
       if (renamedBeat.type === "line" || renamedBeat.type === "ai_line") {
         return {
           ...renamedBeat,
@@ -711,7 +741,8 @@ function renamePrefabInteractionBeatReferences(
         ? nextBeatId
         : interactionScript.entryBeatId,
     beats: interactionScript.beats.map((beat) => {
-      const renamedBeat = beat.id === previousBeatId ? { ...beat, id: nextBeatId } : beat;
+      const renamedBeat =
+        beat.id === previousBeatId ? { ...beat, id: nextBeatId } : beat;
       if (renamedBeat.type === "line" || renamedBeat.type === "ai_line") {
         return {
           ...renamedBeat,
@@ -1272,7 +1303,8 @@ function ManagedAssetField({
   emptyLabel: string;
 }) {
   const [query, setQuery] = useState("");
-  const selectedAsset = assets.find((asset) => asset.assetKey === value) ?? null;
+  const selectedAsset =
+    assets.find((asset) => asset.assetKey === value) ?? null;
   const filteredAssets = assets.filter(
     (asset) =>
       asset.assetKey === value || matchesManagedAssetQuery(asset, query),
@@ -1873,9 +1905,9 @@ function FileModal({
                         ? "sand"
                         : kind === "unlock"
                           ? "grass"
-                        : kind === "prefab"
-                          ? "grass"
-                          : "sky"
+                          : kind === "prefab"
+                            ? "grass"
+                            : "sky"
                     }
                   >
                     {group.length}
@@ -2928,10 +2960,9 @@ function PrefabComponentEditor({
   const resolvedSprite =
     resolvedComponent.type === "sprite" ? resolvedComponent : null;
   const componentLabel = describeComponent(component);
-  const spritePreviewUrl =
-    resolvedSprite
-      ? resolveAssetUrl(resolvedSprite.asset, assetLookup, assetBaseUrl)
-      : null;
+  const spritePreviewUrl = resolvedSprite
+    ? resolveAssetUrl(resolvedSprite.asset, assetLookup, assetBaseUrl)
+    : null;
   const spriteAssetEntry =
     resolvedSprite && typeof resolvedSprite.asset.assetKey === "string"
       ? (assetLookup.get(resolvedSprite.asset.assetKey) ?? null)
@@ -3087,7 +3118,8 @@ function PrefabComponentEditor({
                         value={
                           availableImageAssets.find(
                             (asset) =>
-                              typeof resolvedSprite?.asset.assetKey === "string" &&
+                              typeof resolvedSprite?.asset.assetKey ===
+                                "string" &&
                               asset.assetKey === resolvedSprite.asset.assetKey,
                           )?.relativePath ?? ""
                         }
@@ -3660,8 +3692,9 @@ function ScriptBeatEditor({
                         ),
                         condition: createScriptCondition("always"),
                         nextBeatId:
-                          availableBeatIds.find((candidateId) => candidateId !== beat.id) ??
-                          beat.id,
+                          availableBeatIds.find(
+                            (candidateId) => candidateId !== beat.id,
+                          ) ?? beat.id,
                       },
                     ],
                   })
@@ -3684,8 +3717,9 @@ function ScriptBeatEditor({
                         ),
                         weight: 1,
                         nextBeatId:
-                          availableBeatIds.find((candidateId) => candidateId !== beat.id) ??
-                          beat.id,
+                          availableBeatIds.find(
+                            (candidateId) => candidateId !== beat.id,
+                          ) ?? beat.id,
                       },
                     ],
                   })
@@ -3698,7 +3732,10 @@ function ScriptBeatEditor({
 
           {beat.mode === "condition"
             ? beat.routes.map((route, routeIndex) => (
-                <div key={`${route.id}-${routeIndex}`} className="editor-inline-card">
+                <div
+                  key={`${route.id}-${routeIndex}`}
+                  className="editor-inline-card"
+                >
                   <div className="editor-inline-card-head">
                     <div className="editor-inline-card-title">
                       Route {routeIndex + 1}
@@ -3726,7 +3763,9 @@ function ScriptBeatEditor({
                         onChange({
                           ...beat,
                           routes: beat.routes.map((item, index) =>
-                            index === routeIndex ? { ...item, id: value } : item,
+                            index === routeIndex
+                              ? { ...item, id: value }
+                              : item,
                           ),
                         })
                       }
@@ -3780,7 +3819,10 @@ function ScriptBeatEditor({
                 </div>
               ))
             : beat.routes.map((route, routeIndex) => (
-                <div key={`${route.id}-${routeIndex}`} className="editor-inline-card">
+                <div
+                  key={`${route.id}-${routeIndex}`}
+                  className="editor-inline-card"
+                >
                   <div className="editor-inline-card-head">
                     <div className="editor-inline-card-title">
                       Route {routeIndex + 1}
@@ -3808,7 +3850,9 @@ function ScriptBeatEditor({
                         onChange({
                           ...beat,
                           routes: beat.routes.map((item, index) =>
-                            index === routeIndex ? { ...item, id: value } : item,
+                            index === routeIndex
+                              ? { ...item, id: value }
+                              : item,
                           ),
                         })
                       }
@@ -3843,7 +3887,9 @@ function ScriptBeatEditor({
                       onChange({
                         ...beat,
                         routes: beat.routes.map((item, index) =>
-                          index === routeIndex ? { ...item, weight: value } : item,
+                          index === routeIndex
+                            ? { ...item, weight: value }
+                            : item,
                         ),
                       })
                     }
@@ -3982,12 +4028,7 @@ function syncMapNodesToWorlds(
   };
 }
 
-type MainEditorTab =
-  | "worldPrefab"
-  | "unlock"
-  | "map"
-  | "character"
-  | "script";
+type MainEditorTab = "worldPrefab" | "unlock" | "map" | "character" | "script";
 
 type SaveResult = {
   ok: boolean;
@@ -4421,9 +4462,9 @@ export function EditorShell() {
     scripts: [],
   });
   const [assets, setAssets] = useState<AssetManifestEntry[]>([]);
-  const [managedAssets, setManagedAssets] = useState<ManagedAssetCatalogEntry[]>(
-    [],
-  );
+  const [managedAssets, setManagedAssets] = useState<
+    ManagedAssetCatalogEntry[]
+  >([]);
   const [assetBaseUrl, setAssetBaseUrl] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<MainEditorTab>("worldPrefab");
   const [fileModalOpen, setFileModalOpen] = useState(false);
@@ -4453,6 +4494,12 @@ export function EditorShell() {
   const [previewUnlockDraft, setPreviewUnlockDraft] = useState("");
   const [previewResetSeed, setPreviewResetSeed] = useState(0);
   const [assetSyncPending, setAssetSyncPending] = useState(false);
+  const [prefabFileMutationPending, setPrefabFileMutationPending] =
+    useState(false);
+  const [prefabTagDraft, setPrefabTagDraft] = useState("");
+  const [selectedPrefabTag, setSelectedPrefabTag] = useState<string | null>(
+    null,
+  );
   const [isPending, startTransition] = useTransition();
 
   const worldSlot = useEditorDocumentSlot("world");
@@ -4462,15 +4509,19 @@ export function EditorShell() {
   const characterSlot = useEditorDocumentSlot("character");
   const scriptSlot = useEditorDocumentSlot("script");
 
+  async function refreshContentIndex() {
+    const payload = await fetchJson<ContentIndexResponse>("/api/content");
+    setFiles(payload.files);
+    setCompiled(payload.compiled);
+    setAssets(payload.assets);
+    setManagedAssets(payload.managedAssets);
+    setAssetBaseUrl(payload.assetBaseUrl);
+  }
+
   useEffect(() => {
     void (async () => {
       try {
-        const payload = await fetchJson<ContentIndexResponse>("/api/content");
-        setFiles(payload.files);
-        setCompiled(payload.compiled);
-        setAssets(payload.assets);
-        setManagedAssets(payload.managedAssets);
-        setAssetBaseUrl(payload.assetBaseUrl);
+        await refreshContentIndex();
         setError(null);
       } catch (loadError) {
         setError(
@@ -4626,26 +4677,15 @@ export function EditorShell() {
   const unlockDocument = unlockSlot.draftDocument;
   const characterDocument = characterSlot.draftDocument;
   const scriptDocument = scriptSlot.draftDocument;
+  const selectedPrefabDocument =
+    prefabDocument &&
+    prefabSlot.currentFile?.file.relativePath === prefabSlot.selectedPath
+      ? prefabDocument
+      : null;
 
   const assetLookup = useMemo(
     () => new Map(assets.map((asset) => [asset.assetKey, asset])),
     [assets],
-  );
-  const prefabLookup = useMemo(() => {
-    const lookup = new Map(
-      compiled.prefabs.map((prefab) => [prefab.id, prefab]),
-    );
-    if (prefabDocument) {
-      lookup.set(prefabDocument.id, prefabDocument);
-    }
-    return lookup;
-  }, [compiled.prefabs, prefabDocument]);
-  const prefabLibrary = useMemo(
-    () =>
-      Array.from(prefabLookup.values()).sort((left, right) =>
-        left.name.localeCompare(right.name),
-      ),
-    [prefabLookup],
   );
   const prefabPathById = useMemo(() => {
     const lookup = new Map<string, string>();
@@ -4660,11 +4700,45 @@ export function EditorShell() {
         lookup.set(candidate, file.relativePath);
       }
     }
-    if (prefabDocument && prefabSlot.selectedPath) {
-      lookup.set(prefabDocument.id, prefabSlot.selectedPath);
+    if (selectedPrefabDocument && prefabSlot.selectedPath) {
+      lookup.set(selectedPrefabDocument.id, prefabSlot.selectedPath);
     }
     return lookup;
-  }, [prefabDocument, prefabFiles, prefabSlot.selectedPath]);
+  }, [prefabFiles, prefabSlot.selectedPath, selectedPrefabDocument]);
+  const prefabLookup = useMemo(() => {
+    const lookup = new Map(
+      compiled.prefabs
+        .filter((prefab) => prefabPathById.has(prefab.id))
+        .map((prefab) => [prefab.id, prefab]),
+    );
+    if (selectedPrefabDocument) {
+      lookup.set(selectedPrefabDocument.id, selectedPrefabDocument);
+    }
+    return lookup;
+  }, [compiled.prefabs, prefabPathById, selectedPrefabDocument]);
+  const prefabLibrary = useMemo(
+    () =>
+      Array.from(prefabLookup.values()).sort((left, right) =>
+        left.name.localeCompare(right.name),
+      ),
+    [prefabLookup],
+  );
+  const prefabTagOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(prefabLibrary.flatMap((prefab) => getPrefabTags(prefab))),
+      ).sort((left, right) => left.localeCompare(right)),
+    [prefabLibrary],
+  );
+  const visiblePrefabLibrary = useMemo(
+    () =>
+      selectedPrefabTag
+        ? prefabLibrary.filter((prefab) =>
+            getPrefabTags(prefab).includes(selectedPrefabTag),
+          )
+        : prefabLibrary,
+    [prefabLibrary, selectedPrefabTag],
+  );
   const compiledWorld = worldDocument
     ? (compiled.worlds.find((item) => item.id === worldDocument.id) ?? null)
     : null;
@@ -4710,10 +4784,7 @@ export function EditorShell() {
     );
   }, [compiled.worlds, worldDocument]);
   const worldObjectsById = useMemo(() => {
-    const lookup = new Map<
-      string,
-      Array<{ value: string; label: string }>
-    >();
+    const lookup = new Map<string, Array<{ value: string; label: string }>>();
 
     for (const world of compiled.worlds) {
       lookup.set(
@@ -4741,6 +4812,16 @@ export function EditorShell() {
 
     return lookup;
   }, [compiled.worlds, worldDocument]);
+  useEffect(() => {
+    setPrefabTagDraft("");
+  }, [prefabSlot.selectedPath]);
+
+  useEffect(() => {
+    if (selectedPrefabTag && !prefabTagOptions.includes(selectedPrefabTag)) {
+      setSelectedPrefabTag(null);
+    }
+  }, [prefabTagOptions, selectedPrefabTag]);
+
   useEffect(() => {
     if (
       worldDocument &&
@@ -4820,6 +4901,26 @@ export function EditorShell() {
       return;
     }
     prefabSlot.commitDocument(updater(prefabDocument), nextStatus);
+  }
+
+  function addPrefabTag() {
+    const nextTag = normalizePrefabTag(prefabTagDraft);
+    if (!nextTag || !prefabDocument) {
+      return;
+    }
+
+    updatePrefab((prefab) => ({
+      ...prefab,
+      tags: sanitizePrefabTags([...(prefab.tags ?? []), nextTag]),
+    }));
+    setPrefabTagDraft("");
+  }
+
+  function removePrefabTag(tagToRemove: string) {
+    updatePrefab((prefab) => ({
+      ...prefab,
+      tags: getPrefabTags(prefab).filter((tag) => tag !== tagToRemove),
+    }));
   }
 
   function updateMap(
@@ -4977,6 +5078,121 @@ export function EditorShell() {
     setActiveTab("script");
   }
 
+  async function createPrefabFile() {
+    if (
+      !confirmSlotSwitch(
+        prefabSlot.currentFile?.file.label ?? "this prefab",
+        prefabSlot.dirty,
+      )
+    ) {
+      return;
+    }
+
+    setError(null);
+    setPrefabFileMutationPending(true);
+
+    try {
+      const existingPrefabIds = Array.from(
+        new Set([
+          ...prefabLibrary.map((prefab) => prefab.id),
+          ...prefabFiles.map((file) =>
+            file.relativePath
+              .replace(/^prefabs\//, "")
+              .replace(/\.prefab\.jsonc$/, "")
+              .replaceAll("-", "_"),
+          ),
+        ]),
+      );
+      const nextPrefab = createPrefabDefinition(existingPrefabIds);
+      const payload = await fetchJson<EditorFilePayload>("/api/content", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          path: `prefabs/${nextPrefab.id.replaceAll("_", "-")}.prefab.jsonc`,
+          source: serializeEditorDocument("prefab", nextPrefab),
+        }),
+      });
+      if (payload.file.kind !== "prefab") {
+        throw new Error(
+          `Expected a prefab file but received ${payload.file.kind}.`,
+        );
+      }
+
+      prefabSlot.setSelectedPath(payload.file.relativePath);
+      setSelectedPrefabTag(null);
+      setWorldPrefabSelection("prefab:root");
+      setActiveTab("worldPrefab");
+      await refreshContentIndex();
+      setError(null);
+    } catch (createError) {
+      setError(
+        createError instanceof Error
+          ? createError.message
+          : "Could not create the prefab file.",
+      );
+    } finally {
+      setPrefabFileMutationPending(false);
+    }
+  }
+
+  async function deleteSelectedPrefabFile() {
+    const selectedPath = prefabSlot.selectedPath;
+    if (!selectedPath) {
+      return;
+    }
+
+    const label =
+      prefabSlot.currentFile?.file.label ??
+      prefabDocument?.name ??
+      "this prefab";
+    const confirmed = window.confirm(
+      `Delete ${label}? This removes the prefab file from the repo.${prefabSlot.dirty ? " Unsaved changes will be lost." : ""} Worlds that still reference it will fail to compile until updated.`,
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    setError(null);
+    setPrefabFileMutationPending(true);
+
+    const nextPrefabPath =
+      prefabFiles.find((file) => file.relativePath !== selectedPath)
+        ?.relativePath ?? null;
+
+    try {
+      await fetchJson<{ ok: true }>("/api/content", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          path: selectedPath,
+        }),
+      });
+
+      prefabSlot.setSelectedPath(nextPrefabPath);
+      setWorldPrefabSelection(
+        nextPrefabPath
+          ? "prefab:root"
+          : worldDocument
+            ? "world:root"
+            : "prefab:root",
+      );
+      await refreshContentIndex();
+      setError(null);
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Could not delete the prefab file.",
+      );
+    } finally {
+      setPrefabFileMutationPending(false);
+    }
+  }
+
   function attemptSelectFile(nextPath: string) {
     const file = files.find((entry) => entry.relativePath === nextPath);
     if (!file) {
@@ -5017,7 +5233,9 @@ export function EditorShell() {
       setAssetBaseUrl(payload.assetBaseUrl);
     } catch (syncError) {
       setError(
-        syncError instanceof Error ? syncError.message : "Could not sync assets.",
+        syncError instanceof Error
+          ? syncError.message
+          : "Could not sync assets.",
       );
     } finally {
       setAssetSyncPending(false);
@@ -5085,11 +5303,11 @@ export function EditorShell() {
         : worldSlot
       : activeTab === "unlock"
         ? unlockSlot
-      : activeTab === "map"
-        ? mapSlot
-        : activeTab === "character"
-          ? characterSlot
-          : scriptSlot;
+        : activeTab === "map"
+          ? mapSlot
+          : activeTab === "character"
+            ? characterSlot
+            : scriptSlot;
   const deferredSource = useDeferredValue(activeSourceSlot.draftSource);
   const debugSourcePreview = useMemo(() => {
     try {
@@ -5138,7 +5356,10 @@ export function EditorShell() {
         <div className="editor-summary-grid">
           <SummaryTile label="Worlds" value={String(compiled.worlds.length)} />
           <SummaryTile label="Maps" value={String(compiled.maps.length)} />
-          <SummaryTile label="Unlocks" value={String(compiled.unlocks.length)} />
+          <SummaryTile
+            label="Unlocks"
+            value={String(compiled.unlocks.length)}
+          />
           <SummaryTile
             label="Characters"
             value={String(compiled.characters.length)}
@@ -5234,6 +5455,27 @@ export function EditorShell() {
         ) : null}
       </div>
     ) : null;
+  const canDeleteSelectedPrefabFile =
+    worldPrefabSelection.startsWith("prefab:") &&
+    Boolean(prefabSlot.selectedPath);
+  const prefabLibraryActions = (
+    <>
+      <Button
+        tone="ghost"
+        onClick={() => void createPrefabFile()}
+        disabled={prefabFileMutationPending}
+      >
+        New prefab
+      </Button>
+      <Button
+        tone="ghost"
+        onClick={() => void deleteSelectedPrefabFile()}
+        disabled={!canDeleteSelectedPrefabFile || prefabFileMutationPending}
+      >
+        Delete prefab
+      </Button>
+    </>
+  );
 
   const worldPrefabInspector = (() => {
     if (worldPrefabSelection.startsWith("prefab:")) {
@@ -5252,6 +5494,8 @@ export function EditorShell() {
           </Panel>
         );
       }
+
+      const prefabTags = getPrefabTags(prefabDocument);
 
       return (
         <Panel
@@ -5296,6 +5540,61 @@ export function EditorShell() {
                   }))
                 }
               />
+            </div>
+            <div className="editor-stack-tight editor-inspector-section">
+              <div className="editor-section-head editor-inspector-section-head">
+                <div>
+                  <div className="editor-label editor-inspector-section-title">
+                    Tags
+                  </div>
+                  <div className="editor-inline-card-copy">
+                    Library filters for authoring only.
+                  </div>
+                </div>
+              </div>
+              <div className="editor-prefab-tag-toolbar">
+                <input
+                  className="editor-input"
+                  value={prefabTagDraft}
+                  onChange={(event) =>
+                    setPrefabTagDraft(event.currentTarget.value)
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") {
+                      return;
+                    }
+                    event.preventDefault();
+                    addPrefabTag();
+                  }}
+                  placeholder="Add tag"
+                />
+                <Button
+                  tone="ghost"
+                  onClick={addPrefabTag}
+                  disabled={!normalizePrefabTag(prefabTagDraft)}
+                >
+                  Add tag
+                </Button>
+              </div>
+              {prefabTags.length > 0 ? (
+                <div className="editor-prefab-tag-list">
+                  {prefabTags.map((tag) => (
+                    <button
+                      key={tag}
+                      className="editor-tag"
+                      onClick={() => removePrefabTag(tag)}
+                      type="button"
+                    >
+                      {tag}
+                      <span aria-hidden="true">x</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="editor-inline-card">
+                  <div className="editor-inline-card-title">No tags yet</div>
+                </div>
+              )}
             </div>
             <div className="editor-stack-tight editor-inspector-section">
               <div className="editor-section-head editor-inspector-section-head">
@@ -5464,7 +5763,9 @@ export function EditorShell() {
 
               {!prefabDocument.interactionScript ? (
                 <div className="editor-inline-card">
-                  <div className="editor-inline-card-title">No interaction script</div>
+                  <div className="editor-inline-card-title">
+                    No interaction script
+                  </div>
                 </div>
               ) : (
                 <>
@@ -5482,10 +5783,12 @@ export function EditorShell() {
                           : null,
                       }))
                     }
-                    options={prefabDocument.interactionScript.beats.map((beat) => ({
-                      value: beat.id,
-                      label: beat.id,
-                    }))}
+                    options={prefabDocument.interactionScript.beats.map(
+                      (beat) => ({
+                        value: beat.id,
+                        label: beat.id,
+                      }),
+                    )}
                   />
 
                   <div className="editor-stack-tight">
@@ -5522,60 +5825,68 @@ export function EditorShell() {
                     </div>
                   </div>
 
-                  {prefabDocument.interactionScript!.beats.map((beat, index) => (
-                    <div key={`${beat.id}-${index}`} className="editor-inline-card">
-                      <div className="editor-section-head">
-                        <div>
-                          <div className="editor-panel-kicker">Beat {index + 1}</div>
-                          <div className="editor-inline-card-copy">
-                            {describeScriptBeat(beat)}
+                  {prefabDocument.interactionScript!.beats.map(
+                    (beat, index) => (
+                      <div
+                        key={`${beat.id}-${index}`}
+                        className="editor-inline-card"
+                      >
+                        <div className="editor-section-head">
+                          <div>
+                            <div className="editor-panel-kicker">
+                              Beat {index + 1}
+                            </div>
+                            <div className="editor-inline-card-copy">
+                              {describeScriptBeat(beat)}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      <ScriptBeatEditor
-                        beat={beat}
-                        availableBeatIds={prefabDocument.interactionScript!.beats.map(
-                          (item) => item.id,
-                        )}
-                        onChange={(nextBeat) =>
-                          updatePrefab((prefab) => {
-                            if (!prefab.interactionScript) {
-                              return prefab;
-                            }
-                            const nextInteractionScript =
-                              renamePrefabInteractionBeatReferences(
-                                {
-                                  ...prefab.interactionScript,
-                                  beats: prefab.interactionScript.beats.map(
-                                    (item, itemIndex) =>
-                                      itemIndex === index ? nextBeat : item,
-                                  ),
-                                },
-                                beat.id,
-                                nextBeat.id,
-                              );
-                            return {
+                        <ScriptBeatEditor
+                          beat={beat}
+                          availableBeatIds={prefabDocument.interactionScript!.beats.map(
+                            (item) => item.id,
+                          )}
+                          onChange={(nextBeat) =>
+                            updatePrefab((prefab) => {
+                              if (!prefab.interactionScript) {
+                                return prefab;
+                              }
+                              const nextInteractionScript =
+                                renamePrefabInteractionBeatReferences(
+                                  {
+                                    ...prefab.interactionScript,
+                                    beats: prefab.interactionScript.beats.map(
+                                      (item, itemIndex) =>
+                                        itemIndex === index ? nextBeat : item,
+                                    ),
+                                  },
+                                  beat.id,
+                                  nextBeat.id,
+                                );
+                              return {
+                                ...prefab,
+                                interactionScript: nextInteractionScript,
+                              };
+                            })
+                          }
+                          onDelete={() =>
+                            updatePrefab((prefab) => ({
                               ...prefab,
-                              interactionScript: nextInteractionScript,
-                            };
-                          })
-                        }
-                        onDelete={() =>
-                          updatePrefab((prefab) => ({
-                            ...prefab,
-                            interactionScript: prefab.interactionScript
-                              ? {
-                                  ...prefab.interactionScript,
-                                  beats: prefab.interactionScript.beats.filter(
-                                    (_, itemIndex) => itemIndex !== index,
-                                  ),
-                                }
-                              : null,
-                          }))
-                        }
-                      />
-                    </div>
-                  ))}
+                              interactionScript: prefab.interactionScript
+                                ? {
+                                    ...prefab.interactionScript,
+                                    beats:
+                                      prefab.interactionScript.beats.filter(
+                                        (_, itemIndex) => itemIndex !== index,
+                                      ),
+                                  }
+                                : null,
+                            }))
+                          }
+                        />
+                      </div>
+                    ),
+                  )}
                 </>
               )}
             </div>
@@ -6509,7 +6820,10 @@ export function EditorShell() {
   const unlockInspector = (() => {
     if (!unlockDocument) {
       return (
-        <Panel title="Unlocks" className="editor-panel-fill editor-panel-scroll">
+        <Panel
+          title="Unlocks"
+          className="editor-panel-fill editor-panel-scroll"
+        >
           <EmptyState title="No unlock catalog" body="Open an unlock file." />
         </Panel>
       );
@@ -6684,8 +6998,7 @@ export function EditorShell() {
                     entry.id === unlock.id
                       ? {
                           ...entry,
-                          status:
-                            value as (typeof unlockStatusOptions)[number],
+                          status: value as (typeof unlockStatusOptions)[number],
                         }
                       : entry,
                   ),
@@ -6806,7 +7119,9 @@ export function EditorShell() {
                   <button
                     key={option.value}
                     className="editor-tag"
-                    data-active={unlock.requiresUnlockIds.includes(option.value)}
+                    data-active={unlock.requiresUnlockIds.includes(
+                      option.value,
+                    )}
                     onClick={() =>
                       updateUnlockCatalog((catalog) => ({
                         ...catalog,
@@ -7149,8 +7464,8 @@ export function EditorShell() {
       );
     }
 
-    const scriptedOccasions = scriptOccasionOptions.filter(
-      (occasion) => Boolean(scriptDocument.entryByOccasion[occasion]),
+    const scriptedOccasions = scriptOccasionOptions.filter((occasion) =>
+      Boolean(scriptDocument.entryByOccasion[occasion]),
     );
     return (
       <Panel
@@ -7160,15 +7475,22 @@ export function EditorShell() {
       >
         <div className="editor-stack">
           <div className="editor-two-column">
-            <SummaryTile label="Occasions" value={String(scriptedOccasions.length)} />
-            <SummaryTile label="Beats" value={String(scriptDocument.beats.length)} />
+            <SummaryTile
+              label="Occasions"
+              value={String(scriptedOccasions.length)}
+            />
+            <SummaryTile
+              label="Beats"
+              value={String(scriptDocument.beats.length)}
+            />
           </div>
           <div className="editor-inline-card">
             <div className="editor-inline-card-title">Occasion entries</div>
             <div className="editor-pill-row">
               {scriptOccasionOptions.map((occasion) => (
                 <span key={occasion} className="editor-pill">
-                  {occasion}: {scriptDocument.entryByOccasion[occasion] ?? "not set"}
+                  {occasion}:{" "}
+                  {scriptDocument.entryByOccasion[occasion] ?? "not set"}
                 </span>
               ))}
             </div>
@@ -7285,48 +7607,102 @@ export function EditorShell() {
             role="separator"
           />
 
-          <Panel className="editor-panel-fill editor-panel-scroll">
+          <Panel
+            title="Prefabs"
+            subtitle="Drag onto the stage."
+            actions={prefabLibraryActions}
+            className="editor-panel-fill editor-panel-scroll"
+          >
             {prefabLibrary.length > 0 ? (
-              <div className="editor-prefab-library">
-                {prefabLibrary.map((prefab) => {
-                  const prefabPath = prefabPathById.get(prefab.id) ?? null;
-                  return (
+              <div className="editor-stack">
+                {prefabTagOptions.length > 0 ? (
+                  <div className="editor-prefab-library-filters">
                     <button
-                      key={prefab.id}
-                      className="editor-prefab-library-card"
-                      data-active={
-                        worldPrefabSelection.startsWith("prefab:") &&
-                        prefabDocument?.id === prefab.id
-                      }
-                      draggable
-                      onDragStart={(event) => {
-                        event.dataTransfer.effectAllowed = "copy";
-                        event.dataTransfer.setData(
-                          "application/x-prefab-id",
-                          prefab.id,
-                        );
-                      }}
-                      onClick={() => {
-                        if (!prefabPath) {
-                          setError(
-                            `Could not find the authored file for ${prefab.name}.`,
-                          );
-                          return;
-                        }
-                        selectPrefabPath(prefabPath);
-                      }}
+                      className="editor-tag"
+                      data-active={selectedPrefabTag === null}
+                      onClick={() => setSelectedPrefabTag(null)}
                       type="button"
                     >
-                      <div
-                        className="editor-prefab-library-card-preview"
-                        style={prefabSurfaceStyle(prefab, assetLookup, assetBaseUrl)}
-                      />
-                      <strong className="editor-prefab-library-card-name">
-                        {prefab.name}
-                      </strong>
+                      All
                     </button>
-                  );
-                })}
+                    {prefabTagOptions.map((tag) => (
+                      <button
+                        key={tag}
+                        className="editor-tag"
+                        data-active={selectedPrefabTag === tag}
+                        onClick={() => setSelectedPrefabTag(tag)}
+                        type="button"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {visiblePrefabLibrary.length > 0 ? (
+                  <div className="editor-prefab-library">
+                    {visiblePrefabLibrary.map((prefab) => {
+                      const prefabPath = prefabPathById.get(prefab.id) ?? null;
+                      const prefabTags = getPrefabTags(prefab);
+                      return (
+                        <button
+                          key={prefab.id}
+                          className="editor-prefab-library-card"
+                          data-active={
+                            worldPrefabSelection.startsWith("prefab:") &&
+                            selectedPrefabDocument?.id === prefab.id
+                          }
+                          draggable
+                          onDragStart={(event) => {
+                            event.dataTransfer.effectAllowed = "copy";
+                            event.dataTransfer.setData(
+                              "application/x-prefab-id",
+                              prefab.id,
+                            );
+                          }}
+                          onClick={() => {
+                            if (!prefabPath) {
+                              setError(
+                                `Could not find the authored file for ${prefab.name}.`,
+                              );
+                              return;
+                            }
+                            selectPrefabPath(prefabPath);
+                          }}
+                          type="button"
+                        >
+                          <div
+                            className="editor-prefab-library-card-preview"
+                            style={prefabSurfaceStyle(
+                              prefab,
+                              assetLookup,
+                              assetBaseUrl,
+                            )}
+                          />
+                          <strong className="editor-prefab-library-card-name">
+                            {prefab.name}
+                          </strong>
+                          {prefabTags.length > 0 ? (
+                            <div className="editor-prefab-library-card-tags">
+                              {prefabTags.slice(0, 3).map((tag) => (
+                                <span
+                                  key={`${prefab.id}-${tag}`}
+                                  className="editor-prefab-library-card-tag"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No prefabs for this tag"
+                    body="Pick another tag or switch back to all."
+                  />
+                )}
               </div>
             ) : (
               <EmptyState title="No prefabs yet" body="Create a prefab file." />
@@ -7421,7 +7797,8 @@ export function EditorShell() {
               const baseUnlock = createUnlockDefinition(
                 unlockDocument.unlocks.map((unlock) => unlock.id),
               );
-              const defaultWorldId = worldOptions[0]?.value ?? baseUnlock.worldId;
+              const defaultWorldId =
+                worldOptions[0]?.value ?? baseUnlock.worldId;
               const defaultObjectId =
                 worldObjectsById.get(defaultWorldId)?.[0]?.value ??
                 baseUnlock.objectIds[0] ??
@@ -7485,7 +7862,9 @@ export function EditorShell() {
                       data-active={
                         unlockSelection === `unlock:item:${unlock.id}`
                       }
-                      onClick={() => setUnlockSelection(`unlock:item:${unlock.id}`)}
+                      onClick={() =>
+                        setUnlockSelection(`unlock:item:${unlock.id}`)
+                      }
                       type="button"
                     >
                       <div className="editor-inline-card-head">
@@ -7498,9 +7877,7 @@ export function EditorShell() {
                           </div>
                         </div>
                         <Badge
-                          tone={
-                            unlock.status === "active" ? "grass" : "sand"
-                          }
+                          tone={unlock.status === "active" ? "grass" : "sand"}
                         >
                           {formatTitle(unlock.status)}
                         </Badge>
@@ -7509,9 +7886,7 @@ export function EditorShell() {
                         <span className="editor-pill">
                           {formatTitle(unlock.ownerScopeType)}
                         </span>
-                        <span className="editor-pill">
-                          {unlock.worldId}
-                        </span>
+                        <span className="editor-pill">{unlock.worldId}</span>
                         <span className="editor-pill">
                           {unlock.objectIds.length} object
                           {unlock.objectIds.length === 1 ? "" : "s"}
@@ -7752,7 +8127,9 @@ export function EditorShell() {
                       tone="ghost"
                       onClick={() =>
                         updateCharacter((character) => {
-                          const nextVariables = { ...character.scriptVariables };
+                          const nextVariables = {
+                            ...character.scriptVariables,
+                          };
                           delete nextVariables[key];
                           return {
                             ...character,
@@ -7770,13 +8147,18 @@ export function EditorShell() {
                       value={key}
                       onChange={(nextKey) =>
                         updateCharacter((character) => {
-                          const nextVariables = { ...character.scriptVariables };
+                          const nextVariables = {
+                            ...character.scriptVariables,
+                          };
                           const variableValue = nextVariables[key] ?? "";
                           delete nextVariables[key];
                           const resolvedKey =
                             !nextKey.trim() || nextKey === key
                               ? key
-                              : makeUniqueId(nextKey, Object.keys(nextVariables));
+                              : makeUniqueId(
+                                  nextKey,
+                                  Object.keys(nextVariables),
+                                );
                           nextVariables[resolvedKey] = variableValue;
                           return {
                             ...character,
@@ -7816,7 +8198,9 @@ export function EditorShell() {
             <select
               className="editor-select editor-inline-select"
               value={characterSlot.selectedPath ?? ""}
-              onChange={(event) => selectCharacterPath(event.currentTarget.value)}
+              onChange={(event) =>
+                selectCharacterPath(event.currentTarget.value)
+              }
             >
               {characterFiles.map((file) => (
                 <option key={file.relativePath} value={file.relativePath}>
@@ -7873,7 +8257,10 @@ export function EditorShell() {
                 }))
               }
             />
-            <SummaryTile label="Shared beats" value={String(scriptDocument.beats.length)} />
+            <SummaryTile
+              label="Shared beats"
+              value={String(scriptDocument.beats.length)}
+            />
           </div>
 
           <div className="editor-stack-tight">
@@ -7908,8 +8295,8 @@ export function EditorShell() {
           <div className="editor-inline-card">
             <div className="editor-inline-card-title">Prefab interactions</div>
             <p className="editor-inline-card-copy">
-              `prefab_interaction` lives inside each prefab file. This tab is for the shared
-              `app_open` and `character_tap` graph.
+              `prefab_interaction` lives inside each prefab file. This tab is
+              for the shared `app_open` and `character_tap` graph.
             </p>
           </div>
 
@@ -7940,10 +8327,7 @@ export function EditorShell() {
 
           <div className="editor-stack">
             {scriptDocument.beats.map((beat, index) => (
-              <div
-                key={`${beat.id}-${index}`}
-                className="editor-inline-card"
-              >
+              <div key={`${beat.id}-${index}`} className="editor-inline-card">
                 <div className="editor-section-head">
                   <div>
                     <div className="editor-panel-kicker">Beat {index + 1}</div>
@@ -8002,8 +8386,9 @@ export function EditorShell() {
                   availableBeatIds={availableBeatIds}
                   onChange={(nextBeat) =>
                     updateScript((script) => {
-                      const updatedBeats = script.beats.map((item, itemIndex) =>
-                        itemIndex === index ? nextBeat : item,
+                      const updatedBeats = script.beats.map(
+                        (item, itemIndex) =>
+                          itemIndex === index ? nextBeat : item,
                       );
                       const nextScript = {
                         ...script,
@@ -8081,11 +8466,11 @@ export function EditorShell() {
               : worldSlot.selectedPath
             : activeTab === "unlock"
               ? unlockSlot.selectedPath
-            : activeTab === "map"
-              ? mapSlot.selectedPath
-              : activeTab === "character"
-                ? characterSlot.selectedPath
-              : scriptSlot.selectedPath
+              : activeTab === "map"
+                ? mapSlot.selectedPath
+                : activeTab === "character"
+                  ? characterSlot.selectedPath
+                  : scriptSlot.selectedPath
         }
         onClose={() => setFileModalOpen(false)}
         onSelect={attemptSelectFile}

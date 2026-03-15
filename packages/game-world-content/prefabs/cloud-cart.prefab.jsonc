@@ -3,28 +3,29 @@
   "name": "Cloud Cart",
   "defaultWidth": 170,
   "defaultHeight": 104,
+  "tags": ["props", "moving", "interactive"],
   "components": [
     {
       "type": "sprite",
       "asset": {
         "assetKey": "cloud_cart",
         "kind": "shape",
-        "color": "#D9F0FF"
+        "color": "#D9F0FF",
       },
       "width": 176,
       "height": 104,
-      "id": "sprite"
+      "id": "sprite",
     },
     {
       "type": "interaction_hotspot",
       "label": "Check cart",
-      "id": "hotspot"
+      "id": "hotspot",
     },
     {
       "type": "label",
       "text": "Cloud cart",
       "tone": "soft",
-      "id": "label"
+      "id": "label",
     },
     {
       "type": "movement_path",
@@ -33,24 +34,24 @@
           "key": "dock",
           "x": 1050,
           "y": 560,
-          "label": "Dock"
+          "label": "Dock",
         },
         {
           "key": "sky",
           "x": 1280,
           "y": 380,
-          "label": "Sky"
-        }
+          "label": "Sky",
+        },
       ],
-      "id": "path"
+      "id": "path",
     },
     {
       "type": "draggable",
       "axis": "both",
       "snapToPath": true,
       "pathObjectId": null,
-      "id": "draggable"
-    }
+      "id": "draggable",
+    },
   ],
-  "parameters": []
+  "parameters": [],
 }
