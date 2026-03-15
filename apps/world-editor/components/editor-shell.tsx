@@ -2247,7 +2247,8 @@ type ScriptGraphEdgePreview = {
   targetId: string | null;
   targetExists: boolean;
   label: string;
-  offset: number;
+  laneOffset: number;
+  flowOffset: number;
   kind: "linear" | "condition" | "random";
 };
 
@@ -2311,7 +2312,8 @@ function getScriptBeatGraphEdges(
             targetId: beat.nextBeatId,
             targetExists: existingBeatIds.has(beat.nextBeatId),
             label: "Next",
-            offset: 0,
+            laneOffset: 0,
+            flowOffset: 1,
             kind: "linear",
           },
         ]
@@ -2325,7 +2327,8 @@ function getScriptBeatGraphEdges(
       targetId: route.nextBeatId,
       targetExists: existingBeatIds.has(route.nextBeatId),
       label: summarizeScriptCondition(route.condition),
-      offset: routeIndex * 2 - (routeCount - 1),
+      laneOffset: routeIndex - (routeCount - 1) / 2,
+      flowOffset: 1,
       kind: "condition" as const,
     }));
   }
@@ -2335,29 +2338,10 @@ function getScriptBeatGraphEdges(
     targetId: route.nextBeatId,
     targetExists: existingBeatIds.has(route.nextBeatId),
     label: `${route.id} x${route.weight}`,
-    offset: routeIndex * 2 - (routeCount - 1),
+    laneOffset: routeIndex - (routeCount - 1) / 2,
+    flowOffset: 1,
     kind: "random" as const,
   }));
-}
-
-function findNearestOpenRow(preferredRow: number, occupiedRows: Set<number>) {
-  const roundedPreferred = Math.round(preferredRow);
-  if (!occupiedRows.has(roundedPreferred)) {
-    return roundedPreferred;
-  }
-
-  for (let distance = 1; distance < 200; distance += 1) {
-    const lower = roundedPreferred - distance;
-    if (!occupiedRows.has(lower)) {
-      return lower;
-    }
-    const upper = roundedPreferred + distance;
-    if (!occupiedRows.has(upper)) {
-      return upper;
-    }
-  }
-
-  return roundedPreferred;
 }
 
 function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
@@ -2387,46 +2371,108 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
   }
 
   const depthById = new Map<string, number>();
-  const reachableIds: string[] = [];
+  const laneById = new Map<string, number>();
   const entryExists = existingBeatIds.has(script.entryBeatId);
 
   if (entryExists) {
-    const queue = [script.entryBeatId];
+    const reachableSet = new Set<string>();
+    const traversalQueue = [script.entryBeatId];
+    while (traversalQueue.length > 0) {
+      const beatId = traversalQueue.shift();
+      if (!beatId || reachableSet.has(beatId)) {
+        continue;
+      }
+      reachableSet.add(beatId);
+      for (const edge of outgoingById.get(beatId) ?? []) {
+        if (!edge.targetId || !edge.targetExists) {
+          continue;
+        }
+        traversalQueue.push(edge.targetId);
+      }
+    }
+
+    const reachableIds = script.beats
+      .map((beat) => beat.id)
+      .filter((beatId) => reachableSet.has(beatId));
+    const indegreeById = new Map(
+      reachableIds.map((beatId) => [beatId, 0]),
+    );
+    const incomingById = new Map<
+      string,
+      Array<{ sourceId: string; edge: ScriptGraphEdgePreview }>
+    >();
+
+    for (const beatId of reachableIds) {
+      for (const edge of outgoingById.get(beatId) ?? []) {
+        if (!edge.targetId || !edge.targetExists || !reachableSet.has(edge.targetId)) {
+          continue;
+        }
+        indegreeById.set(
+          edge.targetId,
+          (indegreeById.get(edge.targetId) ?? 0) + 1,
+        );
+        const incoming = incomingById.get(edge.targetId) ?? [];
+        incoming.push({ sourceId: beatId, edge });
+        incomingById.set(edge.targetId, incoming);
+      }
+    }
+
+    const ready = reachableIds.filter(
+      (beatId) => (indegreeById.get(beatId) ?? 0) === 0,
+    );
+    ready.sort(
+      (left, right) => (orderById.get(left) ?? 0) - (orderById.get(right) ?? 0),
+    );
+
     depthById.set(script.entryBeatId, 0);
-    while (queue.length > 0) {
-      const beatId = queue.shift();
+    laneById.set(script.entryBeatId, 0);
+
+    while (ready.length > 0) {
+      const beatId = ready.shift();
       if (!beatId) {
         continue;
       }
 
-      reachableIds.push(beatId);
-      const currentDepth = depthById.get(beatId) ?? 0;
-      const outgoing = outgoingById.get(beatId) ?? [];
-      for (const edge of outgoing) {
-        if (!edge.targetId || !edge.targetExists) {
+      const incoming = incomingById.get(beatId) ?? [];
+      if (incoming.length > 0) {
+        depthById.set(
+          beatId,
+          Math.max(
+            ...incoming.map(
+              ({ sourceId, edge }) =>
+                (depthById.get(sourceId) ?? 0) + edge.flowOffset,
+            ),
+          ),
+        );
+        laneById.set(
+          beatId,
+          incoming.reduce(
+            (sum, { sourceId, edge }) =>
+              sum + (laneById.get(sourceId) ?? 0) + edge.laneOffset,
+            0,
+          ) / incoming.length,
+        );
+      }
+
+      for (const edge of outgoingById.get(beatId) ?? []) {
+        if (!edge.targetId || !edge.targetExists || !reachableSet.has(edge.targetId)) {
           continue;
         }
-        if (!depthById.has(edge.targetId)) {
-          depthById.set(edge.targetId, currentDepth + 1);
-          queue.push(edge.targetId);
+        const nextIndegree = (indegreeById.get(edge.targetId) ?? 0) - 1;
+        indegreeById.set(edge.targetId, nextIndegree);
+        if (nextIndegree === 0) {
+          ready.push(edge.targetId);
+          ready.sort(
+            (left, right) =>
+              (orderById.get(left) ?? 0) - (orderById.get(right) ?? 0),
+          );
         }
       }
     }
   }
 
-  const predecessorHints = new Map<
-    string,
-    Array<{
-      fromId: string;
-      preferredRow: number;
-    }>
-  >();
-  const reachableSet = new Set(reachableIds);
-  const rowById = new Map<string, number>();
-  const occupiedRowsByDepth = new Map<number, Set<number>>();
-
   const reachableSorted = script.beats
-    .filter((beat) => reachableSet.has(beat.id))
+    .filter((beat) => depthById.has(beat.id))
     .sort((left, right) => {
       const leftDepth = depthById.get(left.id) ?? 0;
       const rightDepth = depthById.get(right.id) ?? 0;
@@ -2436,53 +2482,17 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
       return (orderById.get(left.id) ?? 0) - (orderById.get(right.id) ?? 0);
     });
 
-  for (const beat of reachableSorted) {
-    const depth = depthById.get(beat.id) ?? 0;
-    const occupiedRows = occupiedRowsByDepth.get(depth) ?? new Set<number>();
-    const preferredRows = predecessorHints
-      .get(beat.id)
-      ?.map((hint) => hint.preferredRow);
-    const preferredRow =
-      beat.id === script.entryBeatId
-        ? 0
-        : preferredRows && preferredRows.length > 0
-          ? preferredRows.reduce((sum, value) => sum + value, 0) /
-            preferredRows.length
-          : occupiedRows.size;
-    const row = findNearestOpenRow(preferredRow, occupiedRows);
-    occupiedRows.add(row);
-    occupiedRowsByDepth.set(depth, occupiedRows);
-    rowById.set(beat.id, row);
-
-    const outgoing = outgoingById.get(beat.id) ?? [];
-    for (const edge of outgoing) {
-      if (
-        !edge.targetId ||
-        !edge.targetExists ||
-        !reachableSet.has(edge.targetId)
-      ) {
-        continue;
-      }
-      const hints = predecessorHints.get(edge.targetId) ?? [];
-      hints.push({
-        fromId: beat.id,
-        preferredRow: row + edge.offset,
-      });
-      predecessorHints.set(edge.targetId, hints);
-    }
-  }
-
   const estimatedHeightById = new Map(
     script.beats.map((beat) => [beat.id, estimateScriptGraphNodeHeight(beat)]),
   );
-  const rows = Array.from(
-    new Set(reachableSorted.map((beat) => rowById.get(beat.id) ?? 0)),
-  ).sort((left, right) => left - right);
-  const minRow = Math.min(...rows, 0);
-  const maxRow = Math.max(...rows, 0);
   const depths = Array.from(
     new Set(reachableSorted.map((beat) => depthById.get(beat.id) ?? 0)),
   ).sort((left, right) => left - right);
+  const lanes = Array.from(
+    new Set(reachableSorted.map((beat) => laneById.get(beat.id) ?? 0)),
+  ).sort((left, right) => left - right);
+  const minLane = Math.min(...lanes, 0);
+  const maxLane = Math.max(...lanes, 0);
   const depthTopByDepth = new Map<number, number>();
   let currentTop = SCRIPT_GRAPH_CANVAS_PADDING;
   for (const depth of depths) {
@@ -2502,7 +2512,7 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
     const incomingCount = incomingCountById.get(beat.id) ?? 0;
     const boxHeight = estimatedHeightById.get(beat.id) ?? 360;
     const depth = depthById.get(beat.id) ?? 0;
-    const row = rowById.get(beat.id) ?? 0;
+    const row = laneById.get(beat.id) ?? 0;
     return {
       beat,
       beatIndex: beatIndexById.get(beat.id) ?? 0,
@@ -2511,7 +2521,7 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
       row,
       x:
         SCRIPT_GRAPH_CANVAS_PADDING +
-        (row - minRow) * (SCRIPT_GRAPH_NODE_WIDTH + SCRIPT_GRAPH_COLUMN_GAP),
+        (row - minLane) * (SCRIPT_GRAPH_NODE_WIDTH + SCRIPT_GRAPH_COLUMN_GAP),
       y: depthTopByDepth.get(depth) ?? SCRIPT_GRAPH_CANVAS_PADDING,
       boxHeight,
       incomingCount,
@@ -2527,6 +2537,7 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
   const nodeById = new Map(nodes.map((node) => [node.beat.id, node]));
   const connections: ScriptGraphConnection[] = [];
   let missingReferenceCount = 0;
+  const reachableSet = new Set(nodes.map((node) => node.beat.id));
   for (const node of nodes) {
     for (const edge of node.outgoing) {
       if (!edge.targetId || !edge.targetExists) {
@@ -2573,8 +2584,8 @@ function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
       ? Math.max(
           320,
           SCRIPT_GRAPH_CANVAS_PADDING * 2 +
-            (maxRow - minRow + 1) * SCRIPT_GRAPH_NODE_WIDTH +
-            (maxRow - minRow) *
+            (maxLane - minLane + 1) * SCRIPT_GRAPH_NODE_WIDTH +
+            (maxLane - minLane) *
               SCRIPT_GRAPH_COLUMN_GAP,
         )
       : 320;
@@ -2608,8 +2619,23 @@ function renderScriptConnectionPath(
   const startY = fromNode.y + fromNode.boxHeight;
   const endX = toNode.x + SCRIPT_GRAPH_NODE_WIDTH / 2;
   const endY = toNode.y;
-  const curveOffset = Math.max(40, Math.abs(endY - startY) * 0.35);
-  return `M ${startX} ${startY} C ${startX} ${startY + curveOffset}, ${endX} ${endY - curveOffset}, ${endX} ${endY}`;
+  const branchStemY =
+    startY + (fromNode.outgoing.length > 1 ? 34 : 20);
+  const mergeJoinY =
+    endY - (toNode.incomingCount > 1 ? 34 : 20);
+
+  if (mergeJoinY <= branchStemY + 12) {
+    const curveOffset = Math.max(28, Math.abs(endY - startY) * 0.35);
+    return `M ${startX} ${startY} C ${startX} ${startY + curveOffset}, ${endX} ${endY - curveOffset}, ${endX} ${endY}`;
+  }
+
+  const controlOffset = Math.max(26, (mergeJoinY - branchStemY) * 0.28);
+  return [
+    `M ${startX} ${startY}`,
+    `L ${startX} ${branchStemY}`,
+    `C ${startX} ${branchStemY + controlOffset}, ${endX} ${mergeJoinY - controlOffset}, ${endX} ${mergeJoinY}`,
+    `L ${endX} ${endY}`,
+  ].join(" ");
 }
 
 function ScriptGraphBeatCard({
