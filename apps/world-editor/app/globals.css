@@ -997,6 +997,19 @@ a {
   text-shadow: none;
 }
 
+.editor-scene-scale-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 2px solid #0b0f14;
+  background: #f3f6f9;
+  box-shadow: none;
+  cursor: nwse-resize;
+  z-index: 3;
+}
+
 .editor-scene-object small,
 .editor-runtime-object small {
   color: var(--editor-ink-soft);
@@ -1088,6 +1101,46 @@ a {
   max-height: 280px;
   object-fit: contain;
   background: #0f141a;
+}
+
+.editor-collision-preview-stage {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  overflow: hidden;
+  border-radius: var(--editor-radius-lg);
+  border: 1px solid var(--editor-panel-line);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)),
+    #0f141a;
+}
+
+.editor-collision-preview-frame {
+  position: relative;
+}
+
+.editor-collision-preview-sprite {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--editor-radius-md);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  box-shadow: none;
+}
+
+.editor-collision-preview-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.editor-collision-preview-bounds {
+  position: absolute;
+  border: 2px solid #66d46f;
+  box-shadow: none;
+  pointer-events: none;
 }
 
 .editor-board-grid {

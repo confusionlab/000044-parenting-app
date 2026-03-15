@@ -779,6 +779,24 @@ function getPlacementBounds(
   };
 }
 
+function getRenderScaleSign(value: number) {
+  return value < 0 ? -1 : 1;
+}
+
+function getApproximateUniformScaleMagnitude(
+  worldObject:
+    | CompiledWorldManifest["objects"][number]
+    | ReturnType<typeof materializeCompiledWorldObject>,
+) {
+  const renderTransform = getWorldObjectRenderTransform(worldObject);
+  const baseWidth = worldObject.width / Math.abs(renderTransform.scaleX);
+  const baseHeight = worldObject.height / Math.abs(renderTransform.scaleY);
+  const baseDiagonal = Math.hypot(baseWidth, baseHeight);
+  return baseDiagonal > 0
+    ? Math.hypot(worldObject.width, worldObject.height) / baseDiagonal
+    : 1;
+}
+
 function objectLabel(
   worldObject:
     | CompiledWorldManifest["objects"][number]
@@ -2158,6 +2176,7 @@ function WorldSceneEditor({
   onSelectKey,
   zoom,
   onMovePlacement,
+  onScalePlacement,
   onMoveNavigation,
   onCreatePlacement,
 }: {
@@ -2169,22 +2188,39 @@ function WorldSceneEditor({
   onSelectKey: (key: SelectionKey) => void;
   zoom: number;
   onMovePlacement: (placementId: string, x: number, y: number) => void;
+  onScalePlacement: (
+    placementId: string,
+    nextTransform: RenderTransformValues,
+  ) => void;
   onMoveNavigation: (navigationId: string, x: number, y: number) => void;
   onCreatePlacement: (prefabId: string, x: number, y: number) => void;
 }) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const panMovedRef = useRef(false);
-  const [dragState, setDragState] = useState<null | {
-    entity: "placement" | "navigation";
-    id: string;
-    startPointer: { x: number; y: number };
-    startValue: { x: number; y: number };
-    minX: number;
-    minY: number;
-    maxX: number;
-    maxY: number;
-  }>(null);
+  const [dragState, setDragState] = useState<
+    | null
+    | {
+        entity: "placement" | "navigation";
+        id: string;
+        startPointer: { x: number; y: number };
+        startValue: { x: number; y: number };
+        minX: number;
+        minY: number;
+        maxX: number;
+        maxY: number;
+      }
+    | {
+        entity: "placement-scale";
+        id: string;
+        placementOrigin: { x: number; y: number };
+        handleVector: { x: number; y: number };
+        startMagnitude: number;
+        signX: number;
+        signY: number;
+        rotationDeg: number;
+      }
+  >(null);
   const [panState, setPanState] = useState<null | {
     pointerId: number;
     startX: number;
@@ -2211,6 +2247,32 @@ function WorldSceneEditor({
         world.width,
         world.height,
       );
+      if (activeDrag.entity === "placement-scale") {
+        const denominator =
+          activeDrag.handleVector.x ** 2 + activeDrag.handleVector.y ** 2;
+        if (denominator <= 0.0001) {
+          return;
+        }
+        const pointerVector = {
+          x: point.x - activeDrag.placementOrigin.x,
+          y: point.y - activeDrag.placementOrigin.y,
+        };
+        const projectionRatio =
+          (pointerVector.x * activeDrag.handleVector.x +
+            pointerVector.y * activeDrag.handleVector.y) /
+          denominator;
+        const nextMagnitude = clamp(
+          activeDrag.startMagnitude * projectionRatio,
+          0.1,
+          4,
+        );
+        onScalePlacement(activeDrag.id, {
+          scaleX: activeDrag.signX * nextMagnitude,
+          scaleY: activeDrag.signY * nextMagnitude,
+          rotationDeg: activeDrag.rotationDeg,
+        });
+        return;
+      }
       const nextX = clamp(
         activeDrag.startValue.x + (point.x - activeDrag.startPointer.x),
         activeDrag.minX,
@@ -2238,7 +2300,14 @@ function WorldSceneEditor({
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
     };
-  }, [dragState, onMoveNavigation, onMovePlacement, world.height, world.width]);
+  }, [
+    dragState,
+    onMoveNavigation,
+    onMovePlacement,
+    onScalePlacement,
+    world.height,
+    world.width,
+  ]);
 
   function placePrefab(prefabId: string, clientX: number, clientY: number) {
     if (!stageRef.current) {
@@ -2388,65 +2457,108 @@ function WorldSceneEditor({
                 world.width,
                 world.height,
               );
+              const placementSelectionKey = `world:placement:${placement.id}`;
+              const isSelected = selectedKey === placementSelectionKey;
+              const renderTransform = getWorldObjectRenderTransform(
+                resolvedPlacementObject,
+              );
+              const footprintBounds = getWorldObjectFootprintBoundsAtPosition(
+                resolvedPlacementObject,
+                {
+                  x: placement.x,
+                  y: placement.y,
+                },
+              );
+              const uniformScaleMagnitude = getApproximateUniformScaleMagnitude(
+                resolvedPlacementObject,
+              );
+              const scaleHandleVector = {
+                x: footprintBounds.right - placement.x,
+                y: footprintBounds.bottom - placement.y,
+              };
               return (
-                <button
-                  key={placement.id}
-                  aria-label={label}
-                  className="editor-scene-object"
-                  data-active={
-                    selectedKey === `world:placement:${placement.id}`
-                  }
-                  data-image-surface={showSurfaceText ? "false" : "true"}
-                  style={{
-                    left: `${placement.x}px`,
-                    top: `${placement.y}px`,
-                    width: `${size.width}px`,
-                    height: `${size.height}px`,
-                    ...prefabSurfaceStyle(prefab, assetLookup, assetBaseUrl),
-                    ...surfaceTransformStyle,
-                  }}
-                  title={hint ? `${label} - ${hint}` : label}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelectKey(`world:placement:${placement.id}`);
-                  }}
-                  onPointerDown={(event) => {
-                    event.stopPropagation();
-                    const point = getStagePoint(
-                      stageRef.current!,
-                      event.clientX,
-                      event.clientY,
-                      world.width,
-                      world.height,
-                    );
-                    onSelectKey(`world:placement:${placement.id}`);
-                    setDragState({
-                      entity: "placement",
-                      id: placement.id,
-                      startPointer: point,
-                      startValue: { x: placement.x, y: placement.y },
-                      minX: placementBounds.minX,
-                      minY: placementBounds.minY,
-                      maxX: placementBounds.maxX,
-                      maxY: placementBounds.maxY,
-                    });
-                  }}
-                  type="button"
-                >
-                  {showSurfaceText ? (
+                <div key={placement.id}>
+                  <button
+                    aria-label={label}
+                    className="editor-scene-object"
+                    data-active={isSelected}
+                    data-image-surface={showSurfaceText ? "false" : "true"}
+                    style={{
+                      left: `${placement.x}px`,
+                      top: `${placement.y}px`,
+                      width: `${size.width}px`,
+                      height: `${size.height}px`,
+                      ...prefabSurfaceStyle(prefab, assetLookup, assetBaseUrl),
+                      ...surfaceTransformStyle,
+                    }}
+                    title={hint ? `${label} - ${hint}` : label}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onSelectKey(placementSelectionKey);
+                    }}
+                    onPointerDown={(event) => {
+                      event.stopPropagation();
+                      const point = getStagePoint(
+                        stageRef.current!,
+                        event.clientX,
+                        event.clientY,
+                        world.width,
+                        world.height,
+                      );
+                      onSelectKey(placementSelectionKey);
+                      setDragState({
+                        entity: "placement",
+                        id: placement.id,
+                        startPointer: point,
+                        startValue: { x: placement.x, y: placement.y },
+                        minX: placementBounds.minX,
+                        minY: placementBounds.minY,
+                        maxX: placementBounds.maxX,
+                        maxY: placementBounds.maxY,
+                      });
+                    }}
+                    type="button"
+                  >
+                    {showSurfaceText ? (
+                      <div
+                        style={{
+                          display: "grid",
+                          gap: 4,
+                          justifyItems: "start",
+                          ...contentTransformStyle,
+                        }}
+                      >
+                        <strong>{label}</strong>
+                        <small>{hint}</small>
+                      </div>
+                    ) : null}
+                  </button>
+                  {isSelected ? (
                     <div
+                      className="editor-scene-scale-handle"
                       style={{
-                        display: "grid",
-                        gap: 4,
-                        justifyItems: "start",
-                        ...contentTransformStyle,
+                        left: `${footprintBounds.right}px`,
+                        top: `${footprintBounds.bottom}px`,
                       }}
-                    >
-                      <strong>{label}</strong>
-                      <small>{hint}</small>
-                    </div>
+                      onPointerDown={(event) => {
+                        event.stopPropagation();
+                        onSelectKey(placementSelectionKey);
+                        setDragState({
+                          entity: "placement-scale",
+                          id: placement.id,
+                          placementOrigin: { x: placement.x, y: placement.y },
+                          handleVector: scaleHandleVector,
+                          startMagnitude: uniformScaleMagnitude,
+                          signX: getRenderScaleSign(renderTransform.scaleX),
+                          signY: getRenderScaleSign(renderTransform.scaleY),
+                          rotationDeg: renderTransform.rotationDeg,
+                        });
+                      }}
+                      role="presentation"
+                      title="Drag to scale uniformly"
+                    />
                   ) : null}
-                </button>
+                </div>
               );
             })}
 
@@ -3192,9 +3304,107 @@ function BehaviorEditor({
   );
 }
 
+function CollisionComponentPreview({
+  collision,
+  sprite,
+  objectWidth,
+  objectHeight,
+  assetLookup,
+  assetBaseUrl,
+}: {
+  collision: Extract<
+    ReturnType<typeof getResolvedPrefabComponents>[number],
+    { type: "collision" }
+  >;
+  sprite: Extract<
+    ReturnType<typeof getResolvedPrefabComponents>[number],
+    { type: "sprite" }
+  > | null;
+  objectWidth: number;
+  objectHeight: number;
+  assetLookup: Map<string, AssetManifestEntry>;
+  assetBaseUrl: string | null;
+}) {
+  const imageUrl =
+    sprite?.asset.kind === "image"
+      ? resolveAssetUrl(sprite.asset, assetLookup, assetBaseUrl)
+      : null;
+  const spriteSurfaceStyle = sprite
+    ? buildAssetSurfaceStyle(sprite.asset, assetLookup, assetBaseUrl, "#F5F3EA")
+    : { backgroundColor: "#F5F3EA" };
+  const collisionLeft = collision.insetLeft - collision.margin;
+  const collisionTop = collision.insetTop - collision.margin;
+  const collisionRight = objectWidth - collision.insetRight + collision.margin;
+  const collisionBottom =
+    objectHeight - collision.insetBottom + collision.margin;
+  const previewMinX = Math.min(0, collisionLeft);
+  const previewMinY = Math.min(0, collisionTop);
+  const previewMaxX = Math.max(objectWidth, collisionRight);
+  const previewMaxY = Math.max(objectHeight, collisionBottom);
+  const previewWidth = Math.max(1, previewMaxX - previewMinX);
+  const previewHeight = Math.max(1, previewMaxY - previewMinY);
+  const previewScale = Math.min(220 / previewWidth, 180 / previewHeight, 1.75);
+
+  return (
+    <div className="editor-inline-card">
+      <div className="editor-inline-card-head">
+        <div>
+          <div className="editor-inline-card-title">Solid bounds preview</div>
+          <p className="editor-inline-card-copy">
+            Green outline shows the actual collision shape.
+          </p>
+        </div>
+      </div>
+      <div className="editor-collision-preview-stage">
+        <div
+          className="editor-collision-preview-frame"
+          style={{
+            width: `${previewWidth * previewScale}px`,
+            height: `${previewHeight * previewScale}px`,
+          }}
+        >
+          <div
+            className="editor-collision-preview-sprite"
+            style={{
+              left: `${-previewMinX * previewScale}px`,
+              top: `${-previewMinY * previewScale}px`,
+              width: `${objectWidth * previewScale}px`,
+              height: `${objectHeight * previewScale}px`,
+              ...spriteSurfaceStyle,
+            }}
+          >
+            {imageUrl ? (
+              <img
+                alt={sprite?.asset.assetKey ?? "Collision preview"}
+                className="editor-collision-preview-image"
+                src={imageUrl}
+              />
+            ) : null}
+          </div>
+          <div
+            className="editor-collision-preview-bounds"
+            style={{
+              left: `${(collisionLeft - previewMinX) * previewScale}px`,
+              top: `${(collisionTop - previewMinY) * previewScale}px`,
+              width: `${Math.max(2, (collisionRight - collisionLeft) * previewScale)}px`,
+              height: `${Math.max(2, (collisionBottom - collisionTop) * previewScale)}px`,
+            }}
+          />
+        </div>
+      </div>
+      <div className="editor-inline-card-copy">
+        Uses prefab size {formatEditorNumber(objectWidth)} x{" "}
+        {formatEditorNumber(objectHeight)}.
+      </div>
+    </div>
+  );
+}
+
 function PrefabComponentEditor({
   component,
   parameters,
+  resolvedPrefabComponents,
+  prefabDefaultSize,
   unlockOptions,
   assetLookup,
   assetBaseUrl,
@@ -3204,6 +3414,8 @@ function PrefabComponentEditor({
 }: {
   component: PrefabComponent;
   parameters: ParameterDefinition[];
+  resolvedPrefabComponents: ReturnType<typeof getResolvedPrefabComponents>;
+  prefabDefaultSize: { width: number; height: number };
   unlockOptions: Array<{ value: string; label: string }>;
   assetLookup: Map<string, AssetManifestEntry>;
   assetBaseUrl: string | null;
@@ -3218,6 +3430,16 @@ function PrefabComponentEditor({
   );
   const resolvedSprite =
     resolvedComponent.type === "sprite" ? resolvedComponent : null;
+  const resolvedCollision =
+    resolvedComponent.type === "collision" ? resolvedComponent : null;
+  const resolvedPrefabSprite =
+    resolvedPrefabComponents.find(
+      (
+        prefabComponent,
+      ): prefabComponent is (typeof resolvedPrefabComponents)[number] & {
+        type: "sprite";
+      } => prefabComponent.type === "sprite",
+    ) ?? null;
   const componentLabel = describeComponent(component);
   const spritePreviewUrl = resolvedSprite
     ? resolveAssetUrl(resolvedSprite.asset, assetLookup, assetBaseUrl)
@@ -3707,6 +3929,16 @@ function PrefabComponentEditor({
 
           {component.type === "collision" ? (
             <div className="editor-stack-tight">
+              {resolvedCollision ? (
+                <CollisionComponentPreview
+                  collision={resolvedCollision}
+                  sprite={resolvedPrefabSprite}
+                  objectWidth={prefabDefaultSize.width}
+                  objectHeight={prefabDefaultSize.height}
+                  assetLookup={assetLookup}
+                  assetBaseUrl={assetBaseUrl}
+                />
+              ) : null}
               <div className="editor-two-column">
                 <BindableNumberField
                   label="Inset top"
@@ -5819,6 +6051,8 @@ export function EditorShell() {
       }
 
       const prefabTags = getPrefabTags(prefabDocument);
+      const resolvedPrefabComponents =
+        getResolvedPrefabComponents(prefabDocument);
 
       return (
         <Panel
@@ -6012,6 +6246,11 @@ export function EditorShell() {
                     key={component.id}
                     component={component}
                     parameters={prefabDocument.parameters}
+                    resolvedPrefabComponents={resolvedPrefabComponents}
+                    prefabDefaultSize={{
+                      width: prefabDocument.defaultWidth,
+                      height: prefabDocument.defaultHeight,
+                    }}
                     unlockOptions={unlockOptions}
                     assetLookup={assetLookup}
                     assetBaseUrl={assetBaseUrl}
@@ -7990,6 +8229,20 @@ export function EditorShell() {
                     placements: world.placements.map((placement) =>
                       placement.id === placementId
                         ? { ...placement, x, y }
+                        : placement,
+                    ),
+                  }))
+                }
+                onScalePlacement={(placementId, nextTransform) =>
+                  updateWorld((world) => ({
+                    ...world,
+                    placements: world.placements.map((placement) =>
+                      placement.id === placementId
+                        ? upsertPlacementRenderTransform(
+                            placement,
+                            prefabLookup.get(placement.prefabId) ?? null,
+                            nextTransform,
+                          )
                         : placement,
                     ),
                   }))

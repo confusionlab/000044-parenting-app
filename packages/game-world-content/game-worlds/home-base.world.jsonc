@@ -116,7 +116,15 @@
       "width": null,
       "height": null,
       "parameterValues": {},
-      "components": []
+      "components": [
+        {
+          "id": "instance_transform",
+          "type": "render_transform",
+          "scaleX": 0.6134325159947347,
+          "scaleY": 0.6134325159947347,
+          "rotationDeg": 0
+        }
+      ]
     },
     {
       "id": "desk",
@@ -126,7 +134,15 @@
       "width": null,
       "height": null,
       "parameterValues": {},
-      "components": []
+      "components": [
+        {
+          "id": "instance_transform",
+          "type": "render_transform",
+          "scaleX": 0.558273930406575,
+          "scaleY": 0.558273930406575,
+          "rotationDeg": 0
+        }
+      ]
     },
     {
       "id": "sofa",
@@ -136,7 +152,15 @@
       "width": null,
       "height": null,
       "parameterValues": {},
-      "components": []
+      "components": [
+        {
+          "id": "instance_transform",
+          "type": "render_transform",
+          "scaleX": 0.6333981547819221,
+          "scaleY": 0.6333981547819221,
+          "rotationDeg": 0
+        }
+      ]
     }
   ],
   "navigation": [],

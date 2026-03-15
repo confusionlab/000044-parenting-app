@@ -2495,7 +2495,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "a8553b124089",
+      "contentRevision": "9a7d7c97c1e7",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2840,6 +2840,13 @@ export const compiledContent = {
               "insetBottom": 116,
               "insetLeft": 20,
               "margin": 0
+            },
+            {
+              "id": "instance_transform",
+              "type": "render_transform",
+              "scaleX": 0.6134325159947347,
+              "scaleY": 0.6134325159947347,
+              "rotationDeg": 0
             }
           ],
           "parameterValues": {}
@@ -2872,6 +2879,13 @@ export const compiledContent = {
               "insetBottom": 12,
               "insetLeft": 54,
               "margin": 0
+            },
+            {
+              "id": "instance_transform",
+              "type": "render_transform",
+              "scaleX": 0.558273930406575,
+              "scaleY": 0.558273930406575,
+              "rotationDeg": 0
             }
           ],
           "parameterValues": {}
@@ -2904,6 +2918,13 @@ export const compiledContent = {
               "insetBottom": 18,
               "insetLeft": 16,
               "margin": 0
+            },
+            {
+              "id": "instance_transform",
+              "type": "render_transform",
+              "scaleX": 0.6333981547819221,
+              "scaleY": 0.6333981547819221,
+              "rotationDeg": 0
             }
           ],
           "parameterValues": {}
