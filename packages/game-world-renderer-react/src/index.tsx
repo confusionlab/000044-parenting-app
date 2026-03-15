@@ -1389,20 +1389,15 @@ export function GameWorldRenderer({
 
       <View style={[styles.hudLayer, styles.pointerEventsBoxNone]}>
         <View style={styles.topHud}>
-          <View style={styles.chipRow}>
-            <View style={styles.chip}>
-              <Text style={styles.chipText}>
-                {manifest.scopeType === "child"
-                  ? "Child world"
-                  : "Shared world"}
-              </Text>
-            </View>
-            {statusChips.map((chip) => (
+          {statusChips.length > 0 ? (
+            <View style={styles.chipRow}>
+              {statusChips.map((chip) => (
               <View key={chip} style={styles.chip}>
                 <Text style={styles.chipText}>{chip}</Text>
               </View>
             ))}
-          </View>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.bottomHud}>

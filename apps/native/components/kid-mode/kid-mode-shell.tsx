@@ -42,6 +42,7 @@ import {
   type CharacterJumpMotionConfig,
 } from "@repo/game-world-renderer-react";
 import { AppButton, SectionHeading, Surface } from "@repo/ui-native";
+import { MapPin, Star } from "phosphor-react-native";
 
 import { getNativeEnvStatus } from "../../lib/env";
 import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
@@ -638,8 +639,7 @@ function KidModeShellSession({
               },
             ]}
           >
-            <Text style={styles.kidFloatingButtonIcon}>#</Text>
-            <Text style={styles.kidFloatingButtonLabel}>Map</Text>
+            <MapPin size={30} weight="duotone" color="#18314a" />
           </Pressable>
 
           <Pressable
@@ -650,14 +650,14 @@ function KidModeShellSession({
             }}
             style={[
               styles.kidFloatingButton,
+              styles.kidUiButton,
               {
                 right: spacing.lg,
                 bottom: insets.bottom + spacing.lg,
               },
             ]}
           >
-            <Text style={styles.kidFloatingButtonIcon}>+</Text>
-            <Text style={styles.kidFloatingButtonLabel}>UI</Text>
+            <Star size={34} weight="duotone" color="#18314a" />
           </Pressable>
         </View>
 
@@ -1127,7 +1127,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: 96,
     height: 96,
-    borderRadius: 30,
+    borderRadius: 999,
     backgroundColor: "#ffe27a",
     borderWidth: 2,
     borderColor: "#18314a",
@@ -1139,6 +1139,11 @@ const styles = StyleSheet.create({
   },
   kidMapButton: {
     backgroundColor: "#b7ebff",
+    borderWidth: 0,
+  },
+  kidUiButton: {
+    borderRadius: 999,
+    borderWidth: 0,
   },
   kidFloatingButtonIcon: {
     color: "#18314a",
