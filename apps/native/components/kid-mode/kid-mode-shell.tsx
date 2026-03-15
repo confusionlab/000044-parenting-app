@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Image,
+  ImageBackground,
   Modal,
   Pressable,
   ScrollView,
@@ -46,6 +48,13 @@ import { KidBottomNav, type KidPanel } from "./kid-bottom-nav";
 import { KidTicketCard } from "./kid-ticket-card";
 import { useKidWorldCues } from "./use-kid-world-cues";
 import { useKidWorldPersistence } from "./use-kid-world-persistence";
+
+const kidQuestScrollImage = require("../../assets/scroll.png");
+const kidQuestScrollSource = Image.resolveAssetSource(kidQuestScrollImage);
+const kidQuestScrollAspectRatio =
+  kidQuestScrollSource.width && kidQuestScrollSource.height
+    ? kidQuestScrollSource.width / kidQuestScrollSource.height
+    : 303 / 419;
 
 const emptyWorldStates = [] as const;
 const emptyMutableWorldStates: Array<{
@@ -115,9 +124,9 @@ type KidPendingRequest =
 type KidQuestCardItem = {
   key: string;
   questName: string;
+  challengeText: string;
   progressLabel: string;
   rewardLabel: string | null;
-  detail: string | null;
 };
 
 function kidGetPointTypeLabel(
@@ -225,6 +234,9 @@ function KidModeShellSession({
   const [kidError, setKidError] = useState<string | null>(null);
   const [kidRuntimeState, setKidRuntimeState] =
     useState<WorldRuntimeState | null>(null);
+  const [kidQuestRailHeight, setKidQuestRailHeight] = useState<number | null>(
+    null,
+  );
   const [activeSpeechRun, setActiveSpeechRun] = useState<SpeechRun | null>(null);
   const [pendingSpeechOccasion, setPendingSpeechOccasion] =
     useState<ScriptOccasion | null>(null);
@@ -404,9 +416,9 @@ function KidModeShellSession({
     (quest) => ({
       key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`,
       questName: quest.questName,
+      challengeText: quest.challengeLabel,
       progressLabel: quest.progressLabel,
       rewardLabel: quest.unlockName ?? null,
-      detail: quest.isCompleted ? "Ready to collect soon." : "Work on this now.",
     }),
   );
 
@@ -836,32 +848,58 @@ function KidModeShellSession({
                     ) : null}
 
                     {kidPanel === "quests" ? (
-                      <View style={styles.kidPanelSection}>
+                      <View style={[styles.kidPanelSection, styles.kidQuestPanelSection]}>
                         <Text style={styles.kidPanelTitle}>Quests</Text>
-                        <View style={styles.kidPanelList}>
+                        <View
+                          style={styles.kidQuestRail}
+                          onLayout={(event) => {
+                            const height = event.nativeEvent.layout.height;
+                            setKidQuestRailHeight((current) =>
+                              current === height ? current : height,
+                            );
+                          }}
+                        >
                           {kidActiveQuests.length ? (
-                            kidActiveQuests.map((quest) => (
-                              <View key={quest.key} style={styles.kidQuestCard}>
-                                <View style={styles.kidQuestMeta}>
-                                  <Text style={styles.kidQuestTitle}>
-                                    {quest.questName}
-                                  </Text>
-                                  <Text style={styles.kidQuestProgress}>
-                                    {quest.progressLabel}
-                                  </Text>
+                            <ScrollView
+                              horizontal
+                              showsHorizontalScrollIndicator={false}
+                              contentContainerStyle={styles.kidQuestRailContent}
+                            >
+                              {kidActiveQuests.map((quest) => (
+                                <ImageBackground
+                                  key={quest.key}
+                                  source={kidQuestScrollImage}
+                                  resizeMode="cover"
+                                  style={[
+                                    styles.kidQuestCard,
+                                    kidQuestRailHeight !== null
+                                      ? {
+                                          height: kidQuestRailHeight,
+                                          width: kidQuestRailHeight * kidQuestScrollAspectRatio,
+                                        }
+                                      : null,
+                                  ]}
+                                  imageStyle={styles.kidQuestCardImage}
+                                >
+                                  <View style={styles.kidQuestMeta}>
+                                    <Text style={styles.kidQuestTitle}>
+                                      {quest.questName}
+                                    </Text>
+                                    <Text style={styles.kidQuestDetail}>
+                                      {quest.challengeText}
+                                    </Text>
+                                    <Text style={styles.kidQuestProgress}>
+                                      {quest.progressLabel}
+                                    </Text>
                                   {quest.rewardLabel ? (
                                     <Text style={styles.kidQuestReward}>
-                                      Reward: {quest.rewardLabel}
+                                      Prize: {quest.rewardLabel}
                                     </Text>
                                   ) : null}
-                                  {quest.detail ? (
-                                    <Text style={styles.kidQuestDetail}>
-                                      {quest.detail}
-                                    </Text>
-                                  ) : null}
-                                </View>
-                              </View>
-                            ))
+                                  </View>
+                                </ImageBackground>
+                              ))}
+                            </ScrollView>
                           ) : (
                             <Text style={styles.kidEmptyStateText}>
                               No quests right now.
@@ -1158,6 +1196,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   kidFullscreenContent: {
+    flexGrow: 1,
     padding: spacing.lg,
     gap: spacing.lg,
     paddingBottom: spacing.xl,
@@ -1262,6 +1301,9 @@ const styles = StyleSheet.create({
   },
   kidPanelSection: {
     gap: spacing.md,
+  },
+  kidQuestPanelSection: {
+    flex: 1,
   },
   kidPanelTitle: {
     color: colors.ink,
@@ -1407,12 +1449,25 @@ const styles = StyleSheet.create({
     letterSpacing: -1,
   },
   kidQuestCard: {
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    backgroundColor: colors.paperStrong,
-    borderWidth: 1,
-    borderColor: colors.line,
-    gap: spacing.sm,
+    alignSelf: "center",
+    justifyContent: "center",
+    aspectRatio: kidQuestScrollAspectRatio,
+    flexShrink: 0,
+    paddingHorizontal: spacing.xl + spacing.sm,
+    paddingVertical: spacing.xl + spacing.md,
+  },
+  kidQuestCardImage: {
+    resizeMode: "cover",
+  },
+  kidQuestRail: {
+    width: "100%",
+    flex: 1,
+    justifyContent: "center",
+  },
+  kidQuestRailContent: {
+    paddingHorizontal: spacing.sm,
+    gap: spacing.md * 3,
+    alignItems: "center",
   },
   kidQuestBadgeRow: {
     flexDirection: "row",
@@ -1432,7 +1487,9 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   kidQuestMeta: {
-    gap: 4,
+    gap: 6,
+    alignItems: "center",
+    justifyContent: "center",
     flex: 1,
   },
   kidQuestTitle: {
@@ -1440,24 +1497,28 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 32,
     fontWeight: "800",
+    textAlign: "center",
   },
   kidQuestProgress: {
     color: colors.inkSoft,
     fontSize: 19,
     lineHeight: 24,
     fontWeight: "700",
+    textAlign: "center",
   },
   kidQuestReward: {
     color: colors.inkSoft,
     fontSize: 18,
     lineHeight: 22,
     fontWeight: "800",
+    textAlign: "center",
   },
   kidQuestDetail: {
     color: colors.inkSoft,
     fontSize: 17,
     lineHeight: 22,
     fontWeight: "700",
+    textAlign: "center",
   },
   kidEmptyStateText: {
     color: colors.inkSoft,

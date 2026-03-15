@@ -44,6 +44,7 @@ export type QuestProgress = {
   isCompleted: boolean;
   activatedAt: string;
   questName: string;
+  challengeLabel: string;
   progressLabel: string;
   unlockDefinitionId: string | null;
   unlockName: string | null;
@@ -111,6 +112,45 @@ function questOwnerKey(quest: Pick<Quest, "ownerScopeType" | "ownerScopeId">) {
 
 function getPointTypeName(pointTypes: PointType[], pointTypeId: string): string {
   return pointTypes.find((item) => item.id === pointTypeId)?.name ?? "Points";
+}
+
+function getActionName(
+  actionDefinitions: ActionDefinition[],
+  actionDefinitionId: string | null,
+): string {
+  if (!actionDefinitionId) {
+    return "the activity";
+  }
+  return (
+    actionDefinitions.find((item) => item.id === actionDefinitionId)?.name ??
+    "the activity"
+  );
+}
+
+function describeQuestChallenge(
+  quest: Quest,
+  pointTypes: PointType[],
+  actionDefinitions: ActionDefinition[],
+): string {
+  const count = quest.templateParams.targetCount;
+  const timesLabel = count === 1 ? "time" : "times";
+
+  switch (quest.templateType) {
+    case "action_count":
+      return `Do ${getActionName(actionDefinitions, quest.templateParams.actionDefinitionId)} ${count} ${timesLabel}.`;
+    case "co_action_count":
+      return `Do ${getActionName(actionDefinitions, quest.templateParams.actionDefinitionId)} together ${count} ${timesLabel}.`;
+    case "point_total_by_type":
+      return `Earn ${count} ${getPointTypeName(pointTypes, quest.templateParams.pointTypeId ?? "")} points.`;
+    case "timeboxed_point_total":
+      return `Earn ${count} ${getPointTypeName(pointTypes, quest.templateParams.pointTypeId ?? "")} points in time.`;
+    case "streak_by_action":
+      return `Do ${getActionName(actionDefinitions, quest.templateParams.actionDefinitionId)} for ${count} days in a row.`;
+    case "co_streak_by_action":
+      return `Do ${getActionName(actionDefinitions, quest.templateParams.actionDefinitionId)} together for ${count} days in a row.`;
+    case "timeboxed_action_count":
+      return `Do ${getActionName(actionDefinitions, quest.templateParams.actionDefinitionId)} ${count} ${timesLabel} before time runs out.`;
+  }
 }
 
 function getActiveActionEvents(
@@ -661,6 +701,11 @@ export function buildFamilyProjection(input: FamilyProjectionInput): FamilyProje
       isCompleted,
       activatedAt: quest.activatedAt ?? input.nowIso,
       questName: quest.name,
+      challengeLabel: describeQuestChallenge(
+        quest,
+        input.pointTypes,
+        input.actionDefinitions,
+      ),
       progressLabel,
       unlockDefinitionId: pairedUnlockDefinitionId,
       unlockName: pairedUnlockName,

@@ -457,6 +457,7 @@ describe("KidModeShell", () => {
           ownerScopeId: "child_1",
           questId: "quest_1",
           questName: "Brush teeth twice",
+          challengeLabel: "Do Brush teeth 2 times.",
           currentValue: 1,
           targetValue: 2,
           isCompleted: false,
@@ -521,14 +522,10 @@ describe("KidModeShell", () => {
     fireEvent.click(screen.getByText("UI"));
     fireEvent.click(screen.getByRole("button", { name: "Quests" }));
 
-    expect(screen.getByText("Active now")).toBeTruthy();
-    expect(screen.getByText("Coming up")).toBeTruthy();
-    expect(screen.getByText("Completed")).toBeTruthy();
+    expect(screen.getByText("Quests")).toBeTruthy();
     expect(screen.getByText("Brush teeth twice")).toBeTruthy();
-    expect(screen.getByText("Garden parade")).toBeTruthy();
-    expect(screen.getByText("Cloud parade")).toBeTruthy();
-    expect(screen.getByText("Reward: Garden lantern")).toBeTruthy();
-    expect(screen.getByText("Reward: Garden banner")).toBeTruthy();
-    expect(screen.getByText("Unlocked Cloud boat")).toBeTruthy();
+    expect(screen.getByText("Do Brush teeth 2 times.")).toBeTruthy();
+    expect(screen.getByText("1/2 done")).toBeTruthy();
+    expect(screen.getByText("Prize: Garden lantern")).toBeTruthy();
   });
 });

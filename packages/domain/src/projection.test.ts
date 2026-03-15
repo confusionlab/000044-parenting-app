@@ -223,6 +223,7 @@ describe("buildFamilyProjection", () => {
     expect(projection.activeQuestProgress[0]).toMatchObject({
       questId: "quest_1",
       questName: "Sparkly streak",
+      challengeLabel: "Do Brush teeth 2 times.",
       currentValue: 2,
       targetValue: 2,
       unlockDefinitionId: "unlock_1",
@@ -358,6 +359,7 @@ describe("buildFamilyProjection", () => {
       questId: "quest_family",
       ownerScopeType: "family_shared",
       ownerScopeId: family.id,
+      challengeLabel: "Do Brush teeth together 3 times.",
       unlockDefinitionId: "unlock_4",
       unlockName: "Garden ribbon",
     });
