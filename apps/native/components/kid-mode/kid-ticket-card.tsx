@@ -23,6 +23,7 @@ type KidTicketCardProps = {
   canRequest: boolean;
   affordable: boolean;
   pointsNeededToEarn?: number;
+  pointTypeName?: string;
   colorIndex: number;
   ticketNumber: number;
   onPress: () => void;
@@ -34,6 +35,7 @@ export function KidTicketCard({
   canRequest,
   affordable,
   pointsNeededToEarn,
+  pointTypeName,
   colorIndex,
   ticketNumber,
   onPress,
@@ -42,12 +44,12 @@ export function KidTicketCard({
 
   const tc = TICKET_COLORS[colorIndex % TICKET_COLORS.length]!;
   const buttonLabel = canRequest
-    ? "Ask Parent!"
-    : affordable
-      ? "Wait"
-      : pointsNeededToEarn !== undefined
-        ? `Earn ${pointsNeededToEarn} points more`
-        : "Locked";
+      ? "Ask Parent!"
+      : affordable
+        ? "Wait"
+        : pointsNeededToEarn !== undefined
+          ? `Earn ${pointsNeededToEarn} ${pointTypeName ?? "points"} points`
+          : "Locked";
 
   // Edge-to-edge gap between consecutive circles (fixed)
   const circleGap = 10;

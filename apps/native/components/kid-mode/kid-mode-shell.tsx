@@ -895,6 +895,7 @@ function KidModeShellSession({
                                     0,
                                     ticket.costPoints - (home.balances[ticket.pointTypeId] ?? 0),
                                   )}
+                                  pointTypeName={kidGetPointTypeLabel(home, ticket.pointTypeId)}
                                   colorIndex={ticketIndex}
                                   ticketNumber={ticketIndex + 1}
                                   onPress={() => {
