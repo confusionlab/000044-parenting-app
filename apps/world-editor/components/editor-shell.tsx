@@ -119,6 +119,10 @@ const FILE_KIND_ORDER: EditorFileKind[] = [
 type BehaviorComponent = Extract<PrefabComponent, { type: "behavior" }>;
 type CollisionPrefabComponent = Extract<PrefabComponent, { type: "collision" }>;
 type CollisionPreviewEdge = "top" | "right" | "bottom" | "left";
+type AuthoredScriptGraph = Pick<
+  MainCharacterScriptDefinition,
+  "entryBeatId" | "beats"
+>;
 
 type SelectionKey = string;
 type ScriptBeatType = (typeof scriptBeatTypeOptions)[number];
@@ -167,6 +171,11 @@ const MIN_INSPECTOR_WIDTH = 280;
 const MAX_INSPECTOR_WIDTH = 560;
 const MIN_STAGE_RATIO = 0.35;
 const MAX_STAGE_RATIO = 0.8;
+const SCRIPT_GRAPH_NODE_WIDTH = 248;
+const SCRIPT_GRAPH_COLUMN_GAP = 84;
+const SCRIPT_GRAPH_ROW_GAP = 196;
+const SCRIPT_GRAPH_CANVAS_PADDING = 24;
+const SCRIPT_GRAPH_ROUTE_PREVIEW_LIMIT = 4;
 
 const stringParameterTypes = ["text", "enum"] as const;
 const numberParameterTypes = ["number"] as const;
@@ -2078,6 +2087,584 @@ function SummaryTile({ label, value }: { label: string; value: string }) {
     <div className="editor-summary-tile">
       <span>{label}</span>
       <strong>{value}</strong>
+    </div>
+  );
+}
+
+function summarizeScriptCondition(condition: ScriptCondition) {
+  switch (condition.type) {
+    case "always":
+      return "Always";
+    case "has_done_action_today":
+      return "Action today";
+    case "has_any_points_today":
+      return "Points today";
+    case "has_active_quests":
+      return "Active quest";
+    case "prefab_id_is":
+      return `Prefab ${condition.prefabId}`;
+    case "world_id_is":
+      return `World ${condition.worldId}`;
+    case "has_recent_unlock":
+      return "Recent unlock";
+  }
+}
+
+function summarizeBeatBody(beat: ScriptBeat) {
+  const source =
+    beat.type === "line"
+      ? beat.text
+      : beat.type === "ai_line"
+        ? beat.prompt
+        : beat.mode === "condition"
+          ? "Choose the first matching route."
+          : "Choose a weighted route.";
+  const normalized = source.replace(/\s+/g, " ").trim();
+  if (!normalized) {
+    return "No copy yet.";
+  }
+  if (normalized.length <= 90) {
+    return normalized;
+  }
+  return `${normalized.slice(0, 87).trimEnd()}...`;
+}
+
+type ScriptGraphEdgePreview = {
+  key: string;
+  targetId: string | null;
+  targetExists: boolean;
+  label: string;
+  offset: number;
+  kind: "linear" | "condition" | "random";
+};
+
+type ScriptGraphNodePreview = {
+  beat: ScriptBeat;
+  beatType: ScriptBeatType;
+  depth: number;
+  row: number;
+  x: number;
+  y: number;
+  boxHeight: number;
+  incomingCount: number;
+  outgoing: ScriptGraphEdgePreview[];
+  isEntry: boolean;
+  isMerge: boolean;
+  isTerminal: boolean;
+};
+
+type ScriptGraphConnection = {
+  key: string;
+  fromId: string;
+  toId: string;
+  label: string;
+  kind: ScriptGraphEdgePreview["kind"];
+};
+
+type ScriptGraphModel = {
+  nodes: ScriptGraphNodePreview[];
+  connections: ScriptGraphConnection[];
+  detachedBeats: ScriptBeat[];
+  missingReferenceCount: number;
+  entryExists: boolean;
+  branchCount: number;
+  endCount: number;
+  mergeCount: number;
+  width: number;
+  height: number;
+};
+
+function getScriptBeatGraphEdges(
+  beat: ScriptBeat,
+  existingBeatIds: Set<string>,
+): ScriptGraphEdgePreview[] {
+  if (beat.type === "line" || beat.type === "ai_line") {
+    return beat.nextBeatId
+      ? [
+          {
+            key: `${beat.id}:next`,
+            targetId: beat.nextBeatId,
+            targetExists: existingBeatIds.has(beat.nextBeatId),
+            label: "Next",
+            offset: 0,
+            kind: "linear",
+          },
+        ]
+      : [];
+  }
+
+  const routeCount = beat.routes.length;
+  if (beat.mode === "condition") {
+    return beat.routes.map((route, routeIndex) => ({
+      key: `${beat.id}:${route.id}`,
+      targetId: route.nextBeatId,
+      targetExists: existingBeatIds.has(route.nextBeatId),
+      label: summarizeScriptCondition(route.condition),
+      offset: routeIndex * 2 - (routeCount - 1),
+      kind: "condition" as const,
+    }));
+  }
+
+  return beat.routes.map((route, routeIndex) => ({
+    key: `${beat.id}:${route.id}`,
+    targetId: route.nextBeatId,
+    targetExists: existingBeatIds.has(route.nextBeatId),
+    label: `${route.id} x${route.weight}`,
+    offset: routeIndex * 2 - (routeCount - 1),
+    kind: "random" as const,
+  }));
+}
+
+function findNearestOpenRow(preferredRow: number, occupiedRows: Set<number>) {
+  const roundedPreferred = Math.round(preferredRow);
+  if (!occupiedRows.has(roundedPreferred)) {
+    return roundedPreferred;
+  }
+
+  for (let distance = 1; distance < 200; distance += 1) {
+    const lower = roundedPreferred - distance;
+    if (!occupiedRows.has(lower)) {
+      return lower;
+    }
+    const upper = roundedPreferred + distance;
+    if (!occupiedRows.has(upper)) {
+      return upper;
+    }
+  }
+
+  return roundedPreferred;
+}
+
+function buildScriptBeatAnchorId(prefix: string, beatId: string) {
+  return `${prefix}-${encodeURIComponent(beatId)}`;
+}
+
+function buildScriptGraphModel(script: AuthoredScriptGraph): ScriptGraphModel {
+  const beatIds = script.beats.map((beat) => beat.id);
+  const existingBeatIds = new Set(beatIds);
+  const orderById = new Map(beatIds.map((beatId, index) => [beatId, index]));
+  const outgoingById = new Map(
+    script.beats.map((beat) => [
+      beat.id,
+      getScriptBeatGraphEdges(beat, existingBeatIds),
+    ]),
+  );
+
+  const depthById = new Map<string, number>();
+  const reachableIds: string[] = [];
+  const entryExists = existingBeatIds.has(script.entryBeatId);
+
+  if (entryExists) {
+    const queue = [script.entryBeatId];
+    depthById.set(script.entryBeatId, 0);
+    while (queue.length > 0) {
+      const beatId = queue.shift();
+      if (!beatId) {
+        continue;
+      }
+
+      reachableIds.push(beatId);
+      const currentDepth = depthById.get(beatId) ?? 0;
+      const outgoing = outgoingById.get(beatId) ?? [];
+      for (const edge of outgoing) {
+        if (!edge.targetId || !edge.targetExists) {
+          continue;
+        }
+        if (!depthById.has(edge.targetId)) {
+          depthById.set(edge.targetId, currentDepth + 1);
+          queue.push(edge.targetId);
+        }
+      }
+    }
+  }
+
+  const predecessorHints = new Map<
+    string,
+    Array<{
+      fromId: string;
+      preferredRow: number;
+    }>
+  >();
+  const reachableSet = new Set(reachableIds);
+  const rowById = new Map<string, number>();
+  const occupiedRowsByDepth = new Map<number, Set<number>>();
+
+  const reachableSorted = script.beats
+    .filter((beat) => reachableSet.has(beat.id))
+    .sort((left, right) => {
+      const leftDepth = depthById.get(left.id) ?? 0;
+      const rightDepth = depthById.get(right.id) ?? 0;
+      if (leftDepth !== rightDepth) {
+        return leftDepth - rightDepth;
+      }
+      return (orderById.get(left.id) ?? 0) - (orderById.get(right.id) ?? 0);
+    });
+
+  for (const beat of reachableSorted) {
+    const depth = depthById.get(beat.id) ?? 0;
+    const occupiedRows = occupiedRowsByDepth.get(depth) ?? new Set<number>();
+    const preferredRows = predecessorHints.get(beat.id)?.map(
+      (hint) => hint.preferredRow,
+    );
+    const preferredRow =
+      beat.id === script.entryBeatId
+        ? 0
+        : preferredRows && preferredRows.length > 0
+          ? preferredRows.reduce((sum, value) => sum + value, 0) /
+            preferredRows.length
+          : occupiedRows.size;
+    const row = findNearestOpenRow(preferredRow, occupiedRows);
+    occupiedRows.add(row);
+    occupiedRowsByDepth.set(depth, occupiedRows);
+    rowById.set(beat.id, row);
+
+    const outgoing = outgoingById.get(beat.id) ?? [];
+    for (const edge of outgoing) {
+      if (!edge.targetId || !edge.targetExists || !reachableSet.has(edge.targetId)) {
+        continue;
+      }
+      const hints = predecessorHints.get(edge.targetId) ?? [];
+      hints.push({
+        fromId: beat.id,
+        preferredRow: row + edge.offset,
+      });
+      predecessorHints.set(edge.targetId, hints);
+    }
+  }
+
+  const minRow = Math.min(...Array.from(rowById.values(), (value) => value), 0);
+  const maxRow = Math.max(...Array.from(rowById.values(), (value) => value), 0);
+
+  const nodes: ScriptGraphNodePreview[] = reachableSorted.map((beat) => {
+    const beatType = getScriptBeatTypeKey(beat);
+    const outgoing = outgoingById.get(beat.id) ?? [];
+    const incomingCount =
+      predecessorHints.get(beat.id)?.filter((hint) => reachableSet.has(hint.fromId))
+        .length ?? 0;
+    const visibleRouteCount = Math.min(
+      SCRIPT_GRAPH_ROUTE_PREVIEW_LIMIT,
+      outgoing.length,
+    );
+    const boxHeight = 124 + visibleRouteCount * 24 + (outgoing.length > visibleRouteCount ? 22 : 0);
+    const depth = depthById.get(beat.id) ?? 0;
+    const row = rowById.get(beat.id) ?? 0;
+    return {
+      beat,
+      beatType,
+      depth,
+      row,
+      x:
+        SCRIPT_GRAPH_CANVAS_PADDING +
+        depth * (SCRIPT_GRAPH_NODE_WIDTH + SCRIPT_GRAPH_COLUMN_GAP),
+      y:
+        SCRIPT_GRAPH_CANVAS_PADDING +
+        (row - minRow) * SCRIPT_GRAPH_ROW_GAP,
+      boxHeight,
+      incomingCount,
+      outgoing,
+      isEntry: beat.id === script.entryBeatId,
+      isMerge: incomingCount > 1,
+      isTerminal:
+        outgoing.filter((edge) => edge.targetExists && edge.targetId).length === 0,
+    };
+  });
+
+  const nodeById = new Map(nodes.map((node) => [node.beat.id, node]));
+  const connections: ScriptGraphConnection[] = [];
+  let missingReferenceCount = 0;
+  for (const node of nodes) {
+    for (const edge of node.outgoing) {
+      if (!edge.targetId || !edge.targetExists) {
+        missingReferenceCount += 1;
+        continue;
+      }
+      if (!nodeById.has(edge.targetId)) {
+        continue;
+      }
+      connections.push({
+        key: edge.key,
+        fromId: node.beat.id,
+        toId: edge.targetId,
+        label: edge.label,
+        kind: edge.kind,
+      });
+    }
+  }
+
+  const detachedBeats = script.beats.filter((beat) => !reachableSet.has(beat.id));
+  const width =
+    nodes.length > 0
+      ? Math.max(
+          320,
+          SCRIPT_GRAPH_CANVAS_PADDING * 2 +
+            (Math.max(...nodes.map((node) => node.depth), 0) + 1) *
+              SCRIPT_GRAPH_NODE_WIDTH +
+            Math.max(...nodes.map((node) => node.depth), 0) *
+              SCRIPT_GRAPH_COLUMN_GAP,
+        )
+      : 320;
+  const height =
+    nodes.length > 0
+      ? Math.max(
+          220,
+          SCRIPT_GRAPH_CANVAS_PADDING * 2 +
+            (maxRow - minRow + 1) * SCRIPT_GRAPH_ROW_GAP,
+        )
+      : 220;
+
+  return {
+    nodes,
+    connections,
+    detachedBeats,
+    missingReferenceCount,
+    entryExists,
+    branchCount: script.beats.filter((beat) => beat.type === "branch").length,
+    endCount: nodes.filter((node) => node.isTerminal).length,
+    mergeCount: nodes.filter((node) => node.isMerge).length,
+    width,
+    height,
+  };
+}
+
+function renderScriptConnectionPath(
+  fromNode: ScriptGraphNodePreview,
+  toNode: ScriptGraphNodePreview,
+) {
+  const startX = fromNode.x + SCRIPT_GRAPH_NODE_WIDTH;
+  const startY = fromNode.y + fromNode.boxHeight / 2;
+  const endX = toNode.x;
+  const endY = toNode.y + toNode.boxHeight / 2;
+  const curveOffset = Math.max(36, Math.abs(endX - startX) * 0.35);
+  return `M ${startX} ${startY} C ${startX + curveOffset} ${startY}, ${endX - curveOffset} ${endY}, ${endX} ${endY}`;
+}
+
+function ScriptFlowGraph({
+  script,
+  anchorPrefix,
+  title = "Flow map",
+  copy = "A guided graph view for branching and merges. Click any beat card to jump to its form below.",
+}: {
+  script: AuthoredScriptGraph;
+  anchorPrefix: string;
+  title?: string;
+  copy?: string;
+}) {
+  const graph = useMemo(
+    () => buildScriptGraphModel(script),
+    [script.beats, script.entryBeatId],
+  );
+
+  return (
+    <div className="editor-script-graph-shell">
+      <div className="editor-section-head">
+        <div>
+          <div className="editor-inline-card-title">{title}</div>
+          <p className="editor-inline-card-copy">{copy}</p>
+        </div>
+      </div>
+
+      <div className="editor-summary-grid">
+        <SummaryTile label="Branches" value={String(graph.branchCount)} />
+        <SummaryTile label="End beats" value={String(graph.endCount)} />
+        <SummaryTile label="Merges" value={String(graph.mergeCount)} />
+        <SummaryTile
+          label="Detached"
+          value={String(graph.detachedBeats.length)}
+        />
+      </div>
+
+      {!graph.entryExists ? (
+        <div className="editor-inline-card">
+          <div className="editor-inline-card-title">Entry beat missing</div>
+          <p className="editor-inline-card-copy">
+            Pick an existing entry beat to render the authored flow map.
+          </p>
+        </div>
+      ) : graph.nodes.length > 0 ? (
+        <div className="editor-script-graph-frame">
+          <div className="editor-script-graph-scroll">
+            <div
+              className="editor-script-graph-canvas"
+              style={{
+                width: `${graph.width}px`,
+                height: `${graph.height}px`,
+              }}
+            >
+              <svg
+                className="editor-script-graph-lines"
+                viewBox={`0 0 ${graph.width} ${graph.height}`}
+                aria-hidden="true"
+              >
+                <defs>
+                  <marker
+                    id={`${anchorPrefix}-arrow`}
+                    markerWidth="10"
+                    markerHeight="10"
+                    refX="8"
+                    refY="5"
+                    orient="auto"
+                  >
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+                  </marker>
+                </defs>
+                {graph.connections.map((connection) => {
+                  const fromNode = graph.nodes.find(
+                    (node) => node.beat.id === connection.fromId,
+                  );
+                  const toNode = graph.nodes.find(
+                    (node) => node.beat.id === connection.toId,
+                  );
+                  if (!fromNode || !toNode) {
+                    return null;
+                  }
+                  return (
+                    <path
+                      key={connection.key}
+                      className="editor-script-graph-line"
+                      data-kind={connection.kind}
+                      d={renderScriptConnectionPath(fromNode, toNode)}
+                      markerEnd={`url(#${anchorPrefix}-arrow)`}
+                    />
+                  );
+                })}
+              </svg>
+
+              {graph.nodes.map((node) => {
+                const visibleRoutes = node.outgoing.slice(
+                  0,
+                  SCRIPT_GRAPH_ROUTE_PREVIEW_LIMIT,
+                );
+                return (
+                  <button
+                    key={node.beat.id}
+                    className="editor-script-graph-node"
+                    data-entry={node.isEntry}
+                    data-terminal={node.isTerminal}
+                    data-merge={node.isMerge}
+                    data-type={node.beatType}
+                    onClick={() =>
+                      document
+                        .getElementById(
+                          buildScriptBeatAnchorId(anchorPrefix, node.beat.id),
+                        )
+                        ?.scrollIntoView({
+                          behavior: "smooth",
+                          block: "center",
+                        })
+                    }
+                    style={{
+                      left: `${node.x}px`,
+                      top: `${node.y}px`,
+                      minHeight: `${node.boxHeight}px`,
+                    }}
+                    title={`Jump to ${node.beat.id}`}
+                    type="button"
+                  >
+                    <div className="editor-script-graph-node-head">
+                      <div className="editor-pill-row">
+                        <span className="editor-script-graph-chip">
+                          {SCRIPT_BEAT_TYPE_META[node.beatType].label}
+                        </span>
+                        {node.isEntry ? (
+                          <span className="editor-script-graph-chip">Entry</span>
+                        ) : null}
+                        {node.isMerge ? (
+                          <span className="editor-script-graph-chip">Merge</span>
+                        ) : null}
+                        {node.isTerminal ? (
+                          <span className="editor-script-graph-chip">End</span>
+                        ) : null}
+                      </div>
+                      <strong>{node.beat.id}</strong>
+                    </div>
+
+                    <p className="editor-script-graph-node-copy">
+                      {summarizeBeatBody(node.beat)}
+                    </p>
+
+                    <div className="editor-script-graph-route-list">
+                      {visibleRoutes.length > 0 ? (
+                        visibleRoutes.map((edge) => (
+                          <div
+                            key={edge.key}
+                            className="editor-script-graph-route"
+                            data-missing={!edge.targetExists}
+                          >
+                            <span>{edge.label}</span>
+                            <strong>
+                              {edge.targetId ?? "End run"}
+                              {!edge.targetExists ? " missing" : ""}
+                            </strong>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="editor-script-graph-route" data-terminal>
+                          <span>Stops</span>
+                          <strong>End run</strong>
+                        </div>
+                      )}
+                      {node.outgoing.length > visibleRoutes.length ? (
+                        <div className="editor-script-graph-route editor-script-graph-route-more">
+                          <span>More routes</span>
+                          <strong>
+                            +{node.outgoing.length - visibleRoutes.length}
+                          </strong>
+                        </div>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <EmptyState
+          title="No reachable beats"
+          body="Add beats and connect the entry path to see the flow map."
+        />
+      )}
+
+      {graph.missingReferenceCount > 0 ? (
+        <div className="editor-inline-card">
+          <div className="editor-inline-card-title">Missing links</div>
+          <p className="editor-inline-card-copy">
+            {graph.missingReferenceCount} route
+            {graph.missingReferenceCount === 1 ? "" : "s"} point to missing
+            beats.
+          </p>
+        </div>
+      ) : null}
+
+      {graph.detachedBeats.length > 0 ? (
+        <div className="editor-inline-card">
+          <div className="editor-inline-card-title">Detached beats</div>
+          <p className="editor-inline-card-copy">
+            These beats are not reachable from the current entry beat.
+          </p>
+          <div className="editor-chip-grid">
+            {graph.detachedBeats.map((beat) => (
+              <button
+                key={beat.id}
+                className="editor-tag"
+                onClick={() =>
+                  document
+                    .getElementById(
+                      buildScriptBeatAnchorId(anchorPrefix, beat.id),
+                    )
+                    ?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center",
+                    })
+                }
+                type="button"
+              >
+                {beat.id}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -6579,6 +7166,13 @@ export function EditorShell() {
                     )}
                   />
 
+                  <ScriptFlowGraph
+                    script={prefabDocument.interactionScript}
+                    anchorPrefix="prefab-script-beat"
+                    title="Interaction flow"
+                    copy="See the prefab script as a guided graph before editing the individual beats."
+                  />
+
                   <div className="editor-stack-tight">
                     <div className="editor-label">Add beat</div>
                     <div className="editor-chip-grid">
@@ -6618,6 +7212,10 @@ export function EditorShell() {
                       <div
                         key={`${beat.id}-${index}`}
                         className="editor-inline-card"
+                        id={buildScriptBeatAnchorId(
+                          "prefab-script-beat",
+                          beat.id,
+                        )}
                       >
                         <div className="editor-section-head">
                           <div>
@@ -9287,6 +9885,11 @@ export function EditorShell() {
             </p>
           </div>
 
+          <ScriptFlowGraph
+            script={scriptDocument}
+            anchorPrefix="main-script-beat"
+          />
+
           <div className="editor-stack-tight">
             <div className="editor-label">Add beat</div>
             <div className="editor-chip-grid">
@@ -9314,7 +9917,11 @@ export function EditorShell() {
 
           <div className="editor-stack">
             {scriptDocument.beats.map((beat, index) => (
-              <div key={`${beat.id}-${index}`} className="editor-inline-card">
+              <div
+                key={`${beat.id}-${index}`}
+                className="editor-inline-card"
+                id={buildScriptBeatAnchorId("main-script-beat", beat.id)}
+              >
                 <div className="editor-section-head">
                   <div>
                     <div className="editor-panel-kicker">Beat {index + 1}</div>
