@@ -129,8 +129,8 @@
     {
       "id": "desk",
       "prefabId": "desk",
-      "x": 0,
-      "y": 452,
+      "x": 31,
+      "y": 509,
       "width": null,
       "height": null,
       "parameterValues": {},

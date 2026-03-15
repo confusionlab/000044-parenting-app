@@ -117,6 +117,8 @@ const FILE_KIND_ORDER: EditorFileKind[] = [
 ];
 
 type BehaviorComponent = Extract<PrefabComponent, { type: "behavior" }>;
+type CollisionPrefabComponent = Extract<PrefabComponent, { type: "collision" }>;
+type CollisionPreviewEdge = "top" | "right" | "bottom" | "left";
 
 type SelectionKey = string;
 type ScriptBeatType = (typeof scriptBeatTypeOptions)[number];
@@ -3305,13 +3307,16 @@ function BehaviorEditor({
 }
 
 function CollisionComponentPreview({
+  authoredCollision,
   collision,
   sprite,
   objectWidth,
   objectHeight,
   assetLookup,
   assetBaseUrl,
+  onChange,
 }: {
+  authoredCollision: CollisionPrefabComponent;
   collision: Extract<
     ReturnType<typeof getResolvedPrefabComponents>[number],
     { type: "collision" }
@@ -3324,7 +3329,10 @@ function CollisionComponentPreview({
   objectHeight: number;
   assetLookup: Map<string, AssetManifestEntry>;
   assetBaseUrl: string | null;
+  onChange: (component: CollisionPrefabComponent) => void;
 }) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const [dragEdge, setDragEdge] = useState<CollisionPreviewEdge | null>(null);
   const imageUrl =
     sprite?.asset.kind === "image"
       ? resolveAssetUrl(sprite.asset, assetLookup, assetBaseUrl)
@@ -3344,6 +3352,128 @@ function CollisionComponentPreview({
   const previewWidth = Math.max(1, previewMaxX - previewMinX);
   const previewHeight = Math.max(1, previewMaxY - previewMinY);
   const previewScale = Math.min(220 / previewWidth, 180 / previewHeight, 1.75);
+  const previewBoundsLeft = (collisionLeft - previewMinX) * previewScale;
+  const previewBoundsTop = (collisionTop - previewMinY) * previewScale;
+  const previewBoundsWidth = Math.max(
+    2,
+    (collisionRight - collisionLeft) * previewScale,
+  );
+  const previewBoundsHeight = Math.max(
+    2,
+    (collisionBottom - collisionTop) * previewScale,
+  );
+  const edgeHitSize = 12;
+  const editableEdges: Record<CollisionPreviewEdge, boolean> = {
+    top: !isParameterBinding(authoredCollision.insetTop),
+    right: !isParameterBinding(authoredCollision.insetRight),
+    bottom: !isParameterBinding(authoredCollision.insetBottom),
+    left: !isParameterBinding(authoredCollision.insetLeft),
+  };
+  const hasReadOnlyEdges = Object.values(editableEdges).some(
+    (isEditable) => !isEditable,
+  );
+
+  useEffect(() => {
+    if (!dragEdge) {
+      return;
+    }
+
+    function handleMove(event: PointerEvent) {
+      if (!frameRef.current) {
+        return;
+      }
+
+      const frameRect = frameRef.current.getBoundingClientRect();
+      const localX = event.clientX - frameRect.left;
+      const localY = event.clientY - frameRect.top;
+      const objectX = localX / previewScale + previewMinX;
+      const objectY = localY / previewScale + previewMinY;
+      const minCollisionSize = 1;
+
+      if (dragEdge === "top" && editableEdges.top) {
+        const nextEdge = clamp(
+          objectY,
+          -collision.margin,
+          collisionBottom - minCollisionSize,
+        );
+        onChange({
+          ...authoredCollision,
+          insetTop: Math.max(0, Math.round(nextEdge + collision.margin)),
+        });
+        return;
+      }
+
+      if (dragEdge === "right" && editableEdges.right) {
+        const nextEdge = clamp(
+          objectX,
+          collisionLeft + minCollisionSize,
+          objectWidth + collision.margin,
+        );
+        onChange({
+          ...authoredCollision,
+          insetRight: Math.max(
+            0,
+            Math.round(objectWidth + collision.margin - nextEdge),
+          ),
+        });
+        return;
+      }
+
+      if (dragEdge === "bottom" && editableEdges.bottom) {
+        const nextEdge = clamp(
+          objectY,
+          collisionTop + minCollisionSize,
+          objectHeight + collision.margin,
+        );
+        onChange({
+          ...authoredCollision,
+          insetBottom: Math.max(
+            0,
+            Math.round(objectHeight + collision.margin - nextEdge),
+          ),
+        });
+        return;
+      }
+
+      if (dragEdge === "left" && editableEdges.left) {
+        const nextEdge = clamp(
+          objectX,
+          -collision.margin,
+          collisionRight - minCollisionSize,
+        );
+        onChange({
+          ...authoredCollision,
+          insetLeft: Math.max(0, Math.round(nextEdge + collision.margin)),
+        });
+      }
+    }
+
+    function handleUp() {
+      setDragEdge(null);
+    }
+
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    return () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+    };
+  }, [
+    authoredCollision,
+    collision.margin,
+    collisionBottom,
+    collisionLeft,
+    collisionRight,
+    collisionTop,
+    dragEdge,
+    editableEdges,
+    objectHeight,
+    objectWidth,
+    onChange,
+    previewMinX,
+    previewMinY,
+    previewScale,
+  ]);
 
   return (
     <div className="editor-inline-card">
@@ -3351,12 +3481,13 @@ function CollisionComponentPreview({
         <div>
           <div className="editor-inline-card-title">Solid bounds preview</div>
           <p className="editor-inline-card-copy">
-            Green outline shows the actual collision shape.
+            Drag the green outline to adjust insets.
           </p>
         </div>
       </div>
       <div className="editor-collision-preview-stage">
         <div
+          ref={frameRef}
           className="editor-collision-preview-frame"
           style={{
             width: `${previewWidth * previewScale}px`,
@@ -3384,18 +3515,94 @@ function CollisionComponentPreview({
           <div
             className="editor-collision-preview-bounds"
             style={{
-              left: `${(collisionLeft - previewMinX) * previewScale}px`,
-              top: `${(collisionTop - previewMinY) * previewScale}px`,
-              width: `${Math.max(2, (collisionRight - collisionLeft) * previewScale)}px`,
-              height: `${Math.max(2, (collisionBottom - collisionTop) * previewScale)}px`,
+              left: `${previewBoundsLeft}px`,
+              top: `${previewBoundsTop}px`,
+              width: `${previewBoundsWidth}px`,
+              height: `${previewBoundsHeight}px`,
             }}
           />
+          {(
+            [
+              {
+                edge: "top" as const,
+                label: "Adjust top inset",
+                style: {
+                  left: `${previewBoundsLeft}px`,
+                  top: `${previewBoundsTop - edgeHitSize / 2}px`,
+                  width: `${previewBoundsWidth}px`,
+                  height: `${edgeHitSize}px`,
+                },
+              },
+              {
+                edge: "right" as const,
+                label: "Adjust right inset",
+                style: {
+                  left: `${previewBoundsLeft + previewBoundsWidth - edgeHitSize / 2}px`,
+                  top: `${previewBoundsTop}px`,
+                  width: `${edgeHitSize}px`,
+                  height: `${previewBoundsHeight}px`,
+                },
+              },
+              {
+                edge: "bottom" as const,
+                label: "Adjust bottom inset",
+                style: {
+                  left: `${previewBoundsLeft}px`,
+                  top: `${previewBoundsTop + previewBoundsHeight - edgeHitSize / 2}px`,
+                  width: `${previewBoundsWidth}px`,
+                  height: `${edgeHitSize}px`,
+                },
+              },
+              {
+                edge: "left" as const,
+                label: "Adjust left inset",
+                style: {
+                  left: `${previewBoundsLeft - edgeHitSize / 2}px`,
+                  top: `${previewBoundsTop}px`,
+                  width: `${edgeHitSize}px`,
+                  height: `${previewBoundsHeight}px`,
+                },
+              },
+            ] satisfies Array<{
+              edge: CollisionPreviewEdge;
+              label: string;
+              style: CSSProperties;
+            }>
+          ).map(({ edge, label, style }) => (
+            <button
+              key={edge}
+              aria-label={label}
+              className="editor-collision-preview-edge"
+              data-edge={edge}
+              disabled={!editableEdges[edge]}
+              onPointerDown={(event) => {
+                if (!editableEdges[edge]) {
+                  return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+                setDragEdge(edge);
+              }}
+              style={style}
+              title={
+                editableEdges[edge]
+                  ? label
+                  : "Bound inset values can only be edited from the field below."
+              }
+              type="button"
+            />
+          ))}
         </div>
       </div>
       <div className="editor-inline-card-copy">
         Uses prefab size {formatEditorNumber(objectWidth)} x{" "}
         {formatEditorNumber(objectHeight)}.
       </div>
+      {hasReadOnlyEdges ? (
+        <div className="editor-inline-card-copy">
+          Bound inset values stay read-only here.
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -3931,12 +4138,14 @@ function PrefabComponentEditor({
             <div className="editor-stack-tight">
               {resolvedCollision ? (
                 <CollisionComponentPreview
+                  authoredCollision={component}
                   collision={resolvedCollision}
                   sprite={resolvedPrefabSprite}
                   objectWidth={prefabDefaultSize.width}
                   objectHeight={prefabDefaultSize.height}
                   assetLookup={assetLookup}
                   assetBaseUrl={assetBaseUrl}
+                  onChange={(nextComponent) => onChange(nextComponent)}
                 />
               ) : null}
               <div className="editor-two-column">

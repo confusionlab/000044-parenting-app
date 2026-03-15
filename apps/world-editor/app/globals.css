@@ -1141,6 +1141,42 @@ a {
   border: 2px solid #66d46f;
   box-shadow: none;
   pointer-events: none;
+  z-index: 1;
+}
+
+.editor-collision-preview-edge {
+  position: absolute;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  background: transparent;
+  touch-action: none;
+  outline: none;
+  box-shadow: none;
+  opacity: 0;
+  z-index: 2;
+}
+
+.editor-collision-preview-edge[data-edge="top"],
+.editor-collision-preview-edge[data-edge="bottom"] {
+  cursor: ns-resize;
+}
+
+.editor-collision-preview-edge[data-edge="left"],
+.editor-collision-preview-edge[data-edge="right"] {
+  cursor: ew-resize;
+}
+
+.editor-collision-preview-edge:disabled {
+  cursor: not-allowed;
+}
+
+.editor-collision-preview-edge:focus,
+.editor-collision-preview-edge:focus-visible,
+.editor-collision-preview-edge:active {
+  outline: none;
+  box-shadow: none;
 }
 
 .editor-board-grid {

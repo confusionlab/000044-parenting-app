@@ -221,10 +221,10 @@ export const compiledContent = {
         {
           "id": "collision",
           "type": "collision",
-          "insetTop": 140,
-          "insetRight": 54,
-          "insetBottom": 12,
-          "insetLeft": 54,
+          "insetTop": 0,
+          "insetRight": 55,
+          "insetBottom": 161,
+          "insetLeft": 25,
           "margin": 0
         }
       ],
@@ -2495,7 +2495,7 @@ export const compiledContent = {
       "id": "home_base",
       "mapId": "storybook_map",
       "name": "Home Base",
-      "contentRevision": "9a7d7c97c1e7",
+      "contentRevision": "89d2b2df5b53",
       "scopeType": "child",
       "width": 1800,
       "height": 1200,
@@ -2854,8 +2854,8 @@ export const compiledContent = {
         {
           "id": "desk",
           "prefabId": "desk",
-          "x": 0,
-          "y": 452,
+          "x": 31,
+          "y": 509,
           "width": 390,
           "height": 376,
           "components": [
@@ -2874,10 +2874,10 @@ export const compiledContent = {
             {
               "id": "collision",
               "type": "collision",
-              "insetTop": 140,
-              "insetRight": 54,
-              "insetBottom": 12,
-              "insetLeft": 54,
+              "insetTop": 0,
+              "insetRight": 55,
+              "insetBottom": 161,
+              "insetLeft": 25,
               "margin": 0
             },
             {
