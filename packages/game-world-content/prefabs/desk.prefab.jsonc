@@ -1,0 +1,31 @@
+{
+  "id": "desk",
+  "name": "Desk",
+  "defaultWidth": 390,
+  "defaultHeight": 376,
+  "tags": ["world"],
+  "components": [
+    {
+      "id": "sprite",
+      "type": "sprite",
+      "asset": {
+        "assetKey": "objects/desk",
+        "kind": "image",
+        "color": "#C89D73",
+      },
+      "width": 390,
+      "height": 376,
+      "text": null,
+    },
+    {
+      "id": "collision",
+      "type": "collision",
+      "insetTop": 140,
+      "insetRight": 54,
+      "insetBottom": 12,
+      "insetLeft": 54,
+      "margin": 0,
+    },
+  ],
+  "parameters": [],
+}

@@ -9,6 +9,33 @@
     "uploadedAt": "2026-03-14T02:05:05.393Z"
   },
   {
+    "assetKey": "objects/desk",
+    "relativePath": "objects/desk.png",
+    "storageKey": "objects/desk.png",
+    "contentType": "image/png",
+    "sha256": "12c9a4e0006d23eced0da89c11ead86a0570f98357b3c5ef09288a1bdc4e15d8",
+    "size": 64225,
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
+    "assetKey": "objects/fireplace",
+    "relativePath": "objects/fireplace.png",
+    "storageKey": "objects/fireplace.png",
+    "contentType": "image/png",
+    "sha256": "7d6fc5180f4ba32545c1f338b6825728c8aa1a17df226daf24fadd2d2b121c85",
+    "size": 112082,
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
+    "assetKey": "objects/sofa",
+    "relativePath": "objects/sofa.png",
+    "storageKey": "objects/sofa.png",
+    "contentType": "image/png",
+    "sha256": "ea82f484389dac2cbea457ab2f8dc4fca82155adf0e2505f788aa488fbc75211",
+    "size": 74714,
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
     "assetKey": "stickers/comet/base",
     "relativePath": "stickers/comet/base.svg",
     "storageKey": "stickers/comet/base.svg",

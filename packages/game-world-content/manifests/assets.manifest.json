@@ -26,6 +26,30 @@
     "uploadedAt": "2026-03-13T00:33:17.792Z"
   },
   {
+    "assetKey": "objects/desk",
+    "kind": "image",
+    "color": null,
+    "storageKey": "objects/desk.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
+    "assetKey": "objects/fireplace",
+    "kind": "image",
+    "color": null,
+    "storageKey": "objects/fireplace.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
+    "assetKey": "objects/sofa",
+    "kind": "image",
+    "color": null,
+    "storageKey": "objects/sofa.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
     "assetKey": "quest_board_card",
     "kind": "shape",
     "color": "#FFE3A1"

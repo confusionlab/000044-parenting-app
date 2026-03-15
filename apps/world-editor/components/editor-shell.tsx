@@ -648,6 +648,8 @@ function describeComponent(component: PrefabComponent) {
       return `${component.points.length} points`;
     case "draggable":
       return `${describeEditableValue(component.axis)} axis`;
+    case "collision":
+      return "Solid bounds";
     case "state_value":
       return `${component.stateKey} = ${component.value}`;
     case "visibility_rule":
@@ -3428,6 +3430,56 @@ function PrefabComponentEditor({
                 }
                 parameters={parameters}
                 nullable
+              />
+            </div>
+          ) : null}
+
+          {component.type === "collision" ? (
+            <div className="editor-stack-tight">
+              <div className="editor-two-column">
+                <BindableNumberField
+                  label="Inset top"
+                  value={component.insetTop}
+                  onChange={(value) =>
+                    onChange({ ...component, insetTop: value })
+                  }
+                  parameters={parameters}
+                  min={0}
+                />
+                <BindableNumberField
+                  label="Inset right"
+                  value={component.insetRight}
+                  onChange={(value) =>
+                    onChange({ ...component, insetRight: value })
+                  }
+                  parameters={parameters}
+                  min={0}
+                />
+                <BindableNumberField
+                  label="Inset bottom"
+                  value={component.insetBottom}
+                  onChange={(value) =>
+                    onChange({ ...component, insetBottom: value })
+                  }
+                  parameters={parameters}
+                  min={0}
+                />
+                <BindableNumberField
+                  label="Inset left"
+                  value={component.insetLeft}
+                  onChange={(value) =>
+                    onChange({ ...component, insetLeft: value })
+                  }
+                  parameters={parameters}
+                  min={0}
+                />
+              </div>
+              <BindableNumberField
+                label="Margin"
+                value={component.margin}
+                onChange={(value) => onChange({ ...component, margin: value })}
+                parameters={parameters}
+                min={0}
               />
             </div>
           ) : null}

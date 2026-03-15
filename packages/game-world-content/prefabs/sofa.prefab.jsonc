@@ -1,0 +1,31 @@
+{
+  "id": "sofa",
+  "name": "Sofa",
+  "defaultWidth": 394,
+  "defaultHeight": 344,
+  "tags": ["world"],
+  "components": [
+    {
+      "id": "sprite",
+      "type": "sprite",
+      "asset": {
+        "assetKey": "objects/sofa",
+        "kind": "image",
+        "color": "#DAB785",
+      },
+      "width": 394,
+      "height": 344,
+      "text": null,
+    },
+    {
+      "id": "collision",
+      "type": "collision",
+      "insetTop": 96,
+      "insetRight": 16,
+      "insetBottom": 18,
+      "insetLeft": 16,
+      "margin": 0,
+    },
+  ],
+  "parameters": [],
+}

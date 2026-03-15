@@ -37,6 +37,9 @@ describe("content-files", () => {
       ),
     ).toBe(true);
     expect(
+      files.some((file) => file.relativePath === "prefabs/desk.prefab.jsonc"),
+    ).toBe(true);
+    expect(
       files.some(
         (file) => file.relativePath === "game-worlds/home-base.world.jsonc",
       ),

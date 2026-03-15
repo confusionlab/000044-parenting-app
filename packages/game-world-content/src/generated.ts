@@ -198,6 +198,74 @@ export const compiledContent = {
       "interactionScript": null
     },
     {
+      "id": "desk",
+      "name": "Desk",
+      "defaultWidth": 390,
+      "defaultHeight": 376,
+      "tags": [
+        "world"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "objects/desk",
+            "kind": "image",
+            "color": "#C89D73"
+          },
+          "width": 390,
+          "height": 376,
+          "text": null
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 140,
+          "insetRight": 54,
+          "insetBottom": 12,
+          "insetLeft": 54,
+          "margin": 0
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "fireplace",
+      "name": "Fireplace",
+      "defaultWidth": 402,
+      "defaultHeight": 480,
+      "tags": [
+        "world"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "objects/fireplace",
+            "kind": "image",
+            "color": "#B69A61"
+          },
+          "width": 402,
+          "height": 480,
+          "text": null
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 12,
+          "insetRight": 62,
+          "insetBottom": 116,
+          "insetLeft": 20,
+          "margin": 0
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
       "id": "fountain",
       "name": "Fountain",
       "defaultWidth": 180,
@@ -1111,6 +1179,40 @@ export const compiledContent = {
       "interactionScript": null
     },
     {
+      "id": "sofa",
+      "name": "Sofa",
+      "defaultWidth": 394,
+      "defaultHeight": 344,
+      "tags": [
+        "world"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "objects/sofa",
+            "kind": "image",
+            "color": "#DAB785"
+          },
+          "width": 394,
+          "height": 344,
+          "text": null
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 96,
+          "insetRight": 16,
+          "insetBottom": 18,
+          "insetLeft": 16,
+          "margin": 0
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
       "id": "unlock_statue",
       "name": "Unlock Statue",
       "defaultWidth": 132,
@@ -1411,7 +1513,7 @@ export const compiledContent = {
       "id": "feature_playground",
       "mapId": "storybook_map",
       "name": "Feature Playground",
-      "contentRevision": "4e3da6d36022",
+      "contentRevision": "fe5f8b3af056",
       "scopeType": "child",
       "width": 2200,
       "height": 1400,
@@ -1534,7 +1636,7 @@ export const compiledContent = {
         {
           "id": "locked_gate",
           "prefabId": "demo_gate",
-          "x": 680,
+          "x": 677,
           "y": 450,
           "width": 150,
           "height": 220,
@@ -2342,211 +2444,10 @@ export const compiledContent = {
           "parameterValues": {}
         },
         {
-          "id": "lantern",
-          "prefabId": "lantern",
-          "x": 1490,
-          "y": 767,
-          "width": 88,
-          "height": 132,
-          "components": [
-            {
-              "id": "sprite",
-              "type": "sprite",
-              "asset": {
-                "assetKey": "characters/cat/base",
-                "kind": "image",
-                "color": "#FFC857"
-              },
-              "width": 110,
-              "height": 132,
-              "text": null
-            },
-            {
-              "id": "label",
-              "type": "label",
-              "text": {
-                "kind": "parameter",
-                "key": "lantern_label",
-                "valueType": "text"
-              },
-              "tone": "highlight"
-            },
-            {
-              "id": "hotspot",
-              "type": "interaction_hotspot",
-              "label": "Toggle light"
-            },
-            {
-              "id": "lantern_state",
-              "type": "state_value",
-              "stateKey": "lantern",
-              "value": "dim"
-            },
-            {
-              "type": "behavior",
-              "id": "toggle_lantern",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "toggle_state",
-                  "targetId": "lantern",
-                  "stateKey": "lantern",
-                  "onValue": "lit",
-                  "offValue": "dim"
-                }
-              ]
-            }
-          ],
-          "parameterValues": {
-            "lantern_label": "Starlight"
-          }
-        },
-        {
-          "id": "lantern_2",
-          "prefabId": "lantern",
-          "x": 1842,
-          "y": 433,
-          "width": 88,
-          "height": 132,
-          "components": [
-            {
-              "id": "sprite",
-              "type": "sprite",
-              "asset": {
-                "assetKey": "characters/cat/base",
-                "kind": "image",
-                "color": "#FFC857"
-              },
-              "width": 110,
-              "height": 132,
-              "text": null
-            },
-            {
-              "id": "label",
-              "type": "label",
-              "text": {
-                "kind": "parameter",
-                "key": "lantern_label",
-                "valueType": "text"
-              },
-              "tone": "highlight"
-            },
-            {
-              "id": "hotspot",
-              "type": "interaction_hotspot",
-              "label": "Toggle light"
-            },
-            {
-              "id": "lantern_state",
-              "type": "state_value",
-              "stateKey": "lantern",
-              "value": "dim"
-            },
-            {
-              "type": "behavior",
-              "id": "toggle_lantern",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "toggle_state",
-                  "targetId": "lantern_2",
-                  "stateKey": "lantern",
-                  "onValue": "lit",
-                  "offValue": "dim"
-                }
-              ]
-            }
-          ],
-          "parameterValues": {
-            "lantern_label": "Starlight"
-          }
-        },
-        {
-          "id": "lantern_3",
-          "prefabId": "lantern",
-          "x": 1959,
-          "y": 748,
-          "width": 88,
-          "height": 132,
-          "components": [
-            {
-              "id": "sprite",
-              "type": "sprite",
-              "asset": {
-                "assetKey": "characters/cat/base",
-                "kind": "image",
-                "color": "#FFC857"
-              },
-              "width": 110,
-              "height": 132,
-              "text": null
-            },
-            {
-              "id": "label",
-              "type": "label",
-              "text": {
-                "kind": "parameter",
-                "key": "lantern_label",
-                "valueType": "text"
-              },
-              "tone": "highlight"
-            },
-            {
-              "id": "hotspot",
-              "type": "interaction_hotspot",
-              "label": "Toggle light"
-            },
-            {
-              "id": "lantern_state",
-              "type": "state_value",
-              "stateKey": "lantern",
-              "value": "dim"
-            },
-            {
-              "type": "behavior",
-              "id": "toggle_lantern",
-              "trigger": {
-                "type": "tap"
-              },
-              "conditions": [
-                {
-                  "type": "always"
-                }
-              ],
-              "actions": [
-                {
-                  "type": "toggle_state",
-                  "targetId": "lantern_3",
-                  "stateKey": "lantern",
-                  "onValue": "lit",
-                  "offValue": "dim"
-                }
-              ]
-            }
-          ],
-          "parameterValues": {
-            "lantern_label": "Starlight"
-          }
-        },
-        {
           "id": "lantern_4",
           "prefabId": "lantern",
-          "x": 966,
-          "y": 441,
+          "x": 1340,
+          "y": 744,
           "width": 88,
           "height": 132,
           "components": [
@@ -3625,6 +3526,30 @@ export const compiledAssets = [
     "storageKey": "sprites/lantern.png",
     "contentType": "image/png",
     "uploadedAt": "2026-03-13T00:33:17.792Z"
+  },
+  {
+    "assetKey": "objects/desk",
+    "kind": "image",
+    "color": null,
+    "storageKey": "objects/desk.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
+    "assetKey": "objects/fireplace",
+    "kind": "image",
+    "color": null,
+    "storageKey": "objects/fireplace.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
+  },
+  {
+    "assetKey": "objects/sofa",
+    "kind": "image",
+    "color": null,
+    "storageKey": "objects/sofa.png",
+    "contentType": "image/png",
+    "uploadedAt": "2026-03-15T01:03:34.183Z"
   },
   {
     "assetKey": "quest_board_card",

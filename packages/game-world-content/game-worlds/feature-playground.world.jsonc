@@ -43,7 +43,7 @@
     {
       "id": "locked_gate",
       "prefabId": "demo_gate",
-      "x": 680,
+      "x": 677,
       "y": 450,
       "width": null,
       "height": null,
@@ -367,40 +367,10 @@
       ]
     },
     {
-      "id": "lantern",
-      "prefabId": "lantern",
-      "x": 1490,
-      "y": 767,
-      "width": null,
-      "height": null,
-      "parameterValues": {},
-      "components": []
-    },
-    {
-      "id": "lantern_2",
-      "prefabId": "lantern",
-      "x": 1842,
-      "y": 433,
-      "width": null,
-      "height": null,
-      "parameterValues": {},
-      "components": []
-    },
-    {
-      "id": "lantern_3",
-      "prefabId": "lantern",
-      "x": 1959,
-      "y": 748,
-      "width": null,
-      "height": null,
-      "parameterValues": {},
-      "components": []
-    },
-    {
       "id": "lantern_4",
       "prefabId": "lantern",
-      "x": 966,
-      "y": 441,
+      "x": 1340,
+      "y": 744,
       "width": null,
       "height": null,
       "parameterValues": {},

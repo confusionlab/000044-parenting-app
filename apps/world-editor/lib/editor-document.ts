@@ -98,6 +98,7 @@ export const prefabComponentTypeOptions = [
   "rive_actor",
   "movement_path",
   "draggable",
+  "collision",
   "state_value",
   "visibility_rule",
   "behavior",
@@ -451,6 +452,16 @@ export function createPrefabComponent(
         axis: "both",
         snapToPath: false,
         pathObjectId: null,
+      });
+    case "collision":
+      return prefabComponentSchema.parse({
+        id,
+        type,
+        insetTop: 0,
+        insetRight: 0,
+        insetBottom: 0,
+        insetLeft: 0,
+        margin: 0,
       });
     case "state_value":
       return prefabComponentSchema.parse({
