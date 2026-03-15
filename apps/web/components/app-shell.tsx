@@ -698,6 +698,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const [questOwnerId, setQuestOwnerId] = useState("");
   const [aiTone, setAiTone] = useState("funny, calm");
   const [childCharacterDrafts, setChildCharacterDrafts] = useState<Record<string, string>>({});
+  const [childCharacterNameDrafts, setChildCharacterNameDrafts] = useState<Record<string, string>>({});
   const [aiProfilePending, setAiProfilePending] = useState(false);
   const [aiProfileError, setAiProfileError] = useState<string | null>(null);
   const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
@@ -709,9 +710,13 @@ function ConfigSection({ familyId }: { familyId: string }) {
   const savedAiTone = Array.isArray(editable?.aiProfile?.tonePrefs)
     ? editable.aiProfile.tonePrefs.join(", ")
     : "";
-  const childCharacterSignature = editableChildren
-    .map((child) => `${child.id}:${child.selectedCharacterId}`)
-    .join("|");
+  const childCharacterSignature = JSON.stringify(
+    editableChildren.map((child) => ({
+      id: child.id,
+      selectedCharacterId: child.selectedCharacterId,
+      characterDisplayName: child.characterDisplayName,
+    })),
+  );
 
   useEffect(() => {
     setAiTone(savedAiTone);
@@ -726,22 +731,25 @@ function ConfigSection({ familyId }: { familyId: string }) {
   useEffect(() => {
     if (!childCharacterSignature) {
       setChildCharacterDrafts({});
+      setChildCharacterNameDrafts({});
       return;
     }
 
-    const nextDrafts = childCharacterSignature
-      .split("|")
-      .reduce<Record<string, string>>((drafts, entry) => {
-        const separatorIndex = entry.indexOf(":");
-        if (separatorIndex <= 0) {
-          return drafts;
-        }
-        const childId = entry.slice(0, separatorIndex);
-        const selectedCharacterId = entry.slice(separatorIndex + 1);
-        drafts[childId] = selectedCharacterId;
-        return drafts;
-      }, {});
-    setChildCharacterDrafts(nextDrafts);
+    const parsed = JSON.parse(childCharacterSignature) as Array<{
+      id: string;
+      selectedCharacterId: string;
+      characterDisplayName: string;
+    }>;
+    setChildCharacterDrafts(
+      Object.fromEntries(
+        parsed.map((child) => [child.id, child.selectedCharacterId]),
+      ),
+    );
+    setChildCharacterNameDrafts(
+      Object.fromEntries(
+        parsed.map((child) => [child.id, child.characterDisplayName]),
+      ),
+    );
   }, [childCharacterSignature]);
 
   if (!data || !editable) {
@@ -837,7 +845,12 @@ function ConfigSection({ familyId }: { familyId: string }) {
       const changedChildren = loadedChildren.filter((child) => {
         const nextCharacterId =
           childCharacterDrafts[child.id] ?? child.selectedCharacterId;
-        return nextCharacterId !== child.selectedCharacterId;
+        const nextCharacterDisplayName =
+          childCharacterNameDrafts[child.id] ?? child.characterDisplayName;
+        return (
+          nextCharacterId !== child.selectedCharacterId ||
+          nextCharacterDisplayName !== child.characterDisplayName
+        );
       });
 
       await Promise.all(
@@ -847,6 +860,8 @@ function ConfigSection({ familyId }: { familyId: string }) {
             childId: child.id,
             selectedCharacterId:
               childCharacterDrafts[child.id] ?? child.selectedCharacterId,
+            characterDisplayName:
+              childCharacterNameDrafts[child.id] ?? child.characterDisplayName,
           }),
         ),
       );
@@ -1555,6 +1570,9 @@ function ConfigSection({ familyId }: { familyId: string }) {
                 {loadedChildren.map((child) => {
                   const selectedCharacterId =
                     childCharacterDrafts[child.id] ?? child.selectedCharacterId;
+                  const characterDisplayName =
+                    childCharacterNameDrafts[child.id] ??
+                    child.characterDisplayName;
                   const selectedCharacter =
                     characterDefinitionById.get(selectedCharacterId) ?? null;
 
@@ -1593,13 +1611,32 @@ function ConfigSection({ familyId }: { familyId: string }) {
                           color: "var(--color-ink)",
                           background: "var(--color-paper-strong)",
                         }}
-                      >
-                        {characterOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
+                        >
+                          {characterOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
                       </select>
+                      <input
+                        value={characterDisplayName}
+                        onChange={(event) =>
+                          setChildCharacterNameDrafts((current) => ({
+                            ...current,
+                            [child.id]: event.target.value,
+                          }))
+                        }
+                        placeholder="Character name"
+                        style={{
+                          width: "100%",
+                          borderRadius: "var(--radius-md)",
+                          border: "1px solid var(--color-line)",
+                          padding: "12px 14px",
+                          fontSize: 14,
+                          color: "var(--color-ink)",
+                          background: "var(--color-paper-strong)",
+                        }}
+                      />
                     </label>
                   );
                 })}
