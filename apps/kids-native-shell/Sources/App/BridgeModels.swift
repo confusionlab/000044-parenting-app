@@ -253,6 +253,12 @@ struct ChildBootstrapEnvelope: Codable, Equatable {
   }
 }
 
+struct ChildSelectorEnvelope: Codable, Equatable {
+  let authenticated: Bool
+  let family: ChildFamilySnapshot?
+  let children: [ChildProfileSnapshot]
+}
+
 enum UnityBridgeEvent: Decodable {
   case ready
   case refreshSnapshot

@@ -18,6 +18,7 @@ import { requireFamilyMembership, requireMembership } from "./lib/auth";
 import { insertDomainEvent, resolveTicket } from "./lib/events";
 import { buildKidHomeView } from "./lib/projections";
 import { buildDashboardView, loadFamilyGraph } from "./lib/projections";
+import { asChild, asFamily } from "./lib/serializers";
 
 const contentPlatformValidator = v.union(v.literal("ios"));
 const contentChannelValidator = v.union(
@@ -25,6 +26,57 @@ const contentChannelValidator = v.union(
   v.literal("staging"),
   v.literal("production"),
 );
+
+export const selector = query({
+  args: {},
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      return {
+        authenticated: false,
+        family: null,
+        children: [],
+      };
+    }
+
+    const membership = await ctx.db
+      .query("memberships")
+      .withIndex("by_identity", (query) =>
+        query.eq("identityToken", identity.tokenIdentifier),
+      )
+      .first();
+
+    if (!membership) {
+      return {
+        authenticated: true,
+        family: null,
+        children: [],
+      };
+    }
+
+    const familyDoc = await ctx.db
+      .query("families")
+      .withIndex("by_domain_id", (query) => query.eq("id", membership.familyId))
+      .unique();
+
+    if (!familyDoc) {
+      throw new Error("Family not found.");
+    }
+
+    const childrenDocs = await ctx.db
+      .query("children")
+      .withIndex("by_family", (query) => query.eq("familyId", membership.familyId))
+      .collect();
+
+    return {
+      authenticated: true,
+      family: asFamily(familyDoc),
+      children: childrenDocs
+        .map((doc) => asChild(doc))
+        .sort((left, right) => left.sortOrder - right.sortOrder),
+    };
+  },
+});
 
 async function resolvePublishedContentRelease(
   ctx: QueryCtx | MutationCtx,

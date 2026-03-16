@@ -7,7 +7,6 @@ function readEnv(name: string) {
 
 const owner = readEnv("EXPO_OWNER");
 const scheme = readEnv("EXPO_SCHEME") ?? "com.confusionlab.parenting";
-const kidsAppScheme = readEnv("EXPO_PUBLIC_KIDS_APP_SCHEME") ?? "grow-kids";
 const iosBundleIdentifier =
   readEnv("EXPO_IOS_BUNDLE_IDENTIFIER") ?? "com.confusionlab.parenting";
 const androidPackage =
@@ -35,9 +34,6 @@ const config: ExpoConfig = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: iosBundleIdentifier,
-    infoPlist: {
-      LSApplicationQueriesSchemes: [kidsAppScheme],
-    },
   },
   android: {
     adaptiveIcon: {

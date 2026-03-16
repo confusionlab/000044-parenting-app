@@ -8,9 +8,6 @@ struct RootView: View {
   var body: some View {
     content
       .background(Color(red: 0.96, green: 0.93, blue: 0.88).ignoresSafeArea())
-      .onOpenURL { url in
-        sessionStore.handleIncomingURL(url)
-      }
   }
 
   @ViewBuilder
@@ -20,8 +17,8 @@ struct RootView: View {
       LoadingStateView(label: "Checking account...")
     case .unauthenticated:
       AuthView(isDismissable: false)
-    case .awaitingLaunchContext:
-      EmptyLaunchContextView()
+    case .selectingChild(let selector):
+      ChildPickerView(selector: selector, onSelectChild: sessionStore.selectChild)
     case .loadingSnapshot:
       LoadingStateView(label: "Loading child world...")
     case .ready(let bootstrap):
@@ -50,15 +47,53 @@ private struct LoadingStateView: View {
   }
 }
 
-private struct EmptyLaunchContextView: View {
+private struct ChildPickerView: View {
+  let selector: ChildSelectorEnvelope
+  let onSelectChild: (String) -> Void
+
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
-      Text("Open From Parent")
+      Text("Choose a child")
         .font(.largeTitle.weight(.bold))
-      Text("Choose a child in the parent app, then open Grow Kids from there.")
+      if let family = selector.family {
+        Text(family.name)
+          .font(.title3.weight(.semibold))
+          .foregroundStyle(.secondary)
+      }
+      Text("Pick the child profile for this iPad.")
         .font(.headline)
-      Text("The child app expects a launch link with the family and child ids.")
         .foregroundStyle(.secondary)
+
+      VStack(spacing: 14) {
+        ForEach(selector.children, id: \.id) { child in
+          Button {
+            onSelectChild(child.id)
+          } label: {
+            HStack(spacing: 14) {
+              Text(child.avatarEmoji)
+                .font(.system(size: 32))
+              VStack(alignment: .leading, spacing: 4) {
+                Text(child.name)
+                  .font(.headline)
+                  .foregroundStyle(.primary)
+                Text(child.characterDisplayName)
+                  .font(.subheadline)
+                  .foregroundStyle(.secondary)
+              }
+              Spacer()
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+              RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Color.white.opacity(0.95))
+            )
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      Spacer(minLength: 0)
     }
     .padding(28)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -74,7 +109,7 @@ private struct FailureStateView: View {
         .font(.largeTitle.weight(.bold))
       Text(message)
         .font(.body)
-      Text("Finish the native configuration or re-open the app from the parent launcher.")
+      Text("Finish setup, then reopen Grow Kids.")
         .foregroundStyle(.secondary)
     }
     .padding(28)

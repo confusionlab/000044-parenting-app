@@ -14,7 +14,6 @@ import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
-  Alert,
   Dimensions,
   Image,
   Modal,
@@ -435,10 +434,8 @@ function BootstrapFamilyScreen() {
 
 function DashboardSection({
   familyId,
-  onEnterKidMode,
 }: {
   familyId: string;
-  onEnterKidMode: (childId: string) => Promise<void>;
 }) {
   const dashboard = useQuery(api.dashboard.parentDashboard, { familyId });
   const quickAdd = useMutation(api.events.logAction);
@@ -640,7 +637,7 @@ function DashboardSection({
       </Surface>
 
       <Surface tone="grass">
-        <SectionHeading title="Balances" caption="Current point totals and child-app handoff." />
+        <SectionHeading title="Balances" caption="Current point totals." />
         <View style={styles.cardGrid}>
           {dashboard.children.map((child) => (
             <Surface key={child.id} tone="paper">
@@ -648,7 +645,6 @@ function DashboardSection({
                 title={`${child.avatarEmoji} ${child.name}`}
                 caption={`${sumPoints(dashboard.balancesByChild[child.id])} total points`}
               />
-              <AppButton label="Open child app" tone="secondary" onPress={() => void onEnterKidMode(child.id)} />
             </Surface>
           ))}
         </View>
@@ -880,15 +876,11 @@ type MoreScreenKey = "root" | "history" | "family";
 
 function MoreSection({
   familyId,
-  selectedChildId,
   bottomNavHeight,
-  onOpenChildApp,
   onSignOut,
 }: {
   familyId: string;
-  selectedChildId: string | null;
   bottomNavHeight: number;
-  onOpenChildApp: () => Promise<void>;
   onSignOut: () => Promise<void>;
 }) {
   const [screen, setScreen] = useState<MoreScreenKey>("root");
@@ -913,18 +905,6 @@ function MoreSection({
       subtitle: "Parents and kids",
       icon: "F",
       onPress: () => setScreen("family"),
-    },
-    {
-      key: "kid-mode",
-      title: "Child app",
-      subtitle: selectedChildId ? "Open selected child" : "Pick a child in Add",
-      icon: "K",
-      onPress: () => {
-        if (!selectedChildId) {
-          return;
-        }
-        void onOpenChildApp();
-      },
     },
     {
       key: "sign-out",
@@ -2790,10 +2770,8 @@ function ConfigSection({
 
 function ParentShell({
   familyId,
-  kidsAppScheme,
 }: {
   familyId: string;
-  kidsAppScheme: string;
 }) {
   const { signOut } = useClerk();
   const insets = useSafeAreaInsets();
@@ -2858,25 +2836,7 @@ function ParentShell({
         >
           <MoreSection
             familyId={familyId}
-            selectedChildId={selectedChildId}
             bottomNavHeight={bottomNavHeight}
-            onOpenChildApp={async () => {
-              if (!selectedChildId) {
-                return;
-              }
-              const targetUrl =
-                `${kidsAppScheme}://launch?familyId=${encodeURIComponent(familyId)}` +
-                `&childId=${encodeURIComponent(selectedChildId)}`;
-              const canOpen = await Linking.canOpenURL(targetUrl);
-              if (!canOpen) {
-                Alert.alert(
-                  "Child app not installed",
-                  "Install Grow Kids on this device to launch the child experience.",
-                );
-                return;
-              }
-              await Linking.openURL(targetUrl);
-            }}
             onSignOut={signOut}
           />
         </View>
@@ -3445,10 +3405,8 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 
 export function NativeShell({
   signInStrategy,
-  kidsAppScheme,
 }: {
   signInStrategy: string | null;
-  kidsAppScheme: string;
 }) {
   const viewer = useQuery(api.families.viewerState, {});
 
@@ -3466,10 +3424,7 @@ export function NativeShell({
           {!viewer ? (
             <LoadingScreen label="Checking family access..." />
           ) : viewer.membership ? (
-            <ParentShell
-              familyId={viewer.membership.familyId}
-              kidsAppScheme={kidsAppScheme}
-            />
+            <ParentShell familyId={viewer.membership.familyId} />
           ) : (
             <SafeAreaView style={styles.safeArea}>
               <ScrollView contentContainerStyle={styles.content}>

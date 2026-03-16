@@ -6,8 +6,6 @@ export function getNativeEnvStatus() {
   const clerkPublishableKey = readConfiguredValue(process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY);
   const convexUrl = readConfiguredValue(process.env.EXPO_PUBLIC_CONVEX_URL);
   const signInStrategy = readConfiguredValue(process.env.EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY);
-  const kidsAppScheme =
-    readConfiguredValue(process.env.EXPO_PUBLIC_KIDS_APP_SCHEME) ?? "grow-kids";
   const gameWorldAssetBaseUrl = readConfiguredValue(
     process.env.EXPO_PUBLIC_GAME_WORLD_ASSET_BASE_URL,
   );
@@ -18,7 +16,6 @@ export function getNativeEnvStatus() {
     clerkPublishableKey,
     convexUrl,
     signInStrategy,
-    kidsAppScheme,
     gameWorldAssetBaseUrl,
   };
 }

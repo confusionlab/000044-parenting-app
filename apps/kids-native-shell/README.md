@@ -6,7 +6,7 @@ Responsibilities:
 
 - Own Clerk authentication.
 - Own Convex connectivity.
-- Parse launch deep links from the parent app.
+- Let the signed-in parent choose which child profile this device should use.
 - Persist the latest child bootstrap payload to disk for Unity.
 - Receive Unity intents and forward them to Convex mutations.
 - Dynamically launch Unity when an exported runtime is embedded.
@@ -29,6 +29,8 @@ The iOS build reads the child-app settings from shell env:
 - `GROW_RELEASE_CHANNEL`
 - `GROW_APP_SCHEME`
 - `GROW_IOS_BUNDLE_ID`
+
+`GROW_APP_SCHEME` is only used for the Clerk auth callback URL. The child app no longer depends on parent-app launch deep links.
 
 Example:
 

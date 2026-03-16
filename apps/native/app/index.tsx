@@ -15,10 +15,7 @@ export default function NativeIndexPage() {
       clerkPublishableKey={env.clerkPublishableKey!}
       convexUrl={env.convexUrl!}
     >
-      <NativeShell
-        signInStrategy={env.signInStrategy}
-        kidsAppScheme={env.kidsAppScheme}
-      />
+      <NativeShell signInStrategy={env.signInStrategy} />
     </NativeProviders>
   );
 }

@@ -15,14 +15,13 @@ final class AppSessionStore: ObservableObject {
   enum State {
     case loadingAuth
     case unauthenticated
-    case awaitingLaunchContext
+    case selectingChild(ChildSelectorEnvelope)
     case loadingSnapshot
     case ready(ChildBootstrapEnvelope)
     case failure(String)
   }
 
   @Published private(set) var state: State = .loadingAuth
-  @Published private(set) var latestLaunchContext: ChildLaunchContext?
   @Published private(set) var runtimeErrorMessage: String?
 
   private let environment: AppEnvironment
@@ -30,10 +29,13 @@ final class AppSessionStore: ObservableObject {
   private let defaults: UserDefaults
   private let convexClient: ConvexClientWithAuth<String>?
   private var authSubscription: AnyCancellable?
+  private var selectorSubscription: AnyCancellable?
   private var bootstrapSubscription: AnyCancellable?
   private var notificationObserver: NSObjectProtocol?
   private var authStatus: AuthStatus = .loading
-  private var activeSubscriptionContext: ChildLaunchContext?
+  private var selectorEnvelope: ChildSelectorEnvelope?
+  private var selectedChildContext: SelectedChildContext?
+  private var activeSubscriptionContext: SelectedChildContext?
   private var hasRecordedLaunch = false
   private var lastReadyBootstrap: ChildBootstrapEnvelope?
 
@@ -53,35 +55,9 @@ final class AppSessionStore: ObservableObject {
     } else {
       convexClient = nil
     }
-    latestLaunchContext = loadPersistedLaunchContext()
+    selectedChildContext = loadPersistedSelectedChildContext()
     observeUnityEvents()
     startAuthObservation()
-  }
-
-  func handleIncomingURL(_ url: URL) {
-    guard let context = ChildLaunchContextParser.parse(
-      url: url,
-      expectedScheme: environment.appScheme
-    ) else {
-      return
-    }
-
-    let didChangeContext = latestLaunchContext != context
-    latestLaunchContext = context
-    persistLaunchContext(context)
-    runtimeErrorMessage = nil
-    if didChangeContext {
-      hasRecordedLaunch = false
-    }
-
-    switch authStatus {
-    case .authenticated:
-      subscribeToBootstrapIfPossible(force: didChangeContext)
-    case .unauthenticated:
-      state = .unauthenticated
-    case .loading:
-      state = .loadingAuth
-    }
   }
 
   func retryBootstrap() {
@@ -94,6 +70,26 @@ final class AppSessionStore: ObservableObject {
     case .loading:
       state = .loadingAuth
     }
+  }
+
+  func selectChild(_ childId: String) {
+    guard let selectorEnvelope, let family = selectorEnvelope.family else {
+      return
+    }
+
+    guard selectorEnvelope.children.contains(where: { $0.id == childId }) else {
+      return
+    }
+
+    let context = SelectedChildContext(
+      familyId: family.id,
+      childId: childId
+    )
+    selectedChildContext = context
+    persistSelectedChildContext(context)
+    runtimeErrorMessage = nil
+    hasRecordedLaunch = false
+    subscribeToBootstrapIfPossible(force: true)
   }
 
   func signOut() {
@@ -131,18 +127,121 @@ final class AppSessionStore: ObservableObject {
           self.state = .loadingAuth
         case .unauthenticated:
           self.authStatus = .unauthenticated
+          self.selectorSubscription?.cancel()
+          self.selectorSubscription = nil
           self.bootstrapSubscription?.cancel()
           self.bootstrapSubscription = nil
+          self.selectorEnvelope = nil
+          self.selectedChildContext = nil
           self.activeSubscriptionContext = nil
           self.hasRecordedLaunch = false
           self.lastReadyBootstrap = nil
           self.runtimeErrorMessage = nil
+          self.clearPersistedSelectedChildContext()
           self.state = .unauthenticated
         case .authenticated:
           self.authStatus = .authenticated
-          self.subscribeToBootstrapIfPossible()
+          self.subscribeToSelector()
         }
       }
+  }
+
+  private func subscribeToSelector() {
+    guard environment.isConfigured else {
+      state = .failure(environment.configurationIssues.joined(separator: "\n"))
+      return
+    }
+
+    guard let convexClient else {
+      state = .failure("Convex client is not configured.")
+      return
+    }
+
+    selectorSubscription?.cancel()
+    selectorSubscription = convexClient
+      .subscribe(to: "childApp:selector", with: [:], yielding: ChildSelectorEnvelope.self)
+      .receive(on: DispatchQueue.main)
+      .sink(
+        receiveCompletion: { [weak self] completion in
+          guard let self else { return }
+          if case .failure(let error) = completion {
+            if let bootstrap = self.lastReadyBootstrap {
+              self.runtimeErrorMessage = error.localizedDescription
+              UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+                code: "selector_subscription_error",
+                message: error.localizedDescription
+              )
+              self.state = .ready(bootstrap)
+            } else {
+              self.state = .failure(error.localizedDescription)
+            }
+          }
+        },
+        receiveValue: { [weak self] envelope in
+          guard let self else { return }
+          self.selectorEnvelope = envelope
+          self.reconcileSelection(with: envelope)
+        }
+      )
+  }
+
+  private func reconcileSelection(with envelope: ChildSelectorEnvelope) {
+    guard envelope.authenticated else {
+      state = .unauthenticated
+      return
+    }
+
+    guard let family = envelope.family else {
+      bootstrapSubscription?.cancel()
+      bootstrapSubscription = nil
+      activeSubscriptionContext = nil
+      lastReadyBootstrap = nil
+      state = .failure("No family membership found for this account.")
+      return
+    }
+
+    guard !envelope.children.isEmpty else {
+      bootstrapSubscription?.cancel()
+      bootstrapSubscription = nil
+      activeSubscriptionContext = nil
+      lastReadyBootstrap = nil
+      state = .failure("Add a child profile in the parent app before using Grow Kids.")
+      return
+    }
+
+    let persistedSelection = selectedChildContext.flatMap { persisted -> SelectedChildContext? in
+      guard persisted.familyId == family.id else {
+        return nil
+      }
+      return envelope.children.contains(where: { $0.id == persisted.childId }) ? persisted : nil
+    }
+
+    if let persistedSelection {
+      selectedChildContext = persistedSelection
+      subscribeToBootstrapIfPossible()
+      return
+    }
+
+    if selectedChildContext != nil {
+      selectedChildContext = nil
+      clearPersistedSelectedChildContext()
+    }
+
+    if envelope.children.count == 1, let child = envelope.children.first {
+      let context = SelectedChildContext(familyId: family.id, childId: child.id)
+      selectedChildContext = context
+      persistSelectedChildContext(context)
+      hasRecordedLaunch = false
+      subscribeToBootstrapIfPossible(force: true)
+      return
+    }
+
+    bootstrapSubscription?.cancel()
+    bootstrapSubscription = nil
+    activeSubscriptionContext = nil
+    lastReadyBootstrap = nil
+    runtimeErrorMessage = nil
+    state = .selectingChild(envelope)
   }
 
   private func subscribeToBootstrapIfPossible(force: Bool = false) {
@@ -151,8 +250,12 @@ final class AppSessionStore: ObservableObject {
       return
     }
 
-    guard let launchContext = latestLaunchContext else {
-      state = .awaitingLaunchContext
+    guard let selectedChildContext else {
+      if let selectorEnvelope {
+        state = .selectingChild(selectorEnvelope)
+      } else {
+        state = .loadingAuth
+      }
       return
     }
 
@@ -171,9 +274,9 @@ final class AppSessionStore: ObservableObject {
       bootstrapSubscription?.cancel()
       bootstrapSubscription = nil
       activeSubscriptionContext = nil
-    } else if bootstrapSubscription != nil && activeSubscriptionContext == launchContext {
+    } else if bootstrapSubscription != nil && activeSubscriptionContext == selectedChildContext {
       return
-    } else if bootstrapSubscription != nil && activeSubscriptionContext != launchContext {
+    } else if bootstrapSubscription != nil && activeSubscriptionContext != selectedChildContext {
       bootstrapSubscription?.cancel()
       bootstrapSubscription = nil
       activeSubscriptionContext = nil
@@ -188,13 +291,13 @@ final class AppSessionStore: ObservableObject {
     runtimeErrorMessage = nil
     state = .loadingSnapshot
     let args: [String: ConvexEncodable?] = [
-      "familyId": launchContext.familyId,
-      "childId": launchContext.childId,
+      "familyId": selectedChildContext.familyId,
+      "childId": selectedChildContext.childId,
       "platform": "ios",
       "channel": environment.releaseChannel,
     ]
 
-    activeSubscriptionContext = launchContext
+    activeSubscriptionContext = selectedChildContext
     bootstrapSubscription = convexClient
       .subscribe(to: "childApp:bootstrap", with: args, yielding: ChildBootstrapEnvelope.self)
       .receive(on: DispatchQueue.main)
@@ -285,11 +388,11 @@ final class AppSessionStore: ObservableObject {
       return
     }
 
-    guard let launchContext = latestLaunchContext else {
-      let message = "Missing active child launch context."
+    guard let selectedChildContext else {
+      let message = "No child is selected."
       runtimeErrorMessage = message
       UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
-        code: "launch_context_missing",
+        code: "child_selection_missing",
         message: message
       )
       return
@@ -306,8 +409,8 @@ final class AppSessionStore: ObservableObject {
         try await convexClient.mutation(
           "childApp:requestTicket",
           with: [
-            "familyId": launchContext.familyId,
-            "childId": launchContext.childId,
+            "familyId": selectedChildContext.familyId,
+            "childId": selectedChildContext.childId,
             "ticketDefinitionId": payload.ticketDefinitionId,
           ]
         )
@@ -320,8 +423,8 @@ final class AppSessionStore: ObservableObject {
         try await convexClient.mutation(
           "childApp:requestActionCredit",
           with: [
-            "familyId": launchContext.familyId,
-            "childId": launchContext.childId,
+            "familyId": selectedChildContext.familyId,
+            "childId": selectedChildContext.childId,
             "actionDefinitionId": payload.actionDefinitionId,
             "noteText": payload.noteText,
           ]
@@ -335,7 +438,7 @@ final class AppSessionStore: ObservableObject {
         let line: String? = try await convexClient.action(
           "characterNode:generateAiBeatLine",
           with: [
-            "familyId": launchContext.familyId,
+            "familyId": selectedChildContext.familyId,
             "prompt": payload.prompt,
             "context": payload.context.convexDictionary,
           ]
@@ -387,17 +490,20 @@ final class AppSessionStore: ObservableObject {
     runtimeErrorMessage = nil
   }
 
-  private func loadPersistedLaunchContext() -> ChildLaunchContext? {
-    guard let data = defaults.data(forKey: ChildLaunchContext.storageKey) else {
+  private func loadPersistedSelectedChildContext() -> SelectedChildContext? {
+    guard let data = defaults.data(forKey: SelectedChildContext.storageKey) else {
       return nil
     }
-    return try? JSONDecoder().decode(ChildLaunchContext.self, from: data)
+    return try? JSONDecoder().decode(SelectedChildContext.self, from: data)
   }
 
-  private func persistLaunchContext(_ context: ChildLaunchContext) {
+  private func persistSelectedChildContext(_ context: SelectedChildContext) {
     if let data = try? JSONEncoder().encode(context) {
-      defaults.set(data, forKey: ChildLaunchContext.storageKey)
+      defaults.set(data, forKey: SelectedChildContext.storageKey)
     }
   }
 
+  private func clearPersistedSelectedChildContext() {
+    defaults.removeObject(forKey: SelectedChildContext.storageKey)
+  }
 }
