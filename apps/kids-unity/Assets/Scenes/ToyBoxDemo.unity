@@ -985,7 +985,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.InventoryRack
   inventoryStore: {fileID: 787691872}
   itemViewPrefab: {fileID: 5710580873551540637, guid: 09c0d31f171e640dc9edf5e84beea2e8, type: 3}
-  localStartPosition: {x: -4.3, y: -3.35, z: 0}
+  worldCamera: {fileID: 0}
+  anchorToViewport: 1
+  viewportAnchor: {x: 0.11, y: 0.1}
+  localStartPosition: {x: 0, y: 0, z: 0}
   localSlotSpacing: {x: 1.1, y: 0, z: 0}
 --- !u!4 &2123030739
 Transform:
