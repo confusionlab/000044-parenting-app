@@ -4,6 +4,12 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/GrowBootstrap.unity
+    guid: d90320f38bfff4b36b3fa859a96d2b68
+  - enabled: 1
+    path: Assets/Scenes/GrowToyBoxDemo.unity
+    guid: b1e6d7fdb04704397a2b4e7c6bfd6453
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

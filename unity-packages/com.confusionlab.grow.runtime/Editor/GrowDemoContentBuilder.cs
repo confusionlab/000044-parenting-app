@@ -27,6 +27,7 @@ namespace ConfusionLab.Grow.Editor
             var materials = BuildMaterials();
             var prefabs = BuildPrefabs(materials);
             BuildDemoScene(materials, prefabs);
+            EnsureEditorBuildScenes();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -372,6 +373,15 @@ namespace ConfusionLab.Grow.Editor
             {
                 AssetDatabase.CreateFolder(parentPath, folderName);
             }
+        }
+
+        public static void EnsureEditorBuildScenes()
+        {
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene("Assets/Scenes/GrowBootstrap.unity", true),
+                new EditorBuildSettingsScene(DemoScenePath, true),
+            };
         }
 
         private static void SetObjectReference(Object target, string propertyName, Object value)
