@@ -8,6 +8,7 @@ import OSLog
 @MainActor
 final class AppSessionStore: ObservableObject {
   private static let logger = Logger(subsystem: "com.confusionlab.grow.kids", category: "AppSessionStore")
+  private typealias ConvexArgs = [String: ConvexEncodable?]
 
   private enum AuthStatus {
     case loading
@@ -392,12 +393,12 @@ final class AppSessionStore: ObservableObject {
 
     runtimeErrorMessage = nil
     state = .loadingSnapshot
-    let args: [String: ConvexEncodable?] = [
-      "familyId": selectedChildContext.familyId,
-      "childId": selectedChildContext.childId,
-      "platform": "ios",
-      "channel": environment.releaseChannel,
-    ]
+    let args = convexArgs {
+      setArg("familyId", value: selectedChildContext.familyId, in: &$0)
+      setArg("childId", value: selectedChildContext.childId, in: &$0)
+      setArg("platform", value: "ios", in: &$0)
+      setArg("channel", value: environment.releaseChannel, in: &$0)
+    }
 
     activeSubscriptionContext = selectedChildContext
     bootstrapSubscription = convexClient
@@ -433,13 +434,14 @@ final class AppSessionStore: ObservableObject {
             if !self.hasRecordedLaunch {
               self.hasRecordedLaunch = true
               Task { @MainActor in
-                let _: ConvexMutationAck = try await convexClient.mutation(
-                  "childApp:recordLaunch",
-                  with: [
-                    "familyId": bootstrap.launchContext.familyId,
-                    "childId": bootstrap.launchContext.childId,
-                  ]
-                )
+                do {
+                  _ = try await self.performAckMutation("childApp:recordLaunch") {
+                    self.setArg("familyId", value: bootstrap.launchContext.familyId, in: &$0)
+                    self.setArg("childId", value: bootstrap.launchContext.childId, in: &$0)
+                  }
+                } catch {
+                  self.log("recordLaunch failed: \(self.describeError(error))")
+                }
               }
             }
           } catch {
@@ -513,32 +515,23 @@ final class AppSessionStore: ObservableObject {
       case .refreshSnapshot:
         retryBootstrap()
       case .requestTicket(let payload):
-        let _: ConvexMutationAck = try await convexClient.mutation(
-          "childApp:requestTicket",
-          with: [
-            "familyId": selectedChildContext.familyId,
-            "childId": selectedChildContext.childId,
-            "ticketDefinitionId": payload.ticketDefinitionId,
-          ]
-        )
+        _ = try await performAckMutation("childApp:requestTicket") {
+          setArg("familyId", value: selectedChildContext.familyId, in: &$0)
+          setArg("childId", value: selectedChildContext.childId, in: &$0)
+          setArg("ticketDefinitionId", value: payload.ticketDefinitionId, in: &$0)
+        }
         UnityRuntimeLoader.shared.pushRequestResultIfRunning(
           requestKind: "ticket",
           success: true,
           message: nil
         )
       case .requestActionCredit(let payload):
-        var args: [String: ConvexEncodable?] = [
-          "familyId": selectedChildContext.familyId,
-          "childId": selectedChildContext.childId,
-          "actionDefinitionId": payload.actionDefinitionId,
-        ]
-        if let noteText = payload.noteText, !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-          args["noteText"] = noteText
+        _ = try await performAckMutation("childApp:requestActionCredit") {
+          setArg("familyId", value: selectedChildContext.familyId, in: &$0)
+          setArg("childId", value: selectedChildContext.childId, in: &$0)
+          setArg("actionDefinitionId", value: payload.actionDefinitionId, in: &$0)
+          setOptionalStringArg("noteText", value: payload.noteText, trimWhitespace: true, in: &$0)
         }
-        let _: ConvexMutationAck = try await convexClient.mutation(
-          "childApp:requestActionCredit",
-          with: args
-        )
         UnityRuntimeLoader.shared.pushRequestResultIfRunning(
           requestKind: "action",
           success: true,
@@ -600,6 +593,59 @@ final class AppSessionStore: ObservableObject {
 
   func clearRuntimeError() {
     runtimeErrorMessage = nil
+  }
+
+  private func performAckMutation(
+    _ name: String,
+    buildArgs: (inout ConvexArgs) -> Void = { _ in }
+  ) async throws -> ConvexMutationAck {
+    guard let convexClient else {
+      throw NSError(
+        domain: "GrowKids",
+        code: 6,
+        userInfo: [NSLocalizedDescriptionKey: "Convex client is not configured."]
+      )
+    }
+
+    var args: ConvexArgs = [:]
+    buildArgs(&args)
+    let ack: ConvexMutationAck = try await convexClient.mutation(name, with: args)
+    return ack
+  }
+
+  private func convexArgs(_ build: (inout ConvexArgs) -> Void) -> ConvexArgs {
+    var args: ConvexArgs = [:]
+    build(&args)
+    return args
+  }
+
+  private func setArg<Value: ConvexEncodable>(_ key: String, value: Value, in args: inout ConvexArgs) {
+    args[key] = value
+  }
+
+  private func setOptionalArg<Value: ConvexEncodable>(_ key: String, value: Value?, in args: inout ConvexArgs) {
+    guard let value else {
+      return
+    }
+    args[key] = value
+  }
+
+  private func setOptionalStringArg(
+    _ key: String,
+    value: String?,
+    trimWhitespace: Bool = false,
+    in args: inout ConvexArgs
+  ) {
+    guard let value else {
+      return
+    }
+
+    let normalized = trimWhitespace ? value.trimmingCharacters(in: .whitespacesAndNewlines) : value
+    guard !normalized.isEmpty else {
+      return
+    }
+
+    setOptionalArg(key, value: normalized, in: &args)
   }
 
   private func loadPersistedSelectedChildContext() -> SelectedChildContext? {
