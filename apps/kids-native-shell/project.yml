@@ -51,7 +51,6 @@ targets:
         CFBundleDisplayName: Grow Kids
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
-        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:

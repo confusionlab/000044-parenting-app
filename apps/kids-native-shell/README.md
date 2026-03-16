@@ -22,7 +22,19 @@ pnpm --filter @repo/kids-native-shell project:resolve
 
 ## Build with real env
 
-The iOS build reads the child-app settings from shell env:
+The child shell reads its settings from:
+
+- the current shell or Xcode run environment
+- or the generated Info.plist build settings
+
+For local development, `project:generate` now reads values from the repo env files automatically:
+
+- `/.env.local`
+- `/apps/native/.env.local`
+
+The safest flow is still to regenerate the Xcode project before opening it, so the child shell project gets fresh local settings baked in.
+
+Required keys:
 
 - `GROW_CLERK_PUBLISHABLE_KEY`
 - `GROW_CONVEX_URL`
@@ -33,6 +45,16 @@ The iOS build reads the child-app settings from shell env:
 `GROW_APP_SCHEME` is only used for the Clerk auth callback URL. The child app no longer depends on parent-app launch deep links.
 
 Example:
+
+```bash
+pnpm --filter @repo/kids-native-shell project:generate
+pnpm --filter @repo/kids-native-shell project:resolve
+open GrowKids.xcodeproj
+```
+
+If you open Xcode from Finder instead, add the same keys to `GrowKids > Edit Scheme > Run > Arguments > Environment Variables`.
+
+To build from the terminal:
 
 ```bash
 export GROW_CLERK_PUBLISHABLE_KEY="$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY"

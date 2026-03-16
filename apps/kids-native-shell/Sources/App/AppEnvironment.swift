@@ -20,21 +20,25 @@ struct AppEnvironment {
   let appScheme: String
 
   init(bundle: Bundle = .main) {
-    clerkPublishableKey = bundle.object(forInfoDictionaryKey: "GROW_CLERK_PUBLISHABLE_KEY") as? String
-    convexURL = bundle.object(forInfoDictionaryKey: "GROW_CONVEX_URL") as? String
-    releaseChannel = (bundle.object(forInfoDictionaryKey: "GROW_RELEASE_CHANNEL") as? String)?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-      .lowercased() ?? "development"
-    appScheme = (bundle.object(forInfoDictionaryKey: "GROW_APP_SCHEME") as? String)?
-      .trimmingCharacters(in: .whitespacesAndNewlines) ?? "grow-kids"
+    let processEnvironment = ProcessInfo.processInfo.environment
+    clerkPublishableKey = Self.normalized(processEnvironment["GROW_CLERK_PUBLISHABLE_KEY"])
+      ?? Self.normalized(bundle.object(forInfoDictionaryKey: "GROW_CLERK_PUBLISHABLE_KEY") as? String)
+    convexURL = Self.normalized(processEnvironment["GROW_CONVEX_URL"])
+      ?? Self.normalized(bundle.object(forInfoDictionaryKey: "GROW_CONVEX_URL") as? String)
+    releaseChannel = Self.normalized(processEnvironment["GROW_RELEASE_CHANNEL"])
+      ?? Self.normalized(bundle.object(forInfoDictionaryKey: "GROW_RELEASE_CHANNEL") as? String)
+      ?? "development"
+    appScheme = Self.normalized(processEnvironment["GROW_APP_SCHEME"])
+      ?? Self.normalized(bundle.object(forInfoDictionaryKey: "GROW_APP_SCHEME") as? String)
+      ?? "grow-kids"
   }
 
   var configurationIssues: [String] {
     var issues: [String] = []
-    if normalized(clerkPublishableKey) == nil {
+    if Self.normalized(clerkPublishableKey) == nil {
       issues.append("Missing Clerk publishable key")
     }
-    if normalized(convexURL) == nil {
+    if Self.normalized(convexURL) == nil {
       issues.append("Missing Convex deployment URL")
     }
     return issues
@@ -49,21 +53,24 @@ struct AppEnvironment {
   }
 
   func requireClerkPublishableKey() throws -> String {
-    guard let value = normalized(clerkPublishableKey) else {
+    guard let value = Self.normalized(clerkPublishableKey) else {
       throw GrowKidsEnvironmentError.missingValue("GROW_CLERK_PUBLISHABLE_KEY")
     }
     return value
   }
 
   func requireConvexURL() throws -> String {
-    guard let value = normalized(convexURL) else {
+    guard let value = Self.normalized(convexURL) else {
       throw GrowKidsEnvironmentError.missingValue("GROW_CONVEX_URL")
     }
     return value
   }
 
-  private func normalized(_ value: String?) -> String? {
+  private static func normalized(_ value: String?) -> String? {
     guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+      return nil
+    }
+    if trimmed.hasPrefix("$(") && trimmed.hasSuffix(")") {
       return nil
     }
     return trimmed
