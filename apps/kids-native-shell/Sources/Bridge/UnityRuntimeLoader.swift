@@ -32,6 +32,8 @@ final class UnityRuntimeLoader: ObservableObject {
   static let shared = UnityRuntimeLoader()
 
   private var unityFramework: NSObject?
+  private var isUnityMessageBridgeReady = false
+  private var pendingCommands: [AnyEncodableUnityBridgeCommandEnvelope] = []
 
   var expectedFrameworkPath: String {
     "\(Bundle.main.bundlePath)/Frameworks/UnityFramework.framework"
@@ -82,6 +84,8 @@ final class UnityRuntimeLoader: ObservableObject {
     try runEmbedded(on: unityFramework)
     try showUnityWindow(unityFramework)
     self.unityFramework = unityFramework
+    self.isUnityMessageBridgeReady = false
+    self.pendingCommands.removeAll(keepingCapacity: true)
   }
 
   func pushBootstrapIfRunning(_ bootstrap: ChildBootstrapEnvelope) {
@@ -122,6 +126,15 @@ final class UnityRuntimeLoader: ObservableObject {
         )
       )
     )
+  }
+
+  func markMessageBridgeReady() {
+    guard unityFramework != nil else {
+      return
+    }
+
+    isUnityMessageBridgeReady = true
+    flushPendingCommandsIfPossible()
   }
 
   private func loadUnityFramework(from principalClass: NSObject.Type) throws -> NSObject {
@@ -216,6 +229,48 @@ final class UnityRuntimeLoader: ObservableObject {
     gameObjectName: String = "Bootstrap",
     methodName: String = "ReceiveNativeCommand"
   ) {
+    let erasedCommand = AnyEncodableUnityBridgeCommandEnvelope(command)
+
+    guard unityFramework != nil else {
+      return
+    }
+
+    guard isUnityMessageBridgeReady else {
+      pendingCommands.append(erasedCommand)
+      return
+    }
+
+    sendEncodedCommandIfRunning(
+      erasedCommand,
+      gameObjectName: gameObjectName,
+      methodName: methodName
+    )
+  }
+
+  private func flushPendingCommandsIfPossible(
+    gameObjectName: String = "Bootstrap",
+    methodName: String = "ReceiveNativeCommand"
+  ) {
+    guard unityFramework != nil, isUnityMessageBridgeReady, !pendingCommands.isEmpty else {
+      return
+    }
+
+    let commands = pendingCommands
+    pendingCommands.removeAll(keepingCapacity: true)
+    for command in commands {
+      sendEncodedCommandIfRunning(
+        command,
+        gameObjectName: gameObjectName,
+        methodName: methodName
+      )
+    }
+  }
+
+  private func sendEncodedCommandIfRunning(
+    _ command: AnyEncodableUnityBridgeCommandEnvelope,
+    gameObjectName: String,
+    methodName: String
+  ) {
     guard let unityFramework else {
       return
     }
@@ -254,6 +309,20 @@ final class UnityRuntimeLoader: ObservableObject {
 private struct UnityBridgeCommandEnvelope<Payload: Encodable>: Encodable {
   let kind: String
   let payload: Payload
+}
+
+private struct AnyEncodableUnityBridgeCommandEnvelope: Encodable {
+  private let encodeClosure: (Encoder) throws -> Void
+
+  init<Payload>(_ command: UnityBridgeCommandEnvelope<Payload>) where Payload: Encodable {
+    encodeClosure = { encoder in
+      try command.encode(to: encoder)
+    }
+  }
+
+  func encode(to encoder: Encoder) throws {
+    try encodeClosure(encoder)
+  }
 }
 
 private struct UnityBridgeErrorPayload: Encodable {

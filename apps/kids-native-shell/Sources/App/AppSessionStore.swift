@@ -503,6 +503,10 @@ final class AppSessionStore: ObservableObject {
     do {
       switch event {
       case .ready:
+        UnityRuntimeLoader.shared.markMessageBridgeReady()
+        if let bootstrap = lastReadyBootstrap {
+          UnityRuntimeLoader.shared.pushBootstrapIfRunning(bootstrap)
+        }
         runtimeErrorMessage = nil
         return
       case .refreshSnapshot:
