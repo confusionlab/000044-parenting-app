@@ -367,6 +367,103 @@ describe("buildFamilyProjection", () => {
     });
   });
 
+  it("derives active quest progress from logged history after activation time", () => {
+    const projection = buildFamilyProjection({
+      family,
+      children,
+      pointTypes,
+      actionDefinitions,
+      ticketDefinitions,
+      quests: [
+        makeQuest({
+          id: "quest_after_activation",
+          activatedAt: "2026-03-03T00:00:00.000Z",
+        }),
+      ],
+      events: makeEvents(),
+      unlockDefinitions,
+      nowIso: "2026-03-03T16:00:00.000Z",
+    });
+
+    expect(projection.activeQuestProgress[0]).toMatchObject({
+      questId: "quest_after_activation",
+      currentValue: 1,
+      targetValue: 2,
+      progressLabel: "1/2 done",
+    });
+  });
+
+  it("can derive retroactive quest progress from earlier logged history", () => {
+    const projection = buildFamilyProjection({
+      family,
+      children,
+      pointTypes,
+      actionDefinitions,
+      ticketDefinitions,
+      quests: [
+        makeQuest({
+          id: "quest_retroactive",
+          activatedAt: "2026-03-03T00:00:00.000Z",
+          templateParams: {
+            actionDefinitionId: "action_1",
+            pointTypeId: null,
+            targetCount: 2,
+            durationDays: null,
+            startAt: null,
+            endAt: null,
+            retroactive: true,
+          },
+        }),
+      ],
+      events: makeEvents(),
+      unlockDefinitions,
+      nowIso: "2026-03-03T16:00:00.000Z",
+    });
+
+    expect(projection.activeQuestProgress[0]).toMatchObject({
+      questId: "quest_retroactive",
+      currentValue: 2,
+      targetValue: 2,
+      progressLabel: "2/2 done",
+    });
+  });
+
+  it("derives point-total quests from logged point awards inside the quest window", () => {
+    const projection = buildFamilyProjection({
+      family,
+      children,
+      pointTypes,
+      actionDefinitions,
+      ticketDefinitions,
+      quests: [
+        makeQuest({
+          id: "quest_points_window",
+          templateType: "point_total_by_type",
+          templateParams: {
+            actionDefinitionId: null,
+            pointTypeId: "pt_1",
+            targetCount: 15,
+            durationDays: null,
+            startAt: "2026-03-03T00:00:00.000Z",
+            endAt: null,
+            retroactive: true,
+          },
+        }),
+      ],
+      events: makeEvents(),
+      unlockDefinitions,
+      nowIso: "2026-03-03T16:00:00.000Z",
+    });
+
+    expect(projection.activeQuestProgress[0]).toMatchObject({
+      questId: "quest_points_window",
+      currentValue: 10,
+      targetValue: 15,
+      challengeLabel: "Earn 15 Kindness points.",
+      progressLabel: "10/15 Kindness",
+    });
+  });
+
   it("allows the same authored quest content to pair differently per child", () => {
     const projection = buildFamilyProjection({
       family,

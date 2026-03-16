@@ -188,6 +188,44 @@ namespace ConfusionLab.Grow.Editor
                             UnlockName = null,
                         },
                     },
+                    CompletedQuests = new System.Collections.Generic.List<QuestBookEntrySnapshot>
+                    {
+                        new QuestBookEntrySnapshot
+                        {
+                            QuestId = "quest_brush_streak",
+                            OwnerScopeType = "child",
+                            OwnerScopeId = DemoChildId,
+                            QueuePosition = 2,
+                            State = "completed",
+                            QuestName = "Brush streak",
+                            CurrentValue = 2,
+                            TargetValue = 2,
+                            ProgressLabel = "2/2 done",
+                            ActivatedAt = timestamp,
+                            CompletedAt = timestamp,
+                            UnlockDefinitionId = "unlock_demo_statue",
+                            UnlockName = "Statue surprise",
+                        },
+                    },
+                    CanceledQuests = new System.Collections.Generic.List<QuestBookEntrySnapshot>
+                    {
+                        new QuestBookEntrySnapshot
+                        {
+                            QuestId = "quest_tidy_table",
+                            OwnerScopeType = "child",
+                            OwnerScopeId = DemoChildId,
+                            QueuePosition = 3,
+                            State = "canceled",
+                            QuestName = "Tidy table",
+                            CurrentValue = 0,
+                            TargetValue = 2,
+                            ProgressLabel = "0/2 done",
+                            ActivatedAt = null,
+                            CompletedAt = null,
+                            UnlockDefinitionId = null,
+                            UnlockName = null,
+                        },
+                    },
                     AvailableActions = new System.Collections.Generic.List<ActionCatalogEntrySnapshot>
                     {
                         new ActionCatalogEntrySnapshot

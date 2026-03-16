@@ -44,6 +44,7 @@ Use `SnapshotStore.Instance` from world scripts to:
 
 - check unlocks
 - read balances
+- read active, queued, completed, and canceled quests
 - read selected character and other parent-configured values
 - inspect ticket and action availability
 - read synced child and family config/state that should come from Convex
@@ -51,6 +52,7 @@ Use `SnapshotStore.Instance` from world scripts to:
 - submit action-credit requests
 
 `SnapshotStore` is the read-only live player/config layer. Static product content stays Unity-authored.
+Quest lifecycle is editable in Convex, but quest progress is derived from logged family history on the backend and should not be recalculated or persisted by Unity.
 
 For toy-world persistence that should stay on a single device, use:
 

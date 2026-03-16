@@ -316,6 +316,8 @@ function calculateQuestValue(
   quest: Quest,
   matchingActions: Extract<DomainEvent, { kind: "action_logged" }>[],
 ): number {
+  // Progress is derived from logged history. Quest records stay mutable for
+  // lifecycle/admin control, but they do not own an incrementing progress field.
   const activationTime = quest.activatedAt ?? quest.createdAt;
   const filteredByActivation = matchingActions.filter((event) =>
     quest.templateParams.retroactive ? true : event.occurredAt >= activationTime,

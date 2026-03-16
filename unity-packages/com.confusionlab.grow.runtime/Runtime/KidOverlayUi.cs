@@ -636,23 +636,96 @@ namespace ConfusionLab.Grow.Runtime
         private void BuildQuestsPanel(RectTransform parent)
         {
             var snapshot = snapshotStore?.CurrentSnapshot;
-            if (snapshot == null || snapshot.ActiveQuests.Count == 0)
+            if (snapshot == null)
             {
                 CreateEmptyState(parent, "No quests right now.");
                 return;
             }
 
-            for (var index = 0; index < snapshot.ActiveQuests.Count; index += 1)
+            var hasAnyQuests =
+                snapshot.ActiveQuests.Count > 0 ||
+                snapshot.PlannedQuests.Count > 0 ||
+                snapshot.CompletedQuests.Count > 0 ||
+                snapshot.CanceledQuests.Count > 0;
+
+            if (!hasAnyQuests)
             {
-                var quest = snapshot.ActiveQuests[index];
+                CreateEmptyState(parent, "No quests right now.");
+                return;
+            }
+
+            BuildQuestProgressSection(parent, "Active now", snapshot.ActiveQuests);
+            BuildQuestBookSection(parent, "Up next", snapshot.PlannedQuests);
+            BuildQuestBookSection(parent, "Finished", snapshot.CompletedQuests);
+            BuildQuestBookSection(parent, "Stopped", snapshot.CanceledQuests);
+        }
+
+        private void BuildQuestProgressSection(
+            RectTransform parent,
+            string title,
+            List<QuestProgressSnapshot> quests)
+        {
+            if (quests == null || quests.Count == 0)
+            {
+                return;
+            }
+
+            CreateSectionHeading(parent, title);
+            for (var index = 0; index < quests.Count; index += 1)
+            {
+                var quest = quests[index];
                 var card = CreateCard(parent, "QuestCard_" + quest.QuestId, PaperStrongColor);
                 CreateCardTitle(card, quest.QuestName);
                 CreateCardBody(card, quest.ChallengeLabel);
                 CreateCardDetail(card, quest.ProgressLabel);
+                if (quest.IsCompleted)
+                {
+                    CreateCardDetail(card, "Ready to collect");
+                }
                 if (!string.IsNullOrWhiteSpace(quest.UnlockName))
                 {
                     CreateCardDetail(card, "Prize: " + quest.UnlockName);
                 }
+            }
+        }
+
+        private void BuildQuestBookSection(
+            RectTransform parent,
+            string title,
+            List<QuestBookEntrySnapshot> quests)
+        {
+            if (quests == null || quests.Count == 0)
+            {
+                return;
+            }
+
+            CreateSectionHeading(parent, title);
+            for (var index = 0; index < quests.Count; index += 1)
+            {
+                var quest = quests[index];
+                var cardName = title.Replace(" ", string.Empty) + "QuestCard_" + quest.QuestId;
+                var card = CreateCard(parent, cardName, PaperStrongColor);
+                CreateCardTitle(card, quest.QuestName);
+                CreateCardDetail(card, quest.ProgressLabel);
+
+                if (!string.IsNullOrWhiteSpace(quest.UnlockName))
+                {
+                    CreateCardDetail(card, "Prize: " + quest.UnlockName);
+                }
+
+                if (!string.IsNullOrWhiteSpace(quest.CompletedAt))
+                {
+                    CreateCardBody(card, "Finished");
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(quest.ActivatedAt))
+                {
+                    CreateCardBody(card, "Started");
+                    continue;
+                }
+
+                CreateCardBody(card, "Waiting");
             }
         }
 
@@ -923,6 +996,11 @@ namespace ConfusionLab.Grow.Runtime
         private Text CreateCardDetail(Transform parent, string value)
         {
             return CreateText(parent, "Detail", value, 22, FontStyle.Bold, InkSoftColor, TextAnchor.UpperLeft);
+        }
+
+        private Text CreateSectionHeading(Transform parent, string value)
+        {
+            return CreateText(parent, "SectionHeading", value, 24, FontStyle.Bold, InkSoftColor, TextAnchor.UpperLeft);
         }
 
         private Text CreateCardValue(Transform parent, string value)
