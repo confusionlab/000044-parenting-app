@@ -63,6 +63,10 @@ The local UPM runtime package now includes the first reusable world-building com
   - simple tap/click interaction hook for world objects
 - `Draggable2D`
   - simple drag behavior for 2D world objects
+- `CharacterMover2D`
+  - tap-to-move controller with bouncy jump motion and persisted settle position
+- `TapToMoveSurface`
+  - background/world surface that routes empty-ground taps to the active character
 
 `TapInteractable` and `Draggable2D` expect the object to have a collider so Unity can hit-test touches.
 
@@ -92,6 +96,8 @@ That flow gives the editor a local bootstrap snapshot in `Application.persistent
 - balances
 - persisted world state
 - inventory-backed toy interactions
+- the cat base sprite as the main character
+- tap empty ground to make the cat hop around the room
 
 Helpful editor utilities:
 

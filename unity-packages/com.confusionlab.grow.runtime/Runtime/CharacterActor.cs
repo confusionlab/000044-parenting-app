@@ -7,7 +7,7 @@ namespace ConfusionLab.Grow.Runtime
     public sealed class CharacterActor : MonoBehaviour
     {
         [SerializeField] private SnapshotStore snapshotStore;
-        [SerializeField] private MeshRenderer[] tintRenderers;
+        [SerializeField] private Renderer[] tintRenderers;
         [SerializeField] private TextMesh labelText;
 
         private void OnEnable()
@@ -55,6 +55,12 @@ namespace ConfusionLab.Grow.Runtime
             for (var index = 0; index < tintRenderers.Length; index += 1)
             {
                 var renderer = tintRenderers[index];
+                if (renderer is SpriteRenderer spriteRenderer)
+                {
+                    spriteRenderer.color = tint;
+                    continue;
+                }
+
                 if (renderer != null && renderer.material != null)
                 {
                     renderer.material.color = tint;

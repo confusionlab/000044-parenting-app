@@ -1,0 +1,323 @@
+using System;
+using UnityEngine;
+using UnityEngine.Events;
+
+namespace ConfusionLab.Grow.Runtime
+{
+    [DisallowMultipleComponent]
+    public sealed class CharacterMover2D : MonoBehaviour
+    {
+        [Serializable]
+        public sealed class Vector3Event : UnityEvent<Vector3> { }
+
+        public static CharacterMover2D Instance { get; private set; }
+
+        [SerializeField] private Transform visualRoot;
+        [SerializeField] private Transform shadowRoot;
+        [SerializeField] private Renderer[] shadowRenderers = Array.Empty<Renderer>();
+        [SerializeField] private PersistedPosition2D persistedPosition;
+        [SerializeField] private bool clampX = true;
+        [SerializeField] private Vector2 xRange = new Vector2(-5.1f, 5.1f);
+        [SerializeField] private bool clampY = true;
+        [SerializeField] private Vector2 yRange = new Vector2(-2.5f, 2.5f);
+        [SerializeField] private bool savePositionOnSettle = true;
+        [SerializeField] private CharacterJumpMotionSettings motion = new CharacterJumpMotionSettings();
+        [SerializeField] private Vector3Event onMoveSettled = new Vector3Event();
+
+        private Vector2 currentGroundPosition;
+        private Vector2 targetGroundPosition;
+        private Vector3 visualBaseLocalPosition = Vector3.zero;
+        private Vector3 shadowBaseLocalPosition = Vector3.zero;
+        private Vector3 visualBaseScale = Vector3.one;
+        private Vector3 shadowBaseScale = Vector3.one;
+        private float facingSign = 1f;
+        private float nextJumpStartTime;
+        private bool hasPendingJump;
+        private ActiveJump? activeJump;
+        private Color[] shadowBaseColors = Array.Empty<Color>();
+
+        public Vector3 GroundPosition => transform.position;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("Multiple CharacterMover2D instances detected. Using the latest one.");
+            }
+
+            Instance = this;
+
+            if (visualRoot == null)
+            {
+                visualRoot = transform;
+            }
+
+            if (shadowRoot == null)
+            {
+                shadowRoot = transform;
+            }
+
+            if (persistedPosition == null)
+            {
+                persistedPosition = GetComponent<PersistedPosition2D>();
+            }
+
+            visualBaseScale = visualRoot.localScale;
+            visualBaseLocalPosition = visualRoot.localPosition;
+            shadowBaseScale = shadowRoot.localScale;
+            shadowBaseLocalPosition = shadowRoot.localPosition;
+            shadowBaseColors = CaptureShadowColors();
+            SnapToTransform();
+        }
+
+        private void OnEnable()
+        {
+            SnapToTransform();
+        }
+
+        private void Start()
+        {
+            SnapToTransform();
+        }
+
+        private void Update()
+        {
+            if (activeJump.HasValue)
+            {
+                UpdateActiveJump();
+                return;
+            }
+
+            var remainingDistance = Vector2.Distance(currentGroundPosition, targetGroundPosition);
+            if (!hasPendingJump || remainingDistance <= motion.SettleDistanceUnits)
+            {
+                return;
+            }
+
+            if (Time.unscaledTime < nextJumpStartTime)
+            {
+                return;
+            }
+
+            StartNextJump();
+        }
+
+        private void OnDisable()
+        {
+            activeJump = null;
+            hasPendingJump = false;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        public void SnapToTransform()
+        {
+            var currentPosition = ClampToBounds(new Vector2(transform.position.x, transform.position.y));
+            currentGroundPosition = currentPosition;
+            targetGroundPosition = currentPosition;
+            activeJump = null;
+            hasPendingJump = false;
+            ApplyPose(CharacterJumpMotion.CreateGroundedPose(currentPosition));
+        }
+
+        public void MoveTo(Vector3 worldPosition, bool immediate = false)
+        {
+            var nextTarget = ClampToBounds(new Vector2(worldPosition.x, worldPosition.y));
+            targetGroundPosition = nextTarget;
+
+            if (immediate)
+            {
+                currentGroundPosition = nextTarget;
+                activeJump = null;
+                hasPendingJump = false;
+                ApplyPose(CharacterJumpMotion.CreateGroundedPose(nextTarget));
+                PersistSettledPosition();
+                return;
+            }
+
+            hasPendingJump = true;
+            nextJumpStartTime = Time.unscaledTime + motion.FollowDelayMs / 1000f;
+        }
+
+        private void StartNextJump()
+        {
+            var jump = CharacterJumpMotion.PlanJump(currentGroundPosition, targetGroundPosition, motion);
+            if (!jump.HasValue)
+            {
+                FinishMovementAt(currentGroundPosition);
+                return;
+            }
+
+            if (Mathf.Abs(jump.Value.Heading.x) > 0.001f)
+            {
+                facingSign = Mathf.Sign(jump.Value.Heading.x);
+            }
+
+            activeJump = new ActiveJump
+            {
+                Spec = jump.Value,
+                StartTime = Time.unscaledTime
+            };
+        }
+
+        private void UpdateActiveJump()
+        {
+            if (!activeJump.HasValue)
+            {
+                return;
+            }
+
+            var jump = activeJump.Value;
+            var elapsedMs = (Time.unscaledTime - jump.StartTime) * 1000f;
+            var pose = CharacterJumpMotion.GetJumpPose(jump.Spec, elapsedMs, motion);
+            ApplyPose(pose);
+
+            if (elapsedMs < jump.Spec.DurationMs)
+            {
+                return;
+            }
+
+            var settled = ClampToBounds(jump.Spec.End);
+            activeJump = null;
+            currentGroundPosition = settled;
+            ApplyPose(CharacterJumpMotion.CreateGroundedPose(settled));
+
+            if (Vector2.Distance(currentGroundPosition, targetGroundPosition) <= motion.SettleDistanceUnits)
+            {
+                FinishMovementAt(currentGroundPosition);
+                return;
+            }
+
+            hasPendingJump = true;
+            nextJumpStartTime = Time.unscaledTime + motion.BetweenJumpDelayMs / 1000f;
+        }
+
+        private void FinishMovementAt(Vector2 settledPosition)
+        {
+            hasPendingJump = false;
+            targetGroundPosition = settledPosition;
+            currentGroundPosition = settledPosition;
+            ApplyPose(CharacterJumpMotion.CreateGroundedPose(settledPosition));
+            PersistSettledPosition();
+            onMoveSettled?.Invoke(new Vector3(settledPosition.x, settledPosition.y, transform.position.z));
+        }
+
+        private void PersistSettledPosition()
+        {
+            if (!savePositionOnSettle || persistedPosition == null)
+            {
+                return;
+            }
+
+            persistedPosition.SaveCurrentPosition();
+        }
+
+        private void ApplyPose(CharacterPose pose)
+        {
+            transform.position = new Vector3(
+                pose.Position.x,
+                pose.Position.y,
+                transform.position.z
+            );
+
+            if (visualRoot != null)
+            {
+                visualRoot.localPosition = visualBaseLocalPosition + new Vector3(0f, pose.LiftUnits, 0f);
+                visualRoot.localRotation = Quaternion.Euler(0f, 0f, pose.RotationDeg);
+                visualRoot.localScale = new Vector3(
+                    visualBaseScale.x * pose.ScaleX * (Mathf.Abs(facingSign) < 0.001f ? 1f : facingSign),
+                    visualBaseScale.y * pose.ScaleY,
+                    visualBaseScale.z
+                );
+            }
+
+            if (shadowRoot != null)
+            {
+                shadowRoot.localPosition = shadowBaseLocalPosition;
+                shadowRoot.localRotation = Quaternion.identity;
+                shadowRoot.localScale = new Vector3(
+                    shadowBaseScale.x * pose.ShadowScale,
+                    shadowBaseScale.y * pose.ShadowScale,
+                    shadowBaseScale.z
+                );
+            }
+
+            for (var index = 0; index < shadowRenderers.Length; index += 1)
+            {
+                var renderer = shadowRenderers[index];
+                if (renderer == null)
+                {
+                    continue;
+                }
+
+                var nextColor = index < shadowBaseColors.Length
+                    ? shadowBaseColors[index]
+                    : ResolveRendererColor(renderer);
+                nextColor.a = pose.ShadowOpacity;
+                ApplyRendererColor(renderer, nextColor);
+            }
+        }
+
+        private Vector2 ClampToBounds(Vector2 candidate)
+        {
+            return new Vector2(
+                clampX ? Mathf.Clamp(candidate.x, xRange.x, xRange.y) : candidate.x,
+                clampY ? Mathf.Clamp(candidate.y, yRange.x, yRange.y) : candidate.y
+            );
+        }
+
+        private Color[] CaptureShadowColors()
+        {
+            if (shadowRenderers == null || shadowRenderers.Length == 0)
+            {
+                return Array.Empty<Color>();
+            }
+
+            var colors = new Color[shadowRenderers.Length];
+            for (var index = 0; index < shadowRenderers.Length; index += 1)
+            {
+                colors[index] = shadowRenderers[index] != null
+                    ? ResolveRendererColor(shadowRenderers[index])
+                    : Color.black;
+            }
+
+            return colors;
+        }
+
+        private static Color ResolveRendererColor(Renderer renderer)
+        {
+            if (renderer is SpriteRenderer spriteRenderer)
+            {
+                return spriteRenderer.color;
+            }
+
+            return renderer.material != null ? renderer.material.color : Color.black;
+        }
+
+        private static void ApplyRendererColor(Renderer renderer, Color color)
+        {
+            if (renderer is SpriteRenderer spriteRenderer)
+            {
+                spriteRenderer.color = color;
+                return;
+            }
+
+            if (renderer.material != null)
+            {
+                renderer.material.color = color;
+            }
+        }
+
+        private struct ActiveJump
+        {
+            public CharacterJumpSpec Spec;
+            public float StartTime;
+        }
+    }
+}

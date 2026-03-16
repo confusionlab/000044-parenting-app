@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -14,6 +15,9 @@ namespace ConfusionLab.Grow.Editor
         private const string DemoRootPath = "Assets/Demo";
         private const string DemoMaterialsPath = DemoRootPath + "/Materials";
         private const string DemoPrefabsPath = DemoRootPath + "/Prefabs";
+        private const string CharacterAssetsPath = "Assets/Characters";
+        private const string CatAssetsPath = CharacterAssetsPath + "/Cat";
+        private const string CatSpriteAssetPath = CatAssetsPath + "/base.png";
         private const string DemoWorldId = "toy_box_demo";
         private const string DemoContentRevision = "toy_box_demo_v1";
 
@@ -23,9 +27,12 @@ namespace ConfusionLab.Grow.Editor
             EnsureFolder("Assets", "Demo");
             EnsureFolder(DemoRootPath, "Materials");
             EnsureFolder(DemoRootPath, "Prefabs");
+            EnsureFolder("Assets", "Characters");
+            EnsureFolder(CharacterAssetsPath, "Cat");
 
+            var catSprite = ImportCatSprite();
             var materials = BuildMaterials();
-            var prefabs = BuildPrefabs(materials);
+            var prefabs = BuildPrefabs(materials, catSprite);
             BuildDemoScene(materials, prefabs);
             EnsureEditorBuildScenes();
 
@@ -48,15 +55,16 @@ namespace ConfusionLab.Grow.Editor
                 LampOn = CreateMaterial("DemoLampOn.mat", new Color(1f, 0.88f, 0.46f, 1f)),
                 Statue = CreateMaterial("DemoStatue.mat", new Color(0.57f, 0.66f, 0.82f, 1f)),
                 Sign = CreateMaterial("DemoSign.mat", new Color(0.87f, 0.71f, 0.43f, 1f)),
+                Shadow = CreateMaterial("DemoShadow.mat", new Color(0.1f, 0.12f, 0.16f, 0.18f), "Unlit/Transparent"),
             };
         }
 
-        private static DemoPrefabs BuildPrefabs(DemoMaterials materials)
+        private static DemoPrefabs BuildPrefabs(DemoMaterials materials, Sprite catSprite)
         {
             return new DemoPrefabs
             {
                 InventoryItemView = CreateInventoryItemViewPrefab(materials),
-                Character = CreateCharacterPrefab(materials),
+                Character = CreateCharacterPrefab(materials, catSprite),
                 AppleCollectible = CreateCollectiblePrefab(
                     "AppleCollectible",
                     "apple",
@@ -91,7 +99,7 @@ namespace ConfusionLab.Grow.Editor
             cameraRoot.transform.position = new Vector3(0f, 0f, -10f);
 
             var background = CreateVisualQuad("Background", materials.Background, new Vector3(0f, 0f, 6f), new Vector3(12f, 8f, 1f));
-            Object.DestroyImmediate(background.GetComponent<Collider>());
+            background.AddComponent<TapToMoveSurface>();
 
             var systems = new GameObject("DemoSystems");
             var inventoryStore = systems.AddComponent<InventoryStore>();
@@ -121,7 +129,7 @@ namespace ConfusionLab.Grow.Editor
 
             CreateInstructionLabel(
                 "Instructions",
-                "Tap fruit to collect.\nDrag inventory onto the chest.\nTap lamp to persist on/off.\nDrag the child around.",
+                "Tap fruit to collect.\nDrag inventory onto the chest.\nTap lamp to persist on/off.\nTap the ground to make the cat hop.",
                 new Vector3(-0.2f, 3.1f, 0f),
                 52,
                 Color.black
@@ -149,25 +157,59 @@ namespace ConfusionLab.Grow.Editor
             return SavePrefabAsset("InventoryItemView.prefab", root);
         }
 
-        private static GameObject CreateCharacterPrefab(DemoMaterials materials)
+        private static GameObject CreateCharacterPrefab(DemoMaterials materials, Sprite catSprite)
         {
-            var root = CreateVisualQuad("Character", materials.Character, Vector3.zero, new Vector3(1.15f, 1.65f, 0.2f));
-            var draggable = root.AddComponent<Draggable2D>();
-            SetBool(draggable, "clampX", true);
-            SetVector2(draggable, "xRange", new Vector2(-5.1f, 5.1f));
-            SetBool(draggable, "clampY", true);
-            SetVector2(draggable, "yRange", new Vector2(-2.5f, 2.5f));
+            var root = new GameObject("Character");
+            var collider = root.AddComponent<BoxCollider>();
+            collider.size = new Vector3(1.6f, 1.2f, 0.2f);
+            collider.center = new Vector3(0f, -0.05f, 0f);
+
+            var shadow = CreateVisualQuad("Shadow", materials.Shadow, Vector3.zero, new Vector3(0.92f, 0.28f, 0.1f));
+            shadow.transform.SetParent(root.transform, false);
+            shadow.transform.localPosition = new Vector3(0f, -0.56f, 0.12f);
+            Object.DestroyImmediate(shadow.GetComponent<Collider>());
+
+            var visualRoot = new GameObject("VisualRoot");
+            visualRoot.transform.SetParent(root.transform, false);
+
+            var accentPlate = CreateVisualQuad("AccentPlate", materials.Character, Vector3.zero, new Vector3(1.55f, 1.25f, 0.1f));
+            accentPlate.transform.SetParent(visualRoot.transform, false);
+            accentPlate.transform.localPosition = new Vector3(0f, 0.02f, 0.08f);
+            Object.DestroyImmediate(accentPlate.GetComponent<Collider>());
+
+            if (catSprite != null)
+            {
+                var spriteRoot = CreateSpriteObject("CatSprite", catSprite, Vector3.zero);
+                spriteRoot.transform.SetParent(visualRoot.transform, false);
+                spriteRoot.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            }
+            else
+            {
+                var fallbackVisual = CreateVisualQuad("CatFallback", materials.Character, Vector3.zero, new Vector3(1.35f, 1.15f, 0.1f));
+                fallbackVisual.transform.SetParent(visualRoot.transform, false);
+                fallbackVisual.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+                Object.DestroyImmediate(fallbackVisual.GetComponent<Collider>());
+            }
 
             var persisted = root.AddComponent<PersistedPosition2D>();
             SetString(persisted, "worldId", DemoWorldId);
             SetString(persisted, "contentRevision", DemoContentRevision);
             SetString(persisted, "stateKey", "characterPosition");
             SetBool(persisted, "saveOnDisable", true);
-            SetObjectReference(persisted, "draggable", draggable);
+
+            var mover = root.AddComponent<CharacterMover2D>();
+            SetObjectReference(mover, "visualRoot", visualRoot.transform);
+            SetObjectReference(mover, "shadowRoot", shadow.transform);
+            SetObjectReferenceArray(mover, "shadowRenderers", new Object[] { shadow.GetComponent<MeshRenderer>() });
+            SetObjectReference(mover, "persistedPosition", persisted);
+            SetBool(mover, "clampX", true);
+            SetVector2(mover, "xRange", new Vector2(-5.1f, 5.1f));
+            SetBool(mover, "clampY", true);
+            SetVector2(mover, "yRange", new Vector2(-2.5f, 2.5f));
 
             var actor = root.AddComponent<CharacterActor>();
-            var label = CreateTextChild(root, "Label", new Vector3(0f, -1.15f, -0.1f), 48, Color.black);
-            SetObjectReferenceArray(actor, "tintRenderers", new Object[] { root.GetComponent<MeshRenderer>() });
+            var label = CreateTextChild(root, "Label", new Vector3(0f, -1.12f, -0.1f), 48, Color.black);
+            SetObjectReferenceArray(actor, "tintRenderers", new Object[] { accentPlate.GetComponent<MeshRenderer>() });
             SetObjectReference(actor, "labelText", label);
 
             return SavePrefabAsset("Character.prefab", root);
@@ -296,16 +338,20 @@ namespace ConfusionLab.Grow.Editor
             instance.transform.rotation = Quaternion.identity;
         }
 
-        private static Material CreateMaterial(string fileName, Color color)
+        private static Material CreateMaterial(string fileName, Color color, string shaderName = "Unlit/Color")
         {
             var assetPath = DemoMaterialsPath + "/" + fileName;
             var material = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
             if (material == null)
             {
-                material = new Material(Shader.Find("Unlit/Color"));
+                material = new Material(Shader.Find(shaderName));
                 AssetDatabase.CreateAsset(material, assetPath);
             }
 
+            if (material.shader == null || material.shader.name != shaderName)
+            {
+                material.shader = Shader.Find(shaderName);
+            }
             material.color = color;
             EditorUtility.SetDirty(material);
             return material;
@@ -328,6 +374,16 @@ namespace ConfusionLab.Grow.Editor
             var renderer = quad.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
             return quad;
+        }
+
+        private static GameObject CreateSpriteObject(string name, Sprite sprite, Vector3 localPosition)
+        {
+            var root = new GameObject(name);
+            root.transform.localPosition = localPosition;
+            var renderer = root.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.sortingOrder = 5;
+            return root;
         }
 
         private static TextMesh CreateTextChild(
@@ -383,6 +439,37 @@ namespace ConfusionLab.Grow.Editor
                 new EditorBuildSettingsScene("Assets/Scenes/Bootstrap.unity", true),
                 new EditorBuildSettingsScene(DemoScenePath, true),
             };
+        }
+
+        private static Sprite ImportCatSprite()
+        {
+            var sourcePath = Path.GetFullPath(
+                Path.Combine(Application.dataPath, "../../packages/game-world-content/assets-source/characters/cat/base.png")
+            );
+            if (!File.Exists(sourcePath))
+            {
+                Debug.LogWarning("Cat base sprite source is missing: " + sourcePath);
+                AssetDatabase.ImportAsset(CatSpriteAssetPath, ImportAssetOptions.ForceUpdate);
+                return AssetDatabase.LoadAssetAtPath<Sprite>(CatSpriteAssetPath);
+            }
+
+            File.Copy(sourcePath, Path.Combine(Application.dataPath, "Characters/Cat/base.png"), true);
+            AssetDatabase.ImportAsset(CatSpriteAssetPath, ImportAssetOptions.ForceUpdate);
+
+            var importer = AssetImporter.GetAtPath(CatSpriteAssetPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.spritePixelsPerUnit = 150f;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(CatSpriteAssetPath);
         }
 
         private static void SetObjectReference(Object target, string propertyName, Object value)
@@ -474,6 +561,7 @@ namespace ConfusionLab.Grow.Editor
             public Material LampOn;
             public Material Statue;
             public Material Sign;
+            public Material Shadow;
         }
 
         private sealed class DemoPrefabs
