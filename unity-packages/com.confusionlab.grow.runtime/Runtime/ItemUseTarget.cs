@@ -74,6 +74,11 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnMouseUpAsButton()
         {
+            if (UiInputGuard.IsPointerOverUi())
+            {
+                return;
+            }
+
             if (allowTapToUse)
             {
                 TryUseItem(acceptedItemId);

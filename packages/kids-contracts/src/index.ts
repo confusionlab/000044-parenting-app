@@ -204,6 +204,21 @@ export const unityBridgeCommandSchema = z.discriminatedUnion("kind", [
       message: z.string(),
     }),
   }),
+  z.object({
+    kind: z.literal("request_result"),
+    payload: z.object({
+      requestKind: z.enum(["ticket", "action"]),
+      success: z.boolean(),
+      message: z.string().nullable().optional(),
+    }),
+  }),
+  z.object({
+    kind: z.literal("parent_mode_result"),
+    payload: z.object({
+      success: z.boolean(),
+      message: z.string().nullable().optional(),
+    }),
+  }),
 ]);
 
 export const unityBridgeEventSchema = z.discriminatedUnion("kind", [
@@ -232,6 +247,12 @@ export const unityBridgeEventSchema = z.discriminatedUnion("kind", [
       childId: z.string(),
       actionDefinitionId: z.string(),
       noteText: z.string().nullable().optional(),
+    }),
+  }),
+  z.object({
+    kind: z.literal("verify_parent_pin"),
+    payload: z.object({
+      pin: z.string(),
     }),
   }),
 ]);

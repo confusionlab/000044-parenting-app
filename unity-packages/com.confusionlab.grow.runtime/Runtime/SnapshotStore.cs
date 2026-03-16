@@ -235,6 +235,11 @@ namespace ConfusionLab.Grow.Runtime
             bootstrapController?.RequestActionCredit(actionDefinitionId, noteText);
         }
 
+        public void VerifyParentPin(string pin)
+        {
+            bootstrapController?.VerifyParentPin(pin);
+        }
+
         private void AttachBootstrapController()
         {
             var nextController = bootstrapController != null

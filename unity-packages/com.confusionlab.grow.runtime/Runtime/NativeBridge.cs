@@ -62,6 +62,18 @@ namespace ConfusionLab.Grow.Runtime
             });
         }
 
+        public static void EmitVerifyParentPin(string pin)
+        {
+            Emit(new
+            {
+                kind = "verify_parent_pin",
+                payload = new
+                {
+                    pin,
+                },
+            });
+        }
+
         private static void Emit(object payload)
         {
             var json = JsonConvert.SerializeObject(payload);

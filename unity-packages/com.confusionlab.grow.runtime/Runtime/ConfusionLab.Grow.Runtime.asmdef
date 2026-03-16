@@ -1,7 +1,10 @@
 {
   "name": "ConfusionLab.Grow.Runtime",
   "rootNamespace": "ConfusionLab.Grow.Runtime",
-  "references": [],
+  "references": [
+    "UnityEngine.UI",
+    "UnityEngine.EventSystems"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

@@ -314,7 +314,6 @@ GameObject:
   m_Component:
   - component: {fileID: 787691874}
   - component: {fileID: 787691872}
-  - component: {fileID: 787691873}
   m_Layer: 0
   m_Name: DemoSystems
   m_TagString: Untagged
@@ -340,21 +339,6 @@ MonoBehaviour:
   worldId: toy_box_demo
   contentRevision: toy_box_demo_v1
   stateKey: inventoryItems
---- !u!114 &787691873
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 787691871}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0712960fb46aa48c5a7c22fd4187fb26, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.DemoHud
-  snapshotStore: {fileID: 0}
-  inventoryStore: {fileID: 0}
-  bootstrapController: {fileID: 0}
 --- !u!4 &787691874
 Transform:
   m_ObjectHideFlags: 0

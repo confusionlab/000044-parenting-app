@@ -20,6 +20,11 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
+            if (UiInputGuard.IsPointerOverUi())
+            {
+                return;
+            }
+
             onTapped?.Invoke();
         }
     }

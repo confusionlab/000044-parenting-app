@@ -17,6 +17,11 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
+            if (UiInputGuard.IsPointerOverUi())
+            {
+                return;
+            }
+
             var mover = characterMover != null
                 ? characterMover
                 : CharacterMover2D.Instance != null

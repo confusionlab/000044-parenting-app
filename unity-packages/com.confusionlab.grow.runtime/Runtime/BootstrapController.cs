@@ -18,6 +18,8 @@ namespace ConfusionLab.Grow.Runtime
         public string LastRuntimeError { get; private set; } = string.Empty;
         public event Action<BootstrapSeed> BootstrapLoaded;
         public event Action<string> RuntimeErrorChanged;
+        public event Action<RequestResultPayload> RequestResultReceived;
+        public event Action<ParentModeResultPayload> ParentModeResultReceived;
 
         private string bootstrapFilePath = string.Empty;
         private float nextBootstrapPollTime;
@@ -114,6 +116,16 @@ namespace ConfusionLab.Grow.Runtime
             );
         }
 
+        public void VerifyParentPin(string pin)
+        {
+            if (!HasBootstrap())
+            {
+                return;
+            }
+
+            NativeBridge.EmitVerifyParentPin(pin);
+        }
+
         public void ReceiveNativeCommand(string json)
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -140,6 +152,28 @@ namespace ConfusionLab.Grow.Runtime
                     case "error":
                         var error = command.Payload?.ToObject<NativeErrorPayload>();
                         SetRuntimeError(error?.Message ?? "Unknown native runtime error.");
+                        return;
+                    case "request_result":
+                        var requestResult = command.Payload?.ToObject<RequestResultPayload>();
+                        if (requestResult != null)
+                        {
+                            RequestResultReceived?.Invoke(requestResult);
+                            if (!requestResult.Success && !string.IsNullOrWhiteSpace(requestResult.Message))
+                            {
+                                SetRuntimeError(requestResult.Message);
+                            }
+                        }
+                        return;
+                    case "parent_mode_result":
+                        var parentModeResult = command.Payload?.ToObject<ParentModeResultPayload>();
+                        if (parentModeResult != null)
+                        {
+                            ParentModeResultReceived?.Invoke(parentModeResult);
+                            if (!parentModeResult.Success && !string.IsNullOrWhiteSpace(parentModeResult.Message))
+                            {
+                                SetRuntimeError(parentModeResult.Message);
+                            }
+                        }
                         return;
                     default:
                         Debug.LogWarning("Unknown native command kind: " + command.Kind);
@@ -289,6 +323,29 @@ namespace ConfusionLab.Grow.Runtime
         {
             [JsonProperty("code")]
             public string Code { get; set; } = string.Empty;
+
+            [JsonProperty("message")]
+            public string Message { get; set; } = string.Empty;
+        }
+
+        [Serializable]
+        public sealed class RequestResultPayload
+        {
+            [JsonProperty("requestKind")]
+            public string RequestKind { get; set; } = string.Empty;
+
+            [JsonProperty("success")]
+            public bool Success { get; set; }
+
+            [JsonProperty("message")]
+            public string Message { get; set; } = string.Empty;
+        }
+
+        [Serializable]
+        public sealed class ParentModeResultPayload
+        {
+            [JsonProperty("success")]
+            public bool Success { get; set; }
 
             [JsonProperty("message")]
             public string Message { get; set; } = string.Empty;

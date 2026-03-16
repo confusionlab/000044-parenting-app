@@ -10,6 +10,11 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnMouseUpAsButton()
         {
+            if (UiInputGuard.IsPointerOverUi())
+            {
+                return;
+            }
+
             if (stateSource != null)
             {
                 stateSource.Toggle();

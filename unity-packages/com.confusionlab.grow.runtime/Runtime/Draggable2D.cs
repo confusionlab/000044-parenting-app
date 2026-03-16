@@ -49,6 +49,11 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnMouseDown()
         {
+            if (UiInputGuard.IsPointerOverUi())
+            {
+                return;
+            }
+
             var cameraToUse = ActiveCamera;
             if (cameraToUse == null)
             {
@@ -70,6 +75,11 @@ namespace ConfusionLab.Grow.Runtime
         private void OnMouseDrag()
         {
             if (!IsDragging)
+            {
+                return;
+            }
+
+            if (UiInputGuard.IsPointerOverUi())
             {
                 return;
             }

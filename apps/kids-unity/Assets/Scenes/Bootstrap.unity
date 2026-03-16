@@ -132,6 +132,7 @@ GameObject:
   - component: {fileID: 892323007}
   - component: {fileID: 892323010}
   - component: {fileID: 892323011}
+  - component: {fileID: 892323012}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -205,6 +206,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.LocalWorldStateStore
   snapshotStore: {fileID: 892323007}
+--- !u!114 &892323012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 892323006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a4cc6ef35fc45c790d0681844c69007, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.KidOverlayUi
+  snapshotStore: {fileID: 892323007}
+  bootstrapController: {fileID: 892323008}
+  sceneOptions: []
 --- !u!1 &1790092635
 GameObject:
   m_ObjectHideFlags: 0

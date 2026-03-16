@@ -6,6 +6,12 @@ This Unity project is the child runtime.
 
 - Unity version is pinned in `ProjectSettings/ProjectVersion.txt`.
 - Static product assets, prefabs, scenes, and child UI should live in Unity.
+- The child-facing overlay UI now lives in Unity too:
+  - floating `Map` and `Menu` buttons
+  - `Actions`, `Points`, `Quests`, and `Tickets` panels
+  - request confirmation
+  - parent-mode PIN gate
+  The iOS shell should stay focused on auth, session, native bridge, and launching Unity.
 - Shared runtime/editor code lives in the local UPM package at:
 
 ```text
@@ -39,6 +45,7 @@ Use `SnapshotStore.Instance` from world scripts to:
 
 - check unlocks
 - read balances
+- read selected character and other parent-configured values
 - inspect ticket and action availability
 - read synced child and family config/state that should come from Convex
 - submit ticket requests
@@ -93,6 +100,8 @@ Recommended usage:
 - use `LocalWorldStateStore.Instance` when the state is nice to keep on this iPad but okay to lose on reinstall/device change
 
 The native shell now pushes live bootstrap updates and runtime error messages into Unity while the game is running, so parent-side config, unlocks, balances, and character changes can update without restarting the app.
+
+The Unity overlay UI is built by `KidOverlayUi` in the runtime package and listens to `SnapshotStore` / `BootstrapController` updates, so the in-game menu stays aligned with the live Convex-backed snapshot.
 
 ## Running in the Unity Editor
 

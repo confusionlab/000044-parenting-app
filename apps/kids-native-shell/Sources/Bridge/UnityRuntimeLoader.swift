@@ -95,6 +95,28 @@ final class UnityRuntimeLoader: ObservableObject {
     )
   }
 
+  func pushRequestResultIfRunning(requestKind: String, success: Bool, message: String?) {
+    sendCommandIfRunning(
+      UnityBridgeCommandEnvelope(
+        kind: "request_result",
+        payload: UnityBridgeRequestResultPayload(
+          requestKind: requestKind,
+          success: success,
+          message: message
+        )
+      )
+    )
+  }
+
+  func pushParentModeResultIfRunning(success: Bool, message: String?) {
+    sendCommandIfRunning(
+      UnityBridgeCommandEnvelope(
+        kind: "parent_mode_result",
+        payload: UnityBridgeParentModeResultPayload(success: success, message: message)
+      )
+    )
+  }
+
   private func loadUnityFramework(from principalClass: NSObject.Type) throws -> NSObject {
     let selector = NSSelectorFromString("getInstance")
     guard principalClass.responds(to: selector), let method = principalClass.method(for: selector) else {
@@ -230,4 +252,15 @@ private struct UnityBridgeCommandEnvelope<Payload: Encodable>: Encodable {
 private struct UnityBridgeErrorPayload: Encodable {
   let code: String
   let message: String
+}
+
+private struct UnityBridgeRequestResultPayload: Encodable {
+  let requestKind: String
+  let success: Bool
+  let message: String?
+}
+
+private struct UnityBridgeParentModeResultPayload: Encodable {
+  let success: Bool
+  let message: String?
 }

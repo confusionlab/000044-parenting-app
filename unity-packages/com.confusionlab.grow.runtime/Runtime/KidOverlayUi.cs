@@ -1,0 +1,1355 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace ConfusionLab.Grow.Runtime
+{
+    [DisallowMultipleComponent]
+    public sealed class KidOverlayUi : MonoBehaviour
+    {
+        [Serializable]
+        private sealed class SceneOption
+        {
+            [SerializeField] private string sceneName = string.Empty;
+            [SerializeField] private string displayName = string.Empty;
+
+            public string SceneName => sceneName;
+            public string DisplayName => displayName;
+        }
+
+        private enum OverlayMode
+        {
+            None = 0,
+            Menu = 1,
+            Map = 2,
+        }
+
+        private enum PanelKind
+        {
+            Actions = 0,
+            Points = 1,
+            Quests = 2,
+            Tickets = 3,
+        }
+
+        private enum RequestKind
+        {
+            None = 0,
+            Action = 1,
+            Ticket = 2,
+        }
+
+        private sealed class ResolvedSceneOption
+        {
+            public string SceneName = string.Empty;
+            public string DisplayName = string.Empty;
+        }
+
+        private sealed class PendingRequest
+        {
+            public RequestKind Kind;
+            public string Id = string.Empty;
+            public string Label = string.Empty;
+        }
+
+        [SerializeField] private SnapshotStore snapshotStore;
+        [SerializeField] private BootstrapController bootstrapController;
+        [SerializeField] private SceneOption[] sceneOptions = Array.Empty<SceneOption>();
+
+        private readonly Dictionary<PanelKind, Button> tabButtons = new Dictionary<PanelKind, Button>();
+
+        private Font uiFont;
+        private OverlayMode overlayMode = OverlayMode.None;
+        private PanelKind selectedPanel = PanelKind.Points;
+        private PendingRequest pendingRequest;
+        private string requestErrorMessage = string.Empty;
+        private string parentModeErrorMessage = string.Empty;
+        private bool isSubmittingRequest;
+        private bool isVerifyingParentMode;
+
+        private Canvas canvas;
+        private RectTransform canvasRect;
+        private RectTransform menuContentRoot;
+        private RectTransform mapContentRoot;
+        private Text panelTitleText;
+        private Text worldStatusText;
+        private Text inlineErrorText;
+        private Text parentModeErrorText;
+        private InputField parentPinInput;
+        private GameObject floatingButtonsRoot;
+        private GameObject menuOverlayRoot;
+        private GameObject mapOverlayRoot;
+        private GameObject requestConfirmRoot;
+        private GameObject parentModeRoot;
+        private Button requestConfirmButton;
+        private Text requestConfirmPromptText;
+        private Text requestConfirmErrorText;
+        private Text requestConfirmPrimaryLabel;
+        private Text parentModePrimaryLabel;
+
+        private static readonly Color InkColor = ParseColor("#18314A", new Color(0.09f, 0.19f, 0.29f, 1f));
+        private static readonly Color InkSoftColor = ParseColor("#516173", new Color(0.32f, 0.38f, 0.45f, 1f));
+        private static readonly Color PaperColor = ParseColor("#FFF7E8", new Color(1f, 0.97f, 0.91f, 1f));
+        private static readonly Color PaperStrongColor = Color.white;
+        private static readonly Color LineColor = ParseColor("#E6DCC7", new Color(0.9f, 0.86f, 0.78f, 1f));
+        private static readonly Color DangerColor = ParseColor("#C7524D", new Color(0.78f, 0.32f, 0.3f, 1f));
+        private static readonly Color SunColor = ParseColor("#FFE27A", new Color(1f, 0.89f, 0.48f, 1f));
+        private static readonly Color SkyColor = ParseColor("#B7EBFF", new Color(0.72f, 0.92f, 1f, 1f));
+        private static readonly Color ActionsColor = ParseColor("#FFECF7", new Color(1f, 0.93f, 0.97f, 1f));
+        private static readonly Color PointsColor = ParseColor("#E8F6FF", new Color(0.91f, 0.96f, 1f, 1f));
+        private static readonly Color QuestsColor = ParseColor("#E2F8D8", new Color(0.89f, 0.97f, 0.85f, 1f));
+        private static readonly Color TicketsColor = ParseColor("#EFE1FF", new Color(0.94f, 0.88f, 1f, 1f));
+
+        private void Awake()
+        {
+            DontDestroyOnLoad(gameObject);
+        }
+
+        private void OnEnable()
+        {
+            AttachStores();
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+            EnsureUi();
+            Subscribe();
+            RefreshUi();
+        }
+
+        private void Start()
+        {
+            AttachStores();
+            EnsureUi();
+            RefreshUi();
+        }
+
+        private void OnDisable()
+        {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            Unsubscribe();
+        }
+
+        private void OnDestroy()
+        {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            Unsubscribe();
+        }
+
+        private void AttachStores()
+        {
+            if (snapshotStore == null)
+            {
+                snapshotStore = SnapshotStore.Instance != null
+                    ? SnapshotStore.Instance
+                    : FindFirstObjectByType<SnapshotStore>();
+            }
+
+            if (bootstrapController == null)
+            {
+                bootstrapController = BootstrapController.Instance != null
+                    ? BootstrapController.Instance
+                    : FindFirstObjectByType<BootstrapController>();
+            }
+        }
+
+        private void Subscribe()
+        {
+            if (snapshotStore != null)
+            {
+                snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
+                snapshotStore.SnapshotChanged += HandleSnapshotChanged;
+            }
+
+            if (bootstrapController != null)
+            {
+                bootstrapController.RuntimeErrorChanged -= HandleRuntimeErrorChanged;
+                bootstrapController.RuntimeErrorChanged += HandleRuntimeErrorChanged;
+                bootstrapController.RequestResultReceived -= HandleRequestResultReceived;
+                bootstrapController.RequestResultReceived += HandleRequestResultReceived;
+                bootstrapController.ParentModeResultReceived -= HandleParentModeResultReceived;
+                bootstrapController.ParentModeResultReceived += HandleParentModeResultReceived;
+            }
+        }
+
+        private void Unsubscribe()
+        {
+            if (snapshotStore != null)
+            {
+                snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
+            }
+
+            if (bootstrapController != null)
+            {
+                bootstrapController.RuntimeErrorChanged -= HandleRuntimeErrorChanged;
+                bootstrapController.RequestResultReceived -= HandleRequestResultReceived;
+                bootstrapController.ParentModeResultReceived -= HandleParentModeResultReceived;
+            }
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            RefreshUi();
+        }
+
+        private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
+        {
+            RefreshUi();
+        }
+
+        private void HandleRuntimeErrorChanged(string message)
+        {
+            RefreshInlineError();
+        }
+
+        private void HandleRequestResultReceived(BootstrapController.RequestResultPayload payload)
+        {
+            if (pendingRequest == null)
+            {
+                return;
+            }
+
+            var expectedKind = pendingRequest.Kind == RequestKind.Action ? "action" : "ticket";
+            if (!string.Equals(payload.RequestKind, expectedKind, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            isSubmittingRequest = false;
+            if (payload.Success)
+            {
+                pendingRequest = null;
+                requestErrorMessage = string.Empty;
+                requestConfirmRoot.SetActive(false);
+                RefreshUi();
+                return;
+            }
+
+            requestErrorMessage = payload.Message ?? "Could not send that yet.";
+            RefreshRequestConfirmation();
+        }
+
+        private void HandleParentModeResultReceived(BootstrapController.ParentModeResultPayload payload)
+        {
+            isVerifyingParentMode = false;
+            if (payload.Success)
+            {
+                parentModeErrorMessage = string.Empty;
+                parentModeRoot.SetActive(false);
+                return;
+            }
+
+            parentModeErrorMessage = payload.Message ?? "PIN did not match.";
+            RefreshParentModePrompt();
+        }
+
+        private void EnsureUi()
+        {
+            if (canvas != null)
+            {
+                return;
+            }
+
+            uiFont = LoadUiFont();
+            EnsureEventSystem();
+
+            var canvasObject = new GameObject("KidUiCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvasObject.transform.SetParent(transform, false);
+            canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+
+            var scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1366f, 1024f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            canvasRect = canvasObject.GetComponent<RectTransform>();
+            Stretch(canvasRect);
+
+            floatingButtonsRoot = CreateFullStretchChild("FloatingButtons", canvasRect).gameObject;
+            var mapButton = CreateFloatingButton(
+                floatingButtonsRoot.transform,
+                "MapButton",
+                "Map",
+                SkyColor,
+                new Vector2(112f, 112f),
+                new Vector2(48f, 48f),
+                TextAnchor.MiddleCenter,
+                () =>
+                {
+                    overlayMode = OverlayMode.Map;
+                    RefreshUi();
+                });
+            AnchorBottomLeft(mapButton.GetComponent<RectTransform>(), 48f, 48f);
+
+            var menuButton = CreateFloatingButton(
+                floatingButtonsRoot.transform,
+                "MenuButton",
+                "Menu",
+                SunColor,
+                new Vector2(112f, 112f),
+                new Vector2(-48f, 48f),
+                TextAnchor.MiddleCenter,
+                () =>
+                {
+                    overlayMode = OverlayMode.Menu;
+                    RefreshUi();
+                });
+            AnchorBottomRight(menuButton.GetComponent<RectTransform>(), 48f, 48f);
+
+            BuildMenuOverlay();
+            BuildMapOverlay();
+            BuildRequestConfirmation();
+            BuildParentModePrompt();
+        }
+
+        private void BuildMenuOverlay()
+        {
+            menuOverlayRoot = CreateFullStretchChild("MenuOverlay", canvasRect).gameObject;
+            menuOverlayRoot.SetActive(false);
+            CreateBackdrop(menuOverlayRoot.transform, CloseOverlays);
+
+            var panel = CreateFullStretchChild("MenuPanel", menuOverlayRoot.transform);
+            var panelImage = panel.gameObject.AddComponent<Image>();
+            panelImage.color = GetPanelColor(selectedPanel);
+
+            var header = CreateUiObject("Header", panel);
+            var headerRect = header.GetComponent<RectTransform>();
+            StretchTop(headerRect, 0f, 0f, 160f);
+            var headerLayout = header.gameObject.AddComponent<HorizontalLayoutGroup>();
+            headerLayout.padding = new RectOffset(40, 40, 40, 20);
+            headerLayout.spacing = 20;
+            headerLayout.childAlignment = TextAnchor.MiddleCenter;
+            headerLayout.childControlHeight = true;
+            headerLayout.childControlWidth = false;
+            headerLayout.childForceExpandWidth = false;
+
+            var parentModeButton = CreatePillButton(
+                header,
+                "Parent mode",
+                ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
+                InkColor,
+                () =>
+                {
+                    parentModeErrorMessage = string.Empty;
+                    parentPinInput.text = string.Empty;
+                    parentModeRoot.SetActive(true);
+                    RefreshParentModePrompt();
+                });
+            AddFlexibleSpacer(header);
+
+            panelTitleText = CreateText(
+                header,
+                "PanelTitle",
+                "Points",
+                54,
+                FontStyle.Bold,
+                InkColor,
+                TextAnchor.MiddleCenter);
+            var titleLayout = panelTitleText.gameObject.AddComponent<LayoutElement>();
+            titleLayout.minWidth = 240f;
+            titleLayout.flexibleWidth = 1f;
+
+            AddFlexibleSpacer(header);
+
+            CreatePillButton(
+                header,
+                "Close",
+                InkColor,
+                PaperStrongColor,
+                CloseOverlays);
+
+            inlineErrorText = CreateText(
+                panel,
+                "InlineError",
+                string.Empty,
+                22,
+                FontStyle.Bold,
+                DangerColor,
+                TextAnchor.MiddleLeft);
+            var inlineErrorRect = inlineErrorText.GetComponent<RectTransform>();
+            StretchTop(inlineErrorRect, 40f, 40f, 220f, 56f);
+
+            var scrollArea = CreateUiObject("ScrollArea", panel);
+            var scrollRect = scrollArea.gameObject.AddComponent<ScrollRect>();
+            scrollRect.horizontal = false;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            var scrollAreaRect = scrollArea.GetComponent<RectTransform>();
+            Stretch(scrollAreaRect, 0f, 0f, 0f, 170f);
+            scrollAreaRect.offsetMin = new Vector2(32f, 170f);
+            scrollAreaRect.offsetMax = new Vector2(-32f, -120f);
+
+            var viewport = CreateUiObject("Viewport", scrollArea);
+            var viewportRect = viewport.GetComponent<RectTransform>();
+            Stretch(viewportRect);
+            var viewportImage = viewport.gameObject.AddComponent<Image>();
+            viewportImage.color = new Color(0f, 0f, 0f, 0f);
+            viewport.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+
+            menuContentRoot = CreateUiObject("Content", viewport).GetComponent<RectTransform>();
+            menuContentRoot.anchorMin = new Vector2(0f, 1f);
+            menuContentRoot.anchorMax = new Vector2(1f, 1f);
+            menuContentRoot.pivot = new Vector2(0.5f, 1f);
+            menuContentRoot.anchoredPosition = Vector2.zero;
+            menuContentRoot.sizeDelta = new Vector2(0f, 0f);
+            var menuLayout = menuContentRoot.gameObject.AddComponent<VerticalLayoutGroup>();
+            menuLayout.padding = new RectOffset(8, 8, 8, 48);
+            menuLayout.spacing = 20;
+            menuLayout.childControlHeight = true;
+            menuLayout.childControlWidth = true;
+            menuLayout.childForceExpandHeight = false;
+            menuLayout.childForceExpandWidth = true;
+            menuContentRoot.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            scrollRect.viewport = viewportRect;
+            scrollRect.content = menuContentRoot;
+
+            var tabBar = CreateUiObject("TabBar", panel);
+            var tabBarRect = tabBar.GetComponent<RectTransform>();
+            StretchBottom(tabBarRect, 0f, 0f, 120f);
+            var tabLayout = tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            tabLayout.padding = new RectOffset(24, 24, 18, 24);
+            tabLayout.spacing = 16;
+            tabLayout.childControlHeight = true;
+            tabLayout.childControlWidth = true;
+            tabLayout.childForceExpandHeight = true;
+            tabLayout.childForceExpandWidth = true;
+
+            tabButtons[PanelKind.Actions] = CreateTabButton(tabBar, "Actions", () => SelectPanel(PanelKind.Actions));
+            tabButtons[PanelKind.Points] = CreateTabButton(tabBar, "Points", () => SelectPanel(PanelKind.Points));
+            tabButtons[PanelKind.Quests] = CreateTabButton(tabBar, "Quests", () => SelectPanel(PanelKind.Quests));
+            tabButtons[PanelKind.Tickets] = CreateTabButton(tabBar, "Tickets", () => SelectPanel(PanelKind.Tickets));
+        }
+
+        private void BuildMapOverlay()
+        {
+            mapOverlayRoot = CreateFullStretchChild("MapOverlay", canvasRect).gameObject;
+            mapOverlayRoot.SetActive(false);
+            CreateBackdrop(mapOverlayRoot.transform, CloseOverlays);
+
+            var panel = CreateFullStretchChild("MapPanel", mapOverlayRoot.transform);
+            var panelImage = panel.gameObject.AddComponent<Image>();
+            panelImage.color = PaperColor;
+
+            var header = CreateUiObject("Header", panel);
+            var headerRect = header.GetComponent<RectTransform>();
+            StretchTop(headerRect, 0f, 0f, 160f);
+            var headerLayout = header.gameObject.AddComponent<HorizontalLayoutGroup>();
+            headerLayout.padding = new RectOffset(40, 40, 40, 20);
+            headerLayout.spacing = 20;
+            headerLayout.childAlignment = TextAnchor.MiddleCenter;
+            headerLayout.childControlHeight = true;
+            headerLayout.childControlWidth = false;
+            headerLayout.childForceExpandWidth = false;
+
+            worldStatusText = CreateText(
+                header,
+                "MapTitle",
+                "Map",
+                54,
+                FontStyle.Bold,
+                InkColor,
+                TextAnchor.MiddleLeft);
+            var mapTitleLayout = worldStatusText.gameObject.AddComponent<LayoutElement>();
+            mapTitleLayout.flexibleWidth = 1f;
+
+            CreatePillButton(header, "Close", InkColor, PaperStrongColor, CloseOverlays);
+
+            var scrollArea = CreateUiObject("ScrollArea", panel);
+            var scrollRect = scrollArea.gameObject.AddComponent<ScrollRect>();
+            scrollRect.horizontal = false;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            var scrollAreaRect = scrollArea.GetComponent<RectTransform>();
+            scrollAreaRect.anchorMin = new Vector2(0f, 0f);
+            scrollAreaRect.anchorMax = new Vector2(1f, 1f);
+            scrollAreaRect.offsetMin = new Vector2(32f, 32f);
+            scrollAreaRect.offsetMax = new Vector2(-32f, -150f);
+
+            var viewport = CreateUiObject("Viewport", scrollArea);
+            var viewportRect = viewport.GetComponent<RectTransform>();
+            Stretch(viewportRect);
+            var viewportImage = viewport.gameObject.AddComponent<Image>();
+            viewportImage.color = new Color(0f, 0f, 0f, 0f);
+            viewport.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+
+            mapContentRoot = CreateUiObject("Content", viewport).GetComponent<RectTransform>();
+            mapContentRoot.anchorMin = new Vector2(0f, 1f);
+            mapContentRoot.anchorMax = new Vector2(1f, 1f);
+            mapContentRoot.pivot = new Vector2(0.5f, 1f);
+            mapContentRoot.anchoredPosition = Vector2.zero;
+            mapContentRoot.sizeDelta = new Vector2(0f, 0f);
+            var mapLayout = mapContentRoot.gameObject.AddComponent<VerticalLayoutGroup>();
+            mapLayout.padding = new RectOffset(8, 8, 8, 48);
+            mapLayout.spacing = 18;
+            mapLayout.childControlHeight = true;
+            mapLayout.childControlWidth = true;
+            mapLayout.childForceExpandHeight = false;
+            mapLayout.childForceExpandWidth = true;
+            mapContentRoot.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            scrollRect.viewport = viewportRect;
+            scrollRect.content = mapContentRoot;
+        }
+
+        private void BuildRequestConfirmation()
+        {
+            requestConfirmRoot = CreateFullStretchChild("RequestConfirmation", canvasRect).gameObject;
+            requestConfirmRoot.SetActive(false);
+            CreateBackdrop(requestConfirmRoot.transform, DismissRequestConfirmation);
+
+            var card = CreateCenteredCard(requestConfirmRoot.transform, "ConfirmCard", new Vector2(640f, 360f));
+            requestConfirmPromptText = CreateText(card, "Prompt", string.Empty, 42, FontStyle.Bold, InkColor, TextAnchor.MiddleCenter);
+            var promptRect = requestConfirmPromptText.GetComponent<RectTransform>();
+            StretchTop(promptRect, 36f, 36f, 36f, 140f);
+
+            requestConfirmErrorText = CreateText(card, "Error", string.Empty, 22, FontStyle.Bold, DangerColor, TextAnchor.UpperCenter);
+            var errorRect = requestConfirmErrorText.GetComponent<RectTransform>();
+            StretchTop(errorRect, 40f, 40f, 164f, 70f);
+
+            var buttonRow = CreateUiObject("Buttons", card).GetComponent<RectTransform>();
+            StretchBottom(buttonRow, 40f, 40f, 44f, 110f);
+            var buttonLayout = buttonRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            buttonLayout.spacing = 18;
+            buttonLayout.childControlHeight = true;
+            buttonLayout.childControlWidth = true;
+            buttonLayout.childForceExpandHeight = true;
+            buttonLayout.childForceExpandWidth = true;
+
+            CreatePillButton(buttonRow, "No", ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)), InkColor, DismissRequestConfirmation);
+            requestConfirmButton = CreatePillButton(buttonRow, "Yes", SunColor, InkColor, ConfirmPendingRequest);
+            requestConfirmPrimaryLabel = requestConfirmButton.GetComponentInChildren<Text>(true);
+        }
+
+        private void BuildParentModePrompt()
+        {
+            parentModeRoot = CreateFullStretchChild("ParentModePrompt", canvasRect).gameObject;
+            parentModeRoot.SetActive(false);
+            CreateBackdrop(parentModeRoot.transform, DismissParentModePrompt);
+
+            var card = CreateCenteredCard(parentModeRoot.transform, "ParentModeCard", new Vector2(720f, 420f));
+            CreateText(card, "Title", "Parent mode", 48, FontStyle.Bold, InkColor, TextAnchor.UpperCenter);
+            var title = card.Find("Title").GetComponent<RectTransform>();
+            StretchTop(title, 36f, 36f, 34f, 70f);
+
+            var subtitle = CreateText(
+                card,
+                "Subtitle",
+                "Leave the child world or switch back to the parent app.",
+                24,
+                FontStyle.Normal,
+                InkSoftColor,
+                TextAnchor.UpperCenter);
+            var subtitleRect = subtitle.GetComponent<RectTransform>();
+            StretchTop(subtitleRect, 48f, 48f, 102f, 60f);
+
+            parentPinInput = CreateInputField(card, "PinInput", "PIN");
+            var inputRect = parentPinInput.GetComponent<RectTransform>();
+            StretchTop(inputRect, 48f, 48f, 176f, 74f);
+
+            parentModeErrorText = CreateText(card, "Error", string.Empty, 22, FontStyle.Bold, DangerColor, TextAnchor.UpperCenter);
+            var parentErrorRect = parentModeErrorText.GetComponent<RectTransform>();
+            StretchTop(parentErrorRect, 48f, 48f, 262f, 56f);
+
+            var buttonRow = CreateUiObject("Buttons", card).GetComponent<RectTransform>();
+            StretchBottom(buttonRow, 40f, 40f, 44f, 110f);
+            var buttonLayout = buttonRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            buttonLayout.spacing = 18;
+            buttonLayout.childControlHeight = true;
+            buttonLayout.childControlWidth = true;
+            buttonLayout.childForceExpandHeight = true;
+            buttonLayout.childForceExpandWidth = true;
+
+            CreatePillButton(buttonRow, "Cancel", ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)), InkColor, DismissParentModePrompt);
+            var unlockButton = CreatePillButton(buttonRow, "Unlock", SunColor, InkColor, SubmitParentModePin);
+            parentModePrimaryLabel = unlockButton.GetComponentInChildren<Text>(true);
+        }
+
+        private void RefreshUi()
+        {
+            if (canvas == null)
+            {
+                return;
+            }
+
+            floatingButtonsRoot.SetActive(overlayMode == OverlayMode.None);
+            menuOverlayRoot.SetActive(overlayMode == OverlayMode.Menu);
+            mapOverlayRoot.SetActive(overlayMode == OverlayMode.Map);
+            parentModeRoot.SetActive(parentModeRoot.activeSelf && overlayMode == OverlayMode.Menu);
+            requestConfirmRoot.SetActive(pendingRequest != null);
+
+            RefreshInlineError();
+            RefreshMenuPanel();
+            RefreshMapPanel();
+            RefreshRequestConfirmation();
+            RefreshParentModePrompt();
+        }
+
+        private void RefreshInlineError()
+        {
+            if (inlineErrorText == null)
+            {
+                return;
+            }
+
+            var message = bootstrapController != null ? bootstrapController.LastRuntimeError : string.Empty;
+            inlineErrorText.text = message;
+            inlineErrorText.gameObject.SetActive(!string.IsNullOrWhiteSpace(message));
+        }
+
+        private void RefreshMenuPanel()
+        {
+            if (menuOverlayRoot == null || panelTitleText == null || menuContentRoot == null)
+            {
+                return;
+            }
+
+            var panelImage = menuOverlayRoot.transform.Find("MenuPanel").GetComponent<Image>();
+            panelImage.color = GetPanelColor(selectedPanel);
+            panelTitleText.text = selectedPanel switch
+            {
+                PanelKind.Actions => "Actions",
+                PanelKind.Points => "Points",
+                PanelKind.Quests => "Quests",
+                _ => "Tickets",
+            };
+
+            foreach (var entry in tabButtons)
+            {
+                var colors = entry.Key == selectedPanel
+                    ? GetTabActiveColor(entry.Key)
+                    : GetTabInactiveColor(selectedPanel);
+                var image = entry.Value.GetComponent<Image>();
+                image.color = colors;
+                var label = entry.Value.GetComponentInChildren<Text>(true);
+                label.color = entry.Key == selectedPanel ? InkColor : InkSoftColor;
+            }
+
+            ClearChildren(menuContentRoot);
+            switch (selectedPanel)
+            {
+                case PanelKind.Actions:
+                    BuildActionsPanel(menuContentRoot);
+                    break;
+                case PanelKind.Points:
+                    BuildPointsPanel(menuContentRoot);
+                    break;
+                case PanelKind.Quests:
+                    BuildQuestsPanel(menuContentRoot);
+                    break;
+                case PanelKind.Tickets:
+                    BuildTicketsPanel(menuContentRoot);
+                    break;
+            }
+        }
+
+        private void RefreshMapPanel()
+        {
+            if (mapContentRoot == null || worldStatusText == null)
+            {
+                return;
+            }
+
+            var activeScene = SceneManager.GetActiveScene();
+            worldStatusText.text = string.IsNullOrWhiteSpace(activeScene.name)
+                ? "Map"
+                : $"{PrettySceneName(activeScene.name)} is active now.";
+
+            ClearChildren(mapContentRoot);
+
+            var scenes = ResolveAvailableScenes();
+            if (scenes.Count == 0)
+            {
+                CreateEmptyState(mapContentRoot, "No worlds are ready yet.");
+                return;
+            }
+
+            for (var index = 0; index < scenes.Count; index += 1)
+            {
+                var scene = scenes[index];
+                var card = CreateCard(mapContentRoot, "SceneCard_" + index, PaperStrongColor);
+                CreateCardTitle(card, scene.DisplayName);
+                CreateCardBody(card, activeScene.name == scene.SceneName ? "This world is active now." : "Open this world.");
+                var button = CreateCardActionButton(
+                    card,
+                    activeScene.name == scene.SceneName ? "Active" : "Open",
+                    activeScene.name == scene.SceneName ? ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)) : SkyColor,
+                    InkColor,
+                    () =>
+                    {
+                        if (activeScene.name == scene.SceneName)
+                        {
+                            CloseOverlays();
+                            return;
+                        }
+
+                        overlayMode = OverlayMode.None;
+                        SceneManager.LoadScene(scene.SceneName, LoadSceneMode.Single);
+                        RefreshUi();
+                    });
+                button.interactable = activeScene.name != scene.SceneName;
+                if (!button.interactable)
+                {
+                    button.GetComponent<Image>().color = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
+                }
+            }
+        }
+
+        private void RefreshRequestConfirmation()
+        {
+            if (requestConfirmRoot == null)
+            {
+                return;
+            }
+
+            var isActive = pendingRequest != null;
+            requestConfirmRoot.SetActive(isActive);
+            if (!isActive)
+            {
+                return;
+            }
+
+            requestConfirmPromptText.text = pendingRequest.Kind == RequestKind.Action
+                ? $"Did you do {pendingRequest.Label}?"
+                : $"Do you want {pendingRequest.Label}?";
+            requestConfirmErrorText.text = requestErrorMessage;
+            requestConfirmErrorText.gameObject.SetActive(!string.IsNullOrWhiteSpace(requestErrorMessage));
+            requestConfirmButton.interactable = !isSubmittingRequest;
+            requestConfirmPrimaryLabel.text = isSubmittingRequest ? "Sending..." : "Yes";
+        }
+
+        private void RefreshParentModePrompt()
+        {
+            if (parentModeRoot == null)
+            {
+                return;
+            }
+
+            parentModeErrorText.text = parentModeErrorMessage;
+            parentModeErrorText.gameObject.SetActive(!string.IsNullOrWhiteSpace(parentModeErrorMessage));
+            if (parentPinInput != null)
+            {
+                parentPinInput.interactable = !isVerifyingParentMode;
+            }
+            if (parentModePrimaryLabel != null)
+            {
+                parentModePrimaryLabel.text = isVerifyingParentMode ? "Checking..." : "Unlock";
+            }
+        }
+
+        private void BuildActionsPanel(RectTransform parent)
+        {
+            var snapshot = snapshotStore?.CurrentSnapshot;
+            if (snapshot == null || snapshot.AvailableActions.Count == 0)
+            {
+                CreateEmptyState(parent, "No actions right now.");
+                return;
+            }
+
+            for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
+            {
+                var action = snapshot.AvailableActions[index];
+                var card = CreateCard(parent, "ActionCard_" + action.Id, PaperStrongColor);
+                CreateCardTitle(card, action.Name);
+                CreateCardBody(card, FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true));
+                var button = CreateCardActionButton(
+                    card,
+                    action.Availability != null && action.Availability.Allowed ? "Done" : "Wait",
+                    action.Availability != null && action.Availability.Allowed ? SunColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
+                    InkColor,
+                    () =>
+                    {
+                        pendingRequest = new PendingRequest
+                        {
+                            Kind = RequestKind.Action,
+                            Id = action.Id,
+                            Label = action.Name,
+                        };
+                        requestErrorMessage = string.Empty;
+                        isSubmittingRequest = false;
+                        RefreshRequestConfirmation();
+                    });
+                button.interactable = action.Availability != null && action.Availability.Allowed;
+            }
+        }
+
+        private void BuildPointsPanel(RectTransform parent)
+        {
+            var snapshot = snapshotStore?.CurrentSnapshot;
+            if (snapshot == null)
+            {
+                CreateEmptyState(parent, "No points yet.");
+                return;
+            }
+
+            var totalCard = CreateCard(parent, "PointsTodayCard", PaperStrongColor);
+            CreateCardTitle(totalCard, "Points today");
+            CreateCardValue(totalCard, snapshot.TodayPointsSummary != null ? snapshot.TodayPointsSummary.Total.ToString(CultureInfo.InvariantCulture) : "0");
+
+            if (snapshot.PointTypes.Count == 0)
+            {
+                CreateEmptyState(parent, "No points yet.");
+                return;
+            }
+
+            for (var index = 0; index < snapshot.PointTypes.Count; index += 1)
+            {
+                var pointType = snapshot.PointTypes[index];
+                var balanceCard = CreateCard(parent, "PointCard_" + pointType.Id, PaperStrongColor);
+                CreateCardTitle(balanceCard, pointType.Name);
+                CreateCardValue(balanceCard, snapshotStore.GetBalance(pointType.Id).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        private void BuildQuestsPanel(RectTransform parent)
+        {
+            var snapshot = snapshotStore?.CurrentSnapshot;
+            if (snapshot == null || snapshot.ActiveQuests.Count == 0)
+            {
+                CreateEmptyState(parent, "No quests right now.");
+                return;
+            }
+
+            for (var index = 0; index < snapshot.ActiveQuests.Count; index += 1)
+            {
+                var quest = snapshot.ActiveQuests[index];
+                var card = CreateCard(parent, "QuestCard_" + quest.QuestId, PaperStrongColor);
+                CreateCardTitle(card, quest.QuestName);
+                CreateCardBody(card, quest.ChallengeLabel);
+                CreateCardDetail(card, quest.ProgressLabel);
+                if (!string.IsNullOrWhiteSpace(quest.UnlockName))
+                {
+                    CreateCardDetail(card, "Prize: " + quest.UnlockName);
+                }
+            }
+        }
+
+        private void BuildTicketsPanel(RectTransform parent)
+        {
+            var snapshot = snapshotStore?.CurrentSnapshot;
+            if (snapshot == null || snapshot.TicketCatalog.Count == 0)
+            {
+                CreateEmptyState(parent, "No tickets right now.");
+                return;
+            }
+
+            for (var index = 0; index < snapshot.TicketCatalog.Count; index += 1)
+            {
+                var ticket = snapshot.TicketCatalog[index];
+                var cardColor = index % 4 switch
+                {
+                    0 => ParseColor("#F97316", new Color(0.98f, 0.45f, 0.09f, 1f)),
+                    1 => ParseColor("#8B5CF6", new Color(0.55f, 0.36f, 0.96f, 1f)),
+                    2 => ParseColor("#3B82F6", new Color(0.23f, 0.51f, 0.96f, 1f)),
+                    _ => ParseColor("#EC4899", new Color(0.93f, 0.28f, 0.6f, 1f)),
+                };
+                var card = CreateCard(parent, "TicketCard_" + ticket.Id, cardColor);
+                CreateCardTitle(card, ticket.Name, PaperStrongColor);
+                CreateCardBody(card, FormatPointsLabel(ticket.PointTypeId, ticket.CostPoints, false), PaperStrongColor);
+
+                var canRequest = ticket.Affordable && ticket.Availability != null && ticket.Availability.Allowed;
+                var label = canRequest
+                    ? "Ask Parent!"
+                    : ticket.Affordable
+                        ? "Wait"
+                        : "Earn " + Mathf.Max(0, ticket.CostPoints - snapshotStore.GetBalance(ticket.PointTypeId))
+                            .ToString(CultureInfo.InvariantCulture) + " " + GetPointTypeName(ticket.PointTypeId);
+
+                var button = CreateCardActionButton(
+                    card,
+                    label,
+                    canRequest ? PaperStrongColor : new Color(1f, 1f, 1f, 0.25f),
+                    canRequest ? cardColor : PaperStrongColor,
+                    () =>
+                    {
+                        pendingRequest = new PendingRequest
+                        {
+                            Kind = RequestKind.Ticket,
+                            Id = ticket.Id,
+                            Label = ticket.Name,
+                        };
+                        requestErrorMessage = string.Empty;
+                        isSubmittingRequest = false;
+                        RefreshRequestConfirmation();
+                    });
+                button.interactable = canRequest;
+            }
+        }
+
+        private void ConfirmPendingRequest()
+        {
+            if (pendingRequest == null || bootstrapController == null || isSubmittingRequest)
+            {
+                return;
+            }
+
+            requestErrorMessage = string.Empty;
+            isSubmittingRequest = true;
+            RefreshRequestConfirmation();
+
+            switch (pendingRequest.Kind)
+            {
+                case RequestKind.Action:
+                    bootstrapController.RequestActionCredit(pendingRequest.Id);
+                    break;
+                case RequestKind.Ticket:
+                    bootstrapController.RequestTicket(pendingRequest.Id);
+                    break;
+            }
+        }
+
+        private void DismissRequestConfirmation()
+        {
+            if (isSubmittingRequest)
+            {
+                return;
+            }
+
+            pendingRequest = null;
+            requestErrorMessage = string.Empty;
+            RefreshRequestConfirmation();
+        }
+
+        private void SubmitParentModePin()
+        {
+            if (bootstrapController == null || parentPinInput == null || isVerifyingParentMode)
+            {
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(parentPinInput.text))
+            {
+                parentModeErrorMessage = "PIN is required.";
+                RefreshParentModePrompt();
+                return;
+            }
+
+            parentModeErrorMessage = string.Empty;
+            isVerifyingParentMode = true;
+            RefreshParentModePrompt();
+            bootstrapController.VerifyParentPin(parentPinInput.text);
+        }
+
+        private void DismissParentModePrompt()
+        {
+            if (isVerifyingParentMode)
+            {
+                return;
+            }
+
+            parentModeErrorMessage = string.Empty;
+            if (parentPinInput != null)
+            {
+                parentPinInput.text = string.Empty;
+            }
+            parentModeRoot.SetActive(false);
+            RefreshParentModePrompt();
+        }
+
+        private void CloseOverlays()
+        {
+            overlayMode = OverlayMode.None;
+            DismissRequestConfirmation();
+            parentModeErrorMessage = string.Empty;
+            parentModeRoot.SetActive(false);
+            RefreshUi();
+        }
+
+        private void SelectPanel(PanelKind panel)
+        {
+            selectedPanel = panel;
+            RefreshMenuPanel();
+        }
+
+        private List<ResolvedSceneOption> ResolveAvailableScenes()
+        {
+            var resolved = new List<ResolvedSceneOption>();
+            for (var index = 0; index < sceneOptions.Length; index += 1)
+            {
+                var option = sceneOptions[index];
+                if (option == null || string.IsNullOrWhiteSpace(option.SceneName))
+                {
+                    continue;
+                }
+
+                if (!Application.CanStreamedLevelBeLoaded(option.SceneName))
+                {
+                    continue;
+                }
+
+                resolved.Add(new ResolvedSceneOption
+                {
+                    SceneName = option.SceneName,
+                    DisplayName = string.IsNullOrWhiteSpace(option.DisplayName)
+                        ? PrettySceneName(option.SceneName)
+                        : option.DisplayName,
+                });
+            }
+
+            if (resolved.Count > 0)
+            {
+                return resolved;
+            }
+
+            var activeScene = SceneManager.GetActiveScene();
+            if (!string.IsNullOrWhiteSpace(activeScene.name))
+            {
+                resolved.Add(new ResolvedSceneOption
+                {
+                    SceneName = activeScene.name,
+                    DisplayName = PrettySceneName(activeScene.name),
+                });
+            }
+
+            return resolved;
+        }
+
+        private string GetPointTypeName(string pointTypeId)
+        {
+            var snapshot = snapshotStore?.CurrentSnapshot;
+            if (snapshot == null)
+            {
+                return "points";
+            }
+
+            for (var index = 0; index < snapshot.PointTypes.Count; index += 1)
+            {
+                if (snapshot.PointTypes[index].Id == pointTypeId)
+                {
+                    return snapshot.PointTypes[index].Name;
+                }
+            }
+
+            return pointTypeId;
+        }
+
+        private string FormatPointsLabel(string pointTypeId, int amount, bool showPlus)
+        {
+            var prefix = showPlus ? "+" : string.Empty;
+            return prefix + amount.ToString(CultureInfo.InvariantCulture) + " " + GetPointTypeName(pointTypeId);
+        }
+
+        private static string PrettySceneName(string sceneName)
+        {
+            if (string.IsNullOrWhiteSpace(sceneName))
+            {
+                return "World";
+            }
+
+            return sceneName.Replace('_', ' ');
+        }
+
+        private Button CreateTabButton(Transform parent, string label, Action onClick)
+        {
+            var button = CreatePillButton(parent, label, GetTabInactiveColor(selectedPanel), InkSoftColor, onClick);
+            button.GetComponent<LayoutElement>().minHeight = 84f;
+            return button;
+        }
+
+        private Button CreatePillButton(Transform parent, string label, Color backgroundColor, Color textColor, Action onClick)
+        {
+            var buttonObject = CreateUiObject(label.Replace(" ", string.Empty) + "Button", parent);
+            var image = buttonObject.gameObject.AddComponent<Image>();
+            image.color = backgroundColor;
+            var button = buttonObject.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => onClick?.Invoke());
+
+            var layoutElement = buttonObject.gameObject.AddComponent<LayoutElement>();
+            layoutElement.minWidth = 160f;
+            layoutElement.minHeight = 60f;
+
+            var labelText = CreateText(buttonObject, "Label", label, 26, FontStyle.Bold, textColor, TextAnchor.MiddleCenter);
+            Stretch(labelText.GetComponent<RectTransform>(), 22f, 22f, 14f, 14f);
+            return button;
+        }
+
+        private Button CreateFloatingButton(
+            Transform parent,
+            string name,
+            string label,
+            Color backgroundColor,
+            Vector2 size,
+            Vector2 anchoredOffset,
+            TextAnchor alignment,
+            Action onClick)
+        {
+            var buttonObject = CreateUiObject(name, parent);
+            var rect = buttonObject.GetComponent<RectTransform>();
+            rect.sizeDelta = size;
+            var image = buttonObject.gameObject.AddComponent<Image>();
+            image.color = backgroundColor;
+            var button = buttonObject.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => onClick?.Invoke());
+
+            var labelText = CreateText(buttonObject, "Label", label, 28, FontStyle.Bold, InkColor, alignment);
+            Stretch(labelText.GetComponent<RectTransform>(), 14f, 14f, 14f, 14f);
+            return button;
+        }
+
+        private RectTransform CreateCard(Transform parent, string name, Color backgroundColor)
+        {
+            var card = CreateUiObject(name, parent);
+            var image = card.gameObject.AddComponent<Image>();
+            image.color = backgroundColor;
+            var vertical = card.gameObject.AddComponent<VerticalLayoutGroup>();
+            vertical.padding = new RectOffset(28, 28, 24, 24);
+            vertical.spacing = 12;
+            vertical.childControlWidth = true;
+            vertical.childControlHeight = true;
+            vertical.childForceExpandHeight = false;
+            vertical.childForceExpandWidth = true;
+            card.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var layout = card.gameObject.AddComponent<LayoutElement>();
+            layout.minHeight = 120f;
+            return card;
+        }
+
+        private Text CreateCardTitle(Transform parent, string value)
+        {
+            return CreateCardTitle(parent, value, InkColor);
+        }
+
+        private Text CreateCardTitle(Transform parent, string value, Color color)
+        {
+            return CreateText(parent, "Title", value, 34, FontStyle.Bold, color, TextAnchor.UpperLeft);
+        }
+
+        private Text CreateCardBody(Transform parent, string value)
+        {
+            return CreateCardBody(parent, value, InkSoftColor);
+        }
+
+        private Text CreateCardBody(Transform parent, string value, Color color)
+        {
+            return CreateText(parent, "Body", value, 24, FontStyle.Normal, color, TextAnchor.UpperLeft);
+        }
+
+        private Text CreateCardDetail(Transform parent, string value)
+        {
+            return CreateText(parent, "Detail", value, 22, FontStyle.Bold, InkSoftColor, TextAnchor.UpperLeft);
+        }
+
+        private Text CreateCardValue(Transform parent, string value)
+        {
+            return CreateText(parent, "Value", value, 56, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
+        }
+
+        private Button CreateCardActionButton(Transform parent, string label, Color backgroundColor, Color textColor, Action onClick)
+        {
+            return CreatePillButton(parent, label, backgroundColor, textColor, onClick);
+        }
+
+        private void CreateEmptyState(Transform parent, string message)
+        {
+            CreateText(parent, "EmptyState", message, 28, FontStyle.Bold, InkSoftColor, TextAnchor.UpperLeft);
+        }
+
+        private Text CreateText(Transform parent, string name, string value, int fontSize, FontStyle style, Color color, TextAnchor alignment)
+        {
+            var textObject = CreateUiObject(name, parent);
+            var text = textObject.gameObject.AddComponent<Text>();
+            text.font = uiFont;
+            text.text = value;
+            text.fontSize = fontSize;
+            text.fontStyle = style;
+            text.color = color;
+            text.alignment = alignment;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            return text;
+        }
+
+        private InputField CreateInputField(Transform parent, string name, string placeholderText)
+        {
+            var root = CreateUiObject(name, parent);
+            var image = root.gameObject.AddComponent<Image>();
+            image.color = PaperStrongColor;
+            var layout = root.gameObject.AddComponent<LayoutElement>();
+            layout.minHeight = 72f;
+
+            var inputField = root.gameObject.AddComponent<InputField>();
+            inputField.contentType = InputField.ContentType.IntegerNumber;
+            inputField.lineType = InputField.LineType.SingleLine;
+            inputField.characterValidation = InputField.CharacterValidation.Integer;
+
+            var text = CreateText(root, "Text", string.Empty, 28, FontStyle.Bold, InkColor, TextAnchor.MiddleLeft);
+            var textRect = text.GetComponent<RectTransform>();
+            Stretch(textRect, 20f, 20f, 12f, 12f);
+            inputField.textComponent = text;
+
+            var placeholder = CreateText(root, "Placeholder", placeholderText, 28, FontStyle.Normal, InkSoftColor, TextAnchor.MiddleLeft);
+            var placeholderRect = placeholder.GetComponent<RectTransform>();
+            Stretch(placeholderRect, 20f, 20f, 12f, 12f);
+            placeholder.color = new Color(InkSoftColor.r, InkSoftColor.g, InkSoftColor.b, 0.7f);
+            inputField.placeholder = placeholder;
+
+            inputField.targetGraphic = image;
+            return inputField;
+        }
+
+        private RectTransform CreateCenteredCard(Transform parent, string name, Vector2 size)
+        {
+            var card = CreateUiObject(name, parent);
+            var rect = card.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = Vector2.zero;
+
+            var image = card.gameObject.AddComponent<Image>();
+            image.color = PaperColor;
+            return rect;
+        }
+
+        private static RectTransform CreateFullStretchChild(string name, Transform parent)
+        {
+            var child = CreateUiObject(name, parent);
+            Stretch(child.GetComponent<RectTransform>());
+            return child.GetComponent<RectTransform>();
+        }
+
+        private static Transform CreateBackdrop(Transform parent, Action onClick)
+        {
+            var backdrop = CreateUiObject("Backdrop", parent);
+            Stretch(backdrop.GetComponent<RectTransform>());
+            var image = backdrop.gameObject.AddComponent<Image>();
+            image.color = new Color(0.06f, 0.11f, 0.16f, 0.36f);
+            var button = backdrop.gameObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => onClick?.Invoke());
+            return backdrop;
+        }
+
+        private static RectTransform CreateUiObject(string name, Transform parent)
+        {
+            var gameObject = new GameObject(name, typeof(RectTransform));
+            gameObject.transform.SetParent(parent, false);
+            return gameObject.GetComponent<RectTransform>();
+        }
+
+        private static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null)
+            {
+                return;
+            }
+
+            var eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            UnityEngine.Object.DontDestroyOnLoad(eventSystemObject);
+        }
+
+        private static void ClearChildren(Transform parent)
+        {
+            for (var index = parent.childCount - 1; index >= 0; index -= 1)
+            {
+                var child = parent.GetChild(index);
+                if (Application.isPlaying)
+                {
+                    UnityEngine.Object.Destroy(child.gameObject);
+                }
+                else
+                {
+                    UnityEngine.Object.DestroyImmediate(child.gameObject);
+                }
+            }
+        }
+
+        private static void AddFlexibleSpacer(Transform parent)
+        {
+            var spacer = CreateUiObject("Spacer", parent);
+            var layout = spacer.gameObject.AddComponent<LayoutElement>();
+            layout.flexibleWidth = 1f;
+        }
+
+        private static void Stretch(RectTransform rectTransform, float left = 0f, float right = 0f, float top = 0f, float bottom = 0f)
+        {
+            rectTransform.anchorMin = Vector2.zero;
+            rectTransform.anchorMax = Vector2.one;
+            rectTransform.offsetMin = new Vector2(left, bottom);
+            rectTransform.offsetMax = new Vector2(-right, -top);
+        }
+
+        private static void StretchTop(RectTransform rectTransform, float left, float right, float top, float height)
+        {
+            rectTransform.anchorMin = new Vector2(0f, 1f);
+            rectTransform.anchorMax = new Vector2(1f, 1f);
+            rectTransform.pivot = new Vector2(0.5f, 1f);
+            rectTransform.offsetMin = new Vector2(left, -(top + height));
+            rectTransform.offsetMax = new Vector2(-right, -top);
+        }
+
+        private static void StretchBottom(RectTransform rectTransform, float left, float right, float bottom, float height)
+        {
+            rectTransform.anchorMin = Vector2.zero;
+            rectTransform.anchorMax = new Vector2(1f, 0f);
+            rectTransform.pivot = new Vector2(0.5f, 0f);
+            rectTransform.offsetMin = new Vector2(left, bottom);
+            rectTransform.offsetMax = new Vector2(-right, bottom + height);
+        }
+
+        private static void AnchorBottomLeft(RectTransform rectTransform, float left, float bottom)
+        {
+            rectTransform.anchorMin = Vector2.zero;
+            rectTransform.anchorMax = Vector2.zero;
+            rectTransform.pivot = Vector2.zero;
+            rectTransform.anchoredPosition = new Vector2(left, bottom);
+        }
+
+        private static void AnchorBottomRight(RectTransform rectTransform, float right, float bottom)
+        {
+            rectTransform.anchorMin = new Vector2(1f, 0f);
+            rectTransform.anchorMax = new Vector2(1f, 0f);
+            rectTransform.pivot = new Vector2(1f, 0f);
+            rectTransform.anchoredPosition = new Vector2(-right, bottom);
+        }
+
+        private static Font LoadUiFont()
+        {
+            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            return font != null ? font : Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+
+        private static Color ParseColor(string html, Color fallback)
+        {
+            return ColorUtility.TryParseHtmlString(html, out var color) ? color : fallback;
+        }
+
+        private static Color GetPanelColor(PanelKind panel)
+        {
+            return panel switch
+            {
+                PanelKind.Actions => ActionsColor,
+                PanelKind.Points => PointsColor,
+                PanelKind.Quests => QuestsColor,
+                _ => TicketsColor,
+            };
+        }
+
+        private static Color GetTabActiveColor(PanelKind panel)
+        {
+            return panel switch
+            {
+                PanelKind.Actions => ParseColor("#FF9FC8", new Color(1f, 0.62f, 0.78f, 1f)),
+                PanelKind.Points => ParseColor("#8DD8FF", new Color(0.55f, 0.85f, 1f, 1f)),
+                PanelKind.Quests => ParseColor("#86E06C", new Color(0.53f, 0.88f, 0.42f, 1f)),
+                _ => ParseColor("#C5ADFF", new Color(0.77f, 0.68f, 1f, 1f)),
+            };
+        }
+
+        private static Color GetTabInactiveColor(PanelKind activePanel)
+        {
+            return activePanel switch
+            {
+                PanelKind.Actions => ParseColor("#EAD5E0", new Color(0.92f, 0.84f, 0.88f, 1f)),
+                PanelKind.Points => ParseColor("#D3E8F3", new Color(0.83f, 0.91f, 0.95f, 1f)),
+                PanelKind.Quests => ParseColor("#D9E8CD", new Color(0.85f, 0.91f, 0.8f, 1f)),
+                _ => ParseColor("#E2DDF3", new Color(0.89f, 0.87f, 0.95f, 1f)),
+            };
+        }
+
+    }
+}
