@@ -18,7 +18,6 @@ struct AppEnvironment {
   let convexURL: String?
   let releaseChannel: String
   let appScheme: String
-  let parentAppScheme: String
 
   init(bundle: Bundle = .main) {
     clerkPublishableKey = bundle.object(forInfoDictionaryKey: "GROW_CLERK_PUBLISHABLE_KEY") as? String
@@ -28,8 +27,6 @@ struct AppEnvironment {
       .lowercased() ?? "development"
     appScheme = (bundle.object(forInfoDictionaryKey: "GROW_APP_SCHEME") as? String)?
       .trimmingCharacters(in: .whitespacesAndNewlines) ?? "grow-kids"
-    parentAppScheme = (bundle.object(forInfoDictionaryKey: "GROW_PARENT_APP_SCHEME") as? String)?
-      .trimmingCharacters(in: .whitespacesAndNewlines) ?? "com.confusionlab.parenting"
   }
 
   var configurationIssues: [String] {

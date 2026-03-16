@@ -10,7 +10,6 @@ This Unity project is the child runtime.
   - floating `Map` and `Menu` buttons
   - `Actions`, `Points`, `Quests`, and `Tickets` panels
   - request confirmation
-  - parent-mode PIN gate
   The iOS shell should stay focused on auth, session, native bridge, and launching Unity.
 - Shared runtime/editor code lives in the local UPM package at:
 

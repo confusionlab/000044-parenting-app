@@ -67,9 +67,7 @@ namespace ConfusionLab.Grow.Runtime
         private PanelKind selectedPanel = PanelKind.Points;
         private PendingRequest pendingRequest;
         private string requestErrorMessage = string.Empty;
-        private string parentModeErrorMessage = string.Empty;
         private bool isSubmittingRequest;
-        private bool isVerifyingParentMode;
 
         private Canvas canvas;
         private RectTransform canvasRect;
@@ -78,18 +76,14 @@ namespace ConfusionLab.Grow.Runtime
         private Text panelTitleText;
         private Text worldStatusText;
         private Text inlineErrorText;
-        private Text parentModeErrorText;
-        private InputField parentPinInput;
         private GameObject floatingButtonsRoot;
         private GameObject menuOverlayRoot;
         private GameObject mapOverlayRoot;
         private GameObject requestConfirmRoot;
-        private GameObject parentModeRoot;
         private Button requestConfirmButton;
         private Text requestConfirmPromptText;
         private Text requestConfirmErrorText;
         private Text requestConfirmPrimaryLabel;
-        private Text parentModePrimaryLabel;
 
         private static readonly Color InkColor = ParseColor("#18314A", new Color(0.09f, 0.19f, 0.29f, 1f));
         private static readonly Color InkSoftColor = ParseColor("#516173", new Color(0.32f, 0.38f, 0.45f, 1f));
@@ -168,8 +162,6 @@ namespace ConfusionLab.Grow.Runtime
                 bootstrapController.RuntimeErrorChanged += HandleRuntimeErrorChanged;
                 bootstrapController.RequestResultReceived -= HandleRequestResultReceived;
                 bootstrapController.RequestResultReceived += HandleRequestResultReceived;
-                bootstrapController.ParentModeResultReceived -= HandleParentModeResultReceived;
-                bootstrapController.ParentModeResultReceived += HandleParentModeResultReceived;
             }
         }
 
@@ -184,7 +176,6 @@ namespace ConfusionLab.Grow.Runtime
             {
                 bootstrapController.RuntimeErrorChanged -= HandleRuntimeErrorChanged;
                 bootstrapController.RequestResultReceived -= HandleRequestResultReceived;
-                bootstrapController.ParentModeResultReceived -= HandleParentModeResultReceived;
             }
         }
 
@@ -228,20 +219,6 @@ namespace ConfusionLab.Grow.Runtime
 
             requestErrorMessage = payload.Message ?? "Could not send that yet.";
             RefreshRequestConfirmation();
-        }
-
-        private void HandleParentModeResultReceived(BootstrapController.ParentModeResultPayload payload)
-        {
-            isVerifyingParentMode = false;
-            if (payload.Success)
-            {
-                parentModeErrorMessage = string.Empty;
-                parentModeRoot.SetActive(false);
-                return;
-            }
-
-            parentModeErrorMessage = payload.Message ?? "PIN did not match.";
-            RefreshParentModePrompt();
         }
 
         private void EnsureUi()
@@ -302,7 +279,6 @@ namespace ConfusionLab.Grow.Runtime
             BuildMenuOverlay();
             BuildMapOverlay();
             BuildRequestConfirmation();
-            BuildParentModePrompt();
         }
 
         private void BuildMenuOverlay()
@@ -326,18 +302,6 @@ namespace ConfusionLab.Grow.Runtime
             headerLayout.childControlWidth = false;
             headerLayout.childForceExpandWidth = false;
 
-            var parentModeButton = CreatePillButton(
-                header,
-                "Parent mode",
-                ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
-                InkColor,
-                () =>
-                {
-                    parentModeErrorMessage = string.Empty;
-                    parentPinInput.text = string.Empty;
-                    parentModeRoot.SetActive(true);
-                    RefreshParentModePrompt();
-                });
             AddFlexibleSpacer(header);
 
             panelTitleText = CreateText(
@@ -522,50 +486,6 @@ namespace ConfusionLab.Grow.Runtime
             requestConfirmPrimaryLabel = requestConfirmButton.GetComponentInChildren<Text>(true);
         }
 
-        private void BuildParentModePrompt()
-        {
-            parentModeRoot = CreateFullStretchChild("ParentModePrompt", canvasRect).gameObject;
-            parentModeRoot.SetActive(false);
-            CreateBackdrop(parentModeRoot.transform, DismissParentModePrompt);
-
-            var card = CreateCenteredCard(parentModeRoot.transform, "ParentModeCard", new Vector2(720f, 420f));
-            CreateText(card, "Title", "Parent mode", 48, FontStyle.Bold, InkColor, TextAnchor.UpperCenter);
-            var title = card.Find("Title").GetComponent<RectTransform>();
-            StretchTop(title, 36f, 36f, 34f, 70f);
-
-            var subtitle = CreateText(
-                card,
-                "Subtitle",
-                "Leave the child world or switch back to the parent app.",
-                24,
-                FontStyle.Normal,
-                InkSoftColor,
-                TextAnchor.UpperCenter);
-            var subtitleRect = subtitle.GetComponent<RectTransform>();
-            StretchTop(subtitleRect, 48f, 48f, 102f, 60f);
-
-            parentPinInput = CreateInputField(card, "PinInput", "PIN");
-            var inputRect = parentPinInput.GetComponent<RectTransform>();
-            StretchTop(inputRect, 48f, 48f, 176f, 74f);
-
-            parentModeErrorText = CreateText(card, "Error", string.Empty, 22, FontStyle.Bold, DangerColor, TextAnchor.UpperCenter);
-            var parentErrorRect = parentModeErrorText.GetComponent<RectTransform>();
-            StretchTop(parentErrorRect, 48f, 48f, 262f, 56f);
-
-            var buttonRow = CreateUiObject("Buttons", card).GetComponent<RectTransform>();
-            StretchBottom(buttonRow, 40f, 40f, 44f, 110f);
-            var buttonLayout = buttonRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-            buttonLayout.spacing = 18;
-            buttonLayout.childControlHeight = true;
-            buttonLayout.childControlWidth = true;
-            buttonLayout.childForceExpandHeight = true;
-            buttonLayout.childForceExpandWidth = true;
-
-            CreatePillButton(buttonRow, "Cancel", ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)), InkColor, DismissParentModePrompt);
-            var unlockButton = CreatePillButton(buttonRow, "Unlock", SunColor, InkColor, SubmitParentModePin);
-            parentModePrimaryLabel = unlockButton.GetComponentInChildren<Text>(true);
-        }
-
         private void RefreshUi()
         {
             if (canvas == null)
@@ -576,14 +496,12 @@ namespace ConfusionLab.Grow.Runtime
             floatingButtonsRoot.SetActive(overlayMode == OverlayMode.None);
             menuOverlayRoot.SetActive(overlayMode == OverlayMode.Menu);
             mapOverlayRoot.SetActive(overlayMode == OverlayMode.Map);
-            parentModeRoot.SetActive(parentModeRoot.activeSelf && overlayMode == OverlayMode.Menu);
             requestConfirmRoot.SetActive(pendingRequest != null);
 
             RefreshInlineError();
             RefreshMenuPanel();
             RefreshMapPanel();
             RefreshRequestConfirmation();
-            RefreshParentModePrompt();
         }
 
         private void RefreshInlineError()
@@ -717,25 +635,6 @@ namespace ConfusionLab.Grow.Runtime
             requestConfirmErrorText.gameObject.SetActive(!string.IsNullOrWhiteSpace(requestErrorMessage));
             requestConfirmButton.interactable = !isSubmittingRequest;
             requestConfirmPrimaryLabel.text = isSubmittingRequest ? "Sending..." : "Yes";
-        }
-
-        private void RefreshParentModePrompt()
-        {
-            if (parentModeRoot == null)
-            {
-                return;
-            }
-
-            parentModeErrorText.text = parentModeErrorMessage;
-            parentModeErrorText.gameObject.SetActive(!string.IsNullOrWhiteSpace(parentModeErrorMessage));
-            if (parentPinInput != null)
-            {
-                parentPinInput.interactable = !isVerifyingParentMode;
-            }
-            if (parentModePrimaryLabel != null)
-            {
-                parentModePrimaryLabel.text = isVerifyingParentMode ? "Checking..." : "Unlock";
-            }
         }
 
         private void BuildActionsPanel(RectTransform parent)
@@ -911,48 +810,10 @@ namespace ConfusionLab.Grow.Runtime
             RefreshRequestConfirmation();
         }
 
-        private void SubmitParentModePin()
-        {
-            if (bootstrapController == null || parentPinInput == null || isVerifyingParentMode)
-            {
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(parentPinInput.text))
-            {
-                parentModeErrorMessage = "PIN is required.";
-                RefreshParentModePrompt();
-                return;
-            }
-
-            parentModeErrorMessage = string.Empty;
-            isVerifyingParentMode = true;
-            RefreshParentModePrompt();
-            bootstrapController.VerifyParentPin(parentPinInput.text);
-        }
-
-        private void DismissParentModePrompt()
-        {
-            if (isVerifyingParentMode)
-            {
-                return;
-            }
-
-            parentModeErrorMessage = string.Empty;
-            if (parentPinInput != null)
-            {
-                parentPinInput.text = string.Empty;
-            }
-            parentModeRoot.SetActive(false);
-            RefreshParentModePrompt();
-        }
-
         private void CloseOverlays()
         {
             overlayMode = OverlayMode.None;
             DismissRequestConfirmation();
-            parentModeErrorMessage = string.Empty;
-            parentModeRoot.SetActive(false);
             RefreshUi();
         }
 

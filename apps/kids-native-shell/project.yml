@@ -16,7 +16,6 @@ settings:
     GROW_CONVEX_URL: ""
     GROW_RELEASE_CHANNEL: development
     GROW_APP_SCHEME: grow-kids
-    GROW_PARENT_APP_SCHEME: com.confusionlab.parenting
 packages:
   Clerk:
     url: https://github.com/clerk/clerk-ios
@@ -60,8 +59,6 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        LSApplicationQueriesSchemes:
-          - $(GROW_PARENT_APP_SCHEME)
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
             CFBundleURLSchemes:
@@ -70,7 +67,6 @@ targets:
         GROW_CONVEX_URL: $(GROW_CONVEX_URL)
         GROW_RELEASE_CHANNEL: $(GROW_RELEASE_CHANNEL)
         GROW_APP_SCHEME: $(GROW_APP_SCHEME)
-        GROW_PARENT_APP_SCHEME: $(GROW_PARENT_APP_SCHEME)
     preBuildScripts:
       - name: Embed Unity Runtime If Present
         shell: /bin/sh

@@ -3,7 +3,6 @@ import ClerkKit
 @preconcurrency import Combine
 @preconcurrency import ConvexMobile
 import Foundation
-import UIKit
 
 @MainActor
 final class AppSessionStore: ObservableObject {
@@ -332,39 +331,6 @@ final class AppSessionStore: ObservableObject {
           success: true,
           message: nil
         )
-      case .verifyParentPin(let payload):
-        let verified: Bool = try await convexClient.mutation(
-          "families:verifyParentPin",
-          with: [
-            "familyId": launchContext.familyId,
-            "pin": payload.pin,
-          ]
-        )
-
-        guard verified else {
-          let message = "PIN did not match."
-          runtimeErrorMessage = message
-          UnityRuntimeLoader.shared.pushParentModeResultIfRunning(
-            success: false,
-            message: message
-          )
-          return
-        }
-
-        if openParentApp() {
-          runtimeErrorMessage = nil
-          UnityRuntimeLoader.shared.pushParentModeResultIfRunning(
-            success: true,
-            message: nil
-          )
-        } else {
-          let message = "Could not open the parent app."
-          runtimeErrorMessage = message
-          UnityRuntimeLoader.shared.pushParentModeResultIfRunning(
-            success: false,
-            message: message
-          )
-        }
       }
       runtimeErrorMessage = nil
     } catch {
@@ -379,11 +345,6 @@ final class AppSessionStore: ObservableObject {
       case .requestActionCredit:
         UnityRuntimeLoader.shared.pushRequestResultIfRunning(
           requestKind: "action",
-          success: false,
-          message: error.localizedDescription
-        )
-      case .verifyParentPin:
-        UnityRuntimeLoader.shared.pushParentModeResultIfRunning(
           success: false,
           message: error.localizedDescription
         )
@@ -417,12 +378,4 @@ final class AppSessionStore: ObservableObject {
     }
   }
 
-  private func openParentApp() -> Bool {
-    guard let url = URL(string: "\(environment.parentAppScheme)://") else {
-      return false
-    }
-
-    UIApplication.shared.open(url)
-    return true
-  }
 }

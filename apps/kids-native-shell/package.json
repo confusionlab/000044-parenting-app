@@ -5,7 +5,7 @@
   "scripts": {
     "project:generate": "xcodegen generate",
     "project:resolve": "xcodebuild -resolvePackageDependencies -project GrowKids.xcodeproj",
-    "build": "xcodebuild -project GrowKids.xcodeproj -scheme GrowKids -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO GROW_CLERK_PUBLISHABLE_KEY=\"${GROW_CLERK_PUBLISHABLE_KEY:-}\" GROW_CONVEX_URL=\"${GROW_CONVEX_URL:-}\" GROW_RELEASE_CHANNEL=\"${GROW_RELEASE_CHANNEL:-development}\" GROW_APP_SCHEME=\"${GROW_APP_SCHEME:-grow-kids}\" GROW_PARENT_APP_SCHEME=\"${GROW_PARENT_APP_SCHEME:-com.confusionlab.parenting}\" PRODUCT_BUNDLE_IDENTIFIER=\"${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}\" build",
+    "build": "xcodebuild -project GrowKids.xcodeproj -scheme GrowKids -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO GROW_CLERK_PUBLISHABLE_KEY=\"${GROW_CLERK_PUBLISHABLE_KEY:-}\" GROW_CONVEX_URL=\"${GROW_CONVEX_URL:-}\" GROW_RELEASE_CHANNEL=\"${GROW_RELEASE_CHANNEL:-development}\" GROW_APP_SCHEME=\"${GROW_APP_SCHEME:-grow-kids}\" PRODUCT_BUNDLE_IDENTIFIER=\"${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}\" build",
     "typecheck": "test -f project.yml",
     "lint": "test -d Sources",
     "clean": "rm -rf GrowKids.xcodeproj"

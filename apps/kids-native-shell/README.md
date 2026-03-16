@@ -28,7 +28,6 @@ The iOS build reads the child-app settings from shell env:
 - `GROW_CONVEX_URL`
 - `GROW_RELEASE_CHANNEL`
 - `GROW_APP_SCHEME`
-- `GROW_PARENT_APP_SCHEME`
 - `GROW_IOS_BUNDLE_ID`
 
 Example:

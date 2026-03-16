@@ -257,7 +257,6 @@ enum UnityBridgeEvent: Decodable {
   case refreshSnapshot
   case requestTicket(RequestTicketPayload)
   case requestActionCredit(RequestActionCreditPayload)
-  case verifyParentPin(VerifyParentPinPayload)
 
   struct RequestTicketPayload: Decodable {
     let familyId: String
@@ -270,10 +269,6 @@ enum UnityBridgeEvent: Decodable {
     let childId: String
     let actionDefinitionId: String
     let noteText: String?
-  }
-
-  struct VerifyParentPinPayload: Decodable {
-    let pin: String
   }
 
   private enum CodingKeys: String, CodingKey {
@@ -294,8 +289,6 @@ enum UnityBridgeEvent: Decodable {
       self = .requestTicket(try container.decode(RequestTicketPayload.self, forKey: .payload))
     case "request_action_credit":
       self = .requestActionCredit(try container.decode(RequestActionCreditPayload.self, forKey: .payload))
-    case "verify_parent_pin":
-      self = .verifyParentPin(try container.decode(VerifyParentPinPayload.self, forKey: .payload))
     default:
       throw DecodingError.dataCorruptedError(
         forKey: .kind,
