@@ -433,7 +433,7 @@ final class AppSessionStore: ObservableObject {
             if !self.hasRecordedLaunch {
               self.hasRecordedLaunch = true
               Task { @MainActor in
-                try? await convexClient.mutation(
+                let _: ConvexMutationAck = try await convexClient.mutation(
                   "childApp:recordLaunch",
                   with: [
                     "familyId": bootstrap.launchContext.familyId,
@@ -513,7 +513,7 @@ final class AppSessionStore: ObservableObject {
       case .refreshSnapshot:
         retryBootstrap()
       case .requestTicket(let payload):
-        try await convexClient.mutation(
+        let _: ConvexMutationAck = try await convexClient.mutation(
           "childApp:requestTicket",
           with: [
             "familyId": selectedChildContext.familyId,
@@ -535,7 +535,7 @@ final class AppSessionStore: ObservableObject {
         if let noteText = payload.noteText, !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
           args["noteText"] = noteText
         }
-        try await convexClient.mutation(
+        let _: ConvexMutationAck = try await convexClient.mutation(
           "childApp:requestActionCredit",
           with: args
         )
@@ -846,6 +846,11 @@ private struct ConvexHttpResponse<Value: Decodable>: Decodable {
     errorMessage = try container.decodeIfPresent(String.self, forKey: .errorMessage)
     logLines = try container.decodeIfPresent([String].self, forKey: .logLines) ?? []
   }
+}
+
+private struct ConvexMutationAck: Decodable {
+  let ok: Bool?
+  let occurredAt: String?
 }
 
 @MainActor
