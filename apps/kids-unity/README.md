@@ -67,6 +67,8 @@ The local UPM runtime package now includes the first reusable world-building com
   - tap-to-move controller with bouncy jump motion and persisted settle position
 - `TapToMoveSurface`
   - background/world surface that routes empty-ground taps to the active character
+- `CharacterSlot`
+  - scene anchor that loads the currently selected character prefab from `selectedCharacterId`
 
 `TapInteractable` and `Draggable2D` expect the object to have a collider so Unity can hit-test touches.
 
@@ -105,5 +107,18 @@ Helpful editor utilities:
 - `Grow > Open Persistent Data Folder`
 
 Static product content is no longer generated. Scenes, prefabs, materials, and art under `Assets/` are the source of truth and should be edited directly in Unity.
+
+Character setup is now:
+
+- shared structure in `Assets/Characters/Base/CharacterBase.prefab`
+- character-specific prefabs in `Assets/Characters/*`
+- scene anchor in `Assets/Scenes/ToyBoxDemo.unity` via `CharacterSlot`
+
+Right now the demo ships with `cat`, backed by:
+
+- `Assets/Characters/Cat/CatCharacter.prefab`
+- `Assets/Characters/Cat/base.png`
+
+To add another character later, create another character prefab under `Assets/Characters/<Name>/`, then add its `characterId -> prefab` mapping on the `CharacterSlot` in the scene.
 
 Use `Assets/Scenes/ToyBoxDemo.unity` when you want to edit the world itself. Use `Assets/Scenes/Bootstrap.unity` when you want the full data-backed runtime path.

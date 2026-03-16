@@ -93,7 +93,7 @@ namespace ConfusionLab.Grow.Editor
                         Name = "Milo",
                         ColorHex = "#F7A955",
                         AvatarEmoji = "🦊",
-                        SelectedCharacterId = "grow_character_demo",
+                        SelectedCharacterId = "cat",
                         CharacterDisplayName = "Sunny",
                         CreatedAt = timestamp,
                         SortOrder = 0,

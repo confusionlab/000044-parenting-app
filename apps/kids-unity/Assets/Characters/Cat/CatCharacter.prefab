@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 5468479769937993278}
   - component: {fileID: 2342686931850494571}
   m_Layer: 0
-  m_Name: CatVisual
+  m_Name: CharacterArt
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -284,7 +284,7 @@ GameObject:
   - component: {fileID: 7390330980168369726}
   - component: {fileID: 19148493197377788}
   m_Layer: 0
-  m_Name: Character
+  m_Name: CatCharacter
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
