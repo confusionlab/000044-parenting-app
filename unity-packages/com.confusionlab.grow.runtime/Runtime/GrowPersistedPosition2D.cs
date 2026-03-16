@@ -123,7 +123,7 @@ namespace ConfusionLab.Grow.Runtime
                     ? GrowSnapshotStore.Instance
                     : FindFirstObjectByType<GrowSnapshotStore>();
 
-            if (nextStore == null || nextStore == snapshotStore)
+            if (nextStore == null)
             {
                 return;
             }
@@ -134,6 +134,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             snapshotStore = nextStore;
+            snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             snapshotStore.SnapshotChanged += HandleSnapshotChanged;
         }
 

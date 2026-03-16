@@ -26,6 +26,7 @@ namespace ConfusionLab.Grow.Editor
                 Path.GetFullPath(Path.Combine(projectRoot, "../kids-native-shell/Vendor/Unity"))
             );
 
+            GrowDemoContentBuilder.GenerateDemoContent();
             EnsureBootstrapScene(projectRoot);
 
             if (Directory.Exists(exportPath))
@@ -42,7 +43,7 @@ namespace ConfusionLab.Grow.Editor
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { BootstrapScenePath },
+                scenes = new[] { BootstrapScenePath, GrowDemoContentBuilder.DemoScenePath },
                 locationPathName = exportPath,
                 target = BuildTarget.iOS,
                 options = BuildOptions.None,
@@ -74,6 +75,12 @@ namespace ConfusionLab.Grow.Editor
             var bootstrap = FindOrCreateBootstrapRoot(scene);
             EnsureComponent<GrowBootstrapController>(bootstrap);
             EnsureComponent<GrowSnapshotStore>(bootstrap);
+            EnsureComponent<GrowSceneBootstrapper>(bootstrap);
+            SetSerializedString(
+                bootstrap.GetComponent<GrowSceneBootstrapper>(),
+                "sceneName",
+                "GrowToyBoxDemo"
+            );
             EditorSceneManager.SaveScene(scene, BootstrapScenePath);
         }
 
@@ -102,6 +109,15 @@ namespace ConfusionLab.Grow.Editor
             {
                 gameObject.AddComponent<T>();
             }
+        }
+
+        private static void SetSerializedString(UnityEngine.Object target, string propertyName, string value)
+        {
+            var serializedObject = new SerializedObject(target);
+            var property = serializedObject.FindProperty(propertyName);
+            property.stringValue = value;
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(target);
         }
 
         private static string BuildUnityFramework(string exportPath)

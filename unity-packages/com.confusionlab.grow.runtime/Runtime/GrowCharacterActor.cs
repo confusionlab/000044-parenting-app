@@ -1,0 +1,93 @@
+using System;
+using UnityEngine;
+
+namespace ConfusionLab.Grow.Runtime
+{
+    [DisallowMultipleComponent]
+    public sealed class GrowCharacterActor : MonoBehaviour
+    {
+        [SerializeField] private GrowSnapshotStore snapshotStore;
+        [SerializeField] private MeshRenderer[] tintRenderers;
+        [SerializeField] private TextMesh labelText;
+
+        private void OnEnable()
+        {
+            AttachSnapshotStore();
+            ApplyCurrentChildProfile();
+        }
+
+        private void Start()
+        {
+            AttachSnapshotStore();
+            ApplyCurrentChildProfile();
+        }
+
+        private void OnDisable()
+        {
+            if (snapshotStore != null)
+            {
+                snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
+            }
+        }
+
+        public void ApplyCurrentChildProfile()
+        {
+            if (snapshotStore?.Child == null)
+            {
+                return;
+            }
+
+            var child = snapshotStore.Child;
+            gameObject.name = "Character_" + child.Name;
+
+            if (labelText != null)
+            {
+                labelText.text = string.IsNullOrWhiteSpace(child.CharacterDisplayName)
+                    ? child.Name
+                    : child.Name + "\n" + child.CharacterDisplayName;
+            }
+
+            if (!ColorUtility.TryParseHtmlString(child.ColorHex, out var tint))
+            {
+                tint = new Color(0.98f, 0.73f, 0.42f, 1f);
+            }
+
+            for (var index = 0; index < tintRenderers.Length; index += 1)
+            {
+                var renderer = tintRenderers[index];
+                if (renderer != null && renderer.material != null)
+                {
+                    renderer.material.color = tint;
+                }
+            }
+        }
+
+        private void AttachSnapshotStore()
+        {
+            var nextStore = snapshotStore != null
+                ? snapshotStore
+                : GrowSnapshotStore.Instance != null
+                    ? GrowSnapshotStore.Instance
+                    : FindFirstObjectByType<GrowSnapshotStore>();
+
+            if (nextStore == null)
+            {
+                return;
+            }
+
+            if (snapshotStore != null)
+            {
+                snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
+            }
+
+            snapshotStore = nextStore;
+            snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
+            snapshotStore.SnapshotChanged += HandleSnapshotChanged;
+        }
+
+        private void HandleSnapshotChanged(GrowChildBootstrapEnvelope bootstrap)
+        {
+            ApplyCurrentChildProfile();
+        }
+    }
+}
