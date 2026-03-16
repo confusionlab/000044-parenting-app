@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -23,6 +24,8 @@ namespace ConfusionLab.Grow.Editor
                 "GROW_NATIVE_VENDOR_PATH",
                 Path.GetFullPath(Path.Combine(projectRoot, "../kids-native-shell/Vendor/Unity"))
             );
+            var deviceExportPath = Path.Combine(exportPath, "iphoneos");
+            var simulatorExportPath = Path.Combine(exportPath, "iphonesimulator");
 
             EnsureSceneExists(projectRoot, BootstrapScenePath);
             EnsureSceneExists(projectRoot, DemoScenePath);
@@ -39,22 +42,24 @@ namespace ConfusionLab.Grow.Editor
             }
             Directory.CreateDirectory(vendorPath);
 
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-            {
-                scenes = new[] { BootstrapScenePath, DemoScenePath },
-                locationPathName = exportPath,
-                target = BuildTarget.iOS,
-                options = BuildOptions.None,
-            });
+            var originalSdkVersion = PlayerSettings.iOS.sdkVersion;
 
-            if (report.summary.result != BuildResult.Succeeded)
+            try
             {
-                throw new Exception("Unity iOS export failed.");
+                var deviceFrameworkSource = ExportUnityFramework(
+                    deviceExportPath,
+                    sdkVersion: iOSSdkVersion.DeviceSDK,
+                    destination: "generic/platform=iOS",
+                    buildProductsFolderName: "BuildProducts-iphoneos"
+                );
+                var simulatorFrameworkSource = TryExportSimulatorFramework(simulatorExportPath);
+                SyncVendorRuntime(deviceExportPath, deviceFrameworkSource, simulatorFrameworkSource, vendorPath);
+                AssetDatabase.Refresh();
             }
-
-            var frameworkSource = BuildUnityFramework(exportPath);
-            SyncVendorRuntime(exportPath, frameworkSource, vendorPath);
-            AssetDatabase.Refresh();
+            finally
+            {
+                PlayerSettings.iOS.sdkVersion = originalSdkVersion;
+            }
         }
 
         private static void EnsureSceneExists(string projectRoot, string scenePath)
@@ -66,7 +71,63 @@ namespace ConfusionLab.Grow.Editor
             }
         }
 
-        private static string BuildUnityFramework(string exportPath)
+        private static string ExportUnityFramework(
+            string exportPath,
+            iOSSdkVersion sdkVersion,
+            string destination,
+            string buildProductsFolderName
+        )
+        {
+            PlayerSettings.iOS.sdkVersion = sdkVersion;
+
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { BootstrapScenePath, DemoScenePath },
+                locationPathName = exportPath,
+                target = BuildTarget.iOS,
+                options = BuildOptions.None,
+            });
+
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                throw new Exception("Unity iOS export failed for SDK " + sdkVersion + ".");
+            }
+
+            if (sdkVersion == iOSSdkVersion.SimulatorSDK)
+            {
+                NormalizeSimulatorProjectArchitecture(exportPath);
+            }
+
+            return BuildUnityFramework(exportPath, sdkVersion, destination, buildProductsFolderName);
+        }
+
+        private static string TryExportSimulatorFramework(string exportPath)
+        {
+            try
+            {
+                return ExportUnityFramework(
+                    exportPath,
+                    sdkVersion: iOSSdkVersion.SimulatorSDK,
+                    destination: "generic/platform=iOS Simulator",
+                    buildProductsFolderName: "BuildProducts-iphonesimulator"
+                );
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning(
+                    "Unity simulator framework export failed. Real-device builds remain available. " +
+                    exception.Message
+                );
+                return null;
+            }
+        }
+
+        private static string BuildUnityFramework(
+            string exportPath,
+            iOSSdkVersion sdkVersion,
+            string destination,
+            string buildProductsFolderName
+        )
         {
             var xcodeProjectPath = Path.Combine(exportPath, "Unity-iPhone.xcodeproj");
             if (!Directory.Exists(xcodeProjectPath))
@@ -74,7 +135,7 @@ namespace ConfusionLab.Grow.Editor
                 throw new Exception("Unity iOS export did not contain Unity-iPhone.xcodeproj.");
             }
 
-            var buildProductsRoot = Path.Combine(exportPath, "BuildProducts");
+            var buildProductsRoot = Path.Combine(exportPath, buildProductsFolderName);
             if (Directory.Exists(buildProductsRoot))
             {
                 Directory.Delete(buildProductsRoot, true);
@@ -82,20 +143,29 @@ namespace ConfusionLab.Grow.Editor
 
             Directory.CreateDirectory(buildProductsRoot);
 
+            var arguments = string.Join(
+                " ",
+                "-project", Quote(xcodeProjectPath),
+                "-scheme", "UnityFramework",
+                "-configuration", "Release",
+                "-destination", Quote(destination),
+                "CODE_SIGNING_ALLOWED=NO",
+                "CODE_SIGNING_REQUIRED=NO",
+                "BUILD_DIR=" + Quote(buildProductsRoot)
+            );
+
+            if (sdkVersion == iOSSdkVersion.SimulatorSDK)
+            {
+                arguments += " ARCHS=" + ResolveSimulatorArchitecture();
+                arguments += " ONLY_ACTIVE_ARCH=YES";
+            }
+
+            arguments += " build";
+
             var startInfo = new ProcessStartInfo
             {
                 FileName = "xcodebuild",
-                Arguments = string.Join(
-                    " ",
-                    "-project", Quote(xcodeProjectPath),
-                    "-scheme", "UnityFramework",
-                    "-configuration", "Release",
-                    "-destination", Quote("generic/platform=iOS"),
-                    "CODE_SIGNING_ALLOWED=NO",
-                    "CODE_SIGNING_REQUIRED=NO",
-                    "BUILD_DIR=" + Quote(buildProductsRoot),
-                    "build"
-                ),
+                Arguments = arguments,
                 UseShellExecute = false,
             };
 
@@ -124,7 +194,12 @@ namespace ConfusionLab.Grow.Editor
             return builtFramework;
         }
 
-        private static void SyncVendorRuntime(string exportPath, string frameworkSource, string vendorPath)
+        private static void SyncVendorRuntime(
+            string exportPath,
+            string deviceFrameworkSource,
+            string simulatorFrameworkSource,
+            string vendorPath
+        )
         {
             var dataSource = Path.Combine(exportPath, "Data");
 
@@ -137,19 +212,58 @@ namespace ConfusionLab.Grow.Editor
                 CopyDirectory(dataSource, Path.Combine(vendorPath, "Data"));
             }
 
-            if (!Directory.Exists(frameworkSource))
+            if (!Directory.Exists(deviceFrameworkSource))
             {
-                Debug.LogWarning("Unity export did not contain UnityFramework.framework.");
+                Debug.LogWarning("Unity export did not contain the iPhoneOS UnityFramework.framework.");
             }
             else
             {
-                CopyDirectory(frameworkSource, Path.Combine(vendorPath, "UnityFramework.framework"));
+                CopyDirectory(deviceFrameworkSource, Path.Combine(vendorPath, "iphoneos", "UnityFramework.framework"));
+            }
+
+            if (string.IsNullOrWhiteSpace(simulatorFrameworkSource))
+            {
+                Debug.LogWarning("Preserving any existing simulator UnityFramework.framework because simulator export was unavailable.");
+            }
+            else if (!Directory.Exists(simulatorFrameworkSource))
+            {
+                Debug.LogWarning("Unity export did not contain the iPhoneSimulator UnityFramework.framework.");
+            }
+            else
+            {
+                CopyDirectory(
+                    simulatorFrameworkSource,
+                    Path.Combine(vendorPath, "iphonesimulator", "UnityFramework.framework")
+                );
             }
         }
 
         private static string Quote(string value)
         {
             return "\"" + value.Replace("\"", "\\\"") + "\"";
+        }
+
+        private static string ResolveSimulatorArchitecture()
+        {
+            return RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x86_64";
+        }
+
+        private static void NormalizeSimulatorProjectArchitecture(string exportPath)
+        {
+            var projectFilePath = Path.Combine(exportPath, "Unity-iPhone.xcodeproj", "project.pbxproj");
+            if (!File.Exists(projectFilePath))
+            {
+                throw new Exception("Unity simulator export is missing project.pbxproj.");
+            }
+
+            var expectedArchitecture = ResolveSimulatorArchitecture();
+            var projectContents = File.ReadAllText(projectFilePath);
+            var updatedContents = projectContents.Replace("ARCHS = x86_64;", "ARCHS = " + expectedArchitecture + ";");
+
+            if (!string.Equals(projectContents, updatedContents, StringComparison.Ordinal))
+            {
+                File.WriteAllText(projectFilePath, updatedContents);
+            }
         }
 
         private static void CopyDirectory(string sourcePath, string destinationPath)

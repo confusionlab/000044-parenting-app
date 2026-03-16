@@ -309,7 +309,10 @@ export async function loadFamilyGraph(
   const worldParameterValues = parameterDocs.map((doc) =>
     asWorldParameterValue(doc),
   );
-  const events = eventDocs.map((doc) => asEvent(doc));
+  const events = eventDocs.flatMap((doc) => {
+    const event = asEvent(doc);
+    return event ? [event] : [];
+  });
 
   return {
     family,

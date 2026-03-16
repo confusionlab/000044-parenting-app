@@ -1,4 +1,4 @@
-import { createStableId } from "@repo/domain";
+import { createStableId, getLocalDateKey } from "@repo/domain";
 import {
   buildChildBootstrap,
   buildChildSnapshot,
@@ -182,19 +182,36 @@ export const recordLaunch = mutation({
   },
   handler: async (ctx, args) => {
     await requireFamilyMembership(ctx, args.familyId);
-
     const now = new Date().toISOString();
-    await ctx.db.insert("events", {
+    const familyDoc = await ctx.db
+      .query("families")
+      .withIndex("by_domain_id", (query) => query.eq("id", args.familyId))
+      .unique();
+
+    if (!familyDoc) {
+      throw new Error("Family not found.");
+    }
+
+    const localDate = getLocalDateKey(now, familyDoc.timezone);
+    const existingSessionEvents = (
+      await ctx.db
+        .query("events")
+        .withIndex("by_family_child", (query) =>
+          query.eq("familyId", args.familyId).eq("childId", args.childId),
+        )
+        .collect()
+    ).filter(
+      (doc) => doc.kind === "kid_session_opened" && doc.localDate === localDate,
+    );
+
+    await insertDomainEvent(ctx, {
+      kind: "kid_session_opened",
       eventId: createStableId("evt"),
       familyId: args.familyId,
-      kind: "child_app_opened",
-      occurredAt: now,
       childId: args.childId,
-      ownerScopeType: "child",
-      ownerScopeId: args.childId,
-      payload: {
-        platform: "ios",
-      },
+      occurredAt: now,
+      localDate,
+      sessionSequence: existingSessionEvents.length + 1,
     });
 
     return {

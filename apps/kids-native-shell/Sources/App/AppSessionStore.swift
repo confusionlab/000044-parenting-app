@@ -30,6 +30,7 @@ final class AppSessionStore: ObservableObject {
   private let environment: AppEnvironment
   private let bootstrapFileStore: BootstrapFileStore
   private let defaults: UserDefaults
+  private let convexAuthProvider: GrowClerkConvexAuthProvider?
   private let convexClient: ConvexClientWithAuth<String>?
   private var authBootstrapTask: Task<Void, Never>?
   private var selectorLoadTask: Task<Void, Never>?
@@ -54,11 +55,16 @@ final class AppSessionStore: ObservableObject {
     self.bootstrapFileStore = bootstrapFileStore
     self.defaults = defaults
     if let convexURL = try? environment.requireConvexURL() {
-      convexClient = ConvexClientWithAuth(
+      let authProvider = GrowClerkConvexAuthProvider()
+      let client = ConvexClientWithAuth(
         deploymentUrl: convexURL,
-        authProvider: GrowClerkConvexAuthProvider()
+        authProvider: authProvider
       )
+      authProvider.bind(client: client)
+      convexAuthProvider = authProvider
+      convexClient = client
     } else {
+      convexAuthProvider = nil
       convexClient = nil
     }
     selectedChildContext = loadPersistedSelectedChildContext()
@@ -138,6 +144,12 @@ final class AppSessionStore: ObservableObject {
           self.runtimeErrorMessage = nil
           self.state = .loadingAuth
         case .unauthenticated:
+          if let session = Clerk.shared.session, session.status == .active {
+            self.log("convex authState unauthenticated despite active Clerk session \(session.id); waiting for bootstrap fallback")
+            self.authStatus = .loading
+            self.state = .loadingAuth
+            return
+          }
           self.authBootstrapTask?.cancel()
           self.authBootstrapTask = nil
           self.selectorLoadTask?.cancel()
@@ -651,7 +663,7 @@ final class AppSessionStore: ObservableObject {
       )
     } catch {
       let body = String(data: data, encoding: .utf8) ?? "<non-utf8 response>"
-      log("selector HTTP decode failed body=\(body)")
+      log("selector HTTP decode failed error=\(describeDecodingError(error)) body=\(body)")
       throw error
     }
   }
@@ -671,6 +683,40 @@ final class AppSessionStore: ObservableObject {
   private func log(_ message: String) {
     Self.logger.info("\(message)")
     print("[GrowKids][AppSessionStore] \(message)")
+  }
+
+  private func describeDecodingError(_ error: Error) -> String {
+    if let decodingError = error as? DecodingError {
+      switch decodingError {
+      case .typeMismatch(let type, let context):
+        return "typeMismatch(\(type), path=\(codingPathDescription(context.codingPath)), debug=\(context.debugDescription))"
+      case .valueNotFound(let type, let context):
+        return "valueNotFound(\(type), path=\(codingPathDescription(context.codingPath)), debug=\(context.debugDescription))"
+      case .keyNotFound(let key, let context):
+        return "keyNotFound(\(key.stringValue), path=\(codingPathDescription(context.codingPath)), debug=\(context.debugDescription))"
+      case .dataCorrupted(let context):
+        return "dataCorrupted(path=\(codingPathDescription(context.codingPath)), debug=\(context.debugDescription))"
+      @unknown default:
+        return String(reflecting: decodingError)
+      }
+    }
+
+    return String(reflecting: error)
+  }
+
+  private func codingPathDescription(_ codingPath: [any CodingKey]) -> String {
+    if codingPath.isEmpty {
+      return "<root>"
+    }
+
+    return codingPath
+      .map { key in
+        if let intValue = key.intValue {
+          return "[\(intValue)]"
+        }
+        return key.stringValue
+      }
+      .joined(separator: ".")
   }
 
   private func logTokenClaims(_ token: String, source: String) {
@@ -761,6 +807,21 @@ private struct ConvexHttpResponse<Value: Decodable>: Decodable {
   let value: Value?
   let errorMessage: String?
   let logLines: [String]
+
+  private enum CodingKeys: String, CodingKey {
+    case status
+    case value
+    case errorMessage
+    case logLines
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    status = try container.decode(String.self, forKey: .status)
+    value = try container.decodeIfPresent(Value.self, forKey: .value)
+    errorMessage = try container.decodeIfPresent(String.self, forKey: .errorMessage)
+    logLines = try container.decodeIfPresent([String].self, forKey: .logLines) ?? []
+  }
 }
 
 @MainActor

@@ -48,6 +48,24 @@ enum JSONValue: Codable, Equatable {
   }
 }
 
+private extension KeyedDecodingContainer {
+  func decodeLossyInt(forKey key: Key) throws -> Int {
+    if let value = try? decode(Int.self, forKey: key) {
+      return value
+    }
+
+    if let value = try? decode(Double.self, forKey: key) {
+      return Int(value)
+    }
+
+    throw DecodingError.dataCorruptedError(
+      forKey: key,
+      in: self,
+      debugDescription: "Expected integer-like numeric value."
+    )
+  }
+}
+
 struct ChildFamilySnapshot: Codable, Equatable {
   let id: String
   let name: String
@@ -66,6 +84,31 @@ struct ChildProfileSnapshot: Codable, Equatable {
   let characterDisplayName: String
   let createdAt: String
   let sortOrder: Int
+
+  private enum CodingKeys: String, CodingKey {
+    case id
+    case familyId
+    case name
+    case colorHex
+    case avatarEmoji
+    case selectedCharacterId
+    case characterDisplayName
+    case createdAt
+    case sortOrder
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    familyId = try container.decode(String.self, forKey: .familyId)
+    name = try container.decode(String.self, forKey: .name)
+    colorHex = try container.decode(String.self, forKey: .colorHex)
+    avatarEmoji = try container.decode(String.self, forKey: .avatarEmoji)
+    selectedCharacterId = try container.decode(String.self, forKey: .selectedCharacterId)
+    characterDisplayName = try container.decode(String.self, forKey: .characterDisplayName)
+    createdAt = try container.decode(String.self, forKey: .createdAt)
+    sortOrder = try container.decodeLossyInt(forKey: .sortOrder)
+  }
 }
 
 struct PointTypeSnapshot: Codable, Equatable, Identifiable {
@@ -75,6 +118,25 @@ struct PointTypeSnapshot: Codable, Equatable, Identifiable {
   let icon: String
   let status: String
   let sortOrder: Int
+
+  private enum CodingKeys: String, CodingKey {
+    case id
+    case familyId
+    case name
+    case icon
+    case status
+    case sortOrder
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    familyId = try container.decode(String.self, forKey: .familyId)
+    name = try container.decode(String.self, forKey: .name)
+    icon = try container.decode(String.self, forKey: .icon)
+    status = try container.decode(String.self, forKey: .status)
+    sortOrder = try container.decodeLossyInt(forKey: .sortOrder)
+  }
 }
 
 struct PointSummarySnapshot: Codable, Equatable, Identifiable {
@@ -133,6 +195,39 @@ struct QuestBookEntrySnapshot: Codable, Equatable, Identifiable {
   let unlockName: String?
 
   var id: String { questId }
+
+  private enum CodingKeys: String, CodingKey {
+    case questId
+    case ownerScopeType
+    case ownerScopeId
+    case queuePosition
+    case state
+    case questName
+    case currentValue
+    case targetValue
+    case progressLabel
+    case activatedAt
+    case completedAt
+    case unlockDefinitionId
+    case unlockName
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    questId = try container.decode(String.self, forKey: .questId)
+    ownerScopeType = try container.decode(String.self, forKey: .ownerScopeType)
+    ownerScopeId = try container.decode(String.self, forKey: .ownerScopeId)
+    queuePosition = try container.decodeLossyInt(forKey: .queuePosition)
+    state = try container.decode(String.self, forKey: .state)
+    questName = try container.decode(String.self, forKey: .questName)
+    currentValue = try container.decodeLossyInt(forKey: .currentValue)
+    targetValue = try container.decodeLossyInt(forKey: .targetValue)
+    progressLabel = try container.decode(String.self, forKey: .progressLabel)
+    activatedAt = try container.decodeIfPresent(String.self, forKey: .activatedAt)
+    completedAt = try container.decodeIfPresent(String.self, forKey: .completedAt)
+    unlockDefinitionId = try container.decodeIfPresent(String.self, forKey: .unlockDefinitionId)
+    unlockName = try container.decodeIfPresent(String.self, forKey: .unlockName)
+  }
 }
 
 struct RateLimitSnapshot: Codable, Equatable {
@@ -152,6 +247,33 @@ struct ActionCatalogEntrySnapshot: Codable, Equatable, Identifiable {
   let status: String
   let sortOrder: Int
   let availability: RateLimitSnapshot
+
+  private enum CodingKeys: String, CodingKey {
+    case id
+    case familyId
+    case name
+    case pointTypeId
+    case pointsAwarded
+    case categoryId
+    case rateLimitPolicy
+    case status
+    case sortOrder
+    case availability
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    familyId = try container.decode(String.self, forKey: .familyId)
+    name = try container.decode(String.self, forKey: .name)
+    pointTypeId = try container.decode(String.self, forKey: .pointTypeId)
+    pointsAwarded = try container.decodeLossyInt(forKey: .pointsAwarded)
+    categoryId = try container.decodeIfPresent(String.self, forKey: .categoryId)
+    rateLimitPolicy = try container.decode(JSONValue.self, forKey: .rateLimitPolicy)
+    status = try container.decode(String.self, forKey: .status)
+    sortOrder = try container.decodeLossyInt(forKey: .sortOrder)
+    availability = try container.decode(RateLimitSnapshot.self, forKey: .availability)
+  }
 }
 
 struct TicketCatalogEntrySnapshot: Codable, Equatable, Identifiable {

@@ -68,7 +68,9 @@ final class UnityRuntimeLoader: ObservableObject {
     }
 
     if !bundle.isLoaded {
-      bundle.load()
+      guard bundle.load() else {
+        throw UnityRuntimeLoaderError.runtimeBundleMissing(expectedFrameworkPath)
+      }
     }
 
     guard let principalClass = bundle.principalClass as? NSObject.Type else {

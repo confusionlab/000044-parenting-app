@@ -29,7 +29,10 @@ async function collectFamilyEvents(ctx: QueueCtx, familyId: string) {
     .query("events")
     .withIndex("by_family", (query) => query.eq("familyId", familyId))
     .collect();
-  return docs.map((doc) => asEvent(doc));
+  return docs.flatMap((doc) => {
+    const event = asEvent(doc);
+    return event ? [event] : [];
+  });
 }
 
 function buildReservedUnlockIds(

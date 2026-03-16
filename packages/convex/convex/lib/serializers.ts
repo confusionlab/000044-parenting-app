@@ -171,6 +171,21 @@ export function asResolvedPrivateImageMedia(
   });
 }
 
-export function asEvent(doc: { payload: unknown }): DomainEvent {
-  return domainEventSchema.parse(doc.payload);
+export function asEvent(
+  doc: { kind?: unknown; eventId?: unknown; payload: unknown },
+): DomainEvent | null {
+  const parsed = domainEventSchema.safeParse(doc.payload);
+  if (parsed.success) {
+    return parsed.data;
+  }
+
+  console.warn(
+    "[convex] Skipping malformed event payload",
+    JSON.stringify({
+      kind: doc.kind ?? null,
+      eventId: doc.eventId ?? null,
+      issues: parsed.error.issues,
+    }),
+  );
+  return null;
 }

@@ -1,3 +1,4 @@
+import ClerkKit
 import ClerkKitUI
 import SwiftUI
 
@@ -16,7 +17,11 @@ struct RootView: View {
     case .loadingAuth:
       LoadingStateView(label: "Checking account...")
     case .unauthenticated:
-      AuthView(isDismissable: false)
+      if Clerk.shared.session?.status == .active {
+        LoadingStateView(label: "Checking account...")
+      } else {
+        AuthView(isDismissable: false)
+      }
     case .selectingChild(let selector):
       ChildPickerView(selector: selector, onSelectChild: sessionStore.selectChild)
     case .loadingSnapshot:

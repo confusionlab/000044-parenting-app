@@ -75,14 +75,18 @@ targets:
         script: |
           set -eu
           UNITY_ROOT="$SRCROOT/Vendor/Unity"
-          UNITY_FRAMEWORK_SOURCE="$UNITY_ROOT/UnityFramework.framework"
+          UNITY_FRAMEWORK_SOURCE="$UNITY_ROOT/$PLATFORM_NAME/UnityFramework.framework"
           UNITY_DATA_SOURCE="$UNITY_ROOT/Data"
 
           if [ -d "$UNITY_FRAMEWORK_SOURCE" ]; then
             mkdir -p "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
             rm -rf "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/UnityFramework.framework"
             ditto "$UNITY_FRAMEWORK_SOURCE" "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/UnityFramework.framework"
-            echo "Embedded UnityFramework.framework"
+            if [ "$CODE_SIGNING_ALLOWED" = "YES" ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+              /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none --preserve-metadata=identifier,entitlements "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/UnityFramework.framework"
+              echo "Signed UnityFramework.framework"
+            fi
+            echo "Embedded UnityFramework.framework for $PLATFORM_NAME"
           else
             echo "warning: UnityFramework.framework not found at $UNITY_FRAMEWORK_SOURCE"
           fi
