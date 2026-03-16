@@ -477,6 +477,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1397784355}
+  - component: {fileID: 1397784356}
   - component: {fileID: 1397784354}
   - component: {fileID: 1397784353}
   m_Layer: 0
@@ -508,6 +509,30 @@ TextMesh:
   m_Color:
     serializedVersion: 2
     rgba: 4282858808
+--- !u!114 &1397784356
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1397784352}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f70289bbc1c364f8d8dc1658c334802b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.UnlockGate
+  snapshotStore: {fileID: 0}
+  unlockId: unlock_demo_statue
+  includeSharedUnlocks: 1
+  invert: 1
+  targets:
+  - {fileID: 1397784352}
+  onUnlocked:
+    m_PersistentCalls:
+      m_Calls: []
+  onLocked:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!23 &1397784354
 MeshRenderer:
   m_ObjectHideFlags: 0

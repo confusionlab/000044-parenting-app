@@ -290,7 +290,9 @@ namespace ConfusionLab.Grow.Runtime
                     "PointTypes=" + bootstrap.Snapshot.PointTypes.Count +
                     ", Actions=" + bootstrap.Snapshot.AvailableActions.Count +
                     ", Tickets=" + bootstrap.Snapshot.TicketCatalog.Count +
-                    ", ActiveQuests=" + bootstrap.Snapshot.ActiveQuests.Count
+                    ", ActiveQuests=" + bootstrap.Snapshot.ActiveQuests.Count +
+                    ", Unlocks=" + bootstrap.Snapshot.UnlockedIds.Count +
+                    ", SharedUnlocks=" + bootstrap.Snapshot.SharedUnlockedIds.Count
                 );
                 SnapshotChanged?.Invoke(bootstrap);
             }
