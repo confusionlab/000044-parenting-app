@@ -1,6 +1,8 @@
 # Unity Migration Proposal
 
-Status: Proposed
+Status: Accepted Direction
+
+Detailed delivery plan: [UNITY_IMPLEMENTATION_PLAN.md](./UNITY_IMPLEMENTATION_PLAN.md)
 
 This document proposes a strategic pivot for the child experience from the current React Native renderer path to a Unity-first architecture.
 
