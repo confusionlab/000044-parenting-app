@@ -1,0 +1,3595 @@
+{
+  "maps": [
+    {
+      "id": "storybook_map",
+      "name": "Storybook Map",
+      "initialWorldByScope": {
+        "child": "home_base",
+        "family_shared": "shared_garden"
+      },
+      "nodes": [
+        {
+          "id": "node_home",
+          "worldId": "home_base",
+          "label": "My House",
+          "x": 97,
+          "y": 178,
+          "scopeType": "child"
+        },
+        {
+          "id": "node_garden",
+          "worldId": "shared_garden",
+          "label": "Family Garden",
+          "x": 443,
+          "y": 184,
+          "scopeType": "family_shared"
+        },
+        {
+          "id": "node_feature_lab",
+          "worldId": "feature_playground",
+          "label": "Feature Lab",
+          "x": 268,
+          "y": 180,
+          "scopeType": "child"
+        }
+      ]
+    }
+  ],
+  "prefabs": [
+    {
+      "id": "cloud_cart",
+      "name": "Cloud Cart",
+      "defaultWidth": 170,
+      "defaultHeight": 104,
+      "tags": [
+        "props",
+        "moving",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "cloud_cart",
+            "kind": "shape",
+            "color": "#D9F0FF"
+          },
+          "width": 176,
+          "height": 104,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Check cart"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Cloud cart",
+          "tone": "soft"
+        },
+        {
+          "id": "path",
+          "type": "movement_path",
+          "points": [
+            {
+              "key": "dock",
+              "x": 1050,
+              "y": 560,
+              "label": "Dock"
+            },
+            {
+              "key": "sky",
+              "x": 1280,
+              "y": 380,
+              "label": "Sky"
+            }
+          ]
+        },
+        {
+          "id": "draggable",
+          "type": "draggable",
+          "axis": "both",
+          "snapToPath": true,
+          "pathObjectId": null
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "demo_gate",
+      "name": "Demo Gate",
+      "defaultWidth": 150,
+      "defaultHeight": 220,
+      "tags": [
+        "doors",
+        "progression",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "demo_gate",
+            "kind": "shape",
+            "color": "#A0C4FF"
+          },
+          "width": 150,
+          "height": 220,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Use key"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Locked gate",
+          "tone": "warning"
+        },
+        {
+          "id": "feature_gate_state",
+          "type": "state_value",
+          "stateKey": "feature_gate",
+          "value": "closed"
+        },
+        {
+          "type": "behavior",
+          "id": "unlock_gate",
+          "trigger": {
+            "type": "item_used",
+            "itemId": "brass_key"
+          },
+          "conditions": [
+            {
+              "type": "has_item",
+              "itemId": "brass_key"
+            }
+          ],
+          "actions": [
+            {
+              "type": "consume_item",
+              "itemId": "brass_key"
+            },
+            {
+              "type": "set_state",
+              "targetId": null,
+              "stateKey": "feature_gate",
+              "value": "open"
+            },
+            {
+              "type": "play_animation",
+              "animationKey": "gate-lift"
+            },
+            {
+              "type": "show_line",
+              "text": "The gate clicks and the lab starts waking up."
+            }
+          ]
+        },
+        {
+          "type": "behavior",
+          "id": "item_used_fallback",
+          "trigger": {
+            "type": "item_used",
+            "itemId": null
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "That item does not open the demo gate."
+            }
+          ]
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "desk",
+      "name": "Desk",
+      "defaultWidth": 390,
+      "defaultHeight": 376,
+      "tags": [
+        "world"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "objects/desk",
+            "kind": "image",
+            "color": null
+          },
+          "width": 390,
+          "height": 376,
+          "text": null
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 140,
+          "insetRight": 54,
+          "insetBottom": 12,
+          "insetLeft": 54,
+          "margin": 0
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "fireplace",
+      "name": "Fireplace",
+      "defaultWidth": 402,
+      "defaultHeight": 480,
+      "tags": [
+        "world"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "objects/fireplace",
+            "kind": "image",
+            "color": null
+          },
+          "width": 402,
+          "height": 480,
+          "text": null
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 12,
+          "insetRight": 97,
+          "insetBottom": 104,
+          "insetLeft": 20,
+          "margin": 0
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "fountain",
+      "name": "Fountain",
+      "defaultWidth": 180,
+      "defaultHeight": 160,
+      "tags": [
+        "props",
+        "ambient",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "fountain",
+            "kind": "shape",
+            "color": {
+              "kind": "parameter",
+              "key": "fountain_color",
+              "valueType": "enum"
+            }
+          },
+          "width": 180,
+          "height": 160,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Listen"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Wish fountain",
+          "tone": "soft"
+        },
+        {
+          "type": "behavior",
+          "id": "listen",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": []
+        }
+      ],
+      "parameters": [
+        {
+          "key": "fountain_color",
+          "label": "Fountain color",
+          "valueType": "enum",
+          "defaultValue": "#9EE3D5",
+          "options": [
+            {
+              "value": "#9EE3D5",
+              "label": "Mint"
+            },
+            {
+              "value": "#A8D8FF",
+              "label": "Sky"
+            },
+            {
+              "value": "#FFD6A5",
+              "label": "Peach"
+            }
+          ],
+          "exposeToParents": true,
+          "ownerScopeType": "family_shared"
+        }
+      ],
+      "interactionScript": {
+        "entryBeatId": "fountain_intro",
+        "beats": [
+          {
+            "id": "fountain_intro",
+            "type": "line",
+            "text": "{{characterName}} hears the fountain making a soft splashy song.",
+            "nextBeatId": "fountain_points_branch"
+          },
+          {
+            "id": "fountain_points_branch",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "fountain_points",
+                "condition": {
+                  "type": "has_any_points_today"
+                },
+                "nextBeatId": "fountain_points_line"
+              },
+              {
+                "id": "fountain_default",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "fountain_default_line"
+              }
+            ]
+          },
+          {
+            "id": "fountain_points_line",
+            "type": "line",
+            "text": "It sounds proud of today’s sparkle: {{pointsBreakdownToday}}.",
+            "nextBeatId": null
+          },
+          {
+            "id": "fountain_default_line",
+            "type": "line",
+            "text": "Maybe it is saving up one good wish for later.",
+            "nextBeatId": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "gate_sparkles",
+      "name": "Gate Sparkles",
+      "defaultWidth": 132,
+      "defaultHeight": 96,
+      "tags": [
+        "effects",
+        "progression"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "gate_sparkles",
+            "kind": "shape",
+            "color": "#FFF1A6"
+          },
+          "width": 132,
+          "height": 96,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Catch sparkles"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Gate sparkles",
+          "tone": "highlight"
+        },
+        {
+          "id": "sparkle_state",
+          "type": "state_value",
+          "stateKey": "sparkle_visibility",
+          "value": "hidden"
+        },
+        {
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "state_equals",
+              "targetId": null,
+              "stateKey": "sparkle_visibility",
+              "value": "shown"
+            }
+          ]
+        },
+        {
+          "type": "behavior",
+          "id": "celebrate_gate",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "play_audio",
+              "cueKey": "sparkle-burst"
+            },
+            {
+              "type": "show_line",
+              "text": "These sparkles only appear after the gate opens."
+            }
+          ]
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "key_pedestal",
+      "name": "Key Pedestal",
+      "defaultWidth": 112,
+      "defaultHeight": 132,
+      "tags": [
+        "items",
+        "progression",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "key_pedestal",
+            "kind": "shape",
+            "color": "#F7C59F"
+          },
+          "width": 112,
+          "height": 132,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Pick up key"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Key pedestal",
+          "tone": "soft"
+        },
+        {
+          "type": "behavior",
+          "id": "pick_up_key",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "grant_item",
+              "itemId": "brass_key",
+              "label": "Brass key"
+            },
+            {
+              "type": "show_line",
+              "text": "You pocket the brass key for the gate."
+            }
+          ]
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "lantern",
+      "name": "Lantern",
+      "defaultWidth": 88,
+      "defaultHeight": 132,
+      "tags": [
+        "props",
+        "lights",
+        "parameterized"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "characters/cat/base",
+            "kind": "image",
+            "color": null
+          },
+          "width": 110,
+          "height": 132,
+          "text": null
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": {
+            "kind": "parameter",
+            "key": "lantern_label",
+            "valueType": "text"
+          },
+          "tone": "highlight"
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Toggle light"
+        },
+        {
+          "id": "lantern_state",
+          "type": "state_value",
+          "stateKey": "lantern",
+          "value": "dim"
+        },
+        {
+          "type": "behavior",
+          "id": "toggle_lantern",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "toggle_state",
+              "targetId": null,
+              "stateKey": "lantern",
+              "onValue": "lit",
+              "offValue": "dim"
+            }
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "key": "lantern_label",
+          "label": "Lantern label",
+          "valueType": "text",
+          "defaultValue": "Starlight",
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        }
+      ],
+      "interactionScript": {
+        "entryBeatId": "lantern_intro",
+        "beats": [
+          {
+            "id": "lantern_intro",
+            "type": "line",
+            "text": "{{characterName}} sees the lantern blink between cozy and brave.",
+            "nextBeatId": "lantern_unlock_branch"
+          },
+          {
+            "id": "lantern_unlock_branch",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "lantern_unlock",
+                "condition": {
+                  "type": "has_recent_unlock"
+                },
+                "nextBeatId": "lantern_unlock_line"
+              },
+              {
+                "id": "lantern_default",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "lantern_default_line"
+              }
+            ]
+          },
+          {
+            "id": "lantern_unlock_line",
+            "type": "line",
+            "text": "It is glowing like it heard about {{recentUnlockName}} already.",
+            "nextBeatId": null
+          },
+          {
+            "id": "lantern_default_line",
+            "type": "line",
+            "text": "A little light can make the whole path feel friendlier.",
+            "nextBeatId": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "music_box",
+      "name": "Music Box",
+      "defaultWidth": 128,
+      "defaultHeight": 120,
+      "tags": [
+        "props",
+        "audio",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "music_box",
+            "kind": "shape",
+            "color": "#FFD6A5"
+          },
+          "width": 128,
+          "height": 120,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Play tune"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Music box",
+          "tone": "highlight"
+        },
+        {
+          "type": "behavior",
+          "id": "play_tune",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "play_audio",
+              "cueKey": "tiny-bells"
+            },
+            {
+              "type": "launch_mini_game",
+              "miniGameId": "tap_stars",
+              "label": "Tap Stars",
+              "payload": {
+                "starCount": 4,
+                "palette": "gold"
+              }
+            }
+          ]
+        },
+        {
+          "type": "behavior",
+          "id": "reward_stars",
+          "trigger": {
+            "type": "mini_game_completed",
+            "miniGameId": "tap_stars"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "grant_item",
+              "itemId": "star_medal",
+              "label": "Star medal"
+            },
+            {
+              "type": "play_audio",
+              "cueKey": "reward-chime"
+            },
+            {
+              "type": "show_line",
+              "text": "A star medal twirls into your bag."
+            }
+          ]
+        }
+      ],
+      "parameters": [],
+      "interactionScript": {
+        "entryBeatId": "music_intro",
+        "beats": [
+          {
+            "id": "music_intro",
+            "type": "line",
+            "text": "{{characterName}} loves how the {{prefabId}} starts with a tiny chime.",
+            "nextBeatId": "music_random_branch"
+          },
+          {
+            "id": "music_random_branch",
+            "type": "branch",
+            "mode": "random",
+            "routes": [
+              {
+                "id": "music_route_ai",
+                "weight": 1,
+                "nextBeatId": "music_ai"
+              },
+              {
+                "id": "music_route_line",
+                "weight": 2,
+                "nextBeatId": "music_line"
+              }
+            ]
+          },
+          {
+            "id": "music_ai",
+            "type": "ai_line",
+            "prompt": "Write one short child-safe line from {{characterName}} about a magical music box opening a tiny star game.",
+            "fallbackText": "It sounds like a tiny treasure chest full of twinkly notes.",
+            "skipOnFailure": false,
+            "nextBeatId": "music_wrap"
+          },
+          {
+            "id": "music_line",
+            "type": "line",
+            "text": "That tune feels like it is sprinkling stars right into the air.",
+            "nextBeatId": "music_wrap"
+          },
+          {
+            "id": "music_wrap",
+            "type": "line",
+            "text": "If we listen closely, we might catch the next sparkle too.",
+            "nextBeatId": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "parameter_sticker",
+      "name": "Parameter Sticker",
+      "defaultWidth": 144,
+      "defaultHeight": 112,
+      "tags": [
+        "parameterized",
+        "draggable",
+        "props"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": {
+              "kind": "parameter",
+              "key": "sticker_art",
+              "valueType": "image"
+            },
+            "kind": "image",
+            "color": null
+          },
+          "width": 144,
+          "height": 112,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Drag sticker"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": {
+            "kind": "parameter",
+            "key": "sticker_display_name",
+            "valueType": "text"
+          },
+          "tone": "soft"
+        },
+        {
+          "id": "path",
+          "type": "movement_path",
+          "points": [
+            {
+              "key": "rest",
+              "x": 1740,
+              "y": 760,
+              "label": "Rest"
+            },
+            {
+              "key": "glow",
+              "x": {
+                "kind": "parameter",
+                "key": "sticker_path_target_x",
+                "valueType": "number"
+              },
+              "y": 680,
+              "label": "Glow"
+            }
+          ]
+        },
+        {
+          "id": "draggable",
+          "type": "draggable",
+          "axis": "both",
+          "snapToPath": {
+            "kind": "parameter",
+            "key": "sticker_snap_to_path",
+            "valueType": "toggle"
+          },
+          "pathObjectId": null
+        },
+        {
+          "type": "behavior",
+          "id": "explain_parameters",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "This sticker demo is wired to text, image, number, and toggle parameters."
+            }
+          ]
+        }
+      ],
+      "parameters": [
+        {
+          "key": "sticker_display_name",
+          "label": "Display name",
+          "valueType": "text",
+          "defaultValue": "Moon sticker",
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        },
+        {
+          "key": "sticker_art",
+          "label": "Sticker art",
+          "valueType": "image",
+          "defaultValue": "stickers/moon/base",
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        },
+        {
+          "key": "sticker_path_target_x",
+          "label": "Glow path X",
+          "valueType": "number",
+          "defaultValue": 1900,
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        },
+        {
+          "key": "sticker_snap_to_path",
+          "label": "Snap to path",
+          "valueType": "toggle",
+          "defaultValue": true,
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        }
+      ],
+      "interactionScript": null
+    },
+    {
+      "id": "quest_board",
+      "name": "Quest Board",
+      "defaultWidth": 152,
+      "defaultHeight": 180,
+      "tags": [
+        "quests",
+        "ui",
+        "parameterized"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "quest_board_card",
+            "kind": "shape",
+            "color": "#FFE3A1"
+          },
+          "width": 152,
+          "height": 180,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Check quests"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": {
+            "kind": "parameter",
+            "key": "board_title",
+            "valueType": "text"
+          },
+          "tone": "highlight"
+        },
+        {
+          "type": "behavior",
+          "id": "check_board",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": []
+        }
+      ],
+      "parameters": [
+        {
+          "key": "board_title",
+          "label": "Board title",
+          "valueType": "text",
+          "defaultValue": "Today's Stars",
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        }
+      ],
+      "interactionScript": {
+        "entryBeatId": "quest_board_intro",
+        "beats": [
+          {
+            "id": "quest_board_intro",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "quest_board_has_quests",
+                "condition": {
+                  "type": "has_active_quests"
+                },
+                "nextBeatId": "quest_board_active_line"
+              },
+              {
+                "id": "quest_board_default",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "quest_board_default_line"
+              }
+            ]
+          },
+          {
+            "id": "quest_board_active_line",
+            "type": "line",
+            "text": "{{characterName}} sees {{activeQuestCount}} quests waiting for a brave little checkmark.",
+            "nextBeatId": null
+          },
+          {
+            "id": "quest_board_default_line",
+            "type": "line",
+            "text": "This board looks ready for the next adventure to pin itself up.",
+            "nextBeatId": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "river_friend",
+      "name": "River Friend",
+      "defaultWidth": 132,
+      "defaultHeight": 148,
+      "tags": [
+        "characters",
+        "rive",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "rive",
+          "type": "rive_actor",
+          "assetKey": "river_friend_actor",
+          "artboard": "Main",
+          "stateMachine": "Wave",
+          "animation": "idle",
+          "fallbackColor": "#BDE0FE",
+          "label": "River friend"
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Wave hello"
+        },
+        {
+          "type": "behavior",
+          "id": "wave_hello",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "scope_matches",
+              "scopeType": "child"
+            }
+          ],
+          "actions": []
+        }
+      ],
+      "parameters": [],
+      "interactionScript": {
+        "entryBeatId": "river_intro",
+        "beats": [
+          {
+            "id": "river_intro",
+            "type": "branch",
+            "mode": "random",
+            "routes": [
+              {
+                "id": "river_route_wave",
+                "weight": 1,
+                "nextBeatId": "river_wave_line"
+              },
+              {
+                "id": "river_route_giggle",
+                "weight": 1,
+                "nextBeatId": "river_giggle_line"
+              }
+            ]
+          },
+          {
+            "id": "river_wave_line",
+            "type": "line",
+            "text": "{{characterName}} thinks that wave looked extra wiggly today.",
+            "nextBeatId": null
+          },
+          {
+            "id": "river_giggle_line",
+            "type": "line",
+            "text": "That little wiggle almost feels like a hello just for us.",
+            "nextBeatId": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "secret_banner",
+      "name": "Secret Banner",
+      "defaultWidth": 178,
+      "defaultHeight": 128,
+      "tags": [
+        "props",
+        "parameterized",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "secret_banner",
+            "kind": "shape",
+            "color": "#CDE77F"
+          },
+          "width": 178,
+          "height": 128,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Fold banner"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": {
+            "kind": "parameter",
+            "key": "banner_text",
+            "valueType": "text"
+          },
+          "tone": "highlight"
+        }
+      ],
+      "parameters": [
+        {
+          "key": "banner_text",
+          "label": "Banner text",
+          "valueType": "text",
+          "defaultValue": "Feature flags up",
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        }
+      ],
+      "interactionScript": null
+    },
+    {
+      "id": "sofa",
+      "name": "Sofa",
+      "defaultWidth": 394,
+      "defaultHeight": 344,
+      "tags": [
+        "world"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "objects/sofa",
+            "kind": "image",
+            "color": null
+          },
+          "width": 394,
+          "height": 344,
+          "text": null
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 35,
+          "insetRight": 16,
+          "insetBottom": 51,
+          "insetLeft": 37,
+          "margin": 0
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "unlock_statue",
+      "name": "Unlock Statue",
+      "defaultWidth": 132,
+      "defaultHeight": 180,
+      "tags": [
+        "unlocks",
+        "progression",
+        "props"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "unlock_statue",
+            "kind": "shape",
+            "color": "#CDB4DB"
+          },
+          "width": 132,
+          "height": 180,
+          "text": null
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Unlock statue",
+          "tone": "soft"
+        },
+        {
+          "id": "visibility",
+          "type": "visibility_rule",
+          "mode": "show_when",
+          "conditions": [
+            {
+              "type": "unlock_granted",
+              "unlockDefinitionId": "unlock_demo_statue"
+            }
+          ]
+        },
+        {
+          "type": "behavior",
+          "id": "announce_unlock",
+          "trigger": {
+            "type": "unlock_granted",
+            "unlockDefinitionId": "unlock_demo_statue"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "show_line",
+              "text": "The demo statue appears because its unlock was granted."
+            }
+          ]
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "wall_block",
+      "name": "Wall Block",
+      "defaultWidth": 240,
+      "defaultHeight": 180,
+      "tags": [
+        "terrain",
+        "collision"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "wall_block",
+            "kind": "shape",
+            "color": "#C98F5A"
+          },
+          "width": 240,
+          "height": 180,
+          "text": null
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Wall block",
+          "tone": "warning"
+        },
+        {
+          "id": "collision",
+          "type": "collision",
+          "insetTop": 14,
+          "insetRight": 10,
+          "insetBottom": 8,
+          "insetLeft": 10,
+          "margin": 14
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "welcome_sign",
+      "name": "Welcome Sign",
+      "defaultWidth": 184,
+      "defaultHeight": 120,
+      "tags": [
+        "signage",
+        "parameterized",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "welcome_sign",
+            "kind": "shape",
+            "color": "#FDE6A9"
+          },
+          "width": 184,
+          "height": 120,
+          "text": null
+        },
+        {
+          "id": "hotspot",
+          "type": "interaction_hotspot",
+          "label": "Read sign"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": {
+            "kind": "parameter",
+            "key": "sign_text",
+            "valueType": "text"
+          },
+          "tone": "highlight"
+        },
+        {
+          "type": "behavior",
+          "id": "read_sign",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": []
+        }
+      ],
+      "parameters": [
+        {
+          "key": "sign_text",
+          "label": "Sign text",
+          "valueType": "text",
+          "defaultValue": "Try every object",
+          "options": [],
+          "exposeToParents": true,
+          "ownerScopeType": "child"
+        }
+      ],
+      "interactionScript": {
+        "entryBeatId": "sign_intro",
+        "beats": [
+          {
+            "id": "sign_intro",
+            "type": "line",
+            "text": "{{characterName}} says this sign always looks extra official.",
+            "nextBeatId": "sign_world_branch"
+          },
+          {
+            "id": "sign_world_branch",
+            "type": "branch",
+            "mode": "condition",
+            "routes": [
+              {
+                "id": "feature_playground",
+                "condition": {
+                  "type": "world_id_is",
+                  "worldId": "feature_playground"
+                },
+                "nextBeatId": "sign_feature_line"
+              },
+              {
+                "id": "default_sign",
+                "condition": {
+                  "type": "always"
+                },
+                "nextBeatId": "sign_default_line"
+              }
+            ]
+          },
+          {
+            "id": "sign_feature_line",
+            "type": "line",
+            "text": "This one is practically shouting, \"Try every object here.\"",
+            "nextBeatId": null
+          },
+          {
+            "id": "sign_default_line",
+            "type": "line",
+            "text": "A good sign makes the whole place feel ready.",
+            "nextBeatId": null
+          }
+        ]
+      }
+    },
+    {
+      "id": "world_controller",
+      "name": "World Controller",
+      "defaultWidth": 1,
+      "defaultHeight": 1,
+      "tags": [
+        "system"
+      ],
+      "components": [],
+      "parameters": [],
+      "interactionScript": null
+    },
+    {
+      "id": "world_door",
+      "name": "World Door",
+      "defaultWidth": 140,
+      "defaultHeight": 180,
+      "tags": [
+        "doors",
+        "navigation",
+        "interactive"
+      ],
+      "components": [
+        {
+          "id": "sprite",
+          "type": "sprite",
+          "asset": {
+            "assetKey": "door_arch",
+            "kind": "shape",
+            "color": "#A2D2FF"
+          },
+          "width": 140,
+          "height": 180,
+          "text": null
+        },
+        {
+          "id": "navigation",
+          "type": "navigation_link",
+          "targetWorldId": "shared_garden",
+          "label": "Go"
+        },
+        {
+          "id": "label",
+          "type": "label",
+          "text": "Garden path",
+          "tone": "soft"
+        },
+        {
+          "id": "door_state",
+          "type": "state_value",
+          "stateKey": "door",
+          "value": "closed"
+        },
+        {
+          "type": "behavior",
+          "id": "toggle_door",
+          "trigger": {
+            "type": "tap"
+          },
+          "conditions": [
+            {
+              "type": "always"
+            }
+          ],
+          "actions": [
+            {
+              "type": "toggle_state",
+              "targetId": null,
+              "stateKey": "door",
+              "onValue": "open",
+              "offValue": "closed"
+            },
+            {
+              "type": "play_animation",
+              "animationKey": "door-sway"
+            }
+          ]
+        }
+      ],
+      "parameters": [],
+      "interactionScript": null
+    }
+  ],
+  "worlds": [
+    {
+      "id": "feature_playground",
+      "mapId": "storybook_map",
+      "name": "Feature Playground",
+      "contentRevision": "105a86d8a93a",
+      "scopeType": "child",
+      "width": 2200,
+      "height": 1400,
+      "background": {
+        "color": "#DFF6FF",
+        "accentColor": "#FFB703",
+        "textureAssetKey": null,
+        "textureScale": 1
+      },
+      "objects": [
+        {
+          "id": "feature_sign",
+          "prefabId": "welcome_sign",
+          "x": 140,
+          "y": 500,
+          "width": 184,
+          "height": 120,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "welcome_sign",
+                "kind": "shape",
+                "color": "#FDE6A9"
+              },
+              "width": 184,
+              "height": 120,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Read sign"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "sign_text",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "type": "behavior",
+              "id": "read_sign",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": []
+            }
+          ],
+          "parameterValues": {
+            "sign_text": "Tap every object"
+          }
+        },
+        {
+          "id": "key_pedestal",
+          "prefabId": "key_pedestal",
+          "x": 420,
+          "y": 560,
+          "width": 112,
+          "height": 132,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "key_pedestal",
+                "kind": "shape",
+                "color": "#F7C59F"
+              },
+              "width": 112,
+              "height": 132,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Pick up key"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Key pedestal",
+              "tone": "soft"
+            },
+            {
+              "type": "behavior",
+              "id": "pick_up_key",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "grant_item",
+                  "itemId": "brass_key",
+                  "label": "Brass key"
+                },
+                {
+                  "type": "show_line",
+                  "text": "You pocket the brass key for the gate."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "locked_gate",
+          "prefabId": "demo_gate",
+          "x": 677,
+          "y": 450,
+          "width": 150,
+          "height": 220,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "demo_gate",
+                "kind": "shape",
+                "color": "#A0C4FF"
+              },
+              "width": 150,
+              "height": 220,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Use key"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Locked gate",
+              "tone": "warning"
+            },
+            {
+              "id": "feature_gate_state",
+              "type": "state_value",
+              "stateKey": "feature_gate",
+              "value": "closed"
+            },
+            {
+              "type": "behavior",
+              "id": "unlock_gate",
+              "trigger": {
+                "type": "item_used",
+                "itemId": "brass_key"
+              },
+              "conditions": [
+                {
+                  "type": "has_item",
+                  "itemId": "brass_key"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "consume_item",
+                  "itemId": "brass_key"
+                },
+                {
+                  "type": "set_state",
+                  "targetId": "locked_gate",
+                  "stateKey": "feature_gate",
+                  "value": "open"
+                },
+                {
+                  "type": "play_animation",
+                  "animationKey": "gate-lift"
+                },
+                {
+                  "type": "show_line",
+                  "text": "The gate clicks and the lab starts waking up."
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "item_used_fallback",
+              "trigger": {
+                "type": "item_used",
+                "itemId": null
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "That item does not open the demo gate."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "cloud_cart",
+          "prefabId": "cloud_cart",
+          "x": 1050,
+          "y": 560,
+          "width": 170,
+          "height": 104,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "cloud_cart",
+                "kind": "shape",
+                "color": "#D9F0FF"
+              },
+              "width": 176,
+              "height": 104,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Check cart"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Cloud cart",
+              "tone": "soft"
+            },
+            {
+              "id": "path",
+              "type": "movement_path",
+              "points": [
+                {
+                  "key": "dock",
+                  "x": 1050,
+                  "y": 560,
+                  "label": "Dock"
+                },
+                {
+                  "key": "sky",
+                  "x": 1280,
+                  "y": 380,
+                  "label": "Sky"
+                }
+              ]
+            },
+            {
+              "id": "draggable",
+              "type": "draggable",
+              "axis": "both",
+              "snapToPath": true,
+              "pathObjectId": null
+            },
+            {
+              "type": "behavior",
+              "id": "locked_line",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "state_equals",
+                  "targetId": "locked_gate",
+                  "stateKey": "feature_gate",
+                  "value": "closed"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "The cloud cart is docked. Drag it around to test direct movement."
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "ready_line",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "state_equals",
+                  "targetId": "locked_gate",
+                  "stateKey": "feature_gate",
+                  "value": "open"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "The cloud cart is ready. Drag it between the dock and the sky."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "collision_test_wall",
+          "prefabId": "wall_block",
+          "x": 1180,
+          "y": 470,
+          "width": 240,
+          "height": 180,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "wall_block",
+                "kind": "shape",
+                "color": "#C98F5A"
+              },
+              "width": 240,
+              "height": 180,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Wall test",
+              "tone": "warning"
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 14,
+              "insetRight": 10,
+              "insetBottom": 8,
+              "insetLeft": 10,
+              "margin": 14
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "secret_banner",
+          "prefabId": "secret_banner",
+          "x": 1469,
+          "y": 360,
+          "width": 178,
+          "height": 128,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "secret_banner",
+                "kind": "shape",
+                "color": "#CDE77F"
+              },
+              "width": 178,
+              "height": 128,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Fold banner"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "banner_text",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "type": "behavior",
+              "id": "fold_banner",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "hide_object",
+                  "targetId": "secret_banner"
+                },
+                {
+                  "type": "show_line",
+                  "text": "The secret banner folds back into its hiding spot."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "banner_text": "Flag curtain up"
+          }
+        },
+        {
+          "id": "music_box",
+          "prefabId": "music_box",
+          "x": 1560,
+          "y": 560,
+          "width": 128,
+          "height": 120,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "music_box",
+                "kind": "shape",
+                "color": "#FFD6A5"
+              },
+              "width": 128,
+              "height": 120,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Play tune"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Music box",
+              "tone": "highlight"
+            },
+            {
+              "type": "behavior",
+              "id": "play_tune",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "play_audio",
+                  "cueKey": "tiny-bells"
+                },
+                {
+                  "type": "launch_mini_game",
+                  "miniGameId": "tap_stars",
+                  "label": "Tap Stars",
+                  "payload": {
+                    "starCount": 4,
+                    "palette": "gold"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "reward_stars",
+              "trigger": {
+                "type": "mini_game_completed",
+                "miniGameId": "tap_stars"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "grant_item",
+                  "itemId": "star_medal",
+                  "label": "Star medal"
+                },
+                {
+                  "type": "play_audio",
+                  "cueKey": "reward-chime"
+                },
+                {
+                  "type": "show_line",
+                  "text": "A star medal twirls into your bag."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "river_friend",
+          "prefabId": "river_friend",
+          "x": 1730,
+          "y": 509,
+          "width": 132,
+          "height": 148,
+          "components": [
+            {
+              "id": "rive",
+              "type": "rive_actor",
+              "assetKey": "river_friend_actor",
+              "artboard": "Main",
+              "stateMachine": "Wave",
+              "animation": "idle",
+              "fallbackColor": "#BDE0FE",
+              "label": "River friend"
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Wave hello"
+            },
+            {
+              "type": "behavior",
+              "id": "wave_hello",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "scope_matches",
+                  "scopeType": "child"
+                }
+              ],
+              "actions": []
+            },
+            {
+              "type": "behavior",
+              "id": "new_behavior",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "A warm little line."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "gate_sparkles",
+          "prefabId": "gate_sparkles",
+          "x": 860,
+          "y": 320,
+          "width": 132,
+          "height": 96,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "gate_sparkles",
+                "kind": "shape",
+                "color": "#FFF1A6"
+              },
+              "width": 132,
+              "height": 96,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Catch sparkles"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Gate sparkles",
+              "tone": "highlight"
+            },
+            {
+              "id": "sparkle_state",
+              "type": "state_value",
+              "stateKey": "sparkle_visibility",
+              "value": "hidden"
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "state_equals",
+                  "targetId": "locked_gate",
+                  "stateKey": "feature_gate",
+                  "value": "open"
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "celebrate_gate",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "play_audio",
+                  "cueKey": "sparkle-burst"
+                },
+                {
+                  "type": "show_line",
+                  "text": "These sparkles only appear after the gate opens."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "parameter_sticker",
+          "prefabId": "parameter_sticker",
+          "x": 1728,
+          "y": 744,
+          "width": 144,
+          "height": 112,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": {
+                  "kind": "parameter",
+                  "key": "sticker_art",
+                  "valueType": "image"
+                },
+                "kind": "image",
+                "color": null
+              },
+              "width": 144,
+              "height": 112,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Drag sticker"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "sticker_display_name",
+                "valueType": "text"
+              },
+              "tone": "soft"
+            },
+            {
+              "id": "path",
+              "type": "movement_path",
+              "points": [
+                {
+                  "key": "rest",
+                  "x": 1740,
+                  "y": 760,
+                  "label": "Rest"
+                },
+                {
+                  "key": "glow",
+                  "x": {
+                    "kind": "parameter",
+                    "key": "sticker_path_target_x",
+                    "valueType": "number"
+                  },
+                  "y": 680,
+                  "label": "Glow"
+                }
+              ]
+            },
+            {
+              "id": "draggable",
+              "type": "draggable",
+              "axis": "both",
+              "snapToPath": {
+                "kind": "parameter",
+                "key": "sticker_snap_to_path",
+                "valueType": "toggle"
+              },
+              "pathObjectId": null
+            },
+            {
+              "type": "behavior",
+              "id": "explain_parameters",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "This sticker demo is wired to text, image, number, and toggle parameters."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "sticker_display_name": "Comet sticker",
+            "sticker_art": "stickers/comet/base",
+            "sticker_path_target_x": 1885,
+            "sticker_snap_to_path": false
+          }
+        },
+        {
+          "id": "unlock_statue",
+          "prefabId": "unlock_statue",
+          "x": 1260,
+          "y": 500,
+          "width": 132,
+          "height": 180,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "unlock_statue",
+                "kind": "shape",
+                "color": "#CDB4DB"
+              },
+              "width": 132,
+              "height": 180,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Unlock statue",
+              "tone": "soft"
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_demo_statue"
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "announce_unlock",
+              "trigger": {
+                "type": "unlock_granted",
+                "unlockDefinitionId": "unlock_demo_statue"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "The demo statue appears because its unlock was granted."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "back_home_path",
+          "prefabId": "world_door",
+          "x": 90,
+          "y": 590,
+          "width": 140,
+          "height": 180,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "door_arch",
+                "kind": "shape",
+                "color": "#A2D2FF"
+              },
+              "width": 140,
+              "height": 180,
+              "text": null
+            },
+            {
+              "id": "navigation",
+              "type": "navigation_link",
+              "targetWorldId": "home_base",
+              "label": "Go"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Back home",
+              "tone": "soft"
+            },
+            {
+              "id": "door_state",
+              "type": "state_value",
+              "stateKey": "door",
+              "value": "closed"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_door",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "back_home_path",
+                  "stateKey": "door",
+                  "onValue": "open",
+                  "offValue": "closed"
+                },
+                {
+                  "type": "play_animation",
+                  "animationKey": "door-sway"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "feature_controller",
+          "prefabId": "world_controller",
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1,
+          "components": [
+            {
+              "type": "behavior",
+              "id": "enter_world_intro",
+              "trigger": {
+                "type": "enter_world"
+              },
+              "conditions": [
+                {
+                  "type": "scope_matches",
+                  "scopeType": "child"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "show_line",
+                  "text": "Feature Lab is live. Tap, use, unlock, and wander."
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "gate_reveal",
+              "trigger": {
+                "type": "state_changed",
+                "targetId": "locked_gate",
+                "stateKey": "feature_gate",
+                "equals": "open"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "reveal_object",
+                  "targetId": "secret_banner"
+                },
+                {
+                  "type": "move_object",
+                  "targetId": "cloud_cart",
+                  "x": null,
+                  "y": null,
+                  "pointKey": "sky"
+                },
+                {
+                  "type": "play_audio",
+                  "cueKey": "unlock-bells"
+                },
+                {
+                  "type": "show_line",
+                  "text": "The banner flips out and the cloud cart drifts into the air."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "lantern_4",
+          "prefabId": "lantern",
+          "x": 1340,
+          "y": 744,
+          "width": 88,
+          "height": 132,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "characters/cat/base",
+                "kind": "image",
+                "color": null
+              },
+              "width": 110,
+              "height": 132,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "lantern_label",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Toggle light"
+            },
+            {
+              "id": "lantern_state",
+              "type": "state_value",
+              "stateKey": "lantern",
+              "value": "dim"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_lantern",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "lantern_4",
+                  "stateKey": "lantern",
+                  "onValue": "lit",
+                  "offValue": "dim"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "lantern_label": "Starlight"
+          }
+        }
+      ],
+      "navigation": [
+        {
+          "id": "to_home",
+          "label": "Map to home",
+          "targetWorldId": "home_base",
+          "x": 220,
+          "y": 240
+        }
+      ],
+      "entryMessageTag": "daily_open"
+    },
+    {
+      "id": "home_base",
+      "mapId": "storybook_map",
+      "name": "Home Base",
+      "contentRevision": "9363835bb4eb",
+      "scopeType": "child",
+      "width": 1800,
+      "height": 1200,
+      "background": {
+        "color": "#D8F0FF",
+        "accentColor": "#9EE3D5",
+        "textureAssetKey": null,
+        "textureScale": 1
+      },
+      "objects": [
+        {
+          "id": "sofa",
+          "prefabId": "sofa",
+          "x": 1094,
+          "y": 388,
+          "width": 394,
+          "height": 344,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/sofa",
+                "kind": "image",
+                "color": null
+              },
+              "width": 394,
+              "height": 344,
+              "text": null
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 35,
+              "insetRight": 16,
+              "insetBottom": 51,
+              "insetLeft": 37,
+              "margin": 0
+            },
+            {
+              "id": "instance_transform",
+              "type": "render_transform",
+              "scaleX": 0.6333981547819221,
+              "scaleY": 0.6333981547819221,
+              "rotationDeg": 0
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "quest_board",
+          "prefabId": "quest_board",
+          "x": 272,
+          "y": 560,
+          "width": 152,
+          "height": 180,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "quest_board_card",
+                "kind": "shape",
+                "color": "#FFE3A1"
+              },
+              "width": 152,
+              "height": 180,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Check quests"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "board_title",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "type": "behavior",
+              "id": "check_board",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": []
+            }
+          ],
+          "parameterValues": {
+            "board_title": "Cozy quests"
+          }
+        },
+        {
+          "id": "garden_door",
+          "prefabId": "world_door",
+          "x": 1330,
+          "y": 500,
+          "width": 140,
+          "height": 180,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "door_arch",
+                "kind": "shape",
+                "color": "#A2D2FF"
+              },
+              "width": 140,
+              "height": 180,
+              "text": null
+            },
+            {
+              "id": "navigation",
+              "type": "navigation_link",
+              "targetWorldId": "shared_garden",
+              "label": "Go"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Family garden",
+              "tone": "soft"
+            },
+            {
+              "id": "door_state",
+              "type": "state_value",
+              "stateKey": "door",
+              "value": "closed"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_door",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "garden_door",
+                  "stateKey": "door",
+                  "onValue": "open",
+                  "offValue": "closed"
+                },
+                {
+                  "type": "play_animation",
+                  "animationKey": "door-sway"
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "go_to_garden",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "state_equals",
+                  "targetId": "garden_door",
+                  "stateKey": "door",
+                  "value": "open"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "open_world",
+                  "targetWorldId": "shared_garden"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "lantern_unlock",
+          "prefabId": "lantern",
+          "x": 1180,
+          "y": 612,
+          "width": 88,
+          "height": 132,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "characters/cat/base",
+                "kind": "image",
+                "color": null
+              },
+              "width": 110,
+              "height": 132,
+              "text": null
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "lantern_label",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Toggle light"
+            },
+            {
+              "id": "lantern_state",
+              "type": "state_value",
+              "stateKey": "lantern",
+              "value": "dim"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_lantern",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "lantern_unlock",
+                  "stateKey": "lantern",
+                  "onValue": "lit",
+                  "offValue": "dim"
+                }
+              ]
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_lantern"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "lantern_label": "Garden glow"
+          }
+        },
+        {
+          "id": "music_box",
+          "prefabId": "music_box",
+          "x": 560,
+          "y": 620,
+          "width": 128,
+          "height": 120,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "music_box",
+                "kind": "shape",
+                "color": "#FFD6A5"
+              },
+              "width": 128,
+              "height": 120,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Play tune"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Star music box",
+              "tone": "highlight"
+            },
+            {
+              "type": "behavior",
+              "id": "play_tune",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "play_audio",
+                  "cueKey": "tiny-bells"
+                },
+                {
+                  "type": "launch_mini_game",
+                  "miniGameId": "tap_stars",
+                  "label": "Tap Stars",
+                  "payload": {
+                    "starCount": 4,
+                    "palette": "gold"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "reward_stars",
+              "trigger": {
+                "type": "mini_game_completed",
+                "miniGameId": "tap_stars"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "grant_item",
+                  "itemId": "star_medal",
+                  "label": "Star medal"
+                },
+                {
+                  "type": "play_audio",
+                  "cueKey": "reward-chime"
+                },
+                {
+                  "type": "show_line",
+                  "text": "A star medal twirls into your bag."
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "fireplace",
+          "prefabId": "fireplace",
+          "x": 277,
+          "y": 257,
+          "width": 402,
+          "height": 480,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/fireplace",
+                "kind": "image",
+                "color": null
+              },
+              "width": 402,
+              "height": 480,
+              "text": null
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 12,
+              "insetRight": 97,
+              "insetBottom": 104,
+              "insetLeft": 20,
+              "margin": 0
+            },
+            {
+              "id": "instance_transform",
+              "type": "render_transform",
+              "scaleX": 0.6134325159947347,
+              "scaleY": 0.6134325159947347,
+              "rotationDeg": 0
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "desk",
+          "prefabId": "desk",
+          "x": 1209,
+          "y": 473,
+          "width": 390,
+          "height": 376,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "objects/desk",
+                "kind": "image",
+                "color": null
+              },
+              "width": 390,
+              "height": 376,
+              "text": null
+            },
+            {
+              "id": "collision",
+              "type": "collision",
+              "insetTop": 140,
+              "insetRight": 54,
+              "insetBottom": 12,
+              "insetLeft": 54,
+              "margin": 0
+            },
+            {
+              "id": "instance_transform",
+              "type": "render_transform",
+              "scaleX": 0.5118169799234009,
+              "scaleY": 0.5118169799234009,
+              "rotationDeg": 0
+            }
+          ],
+          "parameterValues": {}
+        }
+      ],
+      "navigation": [],
+      "entryMessageTag": "daily_open"
+    },
+    {
+      "id": "shared_garden",
+      "mapId": "storybook_map",
+      "name": "Shared Garden",
+      "contentRevision": "039479611810",
+      "scopeType": "family_shared",
+      "width": 2000,
+      "height": 1300,
+      "background": {
+        "color": "#E6F7FF",
+        "accentColor": "#FFC857",
+        "textureAssetKey": null,
+        "textureScale": 1
+      },
+      "objects": [
+        {
+          "id": "main_fountain",
+          "prefabId": "fountain",
+          "x": 980,
+          "y": 590,
+          "width": 180,
+          "height": 160,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "fountain",
+                "kind": "shape",
+                "color": {
+                  "kind": "parameter",
+                  "key": "fountain_color",
+                  "valueType": "enum"
+                }
+              },
+              "width": 180,
+              "height": 160,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Listen"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Wish fountain",
+              "tone": "soft"
+            },
+            {
+              "type": "behavior",
+              "id": "listen",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": []
+            }
+          ],
+          "parameterValues": {
+            "fountain_color": "#A8D8FF"
+          }
+        },
+        {
+          "id": "garden_banner",
+          "prefabId": "secret_banner",
+          "x": 742,
+          "y": 360,
+          "width": 178,
+          "height": 128,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "secret_banner",
+                "kind": "shape",
+                "color": "#CDE77F"
+              },
+              "width": 178,
+              "height": 128,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Fold banner"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": {
+                "kind": "parameter",
+                "key": "banner_text",
+                "valueType": "text"
+              },
+              "tone": "highlight"
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_banner"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {
+            "banner_text": "Garden flag"
+          }
+        },
+        {
+          "id": "cloud_boat",
+          "prefabId": "cloud_cart",
+          "x": 1280,
+          "y": 360,
+          "width": 170,
+          "height": 104,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "cloud_cart",
+                "kind": "shape",
+                "color": "#D9F0FF"
+              },
+              "width": 176,
+              "height": 104,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Check cart"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Cloud cart",
+              "tone": "soft"
+            },
+            {
+              "id": "path",
+              "type": "movement_path",
+              "points": [
+                {
+                  "key": "dock",
+                  "x": 1280,
+                  "y": 360,
+                  "label": "Dock"
+                },
+                {
+                  "key": "sky",
+                  "x": 1540,
+                  "y": 220,
+                  "label": "Sky"
+                }
+              ]
+            },
+            {
+              "id": "draggable",
+              "type": "draggable",
+              "axis": "both",
+              "snapToPath": true,
+              "pathObjectId": null
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_cloud_boat"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "garden_music_box",
+          "prefabId": "music_box",
+          "x": 1308,
+          "y": 700,
+          "width": 128,
+          "height": 120,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "music_box",
+                "kind": "shape",
+                "color": "#FFD6A5"
+              },
+              "width": 128,
+              "height": 120,
+              "text": null
+            },
+            {
+              "id": "hotspot",
+              "type": "interaction_hotspot",
+              "label": "Play tune"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Garden music box",
+              "tone": "highlight"
+            },
+            {
+              "type": "behavior",
+              "id": "play_tune",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "play_audio",
+                  "cueKey": "tiny-bells"
+                },
+                {
+                  "type": "launch_mini_game",
+                  "miniGameId": "tap_stars",
+                  "label": "Tap Stars",
+                  "payload": {
+                    "starCount": 4,
+                    "palette": "gold"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "behavior",
+              "id": "reward_stars",
+              "trigger": {
+                "type": "mini_game_completed",
+                "miniGameId": "tap_stars"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "grant_item",
+                  "itemId": "star_medal",
+                  "label": "Star medal"
+                },
+                {
+                  "type": "play_audio",
+                  "cueKey": "reward-chime"
+                },
+                {
+                  "type": "show_line",
+                  "text": "A star medal twirls into your bag."
+                }
+              ]
+            },
+            {
+              "id": "visibility",
+              "type": "visibility_rule",
+              "mode": "show_when",
+              "conditions": [
+                {
+                  "type": "unlock_granted",
+                  "unlockDefinitionId": "unlock_garden_music_box"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        },
+        {
+          "id": "home_path",
+          "prefabId": "world_door",
+          "x": 240,
+          "y": 600,
+          "width": 140,
+          "height": 180,
+          "components": [
+            {
+              "id": "sprite",
+              "type": "sprite",
+              "asset": {
+                "assetKey": "door_arch",
+                "kind": "shape",
+                "color": "#A2D2FF"
+              },
+              "width": 140,
+              "height": 180,
+              "text": null
+            },
+            {
+              "id": "navigation",
+              "type": "navigation_link",
+              "targetWorldId": "home_base",
+              "label": "Go"
+            },
+            {
+              "id": "label",
+              "type": "label",
+              "text": "Back home",
+              "tone": "soft"
+            },
+            {
+              "id": "door_state",
+              "type": "state_value",
+              "stateKey": "door",
+              "value": "closed"
+            },
+            {
+              "type": "behavior",
+              "id": "toggle_door",
+              "trigger": {
+                "type": "tap"
+              },
+              "conditions": [
+                {
+                  "type": "always"
+                }
+              ],
+              "actions": [
+                {
+                  "type": "toggle_state",
+                  "targetId": "home_path",
+                  "stateKey": "door",
+                  "onValue": "open",
+                  "offValue": "closed"
+                },
+                {
+                  "type": "play_animation",
+                  "animationKey": "door-sway"
+                }
+              ]
+            }
+          ],
+          "parameterValues": {}
+        }
+      ],
+      "navigation": [
+        {
+          "id": "to_home",
+          "label": "Map to home",
+          "targetWorldId": "home_base",
+          "x": 340,
+          "y": 320
+        }
+      ],
+      "entryMessageTag": "daily_open"
+    }
+  ],
+  "unlocks": [
+    {
+      "id": "unlock_garden_lantern",
+      "name": "Garden lantern",
+      "theme": "home",
+      "ownerScopeType": "child",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "worldId": "home_base",
+      "objectIds": [
+        "lantern_unlock"
+      ],
+      "narrativeCopy": "A lantern now twinkles beside the house."
+    },
+    {
+      "id": "unlock_garden_banner",
+      "name": "Garden banner",
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "status": "active",
+      "sortOrder": 20,
+      "requiresUnlockIds": [],
+      "worldId": "shared_garden",
+      "objectIds": [
+        "garden_banner"
+      ],
+      "narrativeCopy": "The family garden gets a brave little banner."
+    },
+    {
+      "id": "unlock_cloud_boat",
+      "name": "Cloud boat",
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "worldId": "shared_garden",
+      "objectIds": [
+        "cloud_boat"
+      ],
+      "narrativeCopy": "A fluffy cloud boat appears above the garden."
+    },
+    {
+      "id": "unlock_garden_music_box",
+      "name": "Garden music box",
+      "theme": "garden",
+      "ownerScopeType": "family_shared",
+      "status": "active",
+      "sortOrder": 10,
+      "requiresUnlockIds": [],
+      "worldId": "shared_garden",
+      "objectIds": [
+        "garden_music_box"
+      ],
+      "narrativeCopy": "A music box arrives to fill the garden with tiny bells."
+    },
+    {
+      "id": "unlock_demo_statue",
+      "name": "Demo statue",
+      "theme": "lab",
+      "ownerScopeType": "child",
+      "status": "active",
+      "sortOrder": 30,
+      "requiresUnlockIds": [],
+      "worldId": "feature_playground",
+      "objectIds": [
+        "unlock_statue"
+      ],
+      "narrativeCopy": "The feature lab statue appears so you can test unlock-bound objects."
+    }
+  ],
+  "characters": [
+    {
+      "id": "moss",
+      "name": "Moss",
+      "description": "A calm helper with soft colors and slower energy.",
+      "kind": "primary",
+      "visuals": {
+        "worldAssetKey": null,
+        "portraitAssetKey": null,
+        "mapIconAssetKey": null,
+        "accentColor": "#7CBF8E",
+        "coreColor": "#CFEFCA",
+        "shadowColor": "rgba(16, 44, 29, 0.18)",
+        "nameplateColor": "#E6F5DE",
+        "scale": 1
+      },
+      "motion": {
+        "preset": "steady"
+      },
+      "ui": {
+        "speechBubbleTone": "calm"
+      },
+      "scriptVariables": {
+        "characterName": "Moss",
+        "selfNoun": "garden buddy",
+        "energyStyle": "gentle"
+      }
+    },
+    {
+      "id": "spark",
+      "name": "Spark",
+      "description": "Bright, cozy, and ready to lead the adventure.",
+      "kind": "primary",
+      "visuals": {
+        "worldAssetKey": "characters/cat/base",
+        "portraitAssetKey": "characters/cat/base",
+        "mapIconAssetKey": "characters/cat/base",
+        "accentColor": "#FFC857",
+        "coreColor": "#FFE39A",
+        "shadowColor": "rgba(24, 49, 74, 0.16)",
+        "nameplateColor": "#FFF4CC",
+        "scale": 1
+      },
+      "motion": {
+        "preset": "bouncy"
+      },
+      "ui": {
+        "speechBubbleTone": "sunny"
+      },
+      "scriptVariables": {
+        "characterName": "Spark",
+        "selfNoun": "star friend",
+        "energyStyle": "bright"
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "id": "main_character_app_open",
+      "occasion": "app_open",
+      "entryBeatId": "open_intro",
+      "beats": [
+        {
+          "id": "open_intro",
+          "type": "line",
+          "text": "Hi {{childName}}. {{characterName}} is ready to wander with you.",
+          "nextBeatId": "open_action_branch"
+        },
+        {
+          "id": "open_action_branch",
+          "type": "branch",
+          "mode": "condition",
+          "routes": [
+            {
+              "id": "action_today",
+              "condition": {
+                "type": "has_done_action_today"
+              },
+              "nextBeatId": "open_action_ai"
+            },
+            {
+              "id": "recent_unlock",
+              "condition": {
+                "type": "has_recent_unlock"
+              },
+              "nextBeatId": "open_unlock_line"
+            },
+            {
+              "id": "default_open",
+              "condition": {
+                "type": "always"
+              },
+              "nextBeatId": "open_default_line"
+            }
+          ]
+        },
+        {
+          "id": "open_action_ai",
+          "type": "ai_line",
+          "prompt": "Write one short playful line from {{characterName}} about {{childName}} doing {{latestActionName}} today.",
+          "fallbackText": "I heard you already did {{latestActionName}} today. That is a bright start.",
+          "skipOnFailure": false,
+          "nextBeatId": "open_status_branch"
+        },
+        {
+          "id": "open_unlock_line",
+          "type": "line",
+          "text": "A new wonder popped in: {{recentUnlockName}}.",
+          "nextBeatId": "open_status_branch"
+        },
+        {
+          "id": "open_default_line",
+          "type": "line",
+          "text": "Everything is calm and ready whenever you want to play.",
+          "nextBeatId": "open_status_branch"
+        },
+        {
+          "id": "open_status_branch",
+          "type": "branch",
+          "mode": "condition",
+          "routes": [
+            {
+              "id": "has_quests",
+              "condition": {
+                "type": "has_active_quests"
+              },
+              "nextBeatId": "open_quest_line"
+            },
+            {
+              "id": "has_points",
+              "condition": {
+                "type": "has_any_points_today"
+              },
+              "nextBeatId": "open_points_line"
+            },
+            {
+              "id": "wrap_now",
+              "condition": {
+                "type": "always"
+              },
+              "nextBeatId": "open_wrap"
+            }
+          ]
+        },
+        {
+          "id": "open_quest_line",
+          "type": "line",
+          "text": "You have {{activeQuestCount}} quests glowing right now.",
+          "nextBeatId": "open_wrap"
+        },
+        {
+          "id": "open_points_line",
+          "type": "line",
+          "text": "Today already sparkled with {{pointsBreakdownToday}}.",
+          "nextBeatId": "open_wrap"
+        },
+        {
+          "id": "open_wrap",
+          "type": "line",
+          "text": "Let’s explore.",
+          "nextBeatId": null
+        }
+      ]
+    },
+    {
+      "id": "main_character_character_tap",
+      "occasion": "character_tap",
+      "entryBeatId": "tap_intro",
+      "beats": [
+        {
+          "id": "tap_intro",
+          "type": "branch",
+          "mode": "random",
+          "routes": [
+            {
+              "id": "tap_route_story",
+              "weight": 2,
+              "nextBeatId": "tap_story_line"
+            },
+            {
+              "id": "tap_route_cozy",
+              "weight": 1,
+              "nextBeatId": "tap_cozy_line"
+            },
+            {
+              "id": "tap_route_points",
+              "weight": 1,
+              "nextBeatId": "tap_points_line"
+            }
+          ]
+        },
+        {
+          "id": "tap_story_line",
+          "type": "line",
+          "text": "{{characterName}} thinks there is a tiny surprise hiding somewhere.",
+          "nextBeatId": "tap_wrap"
+        },
+        {
+          "id": "tap_cozy_line",
+          "type": "line",
+          "text": "Let’s look for the coziest corner in this world.",
+          "nextBeatId": "tap_wrap"
+        },
+        {
+          "id": "tap_points_line",
+          "type": "line",
+          "text": "I want to see what kind of sparkle {{pointsBreakdownToday}} can unlock next.",
+          "nextBeatId": "tap_wrap"
+        },
+        {
+          "id": "tap_wrap",
+          "type": "line",
+          "text": "Pick somewhere fun and I’ll come along.",
+          "nextBeatId": null
+        }
+      ]
+    }
+  ]
+}

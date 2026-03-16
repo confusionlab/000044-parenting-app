@@ -9,6 +9,7 @@ namespace ConfusionLab.Grow.Runtime
     public sealed class BootstrapController : MonoBehaviour
     {
         private const string BridgeDirectoryName = "grow-bridge";
+        private const string FullBootstrapFileName = "bootstrap.json";
         private const string BootstrapFileName = "unity-bootstrap.json";
         private const float BootstrapPollIntervalSeconds = 1f;
 
@@ -19,6 +20,7 @@ namespace ConfusionLab.Grow.Runtime
         public event Action<BootstrapSeed> BootstrapLoaded;
         public event Action<string> RuntimeErrorChanged;
         public event Action<RequestResultPayload> RequestResultReceived;
+        public event Action<AiLineResultPayload> AiLineResultReceived;
 
         private string bootstrapFilePath = string.Empty;
         private float nextBootstrapPollTime;
@@ -63,16 +65,42 @@ namespace ConfusionLab.Grow.Runtime
         {
             if (!File.Exists(bootstrapFilePath))
             {
+                var fallbackPath = Path.Combine(
+                    Application.persistentDataPath,
+                    BridgeDirectoryName,
+                    FullBootstrapFileName
+                );
+                if (TryLoadBootstrapEnvelopeFallback(fallbackPath))
+                {
+                    return;
+                }
+
                 Debug.LogError("Grow bootstrap file not found at " + bootstrapFilePath);
                 return;
             }
 
             var json = File.ReadAllText(bootstrapFilePath);
-            var bootstrapSeed = JsonUtility.FromJson<BootstrapSeed>(json);
+            var bootstrapSeed = JsonConvert.DeserializeObject<BootstrapSeed>(json);
 
             if (bootstrapSeed == null)
             {
                 Debug.LogError("Failed to parse Grow bootstrap file.");
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(bootstrapSeed.rawBootstrapJSON))
+            {
+                var fallbackPath = Path.Combine(
+                    Application.persistentDataPath,
+                    BridgeDirectoryName,
+                    FullBootstrapFileName
+                );
+                if (TryLoadBootstrapEnvelopeFallback(fallbackPath))
+                {
+                    return;
+                }
+
+                Debug.LogError("Grow bootstrap payload was empty.");
                 return;
             }
 
@@ -98,6 +126,9 @@ namespace ConfusionLab.Grow.Runtime
                 CurrentBootstrap.childId,
                 ticketDefinitionId
             );
+#if UNITY_EDITOR
+            SimulateEditorRequestResult("ticket");
+#endif
         }
 
         public void RequestActionCredit(string actionDefinitionId, string noteText = null)
@@ -113,6 +144,9 @@ namespace ConfusionLab.Grow.Runtime
                 actionDefinitionId,
                 noteText
             );
+#if UNITY_EDITOR
+            SimulateEditorRequestResult("action");
+#endif
         }
 
         public void ReceiveNativeCommand(string json)
@@ -150,6 +184,17 @@ namespace ConfusionLab.Grow.Runtime
                             if (!requestResult.Success && !string.IsNullOrWhiteSpace(requestResult.Message))
                             {
                                 SetRuntimeError(requestResult.Message);
+                            }
+                        }
+                        return;
+                    case "ai_line_result":
+                        var aiLineResult = command.Payload?.ToObject<AiLineResultPayload>();
+                        if (aiLineResult != null)
+                        {
+                            AiLineResultReceived?.Invoke(aiLineResult);
+                            if (!aiLineResult.Success && !string.IsNullOrWhiteSpace(aiLineResult.Error))
+                            {
+                                Debug.LogWarning("AI line generation failed: " + aiLineResult.Error);
                             }
                         }
                         return;
@@ -202,6 +247,53 @@ namespace ConfusionLab.Grow.Runtime
             ClearRuntimeError();
             Debug.Log("Loaded bootstrap for child " + CurrentBootstrap.childName);
             BootstrapLoaded?.Invoke(CurrentBootstrap);
+        }
+
+#if UNITY_EDITOR
+        private void SimulateEditorRequestResult(string requestKind)
+        {
+            ClearRuntimeError();
+            RequestResultReceived?.Invoke(new RequestResultPayload
+            {
+                RequestKind = requestKind ?? string.Empty,
+                Success = true,
+                Message = string.Empty,
+            });
+        }
+#endif
+
+        private bool TryLoadBootstrapEnvelopeFallback(string fallbackPath)
+        {
+            if (!File.Exists(fallbackPath))
+            {
+                return false;
+            }
+
+            try
+            {
+                var json = File.ReadAllText(fallbackPath);
+                var bootstrap = JsonConvert.DeserializeObject<ChildBootstrapEnvelope>(json);
+                if (bootstrap == null)
+                {
+                    return false;
+                }
+
+                lastBootstrapWriteTicks = File.GetLastWriteTimeUtc(fallbackPath).Ticks;
+                ApplyBootstrapEnvelope(bootstrap);
+                Debug.Log(
+                    "Loaded bootstrap via full envelope fallback. " +
+                    "Points=" + bootstrap.Snapshot.PointTypes.Count +
+                    ", Actions=" + bootstrap.Snapshot.AvailableActions.Count +
+                    ", Tickets=" + bootstrap.Snapshot.TicketCatalog.Count +
+                    ", Quests=" + bootstrap.Snapshot.ActiveQuests.Count
+                );
+                return true;
+            }
+            catch (Exception error)
+            {
+                Debug.LogError("Failed to load fallback bootstrap envelope: " + error.Message);
+                return false;
+            }
         }
 
         private void ApplyBootstrapEnvelope(ChildBootstrapEnvelope bootstrap)

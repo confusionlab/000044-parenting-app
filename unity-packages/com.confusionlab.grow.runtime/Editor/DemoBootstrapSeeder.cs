@@ -151,6 +151,43 @@ namespace ConfusionLab.Grow.Editor
                     {
                         "unlock_demo_statue",
                     },
+                    ActiveQuests = new System.Collections.Generic.List<QuestProgressSnapshot>
+                    {
+                        new QuestProgressSnapshot
+                        {
+                            QuestId = "quest_feed_the_chest",
+                            OwnerScopeType = "child",
+                            OwnerScopeId = DemoChildId,
+                            CurrentValue = 1,
+                            TargetValue = 3,
+                            IsCompleted = false,
+                            ActivatedAt = timestamp,
+                            QuestName = "Feed the chest",
+                            ChallengeLabel = "Give the chest 3 apples.",
+                            ProgressLabel = "1 of 3 apples delivered",
+                            UnlockDefinitionId = "unlock_demo_statue",
+                            UnlockName = "Statue surprise",
+                        },
+                    },
+                    PlannedQuests = new System.Collections.Generic.List<QuestBookEntrySnapshot>
+                    {
+                        new QuestBookEntrySnapshot
+                        {
+                            QuestId = "quest_polish_the_lamp",
+                            OwnerScopeType = "child",
+                            OwnerScopeId = DemoChildId,
+                            QueuePosition = 1,
+                            State = "queued",
+                            QuestName = "Polish the lamp",
+                            CurrentValue = 0,
+                            TargetValue = 1,
+                            ProgressLabel = "Ready next",
+                            ActivatedAt = null,
+                            CompletedAt = null,
+                            UnlockDefinitionId = null,
+                            UnlockName = null,
+                        },
+                    },
                     AvailableActions = new System.Collections.Generic.List<ActionCatalogEntrySnapshot>
                     {
                         new ActionCatalogEntrySnapshot

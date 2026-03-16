@@ -1,4 +1,5 @@
 import Foundation
+@preconcurrency import ConvexMobile
 
 enum JSONValue: Codable, Equatable {
   case string(String)
@@ -257,6 +258,7 @@ enum UnityBridgeEvent: Decodable {
   case refreshSnapshot
   case requestTicket(RequestTicketPayload)
   case requestActionCredit(RequestActionCreditPayload)
+  case generateAiBeatLine(GenerateAiBeatLinePayload)
 
   struct RequestTicketPayload: Decodable {
     let familyId: String
@@ -269,6 +271,32 @@ enum UnityBridgeEvent: Decodable {
     let childId: String
     let actionDefinitionId: String
     let noteText: String?
+  }
+
+  struct AiBeatContextPayload: Codable, Equatable {
+    let version: String
+    let familyId: String
+    let childId: String
+    let childName: String
+    let selectedCharacterId: String
+    let characterVariables: [String: String]
+    let worldId: String?
+    let prefabId: String?
+    let occasion: String
+    let activeQuestCount: Int
+    let hasAnyPointsToday: Bool
+    let totalPointsToday: Int
+    let pointsBreakdownToday: String
+    let latestActionName: String?
+    let recentActionNames: [String]
+    let recentUnlockName: String?
+  }
+
+  struct GenerateAiBeatLinePayload: Decodable {
+    let requestId: String
+    let familyId: String
+    let prompt: String
+    let context: AiBeatContextPayload
   }
 
   private enum CodingKeys: String, CodingKey {
@@ -289,6 +317,8 @@ enum UnityBridgeEvent: Decodable {
       self = .requestTicket(try container.decode(RequestTicketPayload.self, forKey: .payload))
     case "request_action_credit":
       self = .requestActionCredit(try container.decode(RequestActionCreditPayload.self, forKey: .payload))
+    case "generate_ai_beat_line":
+      self = .generateAiBeatLine(try container.decode(GenerateAiBeatLinePayload.self, forKey: .payload))
     default:
       throw DecodingError.dataCorruptedError(
         forKey: .kind,
@@ -296,5 +326,32 @@ enum UnityBridgeEvent: Decodable {
         debugDescription: "Unsupported Unity bridge event: \(kind)"
       )
     }
+  }
+}
+
+extension UnityBridgeEvent.AiBeatContextPayload {
+  var convexDictionary: [String: ConvexEncodable?] {
+    let characterVariablePayload = characterVariables.reduce(into: [String: ConvexEncodable?]()) { partialResult, entry in
+      partialResult[entry.key] = entry.value
+    }
+
+    return [
+      "version": version,
+      "familyId": familyId,
+      "childId": childId,
+      "childName": childName,
+      "selectedCharacterId": selectedCharacterId,
+      "characterVariables": characterVariablePayload,
+      "worldId": worldId,
+      "prefabId": prefabId,
+      "occasion": occasion,
+      "activeQuestCount": activeQuestCount,
+      "hasAnyPointsToday": hasAnyPointsToday,
+      "totalPointsToday": totalPointsToday,
+      "pointsBreakdownToday": pointsBreakdownToday,
+      "latestActionName": latestActionName,
+      "recentActionNames": recentActionNames.map { $0 as ConvexEncodable? },
+      "recentUnlockName": recentUnlockName,
+    ]
   }
 }

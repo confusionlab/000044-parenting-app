@@ -117,6 +117,7 @@ GameObject:
   - component: {fileID: 3125251776496887270}
   - component: {fileID: 7963726274014553038}
   - component: {fileID: 1217911634005089666}
+  - component: {fileID: 6112345678901234567}
   m_Layer: 0
   m_Name: LampProp
   m_TagString: Untagged
@@ -220,6 +221,20 @@ MonoBehaviour:
   - {fileID: 7265949266582931313}
   whenFalse:
   - {fileID: 6938494826923632860}
+--- !u!114 &6112345678901234567
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5588082345790848896}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f3f8556411043079ec28b7f3fbc7024, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.AuthoredPrefabInteraction
+  prefabId: lantern
+  worldIdOverride: 
 --- !u!1 &6938494826923632860
 GameObject:
   m_ObjectHideFlags: 0

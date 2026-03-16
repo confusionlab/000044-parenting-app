@@ -285,6 +285,13 @@ namespace ConfusionLab.Grow.Runtime
 
                 CurrentBootstrap = bootstrap;
                 RebuildIndexes(bootstrap);
+                Debug.Log(
+                    "SnapshotStore loaded snapshot. " +
+                    "PointTypes=" + bootstrap.Snapshot.PointTypes.Count +
+                    ", Actions=" + bootstrap.Snapshot.AvailableActions.Count +
+                    ", Tickets=" + bootstrap.Snapshot.TicketCatalog.Count +
+                    ", ActiveQuests=" + bootstrap.Snapshot.ActiveQuests.Count
+                );
                 SnapshotChanged?.Invoke(bootstrap);
             }
             catch (Exception error)

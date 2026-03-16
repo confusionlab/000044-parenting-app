@@ -108,6 +108,20 @@ final class UnityRuntimeLoader: ObservableObject {
     )
   }
 
+  func pushAiLineResultIfRunning(requestId: String, success: Bool, line: String?, error: String?) {
+    sendCommandIfRunning(
+      UnityBridgeCommandEnvelope(
+        kind: "ai_line_result",
+        payload: UnityBridgeAiLineResultPayload(
+          requestId: requestId,
+          success: success,
+          line: line,
+          error: error
+        )
+      )
+    )
+  }
+
   private func loadUnityFramework(from principalClass: NSObject.Type) throws -> NSObject {
     let selector = NSSelectorFromString("getInstance")
     guard principalClass.responds(to: selector), let method = principalClass.method(for: selector) else {
@@ -249,4 +263,11 @@ private struct UnityBridgeRequestResultPayload: Encodable {
   let requestKind: String
   let success: Bool
   let message: String?
+}
+
+private struct UnityBridgeAiLineResultPayload: Encodable {
+  let requestId: String
+  let success: Bool
+  let line: String?
+  let error: String?
 }

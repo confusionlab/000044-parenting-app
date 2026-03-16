@@ -188,6 +188,25 @@ export const childBootstrapSchema = z.object({
   snapshot: childSnapshotSchema,
 });
 
+export const aiBeatContextSchema = z.object({
+  version: z.literal("v1"),
+  familyId: z.string(),
+  childId: z.string(),
+  childName: z.string(),
+  selectedCharacterId: z.string(),
+  characterVariables: z.record(z.string(), z.string()),
+  worldId: z.string().nullable(),
+  prefabId: z.string().nullable(),
+  occasion: z.enum(["app_open", "character_tap", "prefab_interaction"]),
+  activeQuestCount: z.number().int().nonnegative(),
+  hasAnyPointsToday: z.boolean(),
+  totalPointsToday: z.number().int().nonnegative(),
+  pointsBreakdownToday: z.string(),
+  latestActionName: z.string().nullable(),
+  recentActionNames: z.array(z.string()),
+  recentUnlockName: z.string().nullable(),
+});
+
 export const unityBridgeCommandSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("bootstrap"),
@@ -210,6 +229,15 @@ export const unityBridgeCommandSchema = z.discriminatedUnion("kind", [
       requestKind: z.enum(["ticket", "action"]),
       success: z.boolean(),
       message: z.string().nullable().optional(),
+    }),
+  }),
+  z.object({
+    kind: z.literal("ai_line_result"),
+    payload: z.object({
+      requestId: z.string(),
+      success: z.boolean(),
+      line: z.string().nullable().optional(),
+      error: z.string().nullable().optional(),
     }),
   }),
 ]);
@@ -242,6 +270,15 @@ export const unityBridgeEventSchema = z.discriminatedUnion("kind", [
       noteText: z.string().nullable().optional(),
     }),
   }),
+  z.object({
+    kind: z.literal("generate_ai_beat_line"),
+    payload: z.object({
+      requestId: z.string(),
+      familyId: z.string(),
+      prompt: z.string(),
+      context: aiBeatContextSchema,
+    }),
+  }),
 ]);
 
 export type ContentPlatform = z.infer<typeof contentPlatformSchema>;
@@ -250,6 +287,7 @@ export type ContentReleaseStatus = z.infer<typeof contentReleaseStatusSchema>;
 export type ContentRelease = z.infer<typeof contentReleaseSchema>;
 export type ChildSnapshot = z.infer<typeof childSnapshotSchema>;
 export type ChildBootstrap = z.infer<typeof childBootstrapSchema>;
+export type AiBeatContext = z.infer<typeof aiBeatContextSchema>;
 export type UnityBridgeCommand = z.infer<typeof unityBridgeCommandSchema>;
 export type UnityBridgeEvent = z.infer<typeof unityBridgeEventSchema>;
 

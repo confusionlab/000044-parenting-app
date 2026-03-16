@@ -62,6 +62,21 @@ namespace ConfusionLab.Grow.Runtime
             });
         }
 
+        public static void EmitGenerateAiBeatLine(string requestId, string familyId, string prompt, AiBeatContextPayload context)
+        {
+            Emit(new
+            {
+                kind = "generate_ai_beat_line",
+                payload = new
+                {
+                    requestId,
+                    familyId,
+                    prompt,
+                    context,
+                },
+            });
+        }
+
         private static void Emit(object payload)
         {
             var json = JsonConvert.SerializeObject(payload);

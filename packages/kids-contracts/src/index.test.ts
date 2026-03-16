@@ -86,5 +86,47 @@ describe("kids contracts", () => {
         },
       }),
     ).toMatchObject({ kind: "request_ticket" });
+
+    expect(
+      unityBridgeEventSchema.parse({
+        kind: "generate_ai_beat_line",
+        payload: {
+          requestId: "req_1",
+          familyId: "family_1",
+          prompt: "Say hello",
+          context: {
+            version: "v1",
+            familyId: "family_1",
+            childId: "child_1",
+            childName: "Luna",
+            selectedCharacterId: "spark",
+            characterVariables: {
+              characterName: "Spark",
+            },
+            worldId: "home_base",
+            prefabId: null,
+            occasion: "app_open",
+            activeQuestCount: 1,
+            hasAnyPointsToday: true,
+            totalPointsToday: 3,
+            pointsBreakdownToday: "3 Stars",
+            latestActionName: "Brush teeth",
+            recentActionNames: ["Brush teeth"],
+            recentUnlockName: null,
+          },
+        },
+      }),
+    ).toMatchObject({ kind: "generate_ai_beat_line" });
+
+    expect(
+      unityBridgeCommandSchema.parse({
+        kind: "ai_line_result",
+        payload: {
+          requestId: "req_1",
+          success: true,
+          line: "Hello there.",
+        },
+      }),
+    ).toMatchObject({ kind: "ai_line_result" });
   });
 });

@@ -128,12 +128,21 @@ Helpful editor utilities:
 - `Grow > Clear Demo Bootstrap`
 - `Grow > Clear Local World State`
 - `Grow > Open Persistent Data Folder`
+- `Grow > Sync Authored Narrative Content`
 
 `Clear Demo Bootstrap` removes the seeded child snapshot used to simulate Clerk/Convex data in the editor.
 `Clear Local World State` removes device-local toy-world persistence like inventory, toggles, and dragged object positions.
 `Open Persistent Data Folder` opens the shared root folder that contains both the bootstrap files and the local world-state files.
 
-Static product content is no longer generated. Scenes, prefabs, materials, and art under `Assets/` are the source of truth and should be edited directly in Unity.
+World layout and toy interactions are still Unity-authored, but the old authored narrative/script content now has a temporary bridge back into Unity:
+
+- the compiled JSON from `packages/game-world-content/compiled/index.json`
+- a synced Unity `TextAsset` at `Assets/Resources/Grow/game_world_content.json`
+- runtime lookups for main-character and prefab interaction scripts
+
+Run `Grow > Sync Authored Narrative Content` after updating the JSONC-authored script content.
+
+That bridge is intentionally narrow and temporary. Scenes, prefabs, materials, and art under `Assets/` are still the source of truth for the Unity world itself.
 
 Character setup is now:
 

@@ -68,6 +68,16 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
+        private void OnMouseUpAsButton()
+        {
+            if (!isActiveAndEnabled || UiInputGuard.IsPointerOverUi())
+            {
+                return;
+            }
+
+            NarrativeRuntime.RunMainCharacterOccasion("character_tap");
+        }
+
         private void AttachSnapshotStore()
         {
             var nextStore = snapshotStore != null

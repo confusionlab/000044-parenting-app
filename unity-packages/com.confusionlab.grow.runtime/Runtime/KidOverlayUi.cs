@@ -291,39 +291,26 @@ namespace ConfusionLab.Grow.Runtime
             var panelImage = panel.gameObject.AddComponent<Image>();
             panelImage.color = GetPanelColor(selectedPanel);
 
-            var header = CreateUiObject("Header", panel);
-            var headerRect = header.GetComponent<RectTransform>();
-            StretchTop(headerRect, 0f, 0f, 0f, 160f);
-            var headerLayout = header.gameObject.AddComponent<HorizontalLayoutGroup>();
-            headerLayout.padding = new RectOffset(40, 40, 40, 20);
-            headerLayout.spacing = 20;
-            headerLayout.childAlignment = TextAnchor.MiddleCenter;
-            headerLayout.childControlHeight = true;
-            headerLayout.childControlWidth = false;
-            headerLayout.childForceExpandWidth = false;
-
-            AddFlexibleSpacer(header);
-
             panelTitleText = CreateText(
-                header,
+                panel,
                 "PanelTitle",
                 "Points",
                 54,
                 FontStyle.Bold,
                 InkColor,
-                TextAnchor.MiddleCenter);
-            var titleLayout = panelTitleText.gameObject.AddComponent<LayoutElement>();
-            titleLayout.minWidth = 240f;
-            titleLayout.flexibleWidth = 1f;
+                TextAnchor.MiddleLeft);
+            var titleRect = panelTitleText.GetComponent<RectTransform>();
+            StretchTop(titleRect, 40f, 212f, 34f, 92f);
 
-            AddFlexibleSpacer(header);
-
-            CreatePillButton(
-                header,
+            var closeButton = CreatePillButton(
+                panel,
                 "Close",
                 InkColor,
                 PaperStrongColor,
                 CloseOverlays);
+            var closeRect = closeButton.GetComponent<RectTransform>();
+            closeRect.sizeDelta = new Vector2(160f, 68f);
+            AnchorTopRight(closeRect, 36f, 34f);
 
             inlineErrorText = CreateText(
                 panel,
@@ -334,30 +321,10 @@ namespace ConfusionLab.Grow.Runtime
                 DangerColor,
                 TextAnchor.MiddleLeft);
             var inlineErrorRect = inlineErrorText.GetComponent<RectTransform>();
-            StretchTop(inlineErrorRect, 40f, 40f, 220f, 56f);
+            StretchTop(inlineErrorRect, 40f, 40f, 140f, 56f);
 
-            var scrollArea = CreateUiObject("ScrollArea", panel);
-            var scrollRect = scrollArea.gameObject.AddComponent<ScrollRect>();
-            scrollRect.horizontal = false;
-            scrollRect.movementType = ScrollRect.MovementType.Clamped;
-            var scrollAreaRect = scrollArea.GetComponent<RectTransform>();
-            Stretch(scrollAreaRect, 0f, 0f, 0f, 170f);
-            scrollAreaRect.offsetMin = new Vector2(32f, 170f);
-            scrollAreaRect.offsetMax = new Vector2(-32f, -120f);
-
-            var viewport = CreateUiObject("Viewport", scrollArea);
-            var viewportRect = viewport.GetComponent<RectTransform>();
-            Stretch(viewportRect);
-            var viewportImage = viewport.gameObject.AddComponent<Image>();
-            viewportImage.color = new Color(0f, 0f, 0f, 0f);
-            viewport.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-
-            menuContentRoot = CreateUiObject("Content", viewport).GetComponent<RectTransform>();
-            menuContentRoot.anchorMin = new Vector2(0f, 1f);
-            menuContentRoot.anchorMax = new Vector2(1f, 1f);
-            menuContentRoot.pivot = new Vector2(0.5f, 1f);
-            menuContentRoot.anchoredPosition = Vector2.zero;
-            menuContentRoot.sizeDelta = new Vector2(0f, 0f);
+            menuContentRoot = CreateUiObject("Content", panel).GetComponent<RectTransform>();
+            Stretch(menuContentRoot, 32f, 32f, 214f, 120f);
             var menuLayout = menuContentRoot.gameObject.AddComponent<VerticalLayoutGroup>();
             menuLayout.padding = new RectOffset(8, 8, 8, 48);
             menuLayout.spacing = 20;
@@ -366,9 +333,6 @@ namespace ConfusionLab.Grow.Runtime
             menuLayout.childForceExpandHeight = false;
             menuLayout.childForceExpandWidth = true;
             menuContentRoot.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            scrollRect.viewport = viewportRect;
-            scrollRect.content = menuContentRoot;
 
             var tabBar = CreateUiObject("TabBar", panel);
             var tabBarRect = tabBar.GetComponent<RectTransform>();
@@ -397,53 +361,24 @@ namespace ConfusionLab.Grow.Runtime
             var panelImage = panel.gameObject.AddComponent<Image>();
             panelImage.color = PaperColor;
 
-            var header = CreateUiObject("Header", panel);
-            var headerRect = header.GetComponent<RectTransform>();
-            StretchTop(headerRect, 0f, 0f, 0f, 160f);
-            var headerLayout = header.gameObject.AddComponent<HorizontalLayoutGroup>();
-            headerLayout.padding = new RectOffset(40, 40, 40, 20);
-            headerLayout.spacing = 20;
-            headerLayout.childAlignment = TextAnchor.MiddleCenter;
-            headerLayout.childControlHeight = true;
-            headerLayout.childControlWidth = false;
-            headerLayout.childForceExpandWidth = false;
-
             worldStatusText = CreateText(
-                header,
+                panel,
                 "MapTitle",
                 "Map",
                 54,
                 FontStyle.Bold,
                 InkColor,
                 TextAnchor.MiddleLeft);
-            var mapTitleLayout = worldStatusText.gameObject.AddComponent<LayoutElement>();
-            mapTitleLayout.flexibleWidth = 1f;
+            var mapTitleRect = worldStatusText.GetComponent<RectTransform>();
+            StretchTop(mapTitleRect, 40f, 212f, 34f, 92f);
 
-            CreatePillButton(header, "Close", InkColor, PaperStrongColor, CloseOverlays);
+            var mapCloseButton = CreatePillButton(panel, "Close", InkColor, PaperStrongColor, CloseOverlays);
+            var mapCloseRect = mapCloseButton.GetComponent<RectTransform>();
+            mapCloseRect.sizeDelta = new Vector2(160f, 68f);
+            AnchorTopRight(mapCloseRect, 36f, 34f);
 
-            var scrollArea = CreateUiObject("ScrollArea", panel);
-            var scrollRect = scrollArea.gameObject.AddComponent<ScrollRect>();
-            scrollRect.horizontal = false;
-            scrollRect.movementType = ScrollRect.MovementType.Clamped;
-            var scrollAreaRect = scrollArea.GetComponent<RectTransform>();
-            scrollAreaRect.anchorMin = new Vector2(0f, 0f);
-            scrollAreaRect.anchorMax = new Vector2(1f, 1f);
-            scrollAreaRect.offsetMin = new Vector2(32f, 32f);
-            scrollAreaRect.offsetMax = new Vector2(-32f, -150f);
-
-            var viewport = CreateUiObject("Viewport", scrollArea);
-            var viewportRect = viewport.GetComponent<RectTransform>();
-            Stretch(viewportRect);
-            var viewportImage = viewport.gameObject.AddComponent<Image>();
-            viewportImage.color = new Color(0f, 0f, 0f, 0f);
-            viewport.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-
-            mapContentRoot = CreateUiObject("Content", viewport).GetComponent<RectTransform>();
-            mapContentRoot.anchorMin = new Vector2(0f, 1f);
-            mapContentRoot.anchorMax = new Vector2(1f, 1f);
-            mapContentRoot.pivot = new Vector2(0.5f, 1f);
-            mapContentRoot.anchoredPosition = Vector2.zero;
-            mapContentRoot.sizeDelta = new Vector2(0f, 0f);
+            mapContentRoot = CreateUiObject("Content", panel).GetComponent<RectTransform>();
+            Stretch(mapContentRoot, 32f, 32f, 158f, 32f);
             var mapLayout = mapContentRoot.gameObject.AddComponent<VerticalLayoutGroup>();
             mapLayout.padding = new RectOffset(8, 8, 8, 48);
             mapLayout.spacing = 18;
@@ -452,9 +387,6 @@ namespace ConfusionLab.Grow.Runtime
             mapLayout.childForceExpandHeight = false;
             mapLayout.childForceExpandWidth = true;
             mapContentRoot.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-            scrollRect.viewport = viewportRect;
-            scrollRect.content = mapContentRoot;
         }
 
         private void BuildRequestConfirmation()
@@ -1166,6 +1098,14 @@ namespace ConfusionLab.Grow.Runtime
             rectTransform.anchorMax = new Vector2(1f, 0f);
             rectTransform.pivot = new Vector2(1f, 0f);
             rectTransform.anchoredPosition = new Vector2(-right, bottom);
+        }
+
+        private static void AnchorTopRight(RectTransform rectTransform, float right, float top)
+        {
+            rectTransform.anchorMin = new Vector2(1f, 1f);
+            rectTransform.anchorMax = new Vector2(1f, 1f);
+            rectTransform.pivot = new Vector2(1f, 1f);
+            rectTransform.anchoredPosition = new Vector2(-right, -top);
         }
 
         private static Font LoadUiFont()

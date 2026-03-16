@@ -331,6 +331,21 @@ final class AppSessionStore: ObservableObject {
           success: true,
           message: nil
         )
+      case .generateAiBeatLine(let payload):
+        let line: String? = try await convexClient.action(
+          "characterNode:generateAiBeatLine",
+          with: [
+            "familyId": launchContext.familyId,
+            "prompt": payload.prompt,
+            "context": payload.context.convexDictionary,
+          ]
+        )
+        UnityRuntimeLoader.shared.pushAiLineResultIfRunning(
+          requestId: payload.requestId,
+          success: true,
+          line: line,
+          error: nil
+        )
       }
       runtimeErrorMessage = nil
     } catch {
@@ -347,6 +362,13 @@ final class AppSessionStore: ObservableObject {
           requestKind: "action",
           success: false,
           message: error.localizedDescription
+        )
+      case .generateAiBeatLine(let payload):
+        UnityRuntimeLoader.shared.pushAiLineResultIfRunning(
+          requestId: payload.requestId,
+          success: false,
+          line: nil,
+          error: error.localizedDescription
         )
       case .ready, .refreshSnapshot:
         break
