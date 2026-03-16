@@ -56,7 +56,7 @@ final class AppSessionStore: ObservableObject {
     if let convexURL = try? environment.requireConvexURL() {
       convexClient = ConvexClientWithAuth(
         deploymentUrl: convexURL,
-        authProvider: ClerkConvexAuthProvider()
+        authProvider: GrowClerkConvexAuthProvider()
       )
     } else {
       convexClient = nil
@@ -603,9 +603,10 @@ final class AppSessionStore: ObservableObject {
       throw NSError(domain: "GrowKids", code: 1, userInfo: [NSLocalizedDescriptionKey: "No active Clerk session."])
     }
 
-    guard let token = try await session.getToken() else {
+    guard let token = try await session.getToken(.init(template: "convex", skipCache: true)) else {
       throw NSError(domain: "GrowKids", code: 2, userInfo: [NSLocalizedDescriptionKey: "Couldn't get a Clerk session token."])
     }
+    logTokenClaims(token, source: "selector")
 
     guard let url = URL(string: "\(convexURL)/api/query") else {
       throw NSError(domain: "GrowKids", code: 3, userInfo: [NSLocalizedDescriptionKey: "Convex URL is invalid."])
@@ -672,6 +673,41 @@ final class AppSessionStore: ObservableObject {
     print("[GrowKids][AppSessionStore] \(message)")
   }
 
+  private func logTokenClaims(_ token: String, source: String) {
+    let segments = token.split(separator: ".")
+    guard segments.count >= 2 else {
+      log("\(source) token claims unavailable")
+      return
+    }
+
+    var payload = String(segments[1])
+      .replacingOccurrences(of: "-", with: "+")
+      .replacingOccurrences(of: "_", with: "/")
+
+    let remainder = payload.count % 4
+    if remainder != 0 {
+      payload.append(String(repeating: "=", count: 4 - remainder))
+    }
+
+    guard let data = Data(base64Encoded: payload),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+      log("\(source) token claims decode failed")
+      return
+    }
+
+    let issuer = json["iss"] as? String ?? "missing"
+    let audienceDescription: String
+    if let audience = json["aud"] as? String {
+      audienceDescription = audience
+    } else if let audiences = json["aud"] as? [String] {
+      audienceDescription = audiences.joined(separator: ",")
+    } else {
+      audienceDescription = "missing"
+    }
+    let azp = json["azp"] as? String ?? "missing"
+    log("\(source) token claims iss=\(issuer) aud=\(audienceDescription) azp=\(azp)")
+  }
+
   private func describe(_ authState: AuthState<String>) -> String {
     switch authState {
     case .loading:
@@ -725,4 +761,123 @@ private struct ConvexHttpResponse<Value: Decodable>: Decodable {
   let value: Value?
   let errorMessage: String?
   let logLines: [String]
+}
+
+@MainActor
+private final class GrowClerkConvexAuthProvider: AuthProvider {
+  typealias T = String
+
+  private let tokenTemplate = "convex"
+  private var onIdToken: (@Sendable (String?) -> Void)?
+  private var tokenRefreshListenerTask: Task<Void, Never>?
+  private var sessionSyncTask: Task<Void, Never>?
+  private weak var client: ConvexClientWithAuth<String>?
+
+  func bind(client: ConvexClientWithAuth<String>) {
+    self.client = client
+    startSessionSync()
+  }
+
+  func login(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> String {
+    try await authenticate(onIdToken: onIdToken)
+  }
+
+  func loginFromCache(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> String {
+    try await authenticate(onIdToken: onIdToken)
+  }
+
+  func logout() async throws {
+    tokenRefreshListenerTask?.cancel()
+    tokenRefreshListenerTask = nil
+    onIdToken = nil
+    try await Clerk.shared.auth.signOut()
+  }
+
+  nonisolated func extractIdToken(from authResult: String) -> String {
+    authResult
+  }
+
+  private func authenticate(onIdToken: @Sendable @escaping (String?) -> Void) async throws -> String {
+    self.onIdToken = onIdToken
+    let token = try await fetchToken()
+    setupTokenRefreshListener()
+    return token
+  }
+
+  private func fetchToken() async throws -> String {
+    guard Clerk.shared.isLoaded else {
+      throw ClerkConvexAuthError.clerkNotLoaded
+    }
+
+    guard let session = Clerk.shared.session, session.status == .active else {
+      throw ClerkConvexAuthError.noActiveSession
+    }
+
+    guard let token = try await session.getToken(.init(template: tokenTemplate, skipCache: true)) else {
+      throw ClerkConvexAuthError.tokenRetrievalFailed("Token returned nil")
+    }
+
+    return token
+  }
+
+  private func setupTokenRefreshListener() {
+    tokenRefreshListenerTask?.cancel()
+
+    tokenRefreshListenerTask = Task { [weak self] in
+      guard let self else { return }
+
+      for await event in Clerk.shared.auth.events {
+        guard !Task.isCancelled else { break }
+
+        switch event {
+        case .tokenRefreshed:
+          if let token = try? await self.fetchToken() {
+            onIdToken?(token)
+          }
+        default:
+          break
+        }
+      }
+    }
+  }
+
+  private func startSessionSync() {
+    sessionSyncTask?.cancel()
+
+    sessionSyncTask = Task { @MainActor [weak self] in
+      guard let self else { return }
+
+      await syncSession(newSession: Clerk.shared.session)
+
+      for await event in Clerk.shared.auth.events {
+        guard !Task.isCancelled else { break }
+
+        switch event {
+        case .sessionChanged(let oldSession, let newSession):
+          await syncSession(oldSession: oldSession, newSession: newSession)
+        default:
+          break
+        }
+      }
+    }
+  }
+
+  private func syncSession(oldSession: Session? = nil, newSession: Session?) async {
+    guard let client else { return }
+
+    if shouldLogin(oldSession: oldSession, newSession: newSession) {
+      _ = await client.loginFromCache()
+    } else if shouldLogout(oldSession: oldSession, newSession: newSession) {
+      await client.logout()
+    }
+  }
+
+  private func shouldLogin(oldSession: Session?, newSession: Session?) -> Bool {
+    newSession?.status == .active &&
+    (oldSession?.status != .active || oldSession?.id != newSession?.id)
+  }
+
+  private func shouldLogout(oldSession: Session?, newSession: Session?) -> Bool {
+    oldSession?.id != nil && newSession == nil
+  }
 }
