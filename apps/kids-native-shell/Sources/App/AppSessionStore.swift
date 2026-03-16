@@ -269,7 +269,7 @@ final class AppSessionStore: ObservableObject {
         reconcileSelection(with: envelope)
       } catch {
         guard !Task.isCancelled else { return }
-        let message = "Couldn't load child profiles. \(error.localizedDescription)"
+        let message = "Couldn't load child profiles. \(describeError(error))"
         log("selector load failed. \(message)")
         if let bootstrap = lastReadyBootstrap {
           runtimeErrorMessage = message
@@ -407,17 +407,18 @@ final class AppSessionStore: ObservableObject {
         receiveCompletion: { [weak self] completion in
           guard let self else { return }
           if case .failure(let error) = completion {
+            let errorDescription = self.describeError(error)
             self.bootstrapSubscription = nil
             self.activeSubscriptionContext = nil
             if let bootstrap = self.lastReadyBootstrap {
-              self.runtimeErrorMessage = error.localizedDescription
+              self.runtimeErrorMessage = errorDescription
               UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
                 code: "subscription_error",
-                message: error.localizedDescription
+                message: errorDescription
               )
               self.state = .ready(bootstrap)
             } else {
-              self.state = .failure(error.localizedDescription)
+              self.state = .failure(errorDescription)
             }
           }
         },
@@ -442,7 +443,7 @@ final class AppSessionStore: ObservableObject {
               }
             }
           } catch {
-            self.state = .failure(error.localizedDescription)
+            self.state = .failure(self.describeError(error))
           }
         }
       )
@@ -558,34 +559,35 @@ final class AppSessionStore: ObservableObject {
       }
       runtimeErrorMessage = nil
     } catch {
-      log("unity event error: \(error.localizedDescription)")
-      runtimeErrorMessage = error.localizedDescription
+      let errorDescription = describeError(error)
+      log("unity event error: \(errorDescription)")
+      runtimeErrorMessage = errorDescription
       switch event {
       case .requestTicket:
         UnityRuntimeLoader.shared.pushRequestResultIfRunning(
           requestKind: "ticket",
           success: false,
-          message: error.localizedDescription
+          message: errorDescription
         )
       case .requestActionCredit:
         UnityRuntimeLoader.shared.pushRequestResultIfRunning(
           requestKind: "action",
           success: false,
-          message: error.localizedDescription
+          message: errorDescription
         )
       case .generateAiBeatLine(let payload):
         UnityRuntimeLoader.shared.pushAiLineResultIfRunning(
           requestId: payload.requestId,
           success: false,
           line: nil,
-          error: error.localizedDescription
+          error: errorDescription
         )
       case .ready, .refreshSnapshot:
         break
       }
       UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
         code: "mutation_error",
-        message: error.localizedDescription
+        message: errorDescription
       )
       if lastReadyBootstrap != nil {
         subscribeToBootstrapIfPossible(force: true)
@@ -706,6 +708,21 @@ final class AppSessionStore: ObservableObject {
     }
 
     return String(reflecting: error)
+  }
+
+  private func describeError(_ error: Error) -> String {
+    let detailed = String(reflecting: error)
+    let localized = error.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+
+    if localized.isEmpty {
+      return detailed
+    }
+
+    if detailed.contains(localized) {
+      return detailed
+    }
+
+    return "\(localized) [\(detailed)]"
   }
 
   private func codingPathDescription(_ codingPath: [any CodingKey]) -> String {
