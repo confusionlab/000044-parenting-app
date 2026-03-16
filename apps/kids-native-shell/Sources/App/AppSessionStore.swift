@@ -527,14 +527,17 @@ final class AppSessionStore: ObservableObject {
           message: nil
         )
       case .requestActionCredit(let payload):
+        var args: [String: ConvexEncodable?] = [
+          "familyId": selectedChildContext.familyId,
+          "childId": selectedChildContext.childId,
+          "actionDefinitionId": payload.actionDefinitionId,
+        ]
+        if let noteText = payload.noteText, !noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+          args["noteText"] = noteText
+        }
         try await convexClient.mutation(
           "childApp:requestActionCredit",
-          with: [
-            "familyId": selectedChildContext.familyId,
-            "childId": selectedChildContext.childId,
-            "actionDefinitionId": payload.actionDefinitionId,
-            "noteText": payload.noteText,
-          ]
+          with: args
         )
         UnityRuntimeLoader.shared.pushRequestResultIfRunning(
           requestKind: "action",
