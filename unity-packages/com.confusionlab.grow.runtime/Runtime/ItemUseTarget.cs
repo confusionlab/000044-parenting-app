@@ -20,6 +20,7 @@ namespace ConfusionLab.Grow.Runtime
 
         [SerializeField] private InventoryStore inventoryStore;
         [SerializeField] private SnapshotStore snapshotStore;
+        [SerializeField] private LocalWorldStateStore localWorldStateStore;
         [SerializeField] private string acceptedItemId = "apple";
         [SerializeField] private int quantityRequired = 1;
         [SerializeField] private bool consumeOnUse = true;
@@ -28,7 +29,6 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private OwnerScopeType ownerScopeType = OwnerScopeType.Child;
         [SerializeField] private string ownerScopeIdOverride = string.Empty;
         [SerializeField] private string worldId = "toy_box_demo";
-        [SerializeField] private string contentRevision = "toy_box_demo_v1";
         [SerializeField] private SuccessWriteMode successWriteMode = SuccessWriteMode.Bool;
         [SerializeField] private string successStateKey = "appleDelivered";
         [SerializeField] private bool successBoolValue = true;
@@ -82,39 +82,41 @@ namespace ConfusionLab.Grow.Runtime
 
         private void ApplySuccessWrite()
         {
-            if (successWriteMode == SuccessWriteMode.None || snapshotStore == null || string.IsNullOrWhiteSpace(successStateKey))
+            if (successWriteMode == SuccessWriteMode.None || localWorldStateStore == null || string.IsNullOrWhiteSpace(successStateKey))
             {
                 return;
             }
 
             var ownerScopeKey = ownerScopeType.ToScopeKey();
-            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(snapshotStore, ownerScopeIdOverride);
+            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(
+                localWorldStateStore.CurrentFamilyId,
+                localWorldStateStore.CurrentChildId,
+                ownerScopeIdOverride
+            );
 
             switch (successWriteMode)
             {
                 case SuccessWriteMode.Bool:
-                    snapshotStore.SetWorldStateValue(
+                    localWorldStateStore.SetWorldStateValue(
                         ownerScopeKey,
                         ownerScopeId,
                         worldId,
-                        contentRevision,
                         successStateKey,
                         new JValue(successBoolValue)
                     );
                     return;
                 case SuccessWriteMode.Counter:
-                    var nextValue = snapshotStore.GetWorldStateNumber(
+                    var nextValue = localWorldStateStore.GetWorldStateNumber(
                         ownerScopeKey,
                         ownerScopeId,
                         worldId,
                         successStateKey,
                         0f
                     ) + Mathf.Max(1, successCounterIncrement);
-                    snapshotStore.SetWorldStateValue(
+                    localWorldStateStore.SetWorldStateValue(
                         ownerScopeKey,
                         ownerScopeId,
                         worldId,
-                        contentRevision,
                         successStateKey,
                         new JValue(nextValue)
                     );
@@ -126,18 +128,22 @@ namespace ConfusionLab.Grow.Runtime
 
         private bool IsAlreadySatisfied()
         {
-            if (snapshotStore == null || string.IsNullOrWhiteSpace(successStateKey))
+            if (localWorldStateStore == null || string.IsNullOrWhiteSpace(successStateKey))
             {
                 return false;
             }
 
             var ownerScopeKey = ownerScopeType.ToScopeKey();
-            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(snapshotStore, ownerScopeIdOverride);
+            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(
+                localWorldStateStore.CurrentFamilyId,
+                localWorldStateStore.CurrentChildId,
+                ownerScopeIdOverride
+            );
 
             switch (successWriteMode)
             {
                 case SuccessWriteMode.Bool:
-                    return snapshotStore.GetWorldStateBoolean(
+                    return localWorldStateStore.GetWorldStateBoolean(
                         ownerScopeKey,
                         ownerScopeId,
                         worldId,
@@ -145,7 +151,7 @@ namespace ConfusionLab.Grow.Runtime
                         false
                     ) == successBoolValue;
                 case SuccessWriteMode.Counter:
-                    return snapshotStore.GetWorldStateNumber(
+                    return localWorldStateStore.GetWorldStateNumber(
                         ownerScopeKey,
                         ownerScopeId,
                         worldId,
@@ -171,6 +177,13 @@ namespace ConfusionLab.Grow.Runtime
                 snapshotStore = SnapshotStore.Instance != null
                     ? SnapshotStore.Instance
                     : FindFirstObjectByType<SnapshotStore>();
+            }
+
+            if (localWorldStateStore == null)
+            {
+                localWorldStateStore = LocalWorldStateStore.Instance != null
+                    ? LocalWorldStateStore.Instance
+                    : FindFirstObjectByType<LocalWorldStateStore>();
             }
         }
     }

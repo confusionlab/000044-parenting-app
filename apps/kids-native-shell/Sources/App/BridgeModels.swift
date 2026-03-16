@@ -257,8 +257,6 @@ enum UnityBridgeEvent: Decodable {
   case refreshSnapshot
   case requestTicket(RequestTicketPayload)
   case requestActionCredit(RequestActionCreditPayload)
-  case saveWorldState(SaveWorldStatePayload)
-  case setWorldParameter(SetWorldParameterPayload)
 
   struct RequestTicketPayload: Decodable {
     let familyId: String
@@ -271,25 +269,6 @@ enum UnityBridgeEvent: Decodable {
     let childId: String
     let actionDefinitionId: String
     let noteText: String?
-  }
-
-  struct SaveWorldStatePayload: Decodable {
-    let familyId: String
-    let childId: String
-    let ownerScopeType: String
-    let ownerScopeId: String
-    let worldId: String
-    let contentRevision: String
-    let stateJson: String
-  }
-
-  struct SetWorldParameterPayload: Decodable {
-    let familyId: String
-    let childId: String
-    let ownerScopeType: String
-    let ownerScopeId: String
-    let parameterKey: String
-    let valueJson: String
   }
 
   private enum CodingKeys: String, CodingKey {
@@ -310,10 +289,6 @@ enum UnityBridgeEvent: Decodable {
       self = .requestTicket(try container.decode(RequestTicketPayload.self, forKey: .payload))
     case "request_action_credit":
       self = .requestActionCredit(try container.decode(RequestActionCreditPayload.self, forKey: .payload))
-    case "save_world_state":
-      self = .saveWorldState(try container.decode(SaveWorldStatePayload.self, forKey: .payload))
-    case "set_world_parameter":
-      self = .setWorldParameter(try container.decode(SetWorldParameterPayload.self, forKey: .payload))
     default:
       throw DecodingError.dataCorruptedError(
         forKey: .kind,

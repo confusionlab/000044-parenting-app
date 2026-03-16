@@ -7,6 +7,7 @@ namespace ConfusionLab.Grow.Runtime
     public sealed class StateVisualToggle : MonoBehaviour
     {
         [SerializeField] private SnapshotStore snapshotStore;
+        [SerializeField] private LocalWorldStateStore localWorldStateStore;
         [SerializeField] private OwnerScopeType ownerScopeType = OwnerScopeType.Child;
         [SerializeField] private string ownerScopeIdOverride = string.Empty;
         [SerializeField] private string worldId = "toy_box_demo";
@@ -34,6 +35,11 @@ namespace ConfusionLab.Grow.Runtime
             {
                 snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             }
+
+            if (localWorldStateStore != null)
+            {
+                localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            }
         }
 
         private void AttachSnapshotStore()
@@ -57,6 +63,26 @@ namespace ConfusionLab.Grow.Runtime
             snapshotStore = nextStore;
             snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             snapshotStore.SnapshotChanged += HandleSnapshotChanged;
+
+            var nextLocalStore = localWorldStateStore != null
+                ? localWorldStateStore
+                : LocalWorldStateStore.Instance != null
+                    ? LocalWorldStateStore.Instance
+                    : FindFirstObjectByType<LocalWorldStateStore>();
+
+            if (nextLocalStore == null)
+            {
+                return;
+            }
+
+            if (localWorldStateStore != null)
+            {
+                localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            }
+
+            localWorldStateStore = nextLocalStore;
+            localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            localWorldStateStore.StateChanged += HandleLocalStateChanged;
         }
 
         private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
@@ -64,16 +90,25 @@ namespace ConfusionLab.Grow.Runtime
             ApplyVisualState();
         }
 
+        private void HandleLocalStateChanged()
+        {
+            ApplyVisualState();
+        }
+
         private void ApplyVisualState()
         {
-            if (snapshotStore == null || string.IsNullOrWhiteSpace(stateKey))
+            if (localWorldStateStore == null || string.IsNullOrWhiteSpace(stateKey))
             {
                 return;
             }
 
-            var isTrue = snapshotStore.GetWorldStateBoolean(
+            var isTrue = localWorldStateStore.GetWorldStateBoolean(
                 ownerScopeType.ToScopeKey(),
-                ownerScopeType.ResolveOwnerScopeId(snapshotStore, ownerScopeIdOverride),
+                ownerScopeType.ResolveOwnerScopeId(
+                    localWorldStateStore.CurrentFamilyId,
+                    localWorldStateStore.CurrentChildId,
+                    ownerScopeIdOverride
+                ),
                 worldId,
                 stateKey,
                 defaultValue

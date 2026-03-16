@@ -40,14 +40,26 @@ Use `SnapshotStore.Instance` from world scripts to:
 - check unlocks
 - read balances
 - inspect ticket and action availability
-- read child and family world state
-- read child and family world parameters
+- read synced child and family config/state that should come from Convex
 - submit ticket requests
 - submit action-credit requests
-- persist world state back to Convex
-- push world parameter changes back to Convex
 
-This runtime data layer is for live player state only. Static product content stays Unity-authored.
+`SnapshotStore` is the read-only live player/config layer. Static product content stays Unity-authored.
+
+For toy-world persistence that should stay on a single device, use:
+
+```text
+ConfusionLab.Grow.Runtime.LocalWorldStateStore
+```
+
+Use `LocalWorldStateStore.Instance` for per-device state such as:
+
+- dragged prop positions
+- lamp toggles
+- local room clutter
+- lightweight scene inventory state
+
+That local state lives under `Application.persistentDataPath/grow-local-state/...` and does not sync back to Convex.
 
 ## World-building primitives
 
@@ -56,9 +68,9 @@ The local UPM runtime package now includes the first reusable world-building com
 - `UnlockGate`
   - show or hide referenced world objects based on an unlock id from Convex
 - `WorldStateBool`
-  - bind a persisted boolean in child or family world state and toggle it from Unity
+  - bind a persisted boolean in device-local world state and toggle it from Unity
 - `PersistedPosition2D`
-  - restore and save a 2D transform position into world state
+  - restore and save a 2D transform position into device-local world state
 - `TapInteractable`
   - simple tap/click interaction hook for world objects
 - `Draggable2D`
@@ -76,10 +88,11 @@ Recommended usage:
 
 - put static art, prefabs, scenes, and authored object behavior in Unity
 - use `UnlockGate` to gate authored objects with backend unlock ids
-- use `WorldStateBool` and `PersistedPosition2D` for lightweight persisted toy-world state
+- use `WorldStateBool`, `PersistedPosition2D`, collectibles, and inventory for lightweight device-local toy-world state
 - use `SnapshotStore.Instance` directly from custom scripts when a prefab needs richer data than the stock components expose
+- use `LocalWorldStateStore.Instance` when the state is nice to keep on this iPad but okay to lose on reinstall/device change
 
-The native shell now also pushes live bootstrap updates and runtime error messages into Unity while the game is running, so optimistic local state can reconcile back to Convex-authoritative data without restarting the app.
+The native shell now pushes live bootstrap updates and runtime error messages into Unity while the game is running, so parent-side config, unlocks, balances, and character changes can update without restarting the app.
 
 ## Running in the Unity Editor
 
@@ -95,7 +108,8 @@ That flow gives the editor a local bootstrap snapshot in `Application.persistent
 - child profile data
 - unlock ids
 - balances
-- persisted world state
+- synced Convex snapshot data
+- local device toy-world persistence
 - inventory-backed toy interactions
 - the cat base sprite as the main character
 - tap empty ground to make the cat hop around the room

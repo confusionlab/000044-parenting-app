@@ -32,5 +32,21 @@ namespace ConfusionLab.Grow.Runtime
                 ? snapshotStore.FamilyId
                 : snapshotStore.ChildId;
         }
+
+        public static string ResolveOwnerScopeId(
+            this OwnerScopeType scopeType,
+            string familyId,
+            string childId,
+            string ownerScopeIdOverride)
+        {
+            if (!string.IsNullOrWhiteSpace(ownerScopeIdOverride))
+            {
+                return ownerScopeIdOverride;
+            }
+
+            return scopeType == OwnerScopeType.FamilyShared
+                ? familyId ?? string.Empty
+                : childId ?? string.Empty;
+        }
     }
 }

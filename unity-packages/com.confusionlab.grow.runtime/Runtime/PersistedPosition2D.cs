@@ -12,10 +12,10 @@ namespace ConfusionLab.Grow.Runtime
         public sealed class Vector3Event : UnityEvent<Vector3> { }
 
         [SerializeField] private SnapshotStore snapshotStore;
+        [SerializeField] private LocalWorldStateStore localWorldStateStore;
         [SerializeField] private OwnerScopeType ownerScopeType = OwnerScopeType.Child;
         [SerializeField] private string ownerScopeIdOverride = string.Empty;
         [SerializeField] private string worldId = string.Empty;
-        [SerializeField] private string contentRevision = "v1";
         [SerializeField] private string stateKey = "position";
         [SerializeField] private bool useLocalPosition;
         [SerializeField] private bool saveOnDisable;
@@ -24,13 +24,13 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnEnable()
         {
-            AttachSnapshotStore();
+            AttachStores();
             ApplySavedPosition();
         }
 
         private void Start()
         {
-            AttachSnapshotStore();
+            AttachStores();
             ApplySavedPosition();
         }
 
@@ -45,11 +45,16 @@ namespace ConfusionLab.Grow.Runtime
             {
                 snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             }
+
+            if (localWorldStateStore != null)
+            {
+                localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            }
         }
 
         public void ApplySavedPosition()
         {
-            if (snapshotStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
+            if (localWorldStateStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
             {
                 return;
             }
@@ -65,8 +70,12 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             var ownerScopeKey = ownerScopeType.ToScopeKey();
-            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(snapshotStore, ownerScopeIdOverride);
-            var state = snapshotStore.GetWorldStateOrEmpty(ownerScopeKey, ownerScopeId, worldId);
+            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(
+                localWorldStateStore.CurrentFamilyId,
+                localWorldStateStore.CurrentChildId,
+                ownerScopeIdOverride
+            );
+            var state = localWorldStateStore.GetWorldStateOrEmpty(ownerScopeKey, ownerScopeId, worldId);
             if (!state.TryGetValue(stateKey, out var valueToken) || valueToken is not JObject positionObject)
             {
                 return;
@@ -92,7 +101,7 @@ namespace ConfusionLab.Grow.Runtime
 
         public void SaveCurrentPosition()
         {
-            if (snapshotStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
+            if (localWorldStateStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
             {
                 return;
             }
@@ -105,17 +114,20 @@ namespace ConfusionLab.Grow.Runtime
                 ["z"] = currentPosition.z,
             };
 
-            snapshotStore.SetWorldStateValue(
+            localWorldStateStore.SetWorldStateValue(
                 ownerScopeType.ToScopeKey(),
-                ownerScopeType.ResolveOwnerScopeId(snapshotStore, ownerScopeIdOverride),
+                ownerScopeType.ResolveOwnerScopeId(
+                    localWorldStateStore.CurrentFamilyId,
+                    localWorldStateStore.CurrentChildId,
+                    ownerScopeIdOverride
+                ),
                 worldId,
-                contentRevision,
                 stateKey,
                 payload
             );
         }
 
-        private void AttachSnapshotStore()
+        private void AttachStores()
         {
             var nextStore = snapshotStore != null
                 ? snapshotStore
@@ -136,9 +148,34 @@ namespace ConfusionLab.Grow.Runtime
             snapshotStore = nextStore;
             snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             snapshotStore.SnapshotChanged += HandleSnapshotChanged;
+
+            var nextLocalStore = localWorldStateStore != null
+                ? localWorldStateStore
+                : LocalWorldStateStore.Instance != null
+                    ? LocalWorldStateStore.Instance
+                    : FindFirstObjectByType<LocalWorldStateStore>();
+
+            if (nextLocalStore == null)
+            {
+                return;
+            }
+
+            if (localWorldStateStore != null)
+            {
+                localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            }
+
+            localWorldStateStore = nextLocalStore;
+            localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            localWorldStateStore.StateChanged += HandleLocalStateChanged;
         }
 
         private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
+        {
+            ApplySavedPosition();
+        }
+
+        private void HandleLocalStateChanged()
         {
             ApplySavedPosition();
         }

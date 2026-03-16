@@ -53,54 +53,6 @@ namespace ConfusionLab.Grow.Runtime
             });
         }
 
-        public static void EmitSaveWorldState(
-            string familyId,
-            string childId,
-            string ownerScopeType,
-            string ownerScopeId,
-            string worldId,
-            string contentRevision,
-            string stateJson)
-        {
-            Emit(new
-            {
-                kind = "save_world_state",
-                payload = new
-                {
-                    familyId,
-                    childId,
-                    ownerScopeType,
-                    ownerScopeId,
-                    worldId,
-                    contentRevision,
-                    stateJson = stateJson ?? "{}",
-                },
-            });
-        }
-
-        public static void EmitSetWorldParameter(
-            string familyId,
-            string childId,
-            string ownerScopeType,
-            string ownerScopeId,
-            string parameterKey,
-            string valueJson)
-        {
-            Emit(new
-            {
-                kind = "set_world_parameter",
-                payload = new
-                {
-                    familyId,
-                    childId,
-                    ownerScopeType,
-                    ownerScopeId,
-                    parameterKey,
-                    valueJson = valueJson ?? "null",
-                },
-            });
-        }
-
         public static void EmitRefreshSnapshot()
         {
             Emit(new

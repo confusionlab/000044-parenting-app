@@ -19,10 +19,10 @@ namespace ConfusionLab.Grow.Runtime
         public static InventoryStore Instance { get; private set; }
 
         [SerializeField] private SnapshotStore snapshotStore;
+        [SerializeField] private LocalWorldStateStore localWorldStateStore;
         [SerializeField] private OwnerScopeType ownerScopeType = OwnerScopeType.Child;
         [SerializeField] private string ownerScopeIdOverride = string.Empty;
         [SerializeField] private string worldId = "toy_box_demo";
-        [SerializeField] private string contentRevision = "toy_box_demo_v1";
         [SerializeField] private string stateKey = "inventoryItems";
 
         public event Action<InventoryStore> InventoryChanged;
@@ -45,14 +45,14 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnEnable()
         {
-            AttachSnapshotStore();
-            ApplyFromSnapshot();
+            AttachStores();
+            ApplyFromLocalState();
         }
 
         private void Start()
         {
-            AttachSnapshotStore();
-            ApplyFromSnapshot();
+            AttachStores();
+            ApplyFromLocalState();
         }
 
         private void OnDisable()
@@ -61,6 +61,11 @@ namespace ConfusionLab.Grow.Runtime
             {
                 snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             }
+
+            if (localWorldStateStore != null)
+            {
+                localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            }
         }
 
         private void OnDestroy()
@@ -68,6 +73,11 @@ namespace ConfusionLab.Grow.Runtime
             if (snapshotStore != null)
             {
                 snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
+            }
+
+            if (localWorldStateStore != null)
+            {
+                localWorldStateStore.StateChanged -= HandleLocalStateChanged;
             }
 
             if (Instance == this)
@@ -137,10 +147,10 @@ namespace ConfusionLab.Grow.Runtime
 
         public void RefreshFromSnapshot()
         {
-            ApplyFromSnapshot();
+            ApplyFromLocalState();
         }
 
-        private void AttachSnapshotStore()
+        private void AttachStores()
         {
             var nextStore = snapshotStore != null
                 ? snapshotStore
@@ -161,23 +171,52 @@ namespace ConfusionLab.Grow.Runtime
             snapshotStore = nextStore;
             snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             snapshotStore.SnapshotChanged += HandleSnapshotChanged;
+
+            var nextLocalStore = localWorldStateStore != null
+                ? localWorldStateStore
+                : LocalWorldStateStore.Instance != null
+                    ? LocalWorldStateStore.Instance
+                    : FindFirstObjectByType<LocalWorldStateStore>();
+
+            if (nextLocalStore == null)
+            {
+                return;
+            }
+
+            if (localWorldStateStore != null)
+            {
+                localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            }
+
+            localWorldStateStore = nextLocalStore;
+            localWorldStateStore.StateChanged -= HandleLocalStateChanged;
+            localWorldStateStore.StateChanged += HandleLocalStateChanged;
         }
 
         private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
         {
-            ApplyFromSnapshot();
+            ApplyFromLocalState();
         }
 
-        private void ApplyFromSnapshot()
+        private void HandleLocalStateChanged()
         {
-            if (snapshotStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
+            ApplyFromLocalState();
+        }
+
+        private void ApplyFromLocalState()
+        {
+            if (localWorldStateStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
             {
                 return;
             }
 
             var ownerScopeKey = ownerScopeType.ToScopeKey();
-            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(snapshotStore, ownerScopeIdOverride);
-            var state = snapshotStore.GetWorldStateOrEmpty(ownerScopeKey, ownerScopeId, worldId);
+            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(
+                localWorldStateStore.CurrentFamilyId,
+                localWorldStateStore.CurrentChildId,
+                ownerScopeIdOverride
+            );
+            var state = localWorldStateStore.GetWorldStateOrEmpty(ownerScopeKey, ownerScopeId, worldId);
             if (!state.TryGetValue(stateKey, out var valueToken) || valueToken is not JArray itemsArray)
             {
                 if (quantityByItemId.Count == 0)
@@ -208,14 +247,18 @@ namespace ConfusionLab.Grow.Runtime
 
         private void PersistInventory()
         {
-            if (snapshotStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
+            if (localWorldStateStore == null || string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(stateKey))
             {
                 return;
             }
 
             var ownerScopeKey = ownerScopeType.ToScopeKey();
-            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(snapshotStore, ownerScopeIdOverride);
-            var nextState = snapshotStore.GetWorldStateOrEmpty(ownerScopeKey, ownerScopeId, worldId);
+            var ownerScopeId = ownerScopeType.ResolveOwnerScopeId(
+                localWorldStateStore.CurrentFamilyId,
+                localWorldStateStore.CurrentChildId,
+                ownerScopeIdOverride
+            );
+            var nextState = localWorldStateStore.GetWorldStateOrEmpty(ownerScopeKey, ownerScopeId, worldId);
             var itemsArray = new JArray(
                 quantityByItemId
                     .OrderBy((entry) => entry.Key, StringComparer.Ordinal)
@@ -227,7 +270,7 @@ namespace ConfusionLab.Grow.Runtime
             );
 
             nextState[stateKey] = itemsArray;
-            snapshotStore.SaveWorldState(ownerScopeKey, ownerScopeId, worldId, contentRevision, nextState);
+            localWorldStateStore.SaveWorldState(ownerScopeKey, ownerScopeId, worldId, nextState);
         }
 
         private void PublishInventory()

@@ -188,31 +188,6 @@ export const childBootstrapSchema = z.object({
   snapshot: childSnapshotSchema,
 });
 
-export const worldStateMutationSchema = z.object({
-  familyId: z.string(),
-  childId: z.string(),
-  ownerScopeType: ownerScopeTypeSchema,
-  ownerScopeId: z.string(),
-  worldId: z.string(),
-  contentRevision: z.string(),
-  stateJson: z.string(),
-});
-
-export const parameterMutationValueSchema = z.union([
-  z.string(),
-  z.number(),
-  z.boolean(),
-]);
-
-export const worldParameterMutationSchema = z.object({
-  familyId: z.string(),
-  childId: z.string(),
-  ownerScopeType: ownerScopeTypeSchema,
-  ownerScopeId: z.string(),
-  parameterKey: z.string(),
-  valueJson: z.string(),
-});
-
 export const unityBridgeCommandSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("bootstrap"),
@@ -259,14 +234,6 @@ export const unityBridgeEventSchema = z.discriminatedUnion("kind", [
       noteText: z.string().nullable().optional(),
     }),
   }),
-  z.object({
-    kind: z.literal("save_world_state"),
-    payload: worldStateMutationSchema,
-  }),
-  z.object({
-    kind: z.literal("set_world_parameter"),
-    payload: worldParameterMutationSchema,
-  }),
 ]);
 
 export type ContentPlatform = z.infer<typeof contentPlatformSchema>;
@@ -275,8 +242,6 @@ export type ContentReleaseStatus = z.infer<typeof contentReleaseStatusSchema>;
 export type ContentRelease = z.infer<typeof contentReleaseSchema>;
 export type ChildSnapshot = z.infer<typeof childSnapshotSchema>;
 export type ChildBootstrap = z.infer<typeof childBootstrapSchema>;
-export type WorldStateMutation = z.infer<typeof worldStateMutationSchema>;
-export type WorldParameterMutation = z.infer<typeof worldParameterMutationSchema>;
 export type UnityBridgeCommand = z.infer<typeof unityBridgeCommandSchema>;
 export type UnityBridgeEvent = z.infer<typeof unityBridgeEventSchema>;
 

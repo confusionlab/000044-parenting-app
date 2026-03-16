@@ -3,9 +3,7 @@ import {
   buildChildBootstrap,
   buildChildSnapshot,
   contentReleaseSchema,
-  type JsonValue,
   normalizeBalances,
-  parameterMutationValueSchema,
   sortPointTypes,
 } from "@repo/kids-contracts";
 import {
@@ -20,7 +18,6 @@ import { requireFamilyMembership, requireMembership } from "./lib/auth";
 import { insertDomainEvent, resolveTicket } from "./lib/events";
 import { buildKidHomeView } from "./lib/projections";
 import { buildDashboardView, loadFamilyGraph } from "./lib/projections";
-import { parseJsonSafely } from "./lib/security";
 
 const contentPlatformValidator = v.union(v.literal("ios"));
 const contentChannelValidator = v.union(
@@ -151,151 +148,6 @@ export const recordLaunch = mutation({
     return {
       ok: true,
       occurredAt: now,
-    };
-  },
-});
-
-export const saveWorldState = mutation({
-  args: {
-    familyId: v.string(),
-    childId: v.string(),
-    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
-    ownerScopeId: v.string(),
-    worldId: v.string(),
-    contentRevision: v.string(),
-    stateJson: v.string(),
-  },
-  handler: async (ctx, args) => {
-    await requireFamilyMembership(ctx, args.familyId);
-
-    if (args.ownerScopeType === "family_shared" && args.ownerScopeId !== args.familyId) {
-      throw new Error("Family-shared world state must use the current family id.");
-    }
-
-    if (args.ownerScopeType === "child" && args.ownerScopeId !== args.childId) {
-      throw new Error("Child world state must use the active child id.");
-    }
-
-    const child = await ctx.db
-      .query("children")
-      .withIndex("by_domain_id", (query) => query.eq("id", args.childId))
-      .unique();
-
-    if (!child || child.familyId !== args.familyId) {
-      throw new Error("Child not found for this family.");
-    }
-
-    const parsed = parseJsonSafely<Record<string, JsonValue>>(args.stateJson, {});
-    const sanitizedStateJson = JSON.stringify(parsed);
-    const now = new Date().toISOString();
-    const existing = await ctx.db
-      .query("worldStates")
-      .withIndex("by_family_owner_world", (query) =>
-        query
-          .eq("familyId", args.familyId)
-          .eq("ownerScopeType", args.ownerScopeType)
-          .eq("ownerScopeId", args.ownerScopeId)
-          .eq("worldId", args.worldId),
-      )
-      .unique();
-
-    if (existing) {
-      await ctx.db.patch(existing._id, {
-        contentRevision: args.contentRevision,
-        stateJson: sanitizedStateJson,
-        updatedAt: now,
-      });
-
-      return {
-        ok: true,
-        worldStateId: existing.id,
-        updatedAt: now,
-      };
-    }
-
-    const worldStateId = createStableId("world_state");
-    await ctx.db.insert("worldStates", {
-      id: worldStateId,
-      familyId: args.familyId,
-      ownerScopeType: args.ownerScopeType,
-      ownerScopeId: args.ownerScopeId,
-      worldId: args.worldId,
-      contentRevision: args.contentRevision,
-      stateJson: sanitizedStateJson,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    return {
-      ok: true,
-      worldStateId,
-      updatedAt: now,
-    };
-  },
-});
-
-export const setWorldParameter = mutation({
-  args: {
-    familyId: v.string(),
-    childId: v.string(),
-    ownerScopeType: v.union(v.literal("child"), v.literal("family_shared")),
-    ownerScopeId: v.string(),
-    parameterKey: v.string(),
-    value: v.union(v.string(), v.number(), v.boolean()),
-  },
-  handler: async (ctx, args) => {
-    await requireFamilyMembership(ctx, args.familyId);
-    parameterMutationValueSchema.parse(args.value);
-
-    if (args.ownerScopeType === "family_shared" && args.ownerScopeId !== args.familyId) {
-      throw new Error("Family-shared parameters must use the current family id.");
-    }
-
-    if (args.ownerScopeType === "child" && args.ownerScopeId !== args.childId) {
-      throw new Error("Child parameters must use the active child id.");
-    }
-
-    const now = new Date().toISOString();
-    const existing = await ctx.db
-      .query("worldParameterValues")
-      .withIndex("by_family_owner", (query) =>
-        query
-          .eq("familyId", args.familyId)
-          .eq("ownerScopeType", args.ownerScopeType)
-          .eq("ownerScopeId", args.ownerScopeId),
-      )
-      .collect();
-
-    const match = existing.find((entry) => entry.parameterKey === args.parameterKey);
-
-    if (match) {
-      await ctx.db.patch(match._id, {
-        value: args.value,
-        updatedAt: now,
-      });
-
-      return {
-        ok: true,
-        parameterId: match.id,
-        updatedAt: now,
-      };
-    }
-
-    const parameterId = createStableId("param");
-    await ctx.db.insert("worldParameterValues", {
-      id: parameterId,
-      familyId: args.familyId,
-      ownerScopeType: args.ownerScopeType,
-      ownerScopeId: args.ownerScopeId,
-      parameterKey: args.parameterKey,
-      value: args.value,
-      updatedAt: now,
-    });
-
-    return {
-      ok: true,
-      parameterId,
-      updatedAt: now,
     };
   },
 });

@@ -321,39 +321,6 @@ final class AppSessionStore: ObservableObject {
             "noteText": payload.noteText,
           ]
         )
-      case .saveWorldState(let payload):
-        try await convexClient.mutation(
-          "childApp:saveWorldState",
-          with: [
-            "familyId": launchContext.familyId,
-            "childId": launchContext.childId,
-            "ownerScopeType": payload.ownerScopeType,
-            "ownerScopeId": payload.ownerScopeId,
-            "worldId": payload.worldId,
-            "contentRevision": payload.contentRevision,
-            "stateJson": payload.stateJson,
-          ]
-        )
-      case .setWorldParameter(let payload):
-        let rawValue = try JSONDecoder().decode(JSONValue.self, from: Data(payload.valueJson.utf8))
-        guard let parameterValue = rawValue.convexScalarValue else {
-          throw NSError(
-            domain: "GrowKids",
-            code: 400,
-            userInfo: [NSLocalizedDescriptionKey: "World parameters must be a string, number, or boolean."]
-          )
-        }
-        try await convexClient.mutation(
-          "childApp:setWorldParameter",
-          with: [
-            "familyId": launchContext.familyId,
-            "childId": launchContext.childId,
-            "ownerScopeType": payload.ownerScopeType,
-            "ownerScopeId": payload.ownerScopeId,
-            "parameterKey": payload.parameterKey,
-            "value": parameterValue,
-          ]
-        )
       }
       runtimeErrorMessage = nil
     } catch {
@@ -382,26 +349,6 @@ final class AppSessionStore: ObservableObject {
   private func persistLaunchContext(_ context: ChildLaunchContext) {
     if let data = try? JSONEncoder().encode(context) {
       defaults.set(data, forKey: ChildLaunchContext.storageKey)
-    }
-  }
-}
-
-private extension JSONValue {
-  var convexScalarValue: ConvexEncodable? {
-    switch self {
-    case .string(let value):
-      return value
-    case .number(let value):
-      if value.rounded() == value {
-        return Int(value)
-      }
-      return value
-    case .bool(let value):
-      return value
-    case .null:
-      return nil
-    case .object, .array:
-      return nil
     }
   }
 }

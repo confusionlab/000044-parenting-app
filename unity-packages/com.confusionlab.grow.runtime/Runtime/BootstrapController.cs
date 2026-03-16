@@ -114,50 +114,6 @@ namespace ConfusionLab.Grow.Runtime
             );
         }
 
-        public void SaveWorldState(
-            string ownerScopeType,
-            string ownerScopeId,
-            string worldId,
-            string contentRevision,
-            string stateJson)
-        {
-            if (!HasBootstrap())
-            {
-                return;
-            }
-
-            NativeBridge.EmitSaveWorldState(
-                CurrentBootstrap.familyId,
-                CurrentBootstrap.childId,
-                ownerScopeType,
-                ownerScopeId,
-                worldId,
-                contentRevision,
-                stateJson
-            );
-        }
-
-        public void SetWorldParameter(
-            string ownerScopeType,
-            string ownerScopeId,
-            string parameterKey,
-            string valueJson)
-        {
-            if (!HasBootstrap())
-            {
-                return;
-            }
-
-            NativeBridge.EmitSetWorldParameter(
-                CurrentBootstrap.familyId,
-                CurrentBootstrap.childId,
-                ownerScopeType,
-                ownerScopeId,
-                parameterKey,
-                valueJson
-            );
-        }
-
         public void ReceiveNativeCommand(string json)
         {
             if (string.IsNullOrWhiteSpace(json))
