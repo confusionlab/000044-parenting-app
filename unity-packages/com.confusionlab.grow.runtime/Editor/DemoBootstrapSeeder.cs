@@ -155,16 +155,16 @@ namespace ConfusionLab.Grow.Editor
                     {
                         new QuestProgressSnapshot
                         {
-                            QuestId = "quest_feed_the_chest",
+                            QuestId = "quest_cleanup_streak",
                             OwnerScopeType = "child",
                             OwnerScopeId = DemoChildId,
                             CurrentValue = 1,
                             TargetValue = 3,
                             IsCompleted = false,
                             ActivatedAt = timestamp,
-                            QuestName = "Feed the chest",
-                            ChallengeLabel = "Give the chest 3 apples.",
-                            ProgressLabel = "1 of 3 apples delivered",
+                            QuestName = "Cleanup streak",
+                            ChallengeLabel = "Do Help clean up 3 times.",
+                            ProgressLabel = "1/3 done",
                             UnlockDefinitionId = "unlock_demo_statue",
                             UnlockName = "Statue surprise",
                         },
@@ -173,14 +173,14 @@ namespace ConfusionLab.Grow.Editor
                     {
                         new QuestBookEntrySnapshot
                         {
-                            QuestId = "quest_polish_the_lamp",
+                            QuestId = "quest_story_helper",
                             OwnerScopeType = "child",
                             OwnerScopeId = DemoChildId,
                             QueuePosition = 1,
                             State = "queued",
-                            QuestName = "Polish the lamp",
+                            QuestName = "Story helper",
                             CurrentValue = 0,
-                            TargetValue = 1,
+                            TargetValue = 2,
                             ProgressLabel = "Ready next",
                             ActivatedAt = null,
                             CompletedAt = null,
