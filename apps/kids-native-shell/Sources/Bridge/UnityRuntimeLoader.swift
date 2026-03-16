@@ -226,7 +226,7 @@ final class UnityRuntimeLoader: ObservableObject {
 
   private func sendCommandIfRunning<Payload: Encodable>(
     _ command: UnityBridgeCommandEnvelope<Payload>,
-    gameObjectName: String = "Bootstrap",
+    gameObjectName: String = "GrowNativeCommandReceiver",
     methodName: String = "ReceiveNativeCommand"
   ) {
     let erasedCommand = AnyEncodableUnityBridgeCommandEnvelope(command)
@@ -248,7 +248,7 @@ final class UnityRuntimeLoader: ObservableObject {
   }
 
   private func flushPendingCommandsIfPossible(
-    gameObjectName: String = "Bootstrap",
+    gameObjectName: String = "GrowNativeCommandReceiver",
     methodName: String = "ReceiveNativeCommand"
   ) {
     guard unityFramework != nil, isUnityMessageBridgeReady, !pendingCommands.isEmpty else {

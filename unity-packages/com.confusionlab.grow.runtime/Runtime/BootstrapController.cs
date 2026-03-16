@@ -42,6 +42,7 @@ namespace ConfusionLab.Grow.Runtime
                 BridgeDirectoryName,
                 BootstrapFileName
             );
+            NativeCommandReceiver.FlushIfPossible();
         }
 
         private void Start()
