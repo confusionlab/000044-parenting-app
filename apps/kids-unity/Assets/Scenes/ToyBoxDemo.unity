@@ -242,7 +242,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 6}
-  m_LocalScale: {x: 12, y: 8, z: 1}
+  m_LocalScale: {x: 18, y: 12, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -823,6 +823,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2082127833}
   - component: {fileID: 2082127832}
+  - component: {fileID: 2082127834}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -881,6 +882,28 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
+--- !u!114 &2082127834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2082127831}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60fef66fec984dfb97abc08bbca47820, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.CameraFollow2D
+  worldCamera: {fileID: 2082127832}
+  characterMover: {fileID: 0}
+  deadZoneSize: {x: 2.8, y: 1.8}
+  smoothTime: 0.22
+  maxSpeed: 30
+  clampX: 1
+  xRange: {x: -3, y: 3}
+  clampY: 1
+  yRange: {x: -1.5, y: 1.5}
+  snapOnAcquire: 1
 --- !u!4 &2082127833
 Transform:
   m_ObjectHideFlags: 0
@@ -941,7 +964,7 @@ Transform:
   m_GameObject: {fileID: 2095379978}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -4, y: -0.8, z: 0}
+  m_LocalPosition: {x: 0, y: -0.8, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

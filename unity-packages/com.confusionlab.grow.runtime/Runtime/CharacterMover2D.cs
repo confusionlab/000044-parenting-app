@@ -7,6 +7,9 @@ namespace ConfusionLab.Grow.Runtime
     [DisallowMultipleComponent]
     public sealed class CharacterMover2D : MonoBehaviour
     {
+        private static readonly int ColorPropertyId = Shader.PropertyToID("_Color");
+        private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
+
         [Serializable]
         public sealed class Vector3Event : UnityEvent<Vector3> { }
 
@@ -297,7 +300,22 @@ namespace ConfusionLab.Grow.Runtime
                 return spriteRenderer.color;
             }
 
-            return renderer.material != null ? renderer.material.color : Color.black;
+            if (renderer.material == null)
+            {
+                return Color.black;
+            }
+
+            if (renderer.material.HasProperty(ColorPropertyId))
+            {
+                return renderer.material.GetColor(ColorPropertyId);
+            }
+
+            if (renderer.material.HasProperty(BaseColorPropertyId))
+            {
+                return renderer.material.GetColor(BaseColorPropertyId);
+            }
+
+            return Color.black;
         }
 
         private static void ApplyRendererColor(Renderer renderer, Color color)
@@ -308,9 +326,20 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            if (renderer.material != null)
+            if (renderer.material == null)
             {
-                renderer.material.color = color;
+                return;
+            }
+
+            if (renderer.material.HasProperty(ColorPropertyId))
+            {
+                renderer.material.SetColor(ColorPropertyId, color);
+                return;
+            }
+
+            if (renderer.material.HasProperty(BaseColorPropertyId))
+            {
+                renderer.material.SetColor(BaseColorPropertyId, color);
             }
         }
 
