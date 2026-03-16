@@ -2,12 +2,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using ConfusionLab.Grow.Runtime;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
-using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
 
 namespace ConfusionLab.Grow.Editor
@@ -15,6 +12,7 @@ namespace ConfusionLab.Grow.Editor
     public static class IosLibraryExporter
     {
         private const string BootstrapScenePath = "Assets/Scenes/Bootstrap.unity";
+        private const string DemoScenePath = "Assets/Scenes/ToyBoxDemo.unity";
 
         [MenuItem("Grow/Export iOS Library")]
         public static void ExportIOSLibrary()
@@ -26,8 +24,8 @@ namespace ConfusionLab.Grow.Editor
                 Path.GetFullPath(Path.Combine(projectRoot, "../kids-native-shell/Vendor/Unity"))
             );
 
-            DemoContentBuilder.GenerateDemoContent();
-            EnsureBootstrapScene(projectRoot);
+            EnsureSceneExists(projectRoot, BootstrapScenePath);
+            EnsureSceneExists(projectRoot, DemoScenePath);
 
             if (Directory.Exists(exportPath))
             {
@@ -43,7 +41,7 @@ namespace ConfusionLab.Grow.Editor
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { BootstrapScenePath, DemoContentBuilder.DemoScenePath },
+                scenes = new[] { BootstrapScenePath, DemoScenePath },
                 locationPathName = exportPath,
                 target = BuildTarget.iOS,
                 options = BuildOptions.None,
@@ -59,65 +57,13 @@ namespace ConfusionLab.Grow.Editor
             AssetDatabase.Refresh();
         }
 
-        private static void EnsureBootstrapScene(string projectRoot)
+        private static void EnsureSceneExists(string projectRoot, string scenePath)
         {
-            var fullScenePath = Path.Combine(projectRoot, BootstrapScenePath);
-            var scenesDirectory = Path.GetDirectoryName(fullScenePath);
-            if (!string.IsNullOrEmpty(scenesDirectory))
+            var fullScenePath = Path.Combine(projectRoot, scenePath);
+            if (!File.Exists(fullScenePath))
             {
-                Directory.CreateDirectory(scenesDirectory);
+                throw new Exception("Required scene is missing: " + scenePath);
             }
-
-            var scene = File.Exists(fullScenePath)
-                ? EditorSceneManager.OpenScene(BootstrapScenePath, OpenSceneMode.Single)
-                : EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-
-            var bootstrap = FindOrCreateBootstrapRoot(scene);
-            EnsureComponent<BootstrapController>(bootstrap);
-            EnsureComponent<SnapshotStore>(bootstrap);
-            EnsureComponent<SceneBootstrapper>(bootstrap);
-            SetSerializedString(
-                bootstrap.GetComponent<SceneBootstrapper>(),
-                "sceneName",
-                "ToyBoxDemo"
-            );
-            EditorSceneManager.SaveScene(scene, BootstrapScenePath);
-        }
-
-        private static GameObject FindOrCreateBootstrapRoot(Scene scene)
-        {
-            var existingController = UnityEngine.Object.FindFirstObjectByType<BootstrapController>();
-            if (existingController != null)
-            {
-                return existingController.gameObject;
-            }
-
-            var existingStore = UnityEngine.Object.FindFirstObjectByType<SnapshotStore>();
-            if (existingStore != null)
-            {
-                return existingStore.gameObject;
-            }
-
-            var root = new GameObject("Bootstrap");
-            SceneManager.MoveGameObjectToScene(root, scene);
-            return root;
-        }
-
-        private static void EnsureComponent<T>(GameObject gameObject) where T : Component
-        {
-            if (gameObject.GetComponent<T>() == null)
-            {
-                gameObject.AddComponent<T>();
-            }
-        }
-
-        private static void SetSerializedString(UnityEngine.Object target, string propertyName, string value)
-        {
-            var serializedObject = new SerializedObject(target);
-            var property = serializedObject.FindProperty(propertyName);
-            property.stringValue = value;
-            serializedObject.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(target);
         }
 
         private static string BuildUnityFramework(string exportPath)

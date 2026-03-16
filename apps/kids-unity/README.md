@@ -84,10 +84,9 @@ The native shell now also pushes live bootstrap updates and runtime error messag
 For normal Unity-side iteration:
 
 1. Open `apps/kids-unity` in Unity Hub using the version from `ProjectSettings/ProjectVersion.txt`.
-2. In the Unity menu bar, run `Grow > Generate Demo Content`.
-3. Run `Grow > Seed Demo Bootstrap`.
-4. Open `Assets/Scenes/Bootstrap.unity`.
-5. Press Play.
+2. Run `Grow > Seed Demo Bootstrap` if you want local child data while playing in the editor.
+3. Open `Assets/Scenes/Bootstrap.unity`.
+4. Press Play.
 
 That flow gives the editor a local bootstrap snapshot in `Application.persistentDataPath/grow-bridge/unity-bootstrap.json`, so the demo scene can use:
 
@@ -105,4 +104,6 @@ Helpful editor utilities:
 - `Grow > Clear Demo Bootstrap`
 - `Grow > Open Persistent Data Folder`
 
-If you only want to inspect/edit prefabs and scene layout, you can open `Assets/Scenes/ToyBoxDemo.unity` directly. But for data-backed behavior, use `Bootstrap.unity` so the bootstrap/runtime objects are present.
+Static product content is no longer generated. Scenes, prefabs, materials, and art under `Assets/` are the source of truth and should be edited directly in Unity.
+
+Use `Assets/Scenes/ToyBoxDemo.unity` when you want to edit the world itself. Use `Assets/Scenes/Bootstrap.unity` when you want the full data-backed runtime path.

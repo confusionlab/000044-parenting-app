@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 5468479769937993278}
   - component: {fileID: 2342686931850494571}
   m_Layer: 0
-  m_Name: CatFallback
+  m_Name: CatVisual
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -66,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: abc10a2f678e84e43b64c3efbc722ddd, type: 2}
+  - {fileID: 2100000, guid: 25b52f4e5659464291df7de77c39d3ae, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

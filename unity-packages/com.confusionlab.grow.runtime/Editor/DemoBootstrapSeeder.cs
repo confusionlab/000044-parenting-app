@@ -21,8 +21,6 @@ namespace ConfusionLab.Grow.Editor
         [MenuItem("Grow/Seed Demo Bootstrap")]
         public static void SeedDemoBootstrap()
         {
-            DemoContentBuilder.GenerateDemoContent();
-
             var timestamp = DateTime.UtcNow.ToString("o");
             var bootstrap = BuildDemoBootstrapEnvelope(timestamp);
             var bootstrapJson = JsonConvert.SerializeObject(bootstrap, Formatting.Indented);
