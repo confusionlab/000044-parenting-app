@@ -74,3 +74,29 @@ Recommended usage:
 - use `GrowSnapshotStore.Instance` directly from custom scripts when a prefab needs richer data than the stock components expose
 
 The native shell now also pushes live bootstrap updates and runtime error messages into Unity while the game is running, so optimistic local state can reconcile back to Convex-authoritative data without restarting the app.
+
+## Running in the Unity Editor
+
+For normal Unity-side iteration:
+
+1. Open `apps/kids-unity` in Unity Hub using the version from `ProjectSettings/ProjectVersion.txt`.
+2. In the Unity menu bar, run `Grow > Generate Demo Content`.
+3. Run `Grow > Seed Demo Bootstrap`.
+4. Open `Assets/Scenes/GrowBootstrap.unity`.
+5. Press Play.
+
+That flow gives the editor a local bootstrap snapshot in `Application.persistentDataPath/grow-bridge/unity-bootstrap.json`, so the demo scene can use:
+
+- child profile data
+- unlock ids
+- balances
+- persisted world state
+- inventory-backed toy interactions
+
+Helpful editor utilities:
+
+- `Grow > Seed Demo Bootstrap`
+- `Grow > Clear Demo Bootstrap`
+- `Grow > Open Persistent Data Folder`
+
+If you only want to inspect/edit prefabs and scene layout, you can open `Assets/Scenes/GrowToyBoxDemo.unity` directly. But for data-backed behavior, use `GrowBootstrap.unity` so the bootstrap/runtime objects are present.
