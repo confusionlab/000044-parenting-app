@@ -82,6 +82,7 @@ namespace ConfusionLab.Grow.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var cameraRoot = new GameObject("Main Camera");
+            cameraRoot.tag = "MainCamera";
             var camera = cameraRoot.AddComponent<Camera>();
             camera.orthographic = true;
             camera.orthographicSize = 4.5f;

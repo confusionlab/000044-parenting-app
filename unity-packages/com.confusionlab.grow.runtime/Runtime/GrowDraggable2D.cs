@@ -25,11 +25,26 @@ namespace ConfusionLab.Grow.Runtime
         private Vector3 dragOffset;
         private float screenDepth;
 
-        private Camera ActiveCamera => worldCamera != null ? worldCamera : Camera.main;
+        private Camera ActiveCamera => ResolveCamera();
 
         private void OnDisable()
         {
             IsDragging = false;
+        }
+
+        private Camera ResolveCamera()
+        {
+            if (worldCamera != null)
+            {
+                return worldCamera;
+            }
+
+            if (Camera.main != null)
+            {
+                return Camera.main;
+            }
+
+            return UnityEngine.Object.FindFirstObjectByType<Camera>();
         }
 
         private void OnMouseDown()
