@@ -3,9 +3,12 @@ import ClerkKit
 @preconcurrency import Combine
 @preconcurrency import ConvexMobile
 import Foundation
+import OSLog
 
 @MainActor
 final class AppSessionStore: ObservableObject {
+  private static let logger = Logger(subsystem: "com.confusionlab.grow.kids", category: "AppSessionStore")
+
   private enum AuthStatus {
     case loading
     case unauthenticated
@@ -28,9 +31,12 @@ final class AppSessionStore: ObservableObject {
   private let bootstrapFileStore: BootstrapFileStore
   private let defaults: UserDefaults
   private let convexClient: ConvexClientWithAuth<String>?
+  private var authBootstrapTask: Task<Void, Never>?
+  private var selectorLoadTask: Task<Void, Never>?
   private var authSubscription: AnyCancellable?
   private var selectorSubscription: AnyCancellable?
   private var bootstrapSubscription: AnyCancellable?
+  private var webSocketStateSubscription: AnyCancellable?
   private var notificationObserver: NSObjectProtocol?
   private var authStatus: AuthStatus = .loading
   private var selectorEnvelope: ChildSelectorEnvelope?
@@ -38,6 +44,7 @@ final class AppSessionStore: ObservableObject {
   private var activeSubscriptionContext: SelectedChildContext?
   private var hasRecordedLaunch = false
   private var lastReadyBootstrap: ChildBootstrapEnvelope?
+  private var lastWebSocketStateDescription = "unknown"
 
   init(
     environment: AppEnvironment = .shared,
@@ -56,6 +63,7 @@ final class AppSessionStore: ObservableObject {
       convexClient = nil
     }
     selectedChildContext = loadPersistedSelectedChildContext()
+    log("init isConfigured=\(environment.isConfigured) selectedChild=\(selectedChildContext?.childId ?? "none")")
     observeUnityEvents()
     startAuthObservation()
   }
@@ -107,25 +115,32 @@ final class AppSessionStore: ObservableObject {
 
   private func startAuthObservation() {
     guard environment.isConfigured else {
+      log("startAuthObservation missing configuration: \(environment.configurationIssues.joined(separator: ", "))")
       state = .failure(environment.configurationIssues.joined(separator: "\n"))
       return
     }
 
     guard let convexClient else {
+      log("startAuthObservation convexClient unavailable")
       state = .failure("Convex client is not configured.")
       return
     }
+
+    bootstrapInitialAuthState()
 
     authSubscription = convexClient.authState
       .receive(on: DispatchQueue.main)
       .sink { [weak self] authState in
         guard let self else { return }
+        self.log("convex authState -> \(self.describe(authState))")
         switch authState {
         case .loading:
           self.authStatus = .loading
           self.runtimeErrorMessage = nil
           self.state = .loadingAuth
         case .unauthenticated:
+          self.authBootstrapTask?.cancel()
+          self.authBootstrapTask = nil
           self.authStatus = .unauthenticated
           self.selectorSubscription?.cancel()
           self.selectorSubscription = nil
@@ -140,10 +155,83 @@ final class AppSessionStore: ObservableObject {
           self.clearPersistedSelectedChildContext()
           self.state = .unauthenticated
         case .authenticated:
+          self.authBootstrapTask?.cancel()
+          self.authBootstrapTask = nil
           self.authStatus = .authenticated
           self.subscribeToSelector()
         }
       }
+
+    startClerkAuthBootstrapFallback()
+    startWebSocketObservation(with: convexClient)
+  }
+
+  private func bootstrapInitialAuthState() {
+    let clerkLoaded = Clerk.shared.isLoaded
+    let activeSession = Clerk.shared.session?.status == .active
+    log("bootstrapInitialAuthState clerkLoaded=\(clerkLoaded) activeSession=\(activeSession)")
+
+    if activeSession {
+      authStatus = .loading
+      state = .loadingAuth
+    } else {
+      authStatus = .unauthenticated
+      state = .unauthenticated
+    }
+  }
+
+  private func startClerkAuthBootstrapFallback() {
+    authBootstrapTask?.cancel()
+    authBootstrapTask = Task { @MainActor [weak self] in
+      guard let self else { return }
+
+      for _ in 0..<50 {
+        if Task.isCancelled {
+          return
+        }
+
+        if Clerk.shared.isLoaded {
+          break
+        }
+
+        try? await Task.sleep(for: .milliseconds(100))
+      }
+
+      guard !Task.isCancelled else {
+        return
+      }
+
+      if !Clerk.shared.isLoaded {
+        log("clerk bootstrap fallback timed out before Clerk loaded")
+        if authStatus == .loading {
+          authStatus = .unauthenticated
+        }
+        if case .loadingAuth = state {
+          state = .unauthenticated
+        }
+        return
+      }
+
+      guard authStatus == .loading else {
+        log("clerk bootstrap fallback skipped because authStatus=\(describe(authStatus))")
+        return
+      }
+
+      guard case .loadingAuth = state else {
+        log("clerk bootstrap fallback skipped because state=\(describe(state))")
+        return
+      }
+
+      if let session = Clerk.shared.session, session.status == .active {
+        log("clerk bootstrap fallback found active session \(session.id)")
+        authStatus = .authenticated
+        subscribeToSelector()
+      } else {
+        log("clerk bootstrap fallback found no active session")
+        authStatus = .unauthenticated
+        state = .unauthenticated
+      }
+    }
   }
 
   private func subscribeToSelector() {
@@ -157,6 +245,19 @@ final class AppSessionStore: ObservableObject {
       return
     }
 
+    log("subscribeToSelector")
+    selectorLoadTask?.cancel()
+    selectorLoadTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(5))
+      guard let self, !Task.isCancelled else { return }
+      guard self.selectorEnvelope == nil else { return }
+      guard case .loadingAuth = self.state else { return }
+
+      let message = "Couldn't load child profiles. Convex websocket state: \(self.lastWebSocketStateDescription)."
+      self.log("selector load timed out. \(message)")
+      self.state = .failure(message)
+    }
+
     selectorSubscription?.cancel()
     selectorSubscription = convexClient
       .subscribe(to: "childApp:selector", with: [:], yielding: ChildSelectorEnvelope.self)
@@ -164,6 +265,9 @@ final class AppSessionStore: ObservableObject {
       .sink(
         receiveCompletion: { [weak self] completion in
           guard let self else { return }
+          self.selectorLoadTask?.cancel()
+          self.selectorLoadTask = nil
+          self.log("selector completion: \(String(describing: completion))")
           if case .failure(let error) = completion {
             if let bootstrap = self.lastReadyBootstrap {
               self.runtimeErrorMessage = error.localizedDescription
@@ -179,6 +283,9 @@ final class AppSessionStore: ObservableObject {
         },
         receiveValue: { [weak self] envelope in
           guard let self else { return }
+          self.selectorLoadTask?.cancel()
+          self.selectorLoadTask = nil
+          self.log("selector received family=\(envelope.family?.id ?? "none") children=\(envelope.children.count)")
           self.selectorEnvelope = envelope
           self.reconcileSelection(with: envelope)
         }
@@ -186,6 +293,7 @@ final class AppSessionStore: ObservableObject {
   }
 
   private func reconcileSelection(with envelope: ChildSelectorEnvelope) {
+    log("reconcileSelection authenticated=\(envelope.authenticated) children=\(envelope.children.count)")
     guard envelope.authenticated else {
       state = .unauthenticated
       return
@@ -245,6 +353,7 @@ final class AppSessionStore: ObservableObject {
   }
 
   private func subscribeToBootstrapIfPossible(force: Bool = false) {
+    log("subscribeToBootstrapIfPossible force=\(force) authStatus=\(describe(authStatus)) selectedChild=\(selectedChildContext?.childId ?? "none")")
     guard environment.isConfigured else {
       state = .failure(environment.configurationIssues.joined(separator: "\n"))
       return
@@ -452,6 +561,7 @@ final class AppSessionStore: ObservableObject {
       }
       runtimeErrorMessage = nil
     } catch {
+      log("unity event error: \(error.localizedDescription)")
       runtimeErrorMessage = error.localizedDescription
       switch event {
       case .requestTicket:
@@ -505,5 +615,61 @@ final class AppSessionStore: ObservableObject {
 
   private func clearPersistedSelectedChildContext() {
     defaults.removeObject(forKey: SelectedChildContext.storageKey)
+  }
+
+  private func startWebSocketObservation(with convexClient: ConvexClientWithAuth<String>) {
+    webSocketStateSubscription?.cancel()
+    webSocketStateSubscription = convexClient.watchWebSocketState()
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] state in
+        guard let self else { return }
+        let description = String(describing: state)
+        lastWebSocketStateDescription = description
+        log("convex websocket -> \(description)")
+      }
+  }
+
+  private func log(_ message: String) {
+    Self.logger.info("\(message)")
+    print("[GrowKids][AppSessionStore] \(message)")
+  }
+
+  private func describe(_ authState: AuthState<String>) -> String {
+    switch authState {
+    case .loading:
+      return "loading"
+    case .unauthenticated:
+      return "unauthenticated"
+    case .authenticated:
+      return "authenticated"
+    }
+  }
+
+  private func describe(_ status: AuthStatus) -> String {
+    switch status {
+    case .loading:
+      return "loading"
+    case .unauthenticated:
+      return "unauthenticated"
+    case .authenticated:
+      return "authenticated"
+    }
+  }
+
+  private func describe(_ state: State) -> String {
+    switch state {
+    case .loadingAuth:
+      return "loadingAuth"
+    case .unauthenticated:
+      return "unauthenticated"
+    case .selectingChild:
+      return "selectingChild"
+    case .loadingSnapshot:
+      return "loadingSnapshot"
+    case .ready:
+      return "ready"
+    case .failure:
+      return "failure"
+    }
   }
 }
