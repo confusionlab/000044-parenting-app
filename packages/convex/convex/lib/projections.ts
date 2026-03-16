@@ -171,6 +171,20 @@ async function collectKidWorldStates(
     });
 }
 
+function belongsToKidView(
+  item: {
+    ownerScopeType: "child" | "family_shared";
+    ownerScopeId: string;
+  },
+  familyId: string,
+  childId: string,
+) {
+  return (
+    (item.ownerScopeType === "child" && item.ownerScopeId === childId) ||
+    (item.ownerScopeType === "family_shared" && item.ownerScopeId === familyId)
+  );
+}
+
 export async function loadFamilyGraph(
   ctx: QueryCtx | MutationCtx,
   familyId: string,
@@ -347,23 +361,21 @@ export async function buildKidHomeView(
   if (!child) {
     throw new Error("Child not found.");
   }
-
-  const belongsToKidView = (item: {
-    ownerScopeType: "child" | "family_shared";
-    ownerScopeId: string;
-  }) =>
-    (item.ownerScopeType === "child" && item.ownerScopeId === childId) ||
-    (item.ownerScopeType === "family_shared" &&
-      item.ownerScopeId === dashboard.family.id);
+  const visiblePointTypes = dashboard.pointTypes.filter(
+    (pointType) => pointType.status === "active",
+  );
+  const visibleTicketDefinitions = dashboard.ticketDefinitions.filter(
+    (ticket) => ticket.status === "active",
+  );
 
   const relevantQuestBookEntries = dashboard.projection.questBookEntries.filter(
-    belongsToKidView,
+    (item) => belongsToKidView(item, dashboard.family.id, childId),
   );
 
   return {
     child,
     family: dashboard.family,
-    pointTypes: dashboard.pointTypes,
+    pointTypes: visiblePointTypes,
     balances: dashboard.projection.balancesByChild[childId] ?? {},
     todayPointsSummary: buildTodayPointsSummary(
       dashboard.events,
@@ -384,7 +396,7 @@ export async function buildKidHomeView(
       )
       .slice(0, 12),
     activeQuests: dashboard.projection.activeQuestProgress.filter(
-      belongsToKidView,
+      (item) => belongsToKidView(item, dashboard.family.id, childId),
     ),
     plannedQuests: relevantQuestBookEntries.filter(
       (quest) => quest.state === "queued",
@@ -414,7 +426,7 @@ export async function buildKidHomeView(
           windowUsage: 0,
         },
       })),
-    ticketCatalog: dashboard.ticketDefinitions.map((ticket) => ({
+    ticketCatalog: visibleTicketDefinitions.map((ticket) => ({
       ...ticket,
       affordable:
         (dashboard.projection.balancesByChild[childId]?.[ticket.pointTypeId] ??
@@ -425,10 +437,12 @@ export async function buildKidHomeView(
         allowed: true,
         nextAvailableAt: null,
         windowUsage: 0,
-      },
-    })),
+        },
+      })),
     worldStates,
-    worldParameterValues: dashboard.worldParameterValues,
+    worldParameterValues: dashboard.worldParameterValues.filter((item) =>
+      belongsToKidView(item, dashboard.family.id, childId),
+    ),
     aiProfile: dashboard.aiProfile,
   };
 }

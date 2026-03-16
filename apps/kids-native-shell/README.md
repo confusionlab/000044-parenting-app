@@ -47,7 +47,7 @@ The iOS build embeds Unity from:
 apps/kids-native-shell/Vendor/Unity
 ```
 
-The export pipeline copies:
+The export pipeline builds and copies:
 
 - `UnityFramework.framework`
 - `Data/`

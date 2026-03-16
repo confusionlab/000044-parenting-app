@@ -19,6 +19,10 @@ build
 apps/native/ios
 apps/native/android
 apps/kids-native-shell/GrowKids.xcodeproj
+apps/kids-unity/Library
+apps/kids-unity/Logs
+apps/kids-unity/Temp
+apps/kids-unity/UserSettings
 apps/kids-unity/Builds
 apps/kids-native-shell/Vendor/Unity/Data
 apps/kids-native-shell/Vendor/Unity/UnityFramework.framework

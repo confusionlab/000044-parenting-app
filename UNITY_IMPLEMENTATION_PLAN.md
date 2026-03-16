@@ -24,6 +24,9 @@ The repo already contains the first full cutover pieces for this plan:
 - `packages/kids-contracts` exists for child bootstrap payloads and native-to-Unity bridge contracts
 - `packages/convex/convex/childApp.ts` exists for child bootstrap and mutation flows
 - `apps/native` now launches the child app by deep link instead of rendering kid mode in-process
+- `GrowSnapshotStore` in the Unity runtime now exposes unlocks, balances, world state, world parameters, tickets, and action requests directly from the native bootstrap payload
+- the native shell now pushes live bootstrap updates and runtime errors into Unity while the runtime is active
+- the Unity runtime package now includes first-pass world-building primitives for unlock gating, persisted bool state, persisted 2D positions, taps, and dragging
 - the old React child renderer, runtime, character-runtime package, and world editor have been removed from the active workspace
 
 ## Goals

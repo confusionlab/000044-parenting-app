@@ -1,10 +1,14 @@
 using System;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using ConfusionLab.Grow.Runtime;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using Debug = UnityEngine.Debug;
 
 namespace ConfusionLab.Grow.Editor
 {
@@ -24,7 +28,16 @@ namespace ConfusionLab.Grow.Editor
 
             EnsureBootstrapScene(projectRoot);
 
-            Directory.CreateDirectory(exportPath);
+            if (Directory.Exists(exportPath))
+            {
+                Directory.Delete(exportPath, true);
+            }
+
+            var exportRoot = Path.GetDirectoryName(exportPath);
+            if (!string.IsNullOrEmpty(exportRoot))
+            {
+                Directory.CreateDirectory(exportRoot);
+            }
             Directory.CreateDirectory(vendorPath);
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -32,7 +45,7 @@ namespace ConfusionLab.Grow.Editor
                 scenes = new[] { BootstrapScenePath },
                 locationPathName = exportPath,
                 target = BuildTarget.iOS,
-                options = BuildOptions.AcceptExternalModificationsToPlayer,
+                options = BuildOptions.None,
             });
 
             if (report.summary.result != BuildResult.Succeeded)
@@ -40,7 +53,8 @@ namespace ConfusionLab.Grow.Editor
                 throw new Exception("Unity iOS export failed.");
             }
 
-            SyncVendorRuntime(exportPath, vendorPath);
+            var frameworkSource = BuildUnityFramework(exportPath);
+            SyncVendorRuntime(exportPath, frameworkSource, vendorPath);
             AssetDatabase.Refresh();
         }
 
@@ -53,21 +67,104 @@ namespace ConfusionLab.Grow.Editor
                 Directory.CreateDirectory(scenesDirectory);
             }
 
-            if (File.Exists(fullScenePath))
-            {
-                return;
-            }
+            var scene = File.Exists(fullScenePath)
+                ? EditorSceneManager.OpenScene(BootstrapScenePath, OpenSceneMode.Single)
+                : EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            var bootstrap = new GameObject("GrowBootstrap");
-            bootstrap.AddComponent<GrowBootstrapController>();
+            var bootstrap = FindOrCreateBootstrapRoot(scene);
+            EnsureComponent<GrowBootstrapController>(bootstrap);
+            EnsureComponent<GrowSnapshotStore>(bootstrap);
             EditorSceneManager.SaveScene(scene, BootstrapScenePath);
         }
 
-        private static void SyncVendorRuntime(string exportPath, string vendorPath)
+        private static GameObject FindOrCreateBootstrapRoot(Scene scene)
+        {
+            var existingController = UnityEngine.Object.FindFirstObjectByType<GrowBootstrapController>();
+            if (existingController != null)
+            {
+                return existingController.gameObject;
+            }
+
+            var existingStore = UnityEngine.Object.FindFirstObjectByType<GrowSnapshotStore>();
+            if (existingStore != null)
+            {
+                return existingStore.gameObject;
+            }
+
+            var root = new GameObject("GrowBootstrap");
+            SceneManager.MoveGameObjectToScene(root, scene);
+            return root;
+        }
+
+        private static void EnsureComponent<T>(GameObject gameObject) where T : Component
+        {
+            if (gameObject.GetComponent<T>() == null)
+            {
+                gameObject.AddComponent<T>();
+            }
+        }
+
+        private static string BuildUnityFramework(string exportPath)
+        {
+            var xcodeProjectPath = Path.Combine(exportPath, "Unity-iPhone.xcodeproj");
+            if (!Directory.Exists(xcodeProjectPath))
+            {
+                throw new Exception("Unity iOS export did not contain Unity-iPhone.xcodeproj.");
+            }
+
+            var buildProductsRoot = Path.Combine(exportPath, "BuildProducts");
+            if (Directory.Exists(buildProductsRoot))
+            {
+                Directory.Delete(buildProductsRoot, true);
+            }
+
+            Directory.CreateDirectory(buildProductsRoot);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "xcodebuild",
+                Arguments = string.Join(
+                    " ",
+                    "-project", Quote(xcodeProjectPath),
+                    "-scheme", "UnityFramework",
+                    "-configuration", "Release",
+                    "-destination", Quote("generic/platform=iOS"),
+                    "CODE_SIGNING_ALLOWED=NO",
+                    "CODE_SIGNING_REQUIRED=NO",
+                    "BUILD_DIR=" + Quote(buildProductsRoot),
+                    "build"
+                ),
+                UseShellExecute = false,
+            };
+
+            using var process = Process.Start(startInfo);
+            if (process == null)
+            {
+                throw new Exception("Failed to start xcodebuild for UnityFramework.");
+            }
+
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+            {
+                throw new Exception("xcodebuild failed while building UnityFramework.framework.");
+            }
+
+            var builtFramework = Directory
+                .GetDirectories(buildProductsRoot, "UnityFramework.framework", SearchOption.AllDirectories)
+                .OrderBy(path => path.Length)
+                .FirstOrDefault();
+
+            if (string.IsNullOrWhiteSpace(builtFramework))
+            {
+                throw new Exception("UnityFramework.framework was not produced by xcodebuild.");
+            }
+
+            return builtFramework;
+        }
+
+        private static void SyncVendorRuntime(string exportPath, string frameworkSource, string vendorPath)
         {
             var dataSource = Path.Combine(exportPath, "Data");
-            var frameworkSource = Path.Combine(exportPath, "UnityFramework.framework");
 
             if (!Directory.Exists(dataSource))
             {
@@ -86,6 +183,11 @@ namespace ConfusionLab.Grow.Editor
             {
                 CopyDirectory(frameworkSource, Path.Combine(vendorPath, "UnityFramework.framework"));
             }
+        }
+
+        private static string Quote(string value)
+        {
+            return "\"" + value.Replace("\"", "\\\"") + "\"";
         }
 
         private static void CopyDirectory(string sourcePath, string destinationPath)

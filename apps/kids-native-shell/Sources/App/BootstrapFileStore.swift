@@ -6,6 +6,10 @@ struct BootstrapFileStore {
   func write(_ bootstrap: ChildBootstrapEnvelope) throws {
     let directoryURL = try bridgeDirectoryURL()
     try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+    var resourceValues = URLResourceValues()
+    resourceValues.isExcludedFromBackup = true
+    var mutableDirectoryURL = directoryURL
+    try mutableDirectoryURL.setResourceValues(resourceValues)
 
     let data = try encoder.encode(bootstrap)
     try data.write(to: directoryURL.appendingPathComponent("bootstrap.json"), options: .atomic)

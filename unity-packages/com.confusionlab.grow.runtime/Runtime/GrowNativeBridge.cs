@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using Newtonsoft.Json;
 using UnityEngine;
 
 namespace ConfusionLab.Grow.Runtime
@@ -13,29 +14,43 @@ namespace ConfusionLab.Grow.Runtime
 
         public static void EmitReady()
         {
-            Emit("{\"kind\":\"ready\",\"payload\":{}}");
+            Emit(new
+            {
+                kind = "ready",
+                payload = new
+                {
+                    unityVersion = Application.unityVersion,
+                },
+            });
         }
 
         public static void EmitRequestTicket(string familyId, string childId, string ticketDefinitionId)
         {
-            var json =
-                "{\"kind\":\"request_ticket\",\"payload\":{\"familyId\":\"" + Escape(familyId) +
-                "\",\"childId\":\"" + Escape(childId) +
-                "\",\"ticketDefinitionId\":\"" + Escape(ticketDefinitionId) + "\"}}";
-            Emit(json);
+            Emit(new
+            {
+                kind = "request_ticket",
+                payload = new
+                {
+                    familyId,
+                    childId,
+                    ticketDefinitionId,
+                },
+            });
         }
 
         public static void EmitRequestActionCredit(string familyId, string childId, string actionDefinitionId, string noteText)
         {
-            var noteSegment = noteText == null
-                ? "\"noteText\":null"
-                : "\"noteText\":\"" + Escape(noteText) + "\"";
-            var json =
-                "{\"kind\":\"request_action_credit\",\"payload\":{\"familyId\":\"" + Escape(familyId) +
-                "\",\"childId\":\"" + Escape(childId) +
-                "\",\"actionDefinitionId\":\"" + Escape(actionDefinitionId) + "\"," +
-                noteSegment + "}}";
-            Emit(json);
+            Emit(new
+            {
+                kind = "request_action_credit",
+                payload = new
+                {
+                    familyId,
+                    childId,
+                    actionDefinitionId,
+                    noteText,
+                },
+            });
         }
 
         public static void EmitSaveWorldState(
@@ -47,15 +62,20 @@ namespace ConfusionLab.Grow.Runtime
             string contentRevision,
             string stateJson)
         {
-            var json =
-                "{\"kind\":\"save_world_state\",\"payload\":{\"familyId\":\"" + Escape(familyId) +
-                "\",\"childId\":\"" + Escape(childId) +
-                "\",\"ownerScopeType\":\"" + Escape(ownerScopeType) +
-                "\",\"ownerScopeId\":\"" + Escape(ownerScopeId) +
-                "\",\"worldId\":\"" + Escape(worldId) +
-                "\",\"contentRevision\":\"" + Escape(contentRevision) +
-                "\",\"stateJson\":" + WrapJsonString(stateJson) + "}}";
-            Emit(json);
+            Emit(new
+            {
+                kind = "save_world_state",
+                payload = new
+                {
+                    familyId,
+                    childId,
+                    ownerScopeType,
+                    ownerScopeId,
+                    worldId,
+                    contentRevision,
+                    stateJson = stateJson ?? "{}",
+                },
+            });
         }
 
         public static void EmitSetWorldParameter(
@@ -66,43 +86,38 @@ namespace ConfusionLab.Grow.Runtime
             string parameterKey,
             string valueJson)
         {
-            var json =
-                "{\"kind\":\"set_world_parameter\",\"payload\":{\"familyId\":\"" + Escape(familyId) +
-                "\",\"childId\":\"" + Escape(childId) +
-                "\",\"ownerScopeType\":\"" + Escape(ownerScopeType) +
-                "\",\"ownerScopeId\":\"" + Escape(ownerScopeId) +
-                "\",\"parameterKey\":\"" + Escape(parameterKey) +
-                "\",\"valueJson\":" + WrapJsonString(valueJson) + "}}";
-            Emit(json);
+            Emit(new
+            {
+                kind = "set_world_parameter",
+                payload = new
+                {
+                    familyId,
+                    childId,
+                    ownerScopeType,
+                    ownerScopeId,
+                    parameterKey,
+                    valueJson = valueJson ?? "null",
+                },
+            });
         }
 
         public static void EmitRefreshSnapshot()
         {
-            Emit("{\"kind\":\"refresh_snapshot\",\"payload\":{}}");
+            Emit(new
+            {
+                kind = "refresh_snapshot",
+                payload = new { },
+            });
         }
 
-        private static void Emit(string json)
+        private static void Emit(object payload)
         {
+            var json = JsonConvert.SerializeObject(payload);
 #if UNITY_IOS && !UNITY_EDITOR
             GrowKidsSendEvent(json);
 #else
             Debug.Log("[GrowNativeBridge] " + json);
 #endif
-        }
-
-        private static string WrapJsonString(string value)
-        {
-            return "\"" + Escape(value ?? string.Empty) + "\"";
-        }
-
-        private static string Escape(string value)
-        {
-            return (value ?? string.Empty)
-                .Replace("\\", "\\\\")
-                .Replace("\"", "\\\"")
-                .Replace("\n", "\\n")
-                .Replace("\r", "\\r")
-                .Replace("\t", "\\t");
         }
     }
 }

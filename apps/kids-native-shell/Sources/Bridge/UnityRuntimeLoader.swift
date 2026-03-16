@@ -1,4 +1,8 @@
 import Foundation
+import MachO
+
+@_silgen_name("GrowKidsGetExecuteHeader")
+private func GrowKidsGetExecuteHeader() -> UnsafePointer<mach_header_64>
 
 enum UnityRuntimeLoaderError: LocalizedError {
   case runtimeMissing(String)
@@ -25,6 +29,8 @@ enum UnityRuntimeLoaderError: LocalizedError {
 
 @MainActor
 final class UnityRuntimeLoader: ObservableObject {
+  static let shared = UnityRuntimeLoader()
+
   private var unityFramework: NSObject?
 
   var expectedFrameworkPath: String {
@@ -38,6 +44,10 @@ final class UnityRuntimeLoader: ObservableObject {
   var isEmbeddedRuntimeAvailable: Bool {
     FileManager.default.fileExists(atPath: expectedFrameworkPath) &&
       FileManager.default.fileExists(atPath: expectedDataPath)
+  }
+
+  var isRuntimeRunning: Bool {
+    unityFramework != nil
   }
 
   func launchIfAvailable() throws {
@@ -66,9 +76,23 @@ final class UnityRuntimeLoader: ObservableObject {
     }
 
     let unityFramework = try loadUnityFramework(from: principalClass)
+    try prepareEmbeddedRuntime(on: unityFramework)
     try runEmbedded(on: unityFramework)
     try showUnityWindow(unityFramework)
     self.unityFramework = unityFramework
+  }
+
+  func pushBootstrapIfRunning(_ bootstrap: ChildBootstrapEnvelope) {
+    sendCommandIfRunning(UnityBridgeCommandEnvelope(kind: "bootstrap", payload: bootstrap))
+  }
+
+  func pushRuntimeErrorIfRunning(code: String, message: String) {
+    sendCommandIfRunning(
+      UnityBridgeCommandEnvelope(
+        kind: "error",
+        payload: UnityBridgeErrorPayload(code: code, message: message)
+      )
+    )
   }
 
   private func loadUnityFramework(from principalClass: NSObject.Type) throws -> NSObject {
@@ -80,6 +104,11 @@ final class UnityRuntimeLoader: ObservableObject {
     typealias Function = @convention(c) (AnyClass, Selector) -> NSObject
     let implementation = unsafeBitCast(method, to: Function.self)
     return implementation(principalClass, selector)
+  }
+
+  private func prepareEmbeddedRuntime(on framework: NSObject) throws {
+    try setDataBundleId(on: framework)
+    try setExecuteHeaderIfNeeded(on: framework)
   }
 
   private func runEmbedded(on framework: NSObject) throws {
@@ -99,6 +128,49 @@ final class UnityRuntimeLoader: ObservableObject {
     implementation(framework, selector, Int32(CommandLine.argc), CommandLine.unsafeArgv, nil)
   }
 
+  private func setDataBundleId(on framework: NSObject) throws {
+    guard let bundleId = Bundle.main.bundleIdentifier else {
+      return
+    }
+
+    let selector = NSSelectorFromString("setDataBundleId:")
+    guard framework.responds(to: selector), let method = framework.method(for: selector) else {
+      throw UnityRuntimeLoaderError.selectorMissing("setDataBundleId:")
+    }
+
+    typealias Function = @convention(c) (AnyObject, Selector, UnsafePointer<CChar>?) -> Void
+    let implementation = unsafeBitCast(method, to: Function.self)
+    bundleId.withCString { value in
+      implementation(framework, selector, value)
+    }
+  }
+
+  private func setExecuteHeaderIfNeeded(on framework: NSObject) throws {
+    if try hasAppController(framework) {
+      return
+    }
+
+    let selector = NSSelectorFromString("setExecuteHeader:")
+    guard framework.responds(to: selector), let method = framework.method(for: selector) else {
+      throw UnityRuntimeLoaderError.selectorMissing("setExecuteHeader:")
+    }
+
+    typealias Function = @convention(c) (AnyObject, Selector, UnsafePointer<mach_header_64>) -> Void
+    let implementation = unsafeBitCast(method, to: Function.self)
+    implementation(framework, selector, GrowKidsGetExecuteHeader())
+  }
+
+  private func hasAppController(_ framework: NSObject) throws -> Bool {
+    let selector = NSSelectorFromString("appController")
+    guard framework.responds(to: selector), let method = framework.method(for: selector) else {
+      throw UnityRuntimeLoaderError.selectorMissing("appController")
+    }
+
+    typealias Function = @convention(c) (AnyObject, Selector) -> NSObject?
+    let implementation = unsafeBitCast(method, to: Function.self)
+    return implementation(framework, selector) != nil
+  }
+
   private func showUnityWindow(_ framework: NSObject) throws {
     let selector = NSSelectorFromString("showUnityWindow")
     guard framework.responds(to: selector), let method = framework.method(for: selector) else {
@@ -109,4 +181,53 @@ final class UnityRuntimeLoader: ObservableObject {
     let implementation = unsafeBitCast(method, to: Function.self)
     implementation(framework, selector)
   }
+
+  private func sendCommandIfRunning<Payload: Encodable>(
+    _ command: UnityBridgeCommandEnvelope<Payload>,
+    gameObjectName: String = "GrowBootstrap",
+    methodName: String = "ReceiveNativeCommand"
+  ) {
+    guard let unityFramework else {
+      return
+    }
+
+    let encoder = JSONEncoder()
+    guard
+      let data = try? encoder.encode(command),
+      let json = String(data: data, encoding: .utf8)
+    else {
+      return
+    }
+
+    let selector = NSSelectorFromString("sendMessageToGOWithName:functionName:message:")
+    guard unityFramework.responds(to: selector), let method = unityFramework.method(for: selector) else {
+      return
+    }
+
+    typealias Function = @convention(c) (
+      AnyObject,
+      Selector,
+      UnsafePointer<CChar>?,
+      UnsafePointer<CChar>?,
+      UnsafePointer<CChar>?
+    ) -> Void
+    let implementation = unsafeBitCast(method, to: Function.self)
+    gameObjectName.withCString { gameObjectNameValue in
+      methodName.withCString { methodNameValue in
+        json.withCString { jsonValue in
+          implementation(unityFramework, selector, gameObjectNameValue, methodNameValue, jsonValue)
+        }
+      }
+    }
+  }
+}
+
+private struct UnityBridgeCommandEnvelope<Payload: Encodable>: Encodable {
+  let kind: String
+  let payload: Payload
+}
+
+private struct UnityBridgeErrorPayload: Encodable {
+  let code: String
+  let message: String
 }

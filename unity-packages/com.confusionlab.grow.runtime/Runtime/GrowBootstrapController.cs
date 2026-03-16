@@ -1,4 +1,7 @@
 using System.IO;
+using System;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace ConfusionLab.Grow.Runtime
@@ -9,7 +12,12 @@ namespace ConfusionLab.Grow.Runtime
         private const string BootstrapFileName = "unity-bootstrap.json";
         private const float BootstrapPollIntervalSeconds = 1f;
 
+        public static GrowBootstrapController Instance { get; private set; }
+
         public GrowBootstrapSeed CurrentBootstrap { get; private set; }
+        public string LastRuntimeError { get; private set; } = string.Empty;
+        public event Action<GrowBootstrapSeed> BootstrapLoaded;
+        public event Action<string> RuntimeErrorChanged;
 
         private string bootstrapFilePath = string.Empty;
         private float nextBootstrapPollTime;
@@ -17,6 +25,13 @@ namespace ConfusionLab.Grow.Runtime
 
         private void Awake()
         {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
             gameObject.name = "GrowBootstrap";
             DontDestroyOnLoad(gameObject);
             bootstrapFilePath = Path.Combine(
@@ -52,22 +67,22 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             var json = File.ReadAllText(bootstrapFilePath);
-            CurrentBootstrap = JsonUtility.FromJson<GrowBootstrapSeed>(json);
+            var bootstrapSeed = JsonUtility.FromJson<GrowBootstrapSeed>(json);
 
-            if (CurrentBootstrap == null)
+            if (bootstrapSeed == null)
             {
                 Debug.LogError("Failed to parse Grow bootstrap file.");
                 return;
             }
 
             lastBootstrapWriteTicks = File.GetLastWriteTimeUtc(bootstrapFilePath).Ticks;
-            Debug.Log("Loaded Grow bootstrap for child " + CurrentBootstrap.childName);
+            ApplyBootstrapSeed(bootstrapSeed);
         }
 
         public void RefreshSnapshot()
         {
             GrowNativeBridge.EmitRefreshSnapshot();
-            TryReloadBootstrapIfChanged(force: true);
+            nextBootstrapPollTime = 0f;
         }
 
         public void RequestTicket(string ticketDefinitionId)
@@ -143,6 +158,44 @@ namespace ConfusionLab.Grow.Runtime
             );
         }
 
+        public void ReceiveNativeCommand(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return;
+            }
+
+            try
+            {
+                var command = JsonConvert.DeserializeObject<GrowNativeBridgeCommand>(json);
+                if (command == null || string.IsNullOrWhiteSpace(command.Kind))
+                {
+                    return;
+                }
+
+                switch (command.Kind)
+                {
+                    case "bootstrap":
+                        ApplyBootstrapEnvelope(command.Payload?.ToObject<GrowChildBootstrapEnvelope>());
+                        return;
+                    case "snapshot":
+                        ApplySnapshot(command.Payload?.ToObject<GrowChildSnapshot>());
+                        return;
+                    case "error":
+                        var error = command.Payload?.ToObject<GrowNativeErrorPayload>();
+                        SetRuntimeError(error?.Message ?? "Unknown native runtime error.");
+                        return;
+                    default:
+                        Debug.LogWarning("Unknown Grow native command kind: " + command.Kind);
+                        return;
+                }
+            }
+            catch (Exception error)
+            {
+                Debug.LogError("Failed to process Grow native command: " + error.Message);
+            }
+        }
+
         private bool HasBootstrap()
         {
             if (CurrentBootstrap != null)
@@ -168,6 +221,121 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             LoadBootstrap();
+        }
+
+        private void ApplyBootstrapSeed(GrowBootstrapSeed seed)
+        {
+            if (seed == null)
+            {
+                return;
+            }
+
+            CurrentBootstrap = seed;
+            ClearRuntimeError();
+            Debug.Log("Loaded Grow bootstrap for child " + CurrentBootstrap.childName);
+            BootstrapLoaded?.Invoke(CurrentBootstrap);
+        }
+
+        private void ApplyBootstrapEnvelope(GrowChildBootstrapEnvelope bootstrap)
+        {
+            if (bootstrap == null)
+            {
+                Debug.LogWarning("Grow native bootstrap command payload was empty.");
+                return;
+            }
+
+            var rawBootstrapJson = JsonConvert.SerializeObject(bootstrap);
+            ApplyBootstrapSeed(new GrowBootstrapSeed
+            {
+                familyId = bootstrap.LaunchContext?.FamilyId ?? string.Empty,
+                childId = bootstrap.LaunchContext?.ChildId ?? string.Empty,
+                childName = bootstrap.Snapshot?.Child?.Name ?? string.Empty,
+                releaseChannel = bootstrap.LaunchContext?.Channel ?? string.Empty,
+                contentVersion = bootstrap.Snapshot?.ContentRelease?.Version ?? string.Empty,
+                generatedAt = bootstrap.Snapshot?.GeneratedAt ?? string.Empty,
+                rawBootstrapJSON = rawBootstrapJson,
+            });
+        }
+
+        private void ApplySnapshot(GrowChildSnapshot snapshot)
+        {
+            if (snapshot == null)
+            {
+                Debug.LogWarning("Grow native snapshot command payload was empty.");
+                return;
+            }
+
+            if (CurrentBootstrap == null || string.IsNullOrWhiteSpace(CurrentBootstrap.rawBootstrapJSON))
+            {
+                Debug.LogWarning("Grow native snapshot arrived before bootstrap. Ignoring snapshot command.");
+                return;
+            }
+
+            try
+            {
+                var envelope = JsonConvert.DeserializeObject<GrowChildBootstrapEnvelope>(CurrentBootstrap.rawBootstrapJSON);
+                if (envelope == null)
+                {
+                    Debug.LogWarning("Grow bootstrap envelope was missing while applying snapshot.");
+                    return;
+                }
+
+                envelope.Snapshot = snapshot;
+                ApplyBootstrapEnvelope(envelope);
+            }
+            catch (Exception error)
+            {
+                Debug.LogError("Failed to apply Grow snapshot command: " + error.Message);
+            }
+        }
+
+        private void SetRuntimeError(string message)
+        {
+            LastRuntimeError = message ?? string.Empty;
+            RuntimeErrorChanged?.Invoke(LastRuntimeError);
+            if (!string.IsNullOrWhiteSpace(LastRuntimeError))
+            {
+                Debug.LogWarning("Grow runtime error: " + LastRuntimeError);
+            }
+        }
+
+        private void ClearRuntimeError()
+        {
+            if (string.IsNullOrEmpty(LastRuntimeError))
+            {
+                return;
+            }
+
+            LastRuntimeError = string.Empty;
+            RuntimeErrorChanged?.Invoke(LastRuntimeError);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        [Serializable]
+        private sealed class GrowNativeBridgeCommand
+        {
+            [JsonProperty("kind")]
+            public string Kind { get; set; } = string.Empty;
+
+            [JsonProperty("payload")]
+            public JToken Payload { get; set; }
+        }
+
+        [Serializable]
+        private sealed class GrowNativeErrorPayload
+        {
+            [JsonProperty("code")]
+            public string Code { get; set; } = string.Empty;
+
+            [JsonProperty("message")]
+            public string Message { get; set; } = string.Empty;
         }
     }
 }

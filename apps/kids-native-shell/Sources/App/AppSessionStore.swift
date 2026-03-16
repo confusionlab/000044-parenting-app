@@ -35,6 +35,7 @@ final class AppSessionStore: ObservableObject {
   private var authStatus: AuthStatus = .loading
   private var activeSubscriptionContext: ChildLaunchContext?
   private var hasRecordedLaunch = false
+  private var lastReadyBootstrap: ChildBootstrapEnvelope?
 
   init(
     environment: AppEnvironment = .shared,
@@ -134,6 +135,7 @@ final class AppSessionStore: ObservableObject {
           self.bootstrapSubscription = nil
           self.activeSubscriptionContext = nil
           self.hasRecordedLaunch = false
+          self.lastReadyBootstrap = nil
           self.runtimeErrorMessage = nil
           self.state = .unauthenticated
         case .authenticated:
@@ -202,13 +204,24 @@ final class AppSessionStore: ObservableObject {
           if case .failure(let error) = completion {
             self.bootstrapSubscription = nil
             self.activeSubscriptionContext = nil
-            self.state = .failure(error.localizedDescription)
+            if let bootstrap = self.lastReadyBootstrap {
+              self.runtimeErrorMessage = error.localizedDescription
+              UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+                code: "subscription_error",
+                message: error.localizedDescription
+              )
+              self.state = .ready(bootstrap)
+            } else {
+              self.state = .failure(error.localizedDescription)
+            }
           }
         },
         receiveValue: { [weak self] bootstrap in
           guard let self else { return }
           do {
             try self.bootstrapFileStore.write(bootstrap)
+            self.lastReadyBootstrap = bootstrap
+            UnityRuntimeLoader.shared.pushBootstrapIfRunning(bootstrap)
             self.runtimeErrorMessage = nil
             self.state = .ready(bootstrap)
             if !self.hasRecordedLaunch {
@@ -250,7 +263,12 @@ final class AppSessionStore: ObservableObject {
         }
       } catch {
         Task { @MainActor [weak self] in
-          self?.state = .failure("Failed to decode Unity event: \(error.localizedDescription)")
+          let message = "Failed to decode Unity event: \(error.localizedDescription)"
+          self?.runtimeErrorMessage = message
+          UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+            code: "bridge_decode_error",
+            message: message
+          )
         }
       }
     }
@@ -258,12 +276,22 @@ final class AppSessionStore: ObservableObject {
 
   private func handleUnityEvent(_ event: UnityBridgeEvent) async {
     guard let convexClient else {
-      state = .failure("Convex client is not configured.")
+      let message = "Convex client is not configured."
+      runtimeErrorMessage = message
+      UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+        code: "convex_unavailable",
+        message: message
+      )
       return
     }
 
     guard let launchContext = latestLaunchContext else {
-      state = .failure("Missing active child launch context.")
+      let message = "Missing active child launch context."
+      runtimeErrorMessage = message
+      UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+        code: "launch_context_missing",
+        message: message
+      )
       return
     }
 
@@ -330,6 +358,13 @@ final class AppSessionStore: ObservableObject {
       runtimeErrorMessage = nil
     } catch {
       runtimeErrorMessage = error.localizedDescription
+      UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+        code: "mutation_error",
+        message: error.localizedDescription
+      )
+      if lastReadyBootstrap != nil {
+        subscribeToBootstrapIfPossible(force: true)
+      }
     }
   }
 

@@ -5,6 +5,7 @@ This Unity project is the child runtime.
 ## Current setup
 
 - Unity version is pinned in `ProjectSettings/ProjectVersion.txt`.
+- Static product assets, prefabs, scenes, and child UI should live in Unity.
 - Shared runtime/editor code lives in the local UPM package at:
 
 ```text
@@ -12,6 +13,7 @@ unity-packages/com.confusionlab.grow.runtime
 ```
 
 - iOS export is copied into:
+  The export pipeline builds a real device `UnityFramework.framework` from Unity's generated Xcode project and copies it, along with `Data/`, into:
 
 ```text
 apps/kids-native-shell/Vendor/Unity
@@ -24,3 +26,51 @@ pnpm --filter @repo/kids-unity export:ios
 ```
 
 Set `UNITY_BIN` if your Unity LTS install is in a non-default location.
+
+## Runtime data inside Unity
+
+The native child shell writes the live child bootstrap snapshot to disk, and Unity exposes it through:
+
+```text
+ConfusionLab.Grow.Runtime.GrowSnapshotStore
+```
+
+Use `GrowSnapshotStore.Instance` from world scripts to:
+
+- check unlocks
+- read balances
+- inspect ticket and action availability
+- read child and family world state
+- read child and family world parameters
+- submit ticket requests
+- submit action-credit requests
+- persist world state back to Convex
+- push world parameter changes back to Convex
+
+This runtime data layer is for live player state only. Static product content stays Unity-authored.
+
+## World-building primitives
+
+The local UPM runtime package now includes the first reusable world-building components:
+
+- `GrowUnlockGate`
+  - show or hide referenced world objects based on an unlock id from Convex
+- `GrowWorldStateBool`
+  - bind a persisted boolean in child or family world state and toggle it from Unity
+- `GrowPersistedPosition2D`
+  - restore and save a 2D transform position into world state
+- `GrowTapInteractable`
+  - simple tap/click interaction hook for world objects
+- `GrowDraggable2D`
+  - simple drag behavior for 2D world objects
+
+`GrowTapInteractable` and `GrowDraggable2D` expect the object to have a collider so Unity can hit-test touches.
+
+Recommended usage:
+
+- put static art, prefabs, scenes, and authored object behavior in Unity
+- use `GrowUnlockGate` to gate authored objects with backend unlock ids
+- use `GrowWorldStateBool` and `GrowPersistedPosition2D` for lightweight persisted toy-world state
+- use `GrowSnapshotStore.Instance` directly from custom scripts when a prefab needs richer data than the stock components expose
+
+The native shell now also pushes live bootstrap updates and runtime error messages into Unity while the game is running, so optimistic local state can reconcile back to Convex-authoritative data without restarting the app.

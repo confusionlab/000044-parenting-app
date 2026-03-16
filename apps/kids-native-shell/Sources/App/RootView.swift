@@ -3,7 +3,7 @@ import SwiftUI
 
 struct RootView: View {
   @StateObject private var sessionStore = AppSessionStore()
-  @StateObject private var unityRuntimeLoader = UnityRuntimeLoader()
+  @StateObject private var unityRuntimeLoader = UnityRuntimeLoader.shared
 
   var body: some View {
     content
