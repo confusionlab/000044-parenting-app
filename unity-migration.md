@@ -1,6 +1,6 @@
 # Unity Migration Proposal
 
-Status: Accepted Direction
+Status: Accepted Direction, foundation implemented
 
 Detailed delivery plan: [UNITY_IMPLEMENTATION_PLAN.md](./UNITY_IMPLEMENTATION_PLAN.md)
 
@@ -125,24 +125,30 @@ If the business later requires a single binary, that should be treated as a sepa
 
 - `apps/web`
 - parent-focused portions of `apps/native`
+- `apps/kids-native-shell`
+- `apps/kids-unity`
 - `packages/convex`
 - `packages/domain`
 - `packages/design-tokens`
 - `packages/ui-web`
 - `packages/ui-native`
-- `packages/character-runtime` if backend-prepared messages remain part of the product
+- `packages/kids-contracts`
+- `packages/game-world-schema`
+- `packages/game-world-content`
 - `packages/tooling`
 
 ### Replace Or Narrow
 
-- `apps/world-editor`
 - `packages/game-world-schema`
 - `packages/game-world-content`
-- `packages/game-world-runtime`
+- any remaining TypeScript-authored child-content assumptions that should become Unity exports
 
 ### Retire
 
+- `apps/world-editor`
+- `packages/game-world-runtime`
 - `packages/game-world-renderer-react`
+- `packages/character-runtime`
 - the React Native child-world renderer path
 - child-world-specific runtime code that only exists to support the React renderer
 
@@ -150,25 +156,25 @@ If the business later requires a single binary, that should be treated as a sepa
 
 ```text
 apps/web
-apps/parent-native
+apps/native
 apps/kids-native-shell
 apps/kids-unity
 packages/convex
 packages/domain
-packages/character-runtime
-packages/content-contracts
+packages/kids-contracts
+packages/game-world-schema
+packages/game-world-content
 packages/tooling
-unity-packages/com.confusionlab.kids.runtime
-unity-packages/com.confusionlab.kids.editor
+unity-packages/com.confusionlab.grow.runtime
 ```
 
 Notes:
 
-- `apps/parent-native` can initially remain in `apps/native` and be renamed later.
 - `apps/kids-native-shell` is the native iOS/Android host app for the child product.
 - `apps/kids-unity` should be a real Unity project.
 - reusable Unity runtime/editor code should live in local Unity packages, not only inside `Assets/`
-- `packages/content-contracts` should contain generated manifests and schemas shared between Unity, Convex, and parent surfaces
+- `packages/kids-contracts` is the current shared boundary for child bootstrap payloads and native-to-Unity bridge contracts
+- `packages/game-world-schema` and `packages/game-world-content` remain active only as a temporary source of parent/backend-facing content catalogs until Unity exports replace them
 
 ## Authoring Model
 
@@ -191,6 +197,8 @@ That means the following become Unity-native:
 ### Replace The Current World Editor
 
 The current web `world-editor` should not remain the primary editor.
+
+That retirement has already started in the repo: the old web editor and React child renderer have been removed from the active workspace.
 
 It should be either:
 
@@ -520,13 +528,11 @@ The Unity project does not need to become a normal pnpm workspace package in the
 
 End state:
 
-- no longer the primary content-authoring surface
+- retired
 
 Possible futures:
 
-- delete it
-- keep it as a read-only inspector/release tool
-- keep a very narrow parent-facing content admin flow
+- bring back only a narrow inspector/release tool if needed later
 
 ### `packages/game-world-schema`
 
@@ -552,14 +558,7 @@ It may evolve into:
 
 End state:
 
-- partially retired
-
-Anything tied to the React child world should be removed.
-
-Any logic that still has independent value as product rules should either:
-
-- remain in backend/domain packages, or
-- be reimplemented in Unity runtime code if it is purely presentational
+- retired
 
 ### `packages/game-world-renderer-react`
 

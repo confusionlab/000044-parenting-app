@@ -17,6 +17,10 @@
     "convex:codegen": "convex codegen",
     "convex:deploy": "convex deploy",
     "convex:push": "convex deploy",
+    "kids:shell:generate": "pnpm --filter @repo/kids-native-shell project:generate",
+    "kids:shell:resolve": "pnpm --filter @repo/kids-native-shell project:resolve",
+    "kids:shell:build": "pnpm --filter @repo/kids-native-shell build",
+    "kids:unity:export:ios": "pnpm --filter @repo/kids-unity export:ios",
     "assets:sync": "pnpm --filter @repo/game-world-content sync-assets",
     "format": "prettier --write .",
     "clean": "turbo run clean"

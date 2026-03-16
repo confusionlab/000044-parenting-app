@@ -206,6 +206,29 @@ export default defineSchema({
       "ownerScopeId",
       "worldId",
     ]),
+  contentReleases: defineTable({
+    id: v.string(),
+    platform: v.union(v.literal("ios")),
+    channel: v.union(
+      v.literal("development"),
+      v.literal("staging"),
+      v.literal("production"),
+    ),
+    version: v.string(),
+    unityVersion: v.string(),
+    catalogUrl: v.string(),
+    hashUrl: v.string(),
+    baseUrl: v.string(),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("published"),
+      v.literal("archived"),
+    ),
+    createdAt: v.string(),
+    publishedAt: v.optional(v.string()),
+  })
+    .index("by_platform_channel", ["platform", "channel"])
+    .index("by_platform_channel_status", ["platform", "channel", "status"]),
   events: defineTable({
     eventId: v.string(),
     familyId: v.string(),

@@ -1,0 +1,325 @@
+import Foundation
+
+enum JSONValue: Codable, Equatable {
+  case string(String)
+  case number(Double)
+  case bool(Bool)
+  case object([String: JSONValue])
+  case array([JSONValue])
+  case null
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.singleValueContainer()
+
+    if container.decodeNil() {
+      self = .null
+    } else if let value = try? container.decode(Bool.self) {
+      self = .bool(value)
+    } else if let value = try? container.decode(Double.self) {
+      self = .number(value)
+    } else if let value = try? container.decode(String.self) {
+      self = .string(value)
+    } else if let value = try? container.decode([String: JSONValue].self) {
+      self = .object(value)
+    } else if let value = try? container.decode([JSONValue].self) {
+      self = .array(value)
+    } else {
+      throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unsupported JSON value.")
+    }
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    switch self {
+    case .string(let value):
+      try container.encode(value)
+    case .number(let value):
+      try container.encode(value)
+    case .bool(let value):
+      try container.encode(value)
+    case .object(let value):
+      try container.encode(value)
+    case .array(let value):
+      try container.encode(value)
+    case .null:
+      try container.encodeNil()
+    }
+  }
+}
+
+struct ChildFamilySnapshot: Codable, Equatable {
+  let id: String
+  let name: String
+  let timezone: String
+  let activeConfigVersionId: String?
+  let createdAt: String
+}
+
+struct ChildProfileSnapshot: Codable, Equatable {
+  let id: String
+  let familyId: String
+  let name: String
+  let colorHex: String
+  let avatarEmoji: String
+  let selectedCharacterId: String
+  let characterDisplayName: String
+  let createdAt: String
+  let sortOrder: Int
+}
+
+struct PointTypeSnapshot: Codable, Equatable, Identifiable {
+  let id: String
+  let familyId: String
+  let name: String
+  let icon: String
+  let status: String
+  let sortOrder: Int
+}
+
+struct PointSummarySnapshot: Codable, Equatable, Identifiable {
+  let pointTypeId: String
+  let pointTypeName: String
+  let amount: Int
+
+  var id: String { pointTypeId }
+}
+
+struct TodayPointsSummarySnapshot: Codable, Equatable {
+  let total: Int
+  let byPointType: [PointSummarySnapshot]
+  let featured: PointSummarySnapshot?
+}
+
+struct ActivityEntrySnapshot: Codable, Equatable, Identifiable {
+  let id: String
+  let childId: String
+  let occurredAt: String
+  let title: String
+  let subtitle: String
+  let kind: String
+}
+
+struct QuestProgressSnapshot: Codable, Equatable, Identifiable {
+  let questId: String
+  let ownerScopeType: String
+  let ownerScopeId: String
+  let currentValue: Int
+  let targetValue: Int
+  let isCompleted: Bool
+  let activatedAt: String
+  let questName: String
+  let challengeLabel: String
+  let progressLabel: String
+  let unlockDefinitionId: String?
+  let unlockName: String?
+
+  var id: String { questId }
+}
+
+struct QuestBookEntrySnapshot: Codable, Equatable, Identifiable {
+  let questId: String
+  let ownerScopeType: String
+  let ownerScopeId: String
+  let queuePosition: Int
+  let state: String
+  let questName: String
+  let currentValue: Int
+  let targetValue: Int
+  let progressLabel: String
+  let activatedAt: String?
+  let completedAt: String?
+  let unlockDefinitionId: String?
+  let unlockName: String?
+
+  var id: String { questId }
+}
+
+struct RateLimitSnapshot: Codable, Equatable {
+  let allowed: Bool
+  let nextAvailableAt: String?
+  let windowUsage: Int
+}
+
+struct ActionCatalogEntrySnapshot: Codable, Equatable, Identifiable {
+  let id: String
+  let familyId: String
+  let name: String
+  let pointTypeId: String
+  let pointsAwarded: Int
+  let categoryId: String?
+  let rateLimitPolicy: JSONValue
+  let status: String
+  let sortOrder: Int
+  let availability: RateLimitSnapshot
+}
+
+struct TicketCatalogEntrySnapshot: Codable, Equatable, Identifiable {
+  let id: String
+  let familyId: String
+  let name: String
+  let pointTypeId: String
+  let costPoints: Int
+  let categoryId: String?
+  let rateLimitPolicy: JSONValue
+  let status: String
+  let sortOrder: Int
+  let affordable: Bool
+  let availability: RateLimitSnapshot
+}
+
+struct WorldStateSnapshot: Codable, Equatable, Identifiable {
+  let id: String
+  let ownerScopeType: String
+  let ownerScopeId: String
+  let worldId: String
+  let contentRevision: String
+  let state: [String: JSONValue]
+  let updatedAt: String
+}
+
+struct WorldParameterValueSnapshot: Codable, Equatable, Identifiable {
+  let id: String
+  let familyId: String
+  let ownerScopeType: String
+  let ownerScopeId: String
+  let parameterKey: String
+  let value: JSONValue
+  let updatedAt: String
+}
+
+struct AiProfileSnapshot: Codable, Equatable {
+  let id: String
+  let familyId: String
+  let tonePrefs: [String]
+  let communicationPrefs: [String]
+  let childContext: [String]
+  let specialDays: [SpecialDay]
+  let safetyStatus: String
+  let updatedAt: String
+
+  struct SpecialDay: Codable, Equatable {
+    let label: String
+    let date: String
+  }
+}
+
+struct ContentReleaseSnapshot: Codable, Equatable {
+  let id: String
+  let platform: String
+  let channel: String
+  let version: String
+  let unityVersion: String
+  let catalogUrl: String
+  let hashUrl: String
+  let baseUrl: String
+  let status: String
+  let createdAt: String
+  let publishedAt: String?
+}
+
+struct ChildSnapshot: Codable, Equatable {
+  let family: ChildFamilySnapshot
+  let child: ChildProfileSnapshot
+  let pointTypes: [PointTypeSnapshot]
+  let balances: [String: Int]
+  let todayPointsSummary: TodayPointsSummarySnapshot
+  let unlockedIds: [String]
+  let sharedUnlockedIds: [String]
+  let recentActivity: [ActivityEntrySnapshot]
+  let activeQuests: [QuestProgressSnapshot]
+  let plannedQuests: [QuestBookEntrySnapshot]
+  let completedQuests: [QuestBookEntrySnapshot]
+  let canceledQuests: [QuestBookEntrySnapshot]
+  let availableActions: [ActionCatalogEntrySnapshot]
+  let ticketCatalog: [TicketCatalogEntrySnapshot]
+  let worldStates: [WorldStateSnapshot]
+  let worldParameterValues: [WorldParameterValueSnapshot]
+  let aiProfile: AiProfileSnapshot?
+  let contentRelease: ContentReleaseSnapshot?
+  let generatedAt: String
+}
+
+struct ChildBootstrapEnvelope: Codable, Equatable {
+  let launchContext: LaunchContext
+  let snapshot: ChildSnapshot
+
+  struct LaunchContext: Codable, Equatable {
+    let familyId: String
+    let childId: String
+    let platform: String
+    let channel: String
+    let launchedAt: String
+  }
+}
+
+enum UnityBridgeEvent: Decodable {
+  case ready
+  case refreshSnapshot
+  case requestTicket(RequestTicketPayload)
+  case requestActionCredit(RequestActionCreditPayload)
+  case saveWorldState(SaveWorldStatePayload)
+  case setWorldParameter(SetWorldParameterPayload)
+
+  struct RequestTicketPayload: Decodable {
+    let familyId: String
+    let childId: String
+    let ticketDefinitionId: String
+  }
+
+  struct RequestActionCreditPayload: Decodable {
+    let familyId: String
+    let childId: String
+    let actionDefinitionId: String
+    let noteText: String?
+  }
+
+  struct SaveWorldStatePayload: Decodable {
+    let familyId: String
+    let childId: String
+    let ownerScopeType: String
+    let ownerScopeId: String
+    let worldId: String
+    let contentRevision: String
+    let stateJson: String
+  }
+
+  struct SetWorldParameterPayload: Decodable {
+    let familyId: String
+    let childId: String
+    let ownerScopeType: String
+    let ownerScopeId: String
+    let parameterKey: String
+    let valueJson: String
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case kind
+    case payload
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    let kind = try container.decode(String.self, forKey: .kind)
+
+    switch kind {
+    case "ready":
+      self = .ready
+    case "refresh_snapshot":
+      self = .refreshSnapshot
+    case "request_ticket":
+      self = .requestTicket(try container.decode(RequestTicketPayload.self, forKey: .payload))
+    case "request_action_credit":
+      self = .requestActionCredit(try container.decode(RequestActionCreditPayload.self, forKey: .payload))
+    case "save_world_state":
+      self = .saveWorldState(try container.decode(SaveWorldStatePayload.self, forKey: .payload))
+    case "set_world_parameter":
+      self = .setWorldParameter(try container.decode(SetWorldParameterPayload.self, forKey: .payload))
+    default:
+      throw DecodingError.dataCorruptedError(
+        forKey: .kind,
+        in: container,
+        debugDescription: "Unsupported Unity bridge event: \(kind)"
+      )
+    }
+  }
+}

@@ -9,11 +9,11 @@
  */
 
 import type * as characterNode from "../characterNode.js";
+import type * as childApp from "../childApp.js";
 import type * as config from "../config.js";
 import type * as dashboard from "../dashboard.js";
 import type * as events from "../events.js";
 import type * as families from "../families.js";
-import type * as kid from "../kid.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_clerk from "../lib/clerk.js";
 import type * as lib_config from "../lib/config.js";
@@ -32,11 +32,11 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   characterNode: typeof characterNode;
+  childApp: typeof childApp;
   config: typeof config;
   dashboard: typeof dashboard;
   events: typeof events;
   families: typeof families;
-  kid: typeof kid;
   "lib/auth": typeof lib_auth;
   "lib/clerk": typeof lib_clerk;
   "lib/config": typeof lib_config;

@@ -27,6 +27,18 @@
       "dependsOn": ["^build"],
       "outputs": ["compiled/**"]
     },
+    "project:generate": {
+      "cache": false,
+      "outputs": ["*.xcodeproj/**"]
+    },
+    "project:resolve": {
+      "cache": false,
+      "outputs": []
+    },
+    "export:ios": {
+      "cache": false,
+      "outputs": ["Builds/**", "Vendor/Unity/**"]
+    },
     "codegen": {
       "cache": false
     },

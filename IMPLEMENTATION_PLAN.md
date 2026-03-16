@@ -1,5 +1,18 @@
 # Parenting App Implementation Plan
 
+## Current Architecture Note
+
+The child-side architecture in this repository has changed.
+
+Use [unity-migration.md](./unity-migration.md) and [UNITY_IMPLEMENTATION_PLAN.md](./UNITY_IMPLEMENTATION_PLAN.md) as the source of truth for:
+
+- the separate child app
+- the native iOS shell hosting Unity
+- the native `Clerk -> Convex -> Unity` bridge
+- the retirement of the old in-app React kid renderer and web world editor
+
+This document still describes the broader product and parent/backend scope, but any older references here to `kid mode`, the React child renderer, or the web `world-editor` should be treated as superseded.
+
 ## Purpose
 
 This plan is the execution entry point for implementing the product defined in [concept.md](./concept.md) and [spec.md](./spec.md).

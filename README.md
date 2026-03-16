@@ -1,12 +1,13 @@
 # Parenting App
 
-Monorepo for the parenting rewards app, kid world renderer, and local world editor.
+Monorepo for the parent apps, Convex backend, and the new Unity-based child app stack.
 
 ## Apps
 
 - `apps/web`: Next.js parent dashboard
-- `apps/native`: Expo parent and kid experience
-- `apps/world-editor`: local JSONC content editor and compiler preview
+- `apps/native`: Expo parent app and child-app launcher
+- `apps/kids-native-shell`: iOS-native child app shell that hosts Unity
+- `apps/kids-unity`: Unity project for the child experience
 - `packages/convex`: Convex backend, generated API client, and auth wiring
 
 ## Setup
@@ -33,6 +34,9 @@ Required values:
 - `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`
 - `EXPO_PUBLIC_CONVEX_URL`
 - `EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY`
+- `EXPO_PUBLIC_KIDS_APP_SCHEME`
+- `GROW_CLERK_PUBLISHABLE_KEY`
+- `GROW_CONVEX_URL`
 
 Optional values:
 
@@ -70,3 +74,6 @@ If Convex reports `No auth provider found matching the given token`, the backend
 - Convex functions live in `packages/convex/convex`.
 - The backend will fail fast if `CLERK_JWT_ISSUER_DOMAIN` is missing instead of using a fake auth domain.
 - File-backed CDN assets live in [packages/game-world-content/assets-source](/Users/kihaahn/code/0044-parenting-app/packages/game-world-content/assets-source) and sync to R2 with `pnpm assets:sync`.
+- The child app architecture is `native iOS shell + Unity runtime + Convex backend`.
+- Generate and build the child shell with `pnpm kids:shell:generate`, `pnpm kids:shell:resolve`, and `pnpm kids:shell:build`.
+- Export the Unity runtime into the shell with `pnpm kids:unity:export:ios`.

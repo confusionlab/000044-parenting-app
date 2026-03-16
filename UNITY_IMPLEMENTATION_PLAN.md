@@ -1,6 +1,6 @@
 # Unity Implementation Plan
 
-Status: Draft
+Status: In Progress, foundation scaffold implemented
 
 This document is the execution plan for the Unity child-app direction described in [unity-migration.md](./unity-migration.md).
 
@@ -13,6 +13,18 @@ It assumes the following architectural decision has been made:
 - Unity owns the child experience and child-content authoring
 
 This plan supersedes the current React child-renderer direction for the child product. It should also be treated as the successor direction to the React-world-engine work described in [GAME_ENGINE_PLAN.md](./GAME_ENGINE_PLAN.md).
+
+## Current State
+
+The repo already contains the first full cutover pieces for this plan:
+
+- `apps/kids-native-shell` exists as the iOS-native child shell
+- `apps/kids-unity` exists as the Unity project scaffold
+- `unity-packages/com.confusionlab.grow.runtime` exists for shared Unity runtime code
+- `packages/kids-contracts` exists for child bootstrap payloads and native-to-Unity bridge contracts
+- `packages/convex/convex/childApp.ts` exists for child bootstrap and mutation flows
+- `apps/native` now launches the child app by deep link instead of rendering kid mode in-process
+- the old React child renderer, runtime, character-runtime package, and world editor have been removed from the active workspace
 
 ## Goals
 
@@ -73,11 +85,11 @@ apps/kids-native-shell
 apps/kids-unity
 packages/convex
 packages/domain
-packages/character-runtime
-packages/content-contracts
+packages/kids-contracts
+packages/game-world-schema
+packages/game-world-content
 packages/tooling
-unity-packages/com.confusionlab.kids.runtime
-unity-packages/com.confusionlab.kids.editor
+unity-packages/com.confusionlab.grow.runtime
 ```
 
 ### Directory Intent
@@ -98,14 +110,16 @@ unity-packages/com.confusionlab.kids.editor
   - schema, queries, mutations, actions, notifications, read models
 - `packages/domain`
   - stable business rules and shared TypeScript contracts for backend and parent surfaces
-- `packages/content-contracts`
-  - generated manifests and schemas exported from Unity for backend and parent use
+- `packages/kids-contracts`
+  - shared child bootstrap payloads and native-to-Unity bridge contracts
+- `packages/game-world-schema`
+  - temporary shared content schemas still used by parent/backend flows
+- `packages/game-world-content`
+  - temporary shared content catalogs still used by parent/backend flows
 - `packages/tooling`
   - release tooling, asset publishing scripts, contract generation helpers
-- `unity-packages/com.confusionlab.kids.runtime`
+- `unity-packages/com.confusionlab.grow.runtime`
   - reusable Unity runtime code
-- `unity-packages/com.confusionlab.kids.editor`
-  - reusable Unity editor tooling
 
 ## What Stays, What Moves, What Goes Away
 
@@ -115,19 +129,23 @@ unity-packages/com.confusionlab.kids.editor
 - parent-facing code in `apps/native`
 - `packages/convex`
 - `packages/domain`
-- `packages/character-runtime`
+- `packages/kids-contracts`
+- `packages/game-world-schema`
+- `packages/game-world-content`
 - general-purpose tooling and shared package infrastructure
 
 ### Replace Or Narrow
 
-- `apps/world-editor`
 - `packages/game-world-schema`
 - `packages/game-world-content`
-- `packages/game-world-runtime`
+- any remaining TypeScript-authored child-content assumptions that should be replaced by Unity exports
 
 ### Retire
 
+- `apps/world-editor`
+- `packages/game-world-runtime`
 - `packages/game-world-renderer-react`
+- `packages/character-runtime`
 - React Native child-world presentation code
 - React-only kid-world orchestration that exists solely for the current child runtime
 
@@ -137,8 +155,7 @@ unity-packages/com.confusionlab.kids.editor
 
 Future state:
 
-- no longer the primary world authoring surface
-- either retired or narrowed into a release/admin tool
+- retired
 
 #### `packages/game-world-schema`
 
@@ -158,8 +175,7 @@ Future state:
 
 Future state:
 
-- gameplay and presentation logic move to Unity
-- only cross-client business logic should remain elsewhere
+- retired
 
 ## Architecture Overview
 

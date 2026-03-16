@@ -1,0 +1,102 @@
+name: GrowKids
+options:
+  createIntermediateGroups: true
+settings:
+  base:
+    PRODUCT_NAME: GrowKids
+    SWIFT_VERSION: 6.0
+    IPHONEOS_DEPLOYMENT_TARGET: 17.0
+    PRODUCT_BUNDLE_IDENTIFIER: com.confusionlab.grow.kids
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    DEVELOPMENT_TEAM: ""
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.0.0
+    GROW_CLERK_PUBLISHABLE_KEY: ""
+    GROW_CONVEX_URL: ""
+    GROW_RELEASE_CHANNEL: development
+    GROW_APP_SCHEME: grow-kids
+    GROW_PARENT_APP_SCHEME: com.confusionlab.parenting
+packages:
+  Clerk:
+    url: https://github.com/clerk/clerk-ios
+    from: 1.0.5
+  ConvexMobile:
+    url: https://github.com/get-convex/convex-swift
+    from: 0.8.1
+  ClerkConvex:
+    url: https://github.com/clerk/clerk-convex-swift
+    from: 0.1.0
+targets:
+  GrowKids:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: Sources
+      - path: Vendor
+        excludes:
+          - "**/*.framework"
+    dependencies:
+      - package: Clerk
+        product: ClerkKit
+      - package: Clerk
+        product: ClerkKitUI
+      - package: ConvexMobile
+        product: ConvexMobile
+      - package: ClerkConvex
+        product: ClerkConvex
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        CFBundleDisplayName: Grow Kids
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        LSApplicationQueriesSchemes:
+          - $(GROW_PARENT_APP_SCHEME)
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes:
+              - $(GROW_APP_SCHEME)
+        GROW_CLERK_PUBLISHABLE_KEY: $(GROW_CLERK_PUBLISHABLE_KEY)
+        GROW_CONVEX_URL: $(GROW_CONVEX_URL)
+        GROW_RELEASE_CHANNEL: $(GROW_RELEASE_CHANNEL)
+        GROW_APP_SCHEME: $(GROW_APP_SCHEME)
+        GROW_PARENT_APP_SCHEME: $(GROW_PARENT_APP_SCHEME)
+    preBuildScripts:
+      - name: Embed Unity Runtime If Present
+        shell: /bin/sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/UnityFramework.framework
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Data
+        script: |
+          set -eu
+          UNITY_ROOT="$SRCROOT/Vendor/Unity"
+          UNITY_FRAMEWORK_SOURCE="$UNITY_ROOT/UnityFramework.framework"
+          UNITY_DATA_SOURCE="$UNITY_ROOT/Data"
+
+          if [ -d "$UNITY_FRAMEWORK_SOURCE" ]; then
+            mkdir -p "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+            rm -rf "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/UnityFramework.framework"
+            ditto "$UNITY_FRAMEWORK_SOURCE" "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/UnityFramework.framework"
+            echo "Embedded UnityFramework.framework"
+          else
+            echo "warning: UnityFramework.framework not found at $UNITY_FRAMEWORK_SOURCE"
+          fi
+
+          if [ -d "$UNITY_DATA_SOURCE" ]; then
+            mkdir -p "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Data"
+            rm -rf "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Data"
+            ditto "$UNITY_DATA_SOURCE" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Data"
+            echo "Embedded Unity Data folder"
+          else
+            echo "warning: Unity Data folder not found at $UNITY_DATA_SOURCE"
+          fi

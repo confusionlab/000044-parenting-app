@@ -1,0 +1,7 @@
+{
+  "name": "com.confusionlab.grow.runtime",
+  "displayName": "Grow Kids Runtime",
+  "version": "0.1.0",
+  "unity": "6000.0",
+  "description": "Runtime and editor bridge code for the Grow Kids Unity client."
+}

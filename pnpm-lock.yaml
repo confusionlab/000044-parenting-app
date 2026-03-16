@@ -79,6 +79,10 @@ importers:
         specifier: ^3.2.4
         version: 3.2.4(@types/node@24.12.0)(jsdom@28.1.0(@noble/hashes@1.8.0))(lightningcss@1.32.0)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
 
+  apps/kids-native-shell: {}
+
+  apps/kids-unity: {}
+
   apps/native:
     dependencies:
       '@clerk/clerk-expo':
@@ -87,9 +91,6 @@ importers:
       '@react-native-community/datetimepicker':
         specifier: 8.6.0
         version: 8.6.0(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)
-      '@repo/character-runtime':
-        specifier: workspace:*
-        version: link:../../packages/character-runtime
       '@repo/convex':
         specifier: workspace:*
         version: link:../../packages/convex
@@ -102,12 +103,6 @@ importers:
       '@repo/game-world-content':
         specifier: workspace:*
         version: link:../../packages/game-world-content
-      '@repo/game-world-renderer-react':
-        specifier: workspace:*
-        version: link:../../packages/game-world-renderer-react
-      '@repo/game-world-runtime':
-        specifier: workspace:*
-        version: link:../../packages/game-world-runtime
       '@repo/game-world-schema':
         specifier: workspace:*
         version: link:../../packages/game-world-schema
@@ -120,12 +115,6 @@ importers:
       expo:
         specifier: ^55.0.4
         version: 55.0.5(@babel/core@7.29.0)(@expo/dom-webview@55.0.3)(@expo/metro-runtime@55.0.6)(bufferutil@4.1.0)(expo-router@55.0.5)(react-dom@19.2.0(react@19.2.0))(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)(utf-8-validate@6.0.6)
-      expo-asset:
-        specifier: ~55.0.8
-        version: 55.0.8(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)
-      expo-audio:
-        specifier: ~55.0.8
-        version: 55.0.8(expo-asset@55.0.8(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2))(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)
       expo-auth-session:
         specifier: ~55.0.8
         version: 55.0.8(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)
@@ -135,9 +124,6 @@ importers:
       expo-dev-client:
         specifier: ~55.0.16
         version: 55.0.16(expo@55.0.5)(typescript@5.9.2)
-      expo-haptics:
-        specifier: ~55.0.8
-        version: 55.0.8(expo@55.0.5)
       expo-image-picker:
         specifier: ~55.0.12
         version: 55.0.12(expo@55.0.5)
@@ -147,9 +133,6 @@ importers:
       expo-router:
         specifier: ~55.0.5
         version: 55.0.5(42e1474ab0ed8cac26beb1a3e2cb71a6)
-      expo-secure-store:
-        specifier: ~55.0.8
-        version: 55.0.8(expo@55.0.5)
       expo-status-bar:
         specifier: ~55.0.4
         version: 55.0.4(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)
@@ -255,79 +238,20 @@ importers:
         specifier: ^5.9.2
         version: 5.9.2
 
-  apps/world-editor:
-    dependencies:
-      '@repo/design-tokens':
-        specifier: workspace:*
-        version: link:../../packages/design-tokens
-      '@repo/game-world-content':
-        specifier: workspace:*
-        version: link:../../packages/game-world-content
-      '@repo/game-world-renderer-react':
-        specifier: workspace:*
-        version: link:../../packages/game-world-renderer-react
-      '@repo/game-world-runtime':
-        specifier: workspace:*
-        version: link:../../packages/game-world-runtime
-      '@repo/game-world-schema':
-        specifier: workspace:*
-        version: link:../../packages/game-world-schema
-      '@repo/ui-web':
-        specifier: workspace:*
-        version: link:../../packages/ui-web
-      jsonc-parser:
-        specifier: ^3.3.1
-        version: 3.3.1
-      next:
-        specifier: 16.1.5
-        version: 16.1.5(@babel/core@7.29.0)(@playwright/test@1.58.2)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-      react:
-        specifier: 19.2.0
-        version: 19.2.0
-      react-dom:
-        specifier: 19.2.0
-        version: 19.2.0(react@19.2.0)
-    devDependencies:
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../../packages/typescript-config
-      '@types/node':
-        specifier: ^24.3.0
-        version: 24.12.0
-      '@types/react':
-        specifier: ^19.1.12
-        version: 19.2.14
-      '@types/react-dom':
-        specifier: ^19.1.9
-        version: 19.2.3(@types/react@19.2.14)
-      typescript:
-        specifier: ^5.9.2
-        version: 5.9.2
-
-  packages/character-runtime:
-    dependencies:
-      '@repo/game-world-schema':
-        specifier: workspace:*
-        version: link:../game-world-schema
-    devDependencies:
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-
   packages/convex:
     dependencies:
-      '@repo/character-runtime':
-        specifier: workspace:*
-        version: link:../character-runtime
       '@repo/domain':
         specifier: workspace:*
         version: link:../domain
       '@repo/game-world-content':
         specifier: workspace:*
         version: link:../game-world-content
-      '@repo/game-world-runtime':
+      '@repo/game-world-schema':
         specifier: workspace:*
-        version: link:../game-world-runtime
+        version: link:../game-world-schema
+      '@repo/kids-contracts':
+        specifier: workspace:*
+        version: link:../kids-contracts
       '@repo/tooling':
         specifier: workspace:*
         version: link:../tooling
@@ -380,47 +304,6 @@ importers:
         specifier: workspace:*
         version: link:../typescript-config
 
-  packages/game-world-renderer-react:
-    dependencies:
-      '@repo/design-tokens':
-        specifier: workspace:*
-        version: link:../design-tokens
-      '@repo/game-world-runtime':
-        specifier: workspace:*
-        version: link:../game-world-runtime
-      '@repo/game-world-schema':
-        specifier: workspace:*
-        version: link:../game-world-schema
-      react:
-        specifier: 19.2.0
-        version: 19.2.0
-      react-native:
-        specifier: 0.83.2
-        version: 0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)
-      react-native-gesture-handler:
-        specifier: ~2.30.0
-        version: 2.30.0(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0))(react@19.2.0)
-      react-native-web:
-        specifier: ^0.21.0
-        version: 0.21.2(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
-    devDependencies:
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-
-  packages/game-world-runtime:
-    dependencies:
-      '@repo/domain':
-        specifier: workspace:*
-        version: link:../domain
-      '@repo/game-world-schema':
-        specifier: workspace:*
-        version: link:../game-world-schema
-    devDependencies:
-      '@repo/typescript-config':
-        specifier: workspace:*
-        version: link:../typescript-config
-
   packages/game-world-schema:
     dependencies:
       '@repo/domain':
@@ -429,6 +312,19 @@ importers:
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1
+      zod:
+        specifier: ^4.1.5
+        version: 4.3.6
+    devDependencies:
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+
+  packages/kids-contracts:
+    dependencies:
+      '@repo/domain':
+        specifier: workspace:*
+        version: link:../domain
       zod:
         specifier: ^4.1.5
         version: 4.3.6
@@ -4040,14 +3936,6 @@ packages:
       react: '*'
       react-native: '*'
 
-  expo-audio@55.0.8:
-    resolution: {integrity: sha512-X61pQSikE2rsP2ZTMFUMThOmgGyYEHcmZpGVMrKJgcYtRCFKuctB/z69dFQPoumL+zTz8qlBoGohjkHVvA9P8A==}
-    peerDependencies:
-      expo: '*'
-      expo-asset: '*'
-      react: '*'
-      react-native: '*'
-
   expo-auth-session@55.0.8:
     resolution: {integrity: sha512-mOcsdZTHp0ukFXE+J810wlxerMhzxpirRRbLNhLPgp8LIRF/kfm4UAjRd3cebER3iK5mopfWF+RX6FoUyf06Pw==}
     peerDependencies:
@@ -4104,11 +3992,6 @@ packages:
       expo: '*'
       react: '*'
       react-native: '*'
-
-  expo-haptics@55.0.8:
-    resolution: {integrity: sha512-yVR6EsQwl1WuhFITc0PpfI/7dsBdjK/F2YA8xB80UUW9iTa+Tqz21FpH4n/vtbargpzFxkhl5WNYMa419+QWFQ==}
-    peerDependencies:
-      expo: '*'
 
   expo-image-loader@55.0.0:
     resolution: {integrity: sha512-NOjp56wDrfuA5aiNAybBIjqIn1IxKeGJ8CECWZncQ/GzjZfyTYAHTCyeApYkdKkMBLHINzI4BbTGSlbCa0fXXQ==}
@@ -10891,13 +10774,6 @@ snapshots:
       - supports-color
       - typescript
 
-  expo-audio@55.0.8(expo-asset@55.0.8(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2))(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0):
-    dependencies:
-      expo: 55.0.5(@babel/core@7.29.0)(@expo/dom-webview@55.0.3)(@expo/metro-runtime@55.0.6)(bufferutil@4.1.0)(expo-router@55.0.5)(react-dom@19.2.0(react@19.2.0))(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)(utf-8-validate@6.0.6)
-      expo-asset: 55.0.8(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)
-      react: 19.2.0
-      react-native: 0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6)
-
   expo-auth-session@55.0.8(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2):
     dependencies:
       expo-application: 55.0.9(expo@55.0.5)
@@ -10975,10 +10851,6 @@ snapshots:
       expo: 55.0.5(@babel/core@7.29.0)(@expo/dom-webview@55.0.3)(@expo/metro-runtime@55.0.6)(bufferutil@4.1.0)(expo-router@55.0.5)(react-dom@19.2.0(react@19.2.0))(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)(utf-8-validate@6.0.6)
       react: 19.2.0
       react-native: 0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6)
-
-  expo-haptics@55.0.8(expo@55.0.5):
-    dependencies:
-      expo: 55.0.5(@babel/core@7.29.0)(@expo/dom-webview@55.0.3)(@expo/metro-runtime@55.0.6)(bufferutil@4.1.0)(expo-router@55.0.5)(react-dom@19.2.0(react@19.2.0))(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)(utf-8-validate@6.0.6)
 
   expo-image-loader@55.0.0(expo@55.0.5):
     dependencies:
@@ -11092,6 +10964,7 @@ snapshots:
   expo-secure-store@55.0.8(expo@55.0.5):
     dependencies:
       expo: 55.0.5(@babel/core@7.29.0)(@expo/dom-webview@55.0.3)(@expo/metro-runtime@55.0.6)(bufferutil@4.1.0)(expo-router@55.0.5)(react-dom@19.2.0(react@19.2.0))(react-native@0.83.2(@babel/core@7.29.0)(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)(typescript@5.9.2)(utf-8-validate@6.0.6)
+    optional: true
 
   expo-server@55.0.6: {}
 

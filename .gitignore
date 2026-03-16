@@ -18,6 +18,10 @@ build
 .expo
 apps/native/ios
 apps/native/android
+apps/kids-native-shell/GrowKids.xcodeproj
+apps/kids-unity/Builds
+apps/kids-native-shell/Vendor/Unity/Data
+apps/kids-native-shell/Vendor/Unity/UnityFramework.framework
 
 # misc
 .DS_Store

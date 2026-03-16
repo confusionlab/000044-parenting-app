@@ -4,9 +4,7 @@ import {
   type DomainEvent,
 } from "@repo/domain";
 import { unlockDefinitions } from "@repo/game-world-content";
-import {
-  type WorldPersistentState,
-} from "@repo/game-world-runtime";
+import type { JsonValue } from "@repo/kids-contracts";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import {
   asActionDefinition,
@@ -36,7 +34,7 @@ type KidWorldStateSnapshot = {
   ownerScopeId: string;
   worldId: string;
   contentRevision: string;
-  state: Partial<WorldPersistentState>;
+  state: Record<string, JsonValue>;
   updatedAt: string;
 };
 
@@ -160,7 +158,7 @@ async function collectKidWorldStates(
 
   return [...childWorldStateDocs, ...sharedWorldStateDocs]
     .map((doc) => {
-      const parsed = parseJsonSafely<Partial<WorldPersistentState>>(doc.stateJson, {});
+      const parsed = parseJsonSafely<Record<string, JsonValue>>(doc.stateJson, {});
       return {
         id: doc.id,
         ownerScopeType: doc.ownerScopeType,

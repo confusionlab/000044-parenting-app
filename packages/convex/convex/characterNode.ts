@@ -1,10 +1,29 @@
 "use node";
 
-import type { ScriptContext } from "@repo/character-runtime";
+import type { MainCharacterScriptOccasion } from "@repo/game-world-schema";
 import { action } from "./_generated/server";
 import { v } from "convex/values";
 
 import { api } from "./_generated/api";
+
+type ScriptContext = {
+  version: "v1";
+  familyId: string;
+  childId: string;
+  childName: string;
+  selectedCharacterId: string;
+  characterVariables: Record<string, string>;
+  worldId: string | null;
+  prefabId: string | null;
+  occasion: MainCharacterScriptOccasion | "prefab_interaction";
+  activeQuestCount: number;
+  hasAnyPointsToday: boolean;
+  totalPointsToday: number;
+  pointsBreakdownToday: string;
+  latestActionName: string | null;
+  recentActionNames: string[];
+  recentUnlockName: string | null;
+};
 
 async function generateAiLine(
   prompt: string,

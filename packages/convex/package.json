@@ -25,10 +25,10 @@
     "clean": "rm -rf dist convex/_generated"
   },
   "dependencies": {
-    "@repo/character-runtime": "workspace:*",
     "@repo/domain": "workspace:*",
     "@repo/game-world-content": "workspace:*",
-    "@repo/game-world-runtime": "workspace:*",
+    "@repo/game-world-schema": "workspace:*",
+    "@repo/kids-contracts": "workspace:*",
     "@repo/tooling": "workspace:*",
     "convex": "^1.26.3",
     "zod": "^4.1.5"

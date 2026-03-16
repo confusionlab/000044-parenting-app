@@ -14,6 +14,7 @@ import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import {
+  Alert,
   Dimensions,
   Image,
   Modal,
@@ -24,7 +25,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import * as SecureStore from "expo-secure-store";
 import DragList, { type DragListRenderItemInfo } from "react-native-draglist";
 import { ScreenStack, ScreenStackItem } from "react-native-screens";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -47,16 +47,13 @@ import {
 import type { ParameterValue } from "@repo/game-world-schema";
 import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
-import { KidModeShell } from "./kid-mode/kid-mode-shell";
 import { ParentAddScreen } from "./parent-add-screen";
 import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 
 type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
-type ShellModeState = { kind: "parent" } | { kind: "kid"; childId: string };
 
 const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
-const shellModeStorageKey = "native-shell-mode";
 const parentBottomNavBaseHeight = 58;
 const pointIconOptions: Array<{ value: PointType["icon"]; label: string }> = [
   { value: "star", label: "Star" },
@@ -236,37 +233,6 @@ function compareQuestItems(
     return left.position - right.position;
   }
   return left.id.localeCompare(right.id);
-}
-
-function parseShellModeState(value: string | null): ShellModeState {
-  if (!value) {
-    return { kind: "parent" };
-  }
-
-  try {
-    const parsed = JSON.parse(value) as { kind?: string; childId?: string };
-    if (parsed.kind === "kid" && typeof parsed.childId === "string" && parsed.childId.length > 0) {
-      return { kind: "kid", childId: parsed.childId };
-    }
-  } catch {
-    // Ignore malformed persisted state and fall back to parent mode.
-  }
-
-  return { kind: "parent" };
-}
-
-async function readPersistedShellMode() {
-  const rawValue = await SecureStore.getItemAsync(shellModeStorageKey);
-  return parseShellModeState(rawValue);
-}
-
-async function persistShellMode(state: ShellModeState) {
-  if (state.kind === "parent") {
-    await SecureStore.deleteItemAsync(shellModeStorageKey);
-    return;
-  }
-
-  await SecureStore.setItemAsync(shellModeStorageKey, JSON.stringify(state));
 }
 
 function sumPoints(balanceMap: Record<string, number> | undefined) {
@@ -674,7 +640,7 @@ function DashboardSection({
       </Surface>
 
       <Surface tone="grass">
-        <SectionHeading title="Balances" caption="Current point totals and kid-mode handoff." />
+        <SectionHeading title="Balances" caption="Current point totals and child-app handoff." />
         <View style={styles.cardGrid}>
           {dashboard.children.map((child) => (
             <Surface key={child.id} tone="paper">
@@ -682,7 +648,7 @@ function DashboardSection({
                 title={`${child.avatarEmoji} ${child.name}`}
                 caption={`${sumPoints(dashboard.balancesByChild[child.id])} total points`}
               />
-              <AppButton label="Enter kid mode" tone="secondary" onPress={() => void onEnterKidMode(child.id)} />
+              <AppButton label="Open child app" tone="secondary" onPress={() => void onEnterKidMode(child.id)} />
             </Surface>
           ))}
         </View>
@@ -876,7 +842,7 @@ function FamilySection({ familyId }: { familyId: string }) {
       </Surface>
 
       <Surface tone="sky">
-        <SectionHeading title="Children" caption="Add profiles for kid mode and quest tracking." />
+        <SectionHeading title="Children" caption="Add profiles for the child app and quest tracking." />
         <LabeledInput value={childName} onChangeText={setChildName} placeholder="Child name" />
         <AppButton
           label="Add child"
@@ -916,13 +882,13 @@ function MoreSection({
   familyId,
   selectedChildId,
   bottomNavHeight,
-  onEnterKidMode,
+  onOpenChildApp,
   onSignOut,
 }: {
   familyId: string;
   selectedChildId: string | null;
   bottomNavHeight: number;
-  onEnterKidMode: () => Promise<void>;
+  onOpenChildApp: () => Promise<void>;
   onSignOut: () => Promise<void>;
 }) {
   const [screen, setScreen] = useState<MoreScreenKey>("root");
@@ -950,14 +916,14 @@ function MoreSection({
     },
     {
       key: "kid-mode",
-      title: "Kid mode",
+      title: "Child app",
       subtitle: selectedChildId ? "Open selected child" : "Pick a child in Add",
       icon: "K",
       onPress: () => {
         if (!selectedChildId) {
           return;
         }
-        void onEnterKidMode();
+        void onOpenChildApp();
       },
     },
     {
@@ -2544,7 +2510,7 @@ function ConfigSection({
                         </Text>
                         <Text style={styles.listSubtitle}>
                           {selectedCharacter?.description ??
-                            "Pick the guide for kid mode."}
+                            "Pick the guide for the child app."}
                         </Text>
                       </View>
                       <SelectField
@@ -2602,7 +2568,7 @@ function ConfigSection({
           <Surface tone="sand">
             <SectionHeading
               title="World parameters"
-              caption="Live values that resolve at runtime in kid mode."
+              caption="Live values that resolve at runtime in the child app."
             />
             {worldParameterError ? (
               <Text style={styles.worldParameterError}>{worldParameterError}</Text>
@@ -2822,64 +2788,25 @@ function ConfigSection({
   );
 }
 
-function ParentShell({ familyId }: { familyId: string }) {
+function ParentShell({
+  familyId,
+  kidsAppScheme,
+}: {
+  familyId: string;
+  kidsAppScheme: string;
+}) {
   const { signOut } = useClerk();
   const insets = useSafeAreaInsets();
-  const recordKidSessionOpen = useMutation(api.events.recordKidSessionOpen);
   const publishDraft = useMutation(api.config.publishDraft);
   const viewer = useQuery(api.families.viewerState, {});
   const [parentView, setParentView] = useState<"add" | "configure" | "more">("add");
-  const [shellMode, setShellMode] = useState<ShellModeState>({ kind: "parent" });
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
-  const [isHydratingShellMode, setIsHydratingShellMode] = useState(true);
   const [hasConfigPendingChanges, setHasConfigPendingChanges] = useState(false);
   const [applyingConfigChanges, setApplyingConfigChanges] = useState(false);
   const bottomNavHeight = parentBottomNavBaseHeight + insets.bottom;
 
-  useEffect(() => {
-    let cancelled = false;
-
-    void readPersistedShellMode()
-      .then((persistedState) => {
-        if (!cancelled) {
-          setShellMode(persistedState);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsHydratingShellMode(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (isHydratingShellMode) {
-      return;
-    }
-
-    void persistShellMode(shellMode);
-  }, [isHydratingShellMode, shellMode]);
-
   if (!viewer?.membership) {
     return <BootstrapFamilyScreen />;
-  }
-
-  if (isHydratingShellMode) {
-    return <LoadingScreen label="Restoring app mode..." />;
-  }
-
-  if (shellMode.kind === "kid") {
-    return (
-      <KidModeShell
-        familyId={familyId}
-        childId={shellMode.childId}
-        onExit={() => setShellMode({ kind: "parent" })}
-      />
-    );
   }
 
   return (
@@ -2933,12 +2860,22 @@ function ParentShell({ familyId }: { familyId: string }) {
             familyId={familyId}
             selectedChildId={selectedChildId}
             bottomNavHeight={bottomNavHeight}
-            onEnterKidMode={async () => {
+            onOpenChildApp={async () => {
               if (!selectedChildId) {
                 return;
               }
-              await recordKidSessionOpen({ familyId, childId: selectedChildId });
-              setShellMode({ kind: "kid", childId: selectedChildId });
+              const targetUrl =
+                `${kidsAppScheme}://launch?familyId=${encodeURIComponent(familyId)}` +
+                `&childId=${encodeURIComponent(selectedChildId)}`;
+              const canOpen = await Linking.canOpenURL(targetUrl);
+              if (!canOpen) {
+                Alert.alert(
+                  "Child app not installed",
+                  "Install Grow Kids on this device to launch the child experience.",
+                );
+                return;
+              }
+              await Linking.openURL(targetUrl);
             }}
             onSignOut={signOut}
           />
@@ -3506,7 +3443,13 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
   );
 }
 
-export function NativeShell({ signInStrategy }: { signInStrategy: string | null }) {
+export function NativeShell({
+  signInStrategy,
+  kidsAppScheme,
+}: {
+  signInStrategy: string | null;
+  kidsAppScheme: string;
+}) {
   const viewer = useQuery(api.families.viewerState, {});
 
   return (
@@ -3523,7 +3466,10 @@ export function NativeShell({ signInStrategy }: { signInStrategy: string | null 
           {!viewer ? (
             <LoadingScreen label="Checking family access..." />
           ) : viewer.membership ? (
-            <ParentShell familyId={viewer.membership.familyId} />
+            <ParentShell
+              familyId={viewer.membership.familyId}
+              kidsAppScheme={kidsAppScheme}
+            />
           ) : (
             <SafeAreaView style={styles.safeArea}>
               <ScrollView contentContainerStyle={styles.content}>
