@@ -126,7 +126,12 @@ Helpful editor utilities:
 
 - `Grow > Seed Demo Bootstrap`
 - `Grow > Clear Demo Bootstrap`
+- `Grow > Clear Local World State`
 - `Grow > Open Persistent Data Folder`
+
+`Clear Demo Bootstrap` removes the seeded child snapshot used to simulate Clerk/Convex data in the editor.
+`Clear Local World State` removes device-local toy-world persistence like inventory, toggles, and dragged object positions.
+`Open Persistent Data Folder` opens the shared root folder that contains both the bootstrap files and the local world-state files.
 
 Static product content is no longer generated. Scenes, prefabs, materials, and art under `Assets/` are the source of truth and should be edited directly in Unity.
 

@@ -11,6 +11,7 @@ namespace ConfusionLab.Grow.Editor
     public static class DemoBootstrapSeeder
     {
         private const string BridgeDirectoryName = "grow-bridge";
+        private const string LocalStateDirectoryName = "grow-local-state";
         private const string BootstrapFileName = "bootstrap.json";
         private const string UnityBootstrapFileName = "unity-bootstrap.json";
         private const string DemoFamilyId = "family_demo";
@@ -57,6 +58,18 @@ namespace ConfusionLab.Grow.Editor
             }
 
             Debug.Log("Cleared Grow demo bootstrap at " + bridgeDirectory);
+        }
+
+        [MenuItem("Grow/Clear Local World State")]
+        public static void ClearLocalWorldState()
+        {
+            var localStateDirectory = GetLocalStateDirectoryPath();
+            if (Directory.Exists(localStateDirectory))
+            {
+                Directory.Delete(localStateDirectory, true);
+            }
+
+            Debug.Log("Cleared Grow local world state at " + localStateDirectory);
         }
 
         [MenuItem("Grow/Open Persistent Data Folder")]
@@ -213,6 +226,11 @@ namespace ConfusionLab.Grow.Editor
         private static string GetBridgeDirectoryPath()
         {
             return Path.Combine(GetPersistentDataPath(), BridgeDirectoryName);
+        }
+
+        private static string GetLocalStateDirectoryPath()
+        {
+            return Path.Combine(GetPersistentDataPath(), LocalStateDirectoryName);
         }
 
         private static string GetPersistentDataPath()
