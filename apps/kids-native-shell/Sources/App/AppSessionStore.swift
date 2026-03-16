@@ -34,7 +34,6 @@ final class AppSessionStore: ObservableObject {
   private var authBootstrapTask: Task<Void, Never>?
   private var selectorLoadTask: Task<Void, Never>?
   private var authSubscription: AnyCancellable?
-  private var selectorSubscription: AnyCancellable?
   private var bootstrapSubscription: AnyCancellable?
   private var webSocketStateSubscription: AnyCancellable?
   private var notificationObserver: NSObjectProtocol?
@@ -141,9 +140,9 @@ final class AppSessionStore: ObservableObject {
         case .unauthenticated:
           self.authBootstrapTask?.cancel()
           self.authBootstrapTask = nil
+          self.selectorLoadTask?.cancel()
+          self.selectorLoadTask = nil
           self.authStatus = .unauthenticated
-          self.selectorSubscription?.cancel()
-          self.selectorSubscription = nil
           self.bootstrapSubscription?.cancel()
           self.bootstrapSubscription = nil
           self.selectorEnvelope = nil
@@ -158,7 +157,7 @@ final class AppSessionStore: ObservableObject {
           self.authBootstrapTask?.cancel()
           self.authBootstrapTask = nil
           self.authStatus = .authenticated
-          self.subscribeToSelector()
+          self.loadSelector()
         }
       }
 
@@ -225,7 +224,7 @@ final class AppSessionStore: ObservableObject {
       if let session = Clerk.shared.session, session.status == .active {
         log("clerk bootstrap fallback found active session \(session.id)")
         authStatus = .authenticated
-        subscribeToSelector()
+        loadSelector()
       } else {
         log("clerk bootstrap fallback found no active session")
         authStatus = .unauthenticated
@@ -234,62 +233,44 @@ final class AppSessionStore: ObservableObject {
     }
   }
 
-  private func subscribeToSelector() {
+  private func loadSelector() {
     guard environment.isConfigured else {
       state = .failure(environment.configurationIssues.joined(separator: "\n"))
       return
     }
 
-    guard let convexClient else {
-      state = .failure("Convex client is not configured.")
+    guard let convexURL = try? environment.requireConvexURL() else {
+      state = .failure("Convex deployment URL is not configured.")
       return
     }
 
-    log("subscribeToSelector")
+    log("loadSelector via HTTP query")
     selectorLoadTask?.cancel()
     selectorLoadTask = Task { @MainActor [weak self] in
-      try? await Task.sleep(for: .seconds(5))
-      guard let self, !Task.isCancelled else { return }
-      guard self.selectorEnvelope == nil else { return }
-      guard case .loadingAuth = self.state else { return }
+      guard let self else { return }
 
-      let message = "Couldn't load child profiles. Convex websocket state: \(self.lastWebSocketStateDescription)."
-      self.log("selector load timed out. \(message)")
-      self.state = .failure(message)
-    }
-
-    selectorSubscription?.cancel()
-    selectorSubscription = convexClient
-      .subscribe(to: "childApp:selector", with: [:], yielding: ChildSelectorEnvelope.self)
-      .receive(on: DispatchQueue.main)
-      .sink(
-        receiveCompletion: { [weak self] completion in
-          guard let self else { return }
-          self.selectorLoadTask?.cancel()
-          self.selectorLoadTask = nil
-          self.log("selector completion: \(String(describing: completion))")
-          if case .failure(let error) = completion {
-            if let bootstrap = self.lastReadyBootstrap {
-              self.runtimeErrorMessage = error.localizedDescription
-              UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
-                code: "selector_subscription_error",
-                message: error.localizedDescription
-              )
-              self.state = .ready(bootstrap)
-            } else {
-              self.state = .failure(error.localizedDescription)
-            }
-          }
-        },
-        receiveValue: { [weak self] envelope in
-          guard let self else { return }
-          self.selectorLoadTask?.cancel()
-          self.selectorLoadTask = nil
-          self.log("selector received family=\(envelope.family?.id ?? "none") children=\(envelope.children.count)")
-          self.selectorEnvelope = envelope
-          self.reconcileSelection(with: envelope)
+      do {
+        let envelope = try await fetchSelectorEnvelope(convexURL: convexURL)
+        guard !Task.isCancelled else { return }
+        log("selector received family=\(envelope.family?.id ?? "none") children=\(envelope.children.count)")
+        selectorEnvelope = envelope
+        reconcileSelection(with: envelope)
+      } catch {
+        guard !Task.isCancelled else { return }
+        let message = "Couldn't load child profiles. \(error.localizedDescription)"
+        log("selector load failed. \(message)")
+        if let bootstrap = lastReadyBootstrap {
+          runtimeErrorMessage = message
+          UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+            code: "selector_load_error",
+            message: message
+          )
+          state = .ready(bootstrap)
+        } else {
+          state = .failure(message)
         }
-      )
+      }
+    }
   }
 
   private func reconcileSelection(with envelope: ChildSelectorEnvelope) {
@@ -617,6 +598,63 @@ final class AppSessionStore: ObservableObject {
     defaults.removeObject(forKey: SelectedChildContext.storageKey)
   }
 
+  private func fetchSelectorEnvelope(convexURL: String) async throws -> ChildSelectorEnvelope {
+    guard let session = Clerk.shared.session, session.status == .active else {
+      throw NSError(domain: "GrowKids", code: 1, userInfo: [NSLocalizedDescriptionKey: "No active Clerk session."])
+    }
+
+    guard let token = try await session.getToken() else {
+      throw NSError(domain: "GrowKids", code: 2, userInfo: [NSLocalizedDescriptionKey: "Couldn't get a Clerk session token."])
+    }
+
+    guard let url = URL(string: "\(convexURL)/api/query") else {
+      throw NSError(domain: "GrowKids", code: 3, userInfo: [NSLocalizedDescriptionKey: "Convex URL is invalid."])
+    }
+
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.addValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+    request.httpBody = try JSONEncoder().encode(
+      ConvexHttpRequest(path: "childApp:selector", args: EmptyArgs(), format: "json")
+    )
+    log("selector HTTP request -> \(url.absoluteString)")
+
+    let (data, response) = try await URLSession.shared.data(for: request)
+    guard let httpResponse = response as? HTTPURLResponse else {
+      throw NSError(domain: "GrowKids", code: 4, userInfo: [NSLocalizedDescriptionKey: "Convex response was not HTTP."])
+    }
+    log("selector HTTP response status=\(httpResponse.statusCode)")
+
+    if !(200...299).contains(httpResponse.statusCode) {
+      let body = String(data: data, encoding: .utf8) ?? "Unknown response"
+      throw NSError(
+        domain: "GrowKids",
+        code: httpResponse.statusCode,
+        userInfo: [NSLocalizedDescriptionKey: "Convex selector request failed: \(body)"]
+      )
+    }
+
+    do {
+      let decoded = try JSONDecoder().decode(ConvexHttpResponse<ChildSelectorEnvelope>.self, from: data)
+      if decoded.status == "success", let value = decoded.value {
+        return value
+      }
+
+      let logSummary = decoded.logLines.joined(separator: " | ")
+      let message = decoded.errorMessage ?? "Unknown Convex selector error."
+      throw NSError(
+        domain: "GrowKids",
+        code: 5,
+        userInfo: [NSLocalizedDescriptionKey: logSummary.isEmpty ? message : "\(message) Logs: \(logSummary)"]
+      )
+    } catch {
+      let body = String(data: data, encoding: .utf8) ?? "<non-utf8 response>"
+      log("selector HTTP decode failed body=\(body)")
+      throw error
+    }
+  }
+
   private func startWebSocketObservation(with convexClient: ConvexClientWithAuth<String>) {
     webSocketStateSubscription?.cancel()
     webSocketStateSubscription = convexClient.watchWebSocketState()
@@ -672,4 +710,19 @@ final class AppSessionStore: ObservableObject {
       return "failure"
     }
   }
+}
+
+private struct EmptyArgs: Codable {}
+
+private struct ConvexHttpRequest<Args: Encodable>: Encodable {
+  let path: String
+  let args: Args
+  let format: String
+}
+
+private struct ConvexHttpResponse<Value: Decodable>: Decodable {
+  let status: String
+  let value: Value?
+  let errorMessage: String?
+  let logLines: [String]
 }
