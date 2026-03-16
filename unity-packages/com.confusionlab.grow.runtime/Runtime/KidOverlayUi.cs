@@ -317,7 +317,7 @@ namespace ConfusionLab.Grow.Runtime
 
             var header = CreateUiObject("Header", panel);
             var headerRect = header.GetComponent<RectTransform>();
-            StretchTop(headerRect, 0f, 0f, 160f);
+            StretchTop(headerRect, 0f, 0f, 0f, 160f);
             var headerLayout = header.gameObject.AddComponent<HorizontalLayoutGroup>();
             headerLayout.padding = new RectOffset(40, 40, 40, 20);
             headerLayout.spacing = 20;
@@ -408,7 +408,7 @@ namespace ConfusionLab.Grow.Runtime
 
             var tabBar = CreateUiObject("TabBar", panel);
             var tabBarRect = tabBar.GetComponent<RectTransform>();
-            StretchBottom(tabBarRect, 0f, 0f, 120f);
+            StretchBottom(tabBarRect, 0f, 0f, 0f, 120f);
             var tabLayout = tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
             tabLayout.padding = new RectOffset(24, 24, 18, 24);
             tabLayout.spacing = 16;
@@ -435,7 +435,7 @@ namespace ConfusionLab.Grow.Runtime
 
             var header = CreateUiObject("Header", panel);
             var headerRect = header.GetComponent<RectTransform>();
-            StretchTop(headerRect, 0f, 0f, 160f);
+            StretchTop(headerRect, 0f, 0f, 0f, 160f);
             var headerLayout = header.gameObject.AddComponent<HorizontalLayoutGroup>();
             headerLayout.padding = new RectOffset(40, 40, 40, 20);
             headerLayout.spacing = 20;
@@ -837,7 +837,7 @@ namespace ConfusionLab.Grow.Runtime
             for (var index = 0; index < snapshot.TicketCatalog.Count; index += 1)
             {
                 var ticket = snapshot.TicketCatalog[index];
-                var cardColor = index % 4 switch
+                var cardColor = (index % 4) switch
                 {
                     0 => ParseColor("#F97316", new Color(0.98f, 0.45f, 0.09f, 1f)),
                     1 => ParseColor("#8B5CF6", new Color(0.55f, 0.36f, 0.96f, 1f)),
