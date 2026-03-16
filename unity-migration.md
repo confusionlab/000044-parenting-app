@@ -14,11 +14,14 @@ Use the following architecture:
 
 - `apps/web` stays the parent web app.
 - React Native stays the parent mobile app.
+- the child product becomes a separate Unity-based mobile app.
+- a thin native iOS/Android shell hosts the Unity runtime for the child app.
+- the native shell owns Clerk auth, Convex integration, lifecycle, notifications, and platform APIs.
 - Unity becomes the primary child client and the primary child-content authoring environment.
 - Convex remains the shared backend and source of truth for family, progression, approvals, balances, and child state.
 - Cloudflare R2 remains the remote content host, but shifts from loose asset hosting to Unity remote content hosting.
 
-Do not pursue the hybrid path where Unity is embedded inside the existing Expo-based app and treated like just another screen. That path is the most likely to become fragile, operationally awkward, and expensive to maintain.
+Do not pursue the hybrid path where Unity is embedded inside the existing Expo-based parent app and treated like just another screen. That path is the most likely to become fragile, operationally awkward, and expensive to maintain.
 
 ## Why Make This Change
 
@@ -98,11 +101,21 @@ R2 owns remote content delivery.
 Preferred end state:
 
 - parent surfaces remain in web and React Native
-- child surface is a dedicated Unity client
+- child surface is a dedicated Unity-based app
+- the Unity app is hosted by a thin native shell on iOS and Android
 
 The cleanest version of this decision is a dedicated child client surface, not a Unity module buried inside the existing Expo runtime.
 
-If the business later requires a single binary, that should be treated as a separate product decision with additional native-host work. It should not be the default migration target.
+The native shell is not a fallback or temporary compromise. It is the recommended systems layer for:
+
+- Clerk auth
+- Convex connectivity
+- token handling
+- push registration
+- app lifecycle integration
+- platform APIs
+
+If the business later requires a single binary, that should be treated as a separate product decision with additional host-app complexity. It should not be the default migration target.
 
 ## Repo Impact
 
@@ -136,6 +149,7 @@ If the business later requires a single binary, that should be treated as a sepa
 ```text
 apps/web
 apps/parent-native
+apps/kids-native-shell
 apps/kids-unity
 packages/convex
 packages/domain
@@ -149,6 +163,7 @@ unity-packages/com.confusionlab.kids.editor
 Notes:
 
 - `apps/parent-native` can initially remain in `apps/native` and be renamed later.
+- `apps/kids-native-shell` is the native iOS/Android host app for the child product.
 - `apps/kids-unity` should be a real Unity project.
 - reusable Unity runtime/editor code should live in local Unity packages, not only inside `Assets/`
 - `packages/content-contracts` should contain generated manifests and schemas shared between Unity, Convex, and parent surfaces
@@ -239,6 +254,16 @@ Every unlockable thing that can be referenced by backend state should have a sta
 - notification records
 - active content release/channel
 
+### Native Shell Owns
+
+- Clerk authentication
+- token retrieval and refresh
+- Convex client/session wiring
+- push token registration
+- app lifecycle and background behavior
+- bridging authenticated state into Unity
+- any platform-native operations Unity should not own directly
+
 ### Unity Owns
 
 - how the world looks
@@ -264,9 +289,31 @@ Convex should not tell Unity:
 - how scene composition works
 - how interaction animation graphs are structured
 
+The native shell should be the layer that makes backend/auth state available to Unity in a controlled form.
+
+Unity should not be the primary owner of:
+
+- full authentication flows
+- token refresh logic
+- platform-specific notification registration
+- deep platform lifecycle handling
+
 ### Child Runtime Snapshot
 
-The Unity app should fetch a child snapshot on app start, resume, and key transitions.
+The child app should fetch a child snapshot on app start, resume, and key transitions.
+
+Preferred direction:
+
+- native shell owns authenticated Convex access
+- native shell fetches and refreshes the core child/session snapshot
+- Unity receives the currently active child session data through a narrow bridge
+
+Alternative direction:
+
+- native shell passes an authenticated token into a Unity-side data layer
+- Unity fetches some data directly through a constrained API layer
+
+The first option is the recommended reliability-first design.
 
 Example snapshot fields:
 
@@ -293,6 +340,14 @@ Example Unity-to-Convex mutations:
 
 Notifications should be triggered by backend workflows after these writes succeed.
 
+Recommended direction:
+
+- Unity emits intents such as `requestTicket`
+- native shell or a narrow bridge layer translates those into authenticated backend calls
+- Convex remains authoritative for success/failure and downstream workflows
+
+This keeps the game runtime focused on gameplay rather than backend ownership.
+
 ## Parent Notifications
 
 The child client does not notify parents directly.
@@ -306,6 +361,45 @@ The flow should be:
 5. Parent apps update through their normal data flow.
 
 This keeps family coordination logic centralized in the backend and works regardless of whether the child client is Unity or React Native.
+
+## Native Shell Strategy
+
+### Why A Native Shell Exists
+
+The child app should not be "Unity alone."
+
+It should be:
+
+- a native mobile app
+- with Unity as the primary child experience
+- and native platform code as the systems layer underneath
+
+This native shell is the recommended place for:
+
+- Clerk SDK integration
+- Convex native client integration
+- session/token refresh
+- push registration
+- app lifecycle handling
+- bridge APIs into Unity
+
+### User Experience Goal
+
+The shell should not feel visible to the child.
+
+The child should feel like they are simply using the child app.
+
+The shell exists to make the product reliable and native-feeling, not to put extra UI around the game.
+
+### Reliability Position
+
+This architecture is specifically recommended because it is more reliable than asking Unity to own auth and backend concerns directly in C#.
+
+The product should treat:
+
+- Unity as the child experience layer
+- native shell as the systems layer
+- Convex as the authoritative backend
 
 ## Content Distribution
 
@@ -412,6 +506,8 @@ Example future tasks:
 - `unity:build-addressables`
 - `unity:build-ios`
 - `unity:build-android`
+- `kids-shell:ios`
+- `kids-shell:android`
 - `content:publish`
 
 The Unity project does not need to become a normal pnpm workspace package in the same sense as the TypeScript packages. It only needs enough wrapper tooling to participate in the repo workflow.
@@ -478,7 +574,7 @@ Goals:
 - confirm Unity is the chosen child platform
 - confirm the team accepts Unity as the primary child authoring tool
 - confirm product-authored worlds are acceptable
-- confirm whether one app binary is required
+- confirm the separate child app strategy
 
 Exit criteria:
 
@@ -511,9 +607,11 @@ Exit criteria:
 
 Goals:
 
+- create the native child shell
 - create the Unity project
-- establish Convex API integration
-- load a child snapshot
+- establish Clerk integration in the native shell
+- establish Convex integration in the native shell
+- bridge authenticated child session data into Unity
 - render one vertical slice of the child world
 
 Exit criteria:
@@ -588,11 +686,11 @@ Mitigation:
 
 ### One-Binary Requirement
 
-If the product absolutely requires a single mobile binary, complexity rises significantly.
+If the product later changes direction and requires a single mobile binary, complexity rises significantly.
 
 Mitigation:
 
-- treat this as an explicit decision gate
+- keep the separate child app as the default plan
 - do not default into Unity-as-a-Library inside Expo
 
 ### Authoring Pipeline Complexity
@@ -612,6 +710,7 @@ This proposal is a good idea if:
 - the child app is the strategic differentiator
 - the team can invest in Unity seriously
 - the world remains mainly product-authored
+- a separate child app is acceptable
 
 This proposal is a bad idea if:
 
@@ -622,11 +721,11 @@ This proposal is a bad idea if:
 
 ## Open Questions
 
-- Is a dedicated child app acceptable, or is a single-binary mobile strategy mandatory?
 - How much of the current child-side character system should remain backend-driven versus Unity-native?
 - How much runtime customization do parents really need?
 - Which current child-world features are worth porting first versus redesigning?
-- Should the current `apps/native` app be narrowed to parent-only and eventually renamed?
+- Should the current `apps/native` app be narrowed to parent-only and eventually renamed to `apps/parent-native`?
+- How thin should the child native shell be in v1 versus later?
 
 ## Final Call
 
@@ -635,9 +734,10 @@ If the product is serious about a `Sago Mini World` quality bar, this migration 
 The clean version is:
 
 - React Native for parents
-- Unity for children
+- a separate native child app with Unity as the experience layer
 - Convex for state
 - R2 for remote Unity content
+- Clerk and Convex handled natively in the child shell
 - Unity Editor as the primary child-content authoring tool
 
 The messy version is trying to preserve too much of the current child React stack while also adopting Unity.
