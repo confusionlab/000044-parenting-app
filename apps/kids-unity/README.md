@@ -32,10 +32,10 @@ Set `UNITY_BIN` if your Unity LTS install is in a non-default location.
 The native child shell writes the live child bootstrap snapshot to disk, and Unity exposes it through:
 
 ```text
-ConfusionLab.Grow.Runtime.GrowSnapshotStore
+ConfusionLab.Grow.Runtime.SnapshotStore
 ```
 
-Use `GrowSnapshotStore.Instance` from world scripts to:
+Use `SnapshotStore.Instance` from world scripts to:
 
 - check unlocks
 - read balances
@@ -53,25 +53,25 @@ This runtime data layer is for live player state only. Static product content st
 
 The local UPM runtime package now includes the first reusable world-building components:
 
-- `GrowUnlockGate`
+- `UnlockGate`
   - show or hide referenced world objects based on an unlock id from Convex
-- `GrowWorldStateBool`
+- `WorldStateBool`
   - bind a persisted boolean in child or family world state and toggle it from Unity
-- `GrowPersistedPosition2D`
+- `PersistedPosition2D`
   - restore and save a 2D transform position into world state
-- `GrowTapInteractable`
+- `TapInteractable`
   - simple tap/click interaction hook for world objects
-- `GrowDraggable2D`
+- `Draggable2D`
   - simple drag behavior for 2D world objects
 
-`GrowTapInteractable` and `GrowDraggable2D` expect the object to have a collider so Unity can hit-test touches.
+`TapInteractable` and `Draggable2D` expect the object to have a collider so Unity can hit-test touches.
 
 Recommended usage:
 
 - put static art, prefabs, scenes, and authored object behavior in Unity
-- use `GrowUnlockGate` to gate authored objects with backend unlock ids
-- use `GrowWorldStateBool` and `GrowPersistedPosition2D` for lightweight persisted toy-world state
-- use `GrowSnapshotStore.Instance` directly from custom scripts when a prefab needs richer data than the stock components expose
+- use `UnlockGate` to gate authored objects with backend unlock ids
+- use `WorldStateBool` and `PersistedPosition2D` for lightweight persisted toy-world state
+- use `SnapshotStore.Instance` directly from custom scripts when a prefab needs richer data than the stock components expose
 
 The native shell now also pushes live bootstrap updates and runtime error messages into Unity while the game is running, so optimistic local state can reconcile back to Convex-authoritative data without restarting the app.
 
@@ -82,7 +82,7 @@ For normal Unity-side iteration:
 1. Open `apps/kids-unity` in Unity Hub using the version from `ProjectSettings/ProjectVersion.txt`.
 2. In the Unity menu bar, run `Grow > Generate Demo Content`.
 3. Run `Grow > Seed Demo Bootstrap`.
-4. Open `Assets/Scenes/GrowBootstrap.unity`.
+4. Open `Assets/Scenes/Bootstrap.unity`.
 5. Press Play.
 
 That flow gives the editor a local bootstrap snapshot in `Application.persistentDataPath/grow-bridge/unity-bootstrap.json`, so the demo scene can use:
@@ -99,4 +99,4 @@ Helpful editor utilities:
 - `Grow > Clear Demo Bootstrap`
 - `Grow > Open Persistent Data Folder`
 
-If you only want to inspect/edit prefabs and scene layout, you can open `Assets/Scenes/GrowToyBoxDemo.unity` directly. But for data-backed behavior, use `GrowBootstrap.unity` so the bootstrap/runtime objects are present.
+If you only want to inspect/edit prefabs and scene layout, you can open `Assets/Scenes/ToyBoxDemo.unity` directly. But for data-backed behavior, use `Bootstrap.unity` so the bootstrap/runtime objects are present.

@@ -184,7 +184,7 @@ final class UnityRuntimeLoader: ObservableObject {
 
   private func sendCommandIfRunning<Payload: Encodable>(
     _ command: UnityBridgeCommandEnvelope<Payload>,
-    gameObjectName: String = "GrowBootstrap",
+    gameObjectName: String = "Bootstrap",
     methodName: String = "ReceiveNativeCommand"
   ) {
     guard let unityFramework else {

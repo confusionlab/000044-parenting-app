@@ -35,5 +35,5 @@ export GROW_NATIVE_VENDOR_PATH="$VENDOR_PATH"
   -batchmode \
   -quit \
   -projectPath "$PROJECT_ROOT" \
-  -executeMethod ConfusionLab.Grow.Editor.GrowIosLibraryExporter.ExportIOSLibrary \
+  -executeMethod ConfusionLab.Grow.Editor.IosLibraryExporter.ExportIOSLibrary \
   -logFile -
