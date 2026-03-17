@@ -60,6 +60,7 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private BootstrapController bootstrapController;
         [SerializeField] private SceneOption[] sceneOptions = Array.Empty<SceneOption>();
         [SerializeField] private CardView cardPrefab;
+        [SerializeField] private ButtonView buttonPrefab;
 
         private readonly Dictionary<PanelKind, Button> tabButtons = new Dictionary<PanelKind, Button>();
 
@@ -305,7 +306,7 @@ namespace ConfusionLab.Grow.Runtime
                 InkColor,
                 TextAnchor.MiddleLeft);
             var titleRect = panelTitleText.GetComponent<RectTransform>();
-            StretchTop(titleRect, 40f, 212f, 34f, 92f);
+            StretchTop(titleRect, 40f, 292f, 34f, 92f);
 
             var closeButton = CreatePillButton(
                 panel,
@@ -314,7 +315,7 @@ namespace ConfusionLab.Grow.Runtime
                 PaperStrongColor,
                 CloseOverlays);
             var closeRect = closeButton.GetComponent<RectTransform>();
-            closeRect.sizeDelta = new Vector2(160f, 68f);
+            closeRect.sizeDelta = new Vector2(224f, 112f);
             AnchorTopRight(closeRect, 36f, 34f);
 
             inlineErrorText = CreateText(
@@ -329,7 +330,7 @@ namespace ConfusionLab.Grow.Runtime
             StretchTop(inlineErrorRect, 40f, 40f, 140f, 56f);
 
             menuContentRoot = CreateUiObject("Content", panel).GetComponent<RectTransform>();
-            Stretch(menuContentRoot, 32f, 32f, 214f, 120f);
+            Stretch(menuContentRoot, 32f, 32f, 214f, 156f);
             var menuLayout = menuContentRoot.gameObject.AddComponent<VerticalLayoutGroup>();
             menuLayout.padding = new RectOffset(8, 8, 8, 48);
             menuLayout.spacing = 20;
@@ -341,7 +342,7 @@ namespace ConfusionLab.Grow.Runtime
 
             var tabBar = CreateUiObject("TabBar", panel);
             var tabBarRect = tabBar.GetComponent<RectTransform>();
-            StretchBottom(tabBarRect, 0f, 0f, 0f, 120f);
+            StretchBottom(tabBarRect, 0f, 0f, 0f, 156f);
             var tabLayout = tabBar.gameObject.AddComponent<HorizontalLayoutGroup>();
             tabLayout.padding = new RectOffset(24, 24, 18, 24);
             tabLayout.spacing = 16;
@@ -375,11 +376,11 @@ namespace ConfusionLab.Grow.Runtime
                 InkColor,
                 TextAnchor.MiddleLeft);
             var mapTitleRect = worldStatusText.GetComponent<RectTransform>();
-            StretchTop(mapTitleRect, 40f, 212f, 34f, 92f);
+            StretchTop(mapTitleRect, 40f, 292f, 34f, 92f);
 
             var mapCloseButton = CreatePillButton(panel, "Close", InkColor, PaperStrongColor, CloseOverlays);
             var mapCloseRect = mapCloseButton.GetComponent<RectTransform>();
-            mapCloseRect.sizeDelta = new Vector2(160f, 68f);
+            mapCloseRect.sizeDelta = new Vector2(224f, 112f);
             AnchorTopRight(mapCloseRect, 36f, 34f);
 
             mapContentRoot = CreateUiObject("Content", panel).GetComponent<RectTransform>();
@@ -410,7 +411,7 @@ namespace ConfusionLab.Grow.Runtime
             StretchTop(errorRect, 40f, 40f, 164f, 70f);
 
             var buttonRow = CreateUiObject("Buttons", card).GetComponent<RectTransform>();
-            StretchBottom(buttonRow, 40f, 40f, 44f, 110f);
+            StretchBottom(buttonRow, 40f, 40f, 44f, 128f);
             var buttonLayout = buttonRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             buttonLayout.spacing = 18;
             buttonLayout.childControlHeight = true;
@@ -558,7 +559,11 @@ namespace ConfusionLab.Grow.Runtime
                 button.interactable = activeScene.name != scene.SceneName;
                 if (!button.interactable)
                 {
-                    button.GetComponent<Image>().color = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
+                    var graphic = button.targetGraphic as Image;
+                    if (graphic != null)
+                    {
+                        graphic.color = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
+                    }
                 }
             }
         }
@@ -1033,25 +1038,51 @@ namespace ConfusionLab.Grow.Runtime
         private Button CreateTabButton(Transform parent, string label, Action onClick)
         {
             var button = CreatePillButton(parent, label, GetTabInactiveColor(selectedPanel), InkSoftColor, onClick);
-            button.GetComponent<LayoutElement>().minHeight = 84f;
+            var layout = button.GetComponent<LayoutElement>();
+            if (layout != null)
+            {
+                layout.minHeight = 112f;
+                layout.preferredHeight = 112f;
+            }
             return button;
         }
 
         private Button CreatePillButton(Transform parent, string label, Color backgroundColor, Color textColor, Action onClick)
         {
-            var buttonObject = CreateUiObject(label.Replace(" ", string.Empty) + "Button", parent);
-            var image = buttonObject.gameObject.AddComponent<Image>();
-            image.color = backgroundColor;
-            var button = buttonObject.gameObject.AddComponent<Button>();
-            button.targetGraphic = image;
+            if (buttonPrefab == null)
+            {
+                throw new MissingReferenceException("KidOverlayUi requires a button prefab.");
+            }
+
+            var buttonObject = Instantiate(buttonPrefab.gameObject, parent, false);
+            buttonObject.name = label.Replace(" ", string.Empty) + "Button";
+            var buttonView = buttonObject.GetComponent<ButtonView>();
+            if (buttonView == null)
+            {
+                throw new MissingComponentException("The assigned button prefab must include ButtonView.");
+            }
+
+            buttonView.SetBackgroundColor(backgroundColor);
+            buttonView.SetLabelColor(textColor);
+            buttonView.SetLabel(label);
+
+            var labelText = buttonView.LabelText;
+            labelText.font = uiFont;
+            labelText.text = label;
+            labelText.fontSize = 26;
+            labelText.fontStyle = FontStyle.Bold;
+            labelText.alignment = TextAnchor.MiddleCenter;
+            labelText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            labelText.verticalOverflow = VerticalWrapMode.Truncate;
+
+            var button = buttonView.ButtonComponent;
+            button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() => onClick?.Invoke());
 
-            var layoutElement = buttonObject.gameObject.AddComponent<LayoutElement>();
-            layoutElement.minWidth = 160f;
-            layoutElement.minHeight = 60f;
-
-            var labelText = CreateText(buttonObject, "Label", label, 26, FontStyle.Bold, textColor, TextAnchor.MiddleCenter);
-            Stretch(labelText.GetComponent<RectTransform>(), 22f, 22f, 14f, 14f);
+            var layoutElement = buttonObject.GetComponent<LayoutElement>();
+            layoutElement.minWidth = 224f;
+            layoutElement.minHeight = 112f;
+            layoutElement.preferredHeight = 112f;
             return button;
         }
 
