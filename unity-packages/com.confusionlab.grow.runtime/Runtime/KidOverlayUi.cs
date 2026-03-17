@@ -1241,7 +1241,7 @@ namespace ConfusionLab.Grow.Runtime
                 throw new MissingReferenceException("KidOverlayUi requires a button prefab.");
             }
 
-            var buttonObject = Instantiate(buttonPrefab.gameObject, parent, false);
+            var buttonObject = InstantiateUiPrefab(buttonPrefab.gameObject, parent);
             buttonObject.name = label.Replace(" ", string.Empty) + "Button";
             var buttonView = buttonObject.GetComponent<ButtonView>();
             if (buttonView == null)
@@ -1317,7 +1317,7 @@ namespace ConfusionLab.Grow.Runtime
                 throw new MissingReferenceException("KidOverlayUi requires an action card prefab.");
             }
 
-            var actionCardInstance = Instantiate(actionCardPrefab.gameObject, parent, false);
+            var actionCardInstance = InstantiateUiPrefab(actionCardPrefab.gameObject, parent);
             actionCardInstance.name = name;
             var actionCardView = actionCardInstance.GetComponent<ActionCardView>();
             if (actionCardView == null)
@@ -1367,7 +1367,7 @@ namespace ConfusionLab.Grow.Runtime
                 throw new MissingReferenceException("KidOverlayUi requires a card prefab.");
             }
 
-            var cardInstance = Instantiate(cardPrefab.gameObject, parent, false);
+            var cardInstance = InstantiateUiPrefab(cardPrefab.gameObject, parent);
             cardInstance.name = name;
             var card = cardInstance.GetComponent<RectTransform>();
             var view = cardInstance.GetComponent<CardView>();
@@ -1484,7 +1484,7 @@ namespace ConfusionLab.Grow.Runtime
                 throw new MissingReferenceException("KidOverlayUi requires a card prefab.");
             }
 
-            var cardInstance = Instantiate(cardPrefab.gameObject, parent, false);
+            var cardInstance = InstantiateUiPrefab(cardPrefab.gameObject, parent);
             cardInstance.name = name;
             var rect = cardInstance.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -1502,6 +1502,17 @@ namespace ConfusionLab.Grow.Runtime
             view.SetBackgroundColor(PaperColor);
             view.SetContentPadding(new Vector4(36f, 36f, 36f, 36f));
             return view.ContentRoot;
+        }
+
+        private static GameObject InstantiateUiPrefab(GameObject prefab, Transform parent)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying && prefab != null && PrefabUtility.IsPartOfPrefabAsset(prefab))
+            {
+                return (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            }
+#endif
+            return Instantiate(prefab, parent, false);
         }
 
         private static RectTransform CreateFullStretchChild(string name, Transform parent)
