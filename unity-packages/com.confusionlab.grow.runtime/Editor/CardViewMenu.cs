@@ -10,16 +10,16 @@ namespace ConfusionLab.Grow.Editor
     {
         private static readonly Color DefaultCardColor = new Color(0.8803f, 0.82311f, 0.6997f, 1f);
 
-        private const string DefaultFrameSpritePath = "Assets/UI/Sprites/Shapes/card-shape.png";
+        private const string DefaultFrameSpritePath = "Assets/UI/Sprites/Shapes/card-sm.png";
         private const string DefaultPaperTexturePath = "Assets/UI/Sprites/Textures/paper.jpg";
-        private const string DefaultCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
+        private const string DefaultCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_sm.prefab";
 
         [MenuItem("GameObject/ConfusionLab/UI/Card", false, 10)]
         private static void CreateCard(MenuCommand menuCommand)
         {
             var cardObject = new GameObject("Card", typeof(RectTransform), typeof(LayoutElement), typeof(CardView));
             var rectTransform = cardObject.GetComponent<RectTransform>();
-            rectTransform.sizeDelta = new Vector2(360f, 460f);
+            rectTransform.sizeDelta = new Vector2(ActionCardView.EditorPreviewWidth, ActionCardView.EditorPreviewHeight);
 
             if (menuCommand.context is GameObject parentObject)
             {
@@ -52,20 +52,20 @@ namespace ConfusionLab.Grow.Editor
             try
             {
                 var rectTransform = root.GetComponent<RectTransform>();
-                rectTransform.sizeDelta = new Vector2(360f, 460f);
+                rectTransform.sizeDelta = new Vector2(ActionCardView.EditorPreviewWidth, ActionCardView.EditorPreviewHeight);
 
                 var layout = root.GetComponent<LayoutElement>();
-                layout.minWidth = 280f;
-                layout.minHeight = 220f;
-                layout.preferredWidth = 360f;
-                layout.preferredHeight = 460f;
+                layout.minWidth = ActionCardView.EditorPreviewWidth;
+                layout.minHeight = ActionCardView.EditorPreviewHeight;
+                layout.preferredWidth = ActionCardView.EditorPreviewWidth;
+                layout.preferredHeight = ActionCardView.EditorPreviewHeight;
 
                 var cardView = root.GetComponent<CardView>();
                 var frameSprite = AssetDatabase.LoadAssetAtPath<Sprite>(DefaultFrameSpritePath);
                 var paperTexture = AssetDatabase.LoadAssetAtPath<Texture>(DefaultPaperTexturePath);
                 cardView.ConfigureAuthoringSurface(frameSprite, paperTexture, 0.14f, new Vector2(256f, 256f));
                 cardView.SetBackgroundColor(DefaultCardColor);
-                cardView.SetContentPadding(new Vector4(28f, 24f, 28f, 24f));
+                cardView.SetContentPadding(new Vector4(16f, 16f, 16f, 16f));
 
                 var directory = Path.GetDirectoryName(DefaultCardPrefabPath);
                 if (!string.IsNullOrWhiteSpace(directory) && !AssetDatabase.IsValidFolder(directory))

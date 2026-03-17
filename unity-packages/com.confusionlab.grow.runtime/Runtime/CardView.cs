@@ -178,7 +178,7 @@ namespace ConfusionLab.Grow.Runtime
         {
             image.sprite = sprite;
             image.color = color;
-            image.type = sprite != null ? Image.Type.Tiled : Image.Type.Simple;
+            image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
             image.preserveAspect = false;
         }
 

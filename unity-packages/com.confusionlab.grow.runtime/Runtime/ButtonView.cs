@@ -182,6 +182,26 @@ namespace ConfusionLab.Grow.Runtime
             UpdateSurfaceMaterial();
         }
 
+        public void SetPreferredSize(Vector2 size)
+        {
+            EnsureHierarchy();
+            sizingMode = SizingMode.Fixed;
+
+            var rectTransform = (RectTransform)transform;
+            rectTransform.sizeDelta = size;
+
+            var layout = GetOrAddComponent<LayoutElement>(gameObject);
+            layout.minWidth = size.x;
+            layout.preferredWidth = size.x;
+            layout.minHeight = size.y;
+            layout.preferredHeight = size.y;
+            layout.flexibleWidth = 0f;
+            layout.flexibleHeight = 0f;
+
+            ApplySizingMode();
+            UpdateSurfaceMaterial();
+        }
+
 #if UNITY_EDITOR
         public void ConfigureAuthoringSurface(Sprite normal, Sprite pressed, Texture paper, float intensity, Vector2 tileSize)
         {
@@ -346,7 +366,7 @@ namespace ConfusionLab.Grow.Runtime
         {
             image.sprite = sprite;
             image.color = color;
-            image.type = sprite != null ? Image.Type.Tiled : Image.Type.Simple;
+            image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
             image.preserveAspect = false;
         }
 

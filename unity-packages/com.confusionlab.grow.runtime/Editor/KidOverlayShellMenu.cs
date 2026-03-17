@@ -19,8 +19,8 @@ namespace ConfusionLab.Grow.Editor
         private static readonly Color ActionsColor = ParseColor("#FFECF7", new Color(1f, 0.93f, 0.97f, 1f));
         private static readonly Color MutedButtonColor = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
 
-        private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
-        private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
+        private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_lg.prefab";
+        private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_sm.prefab";
         private const string ShellPrefabPath = "Assets/UI/Prefabs/Overlays/ui_kid_overlay_shell.prefab";
         private const string BootstrapScenePath = "Assets/Scenes/Bootstrap.unity";
 
@@ -104,12 +104,12 @@ namespace ConfusionLab.Grow.Editor
             var cardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CardPrefabPath);
             if (buttonPrefab == null)
             {
-                throw new FileNotFoundException("Kid overlay shell requires ui_button_default.prefab.", ButtonPrefabPath);
+                throw new FileNotFoundException("Kid overlay shell requires ui_button_lg.prefab.", ButtonPrefabPath);
             }
 
             if (cardPrefab == null)
             {
-                throw new FileNotFoundException("Kid overlay shell requires ui_card_default.prefab.", CardPrefabPath);
+                throw new FileNotFoundException("Kid overlay shell requires ui_card_sm.prefab.", CardPrefabPath);
             }
 
             var root = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(KidOverlayShellView));

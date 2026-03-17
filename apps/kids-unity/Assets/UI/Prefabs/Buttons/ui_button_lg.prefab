@@ -212,7 +212,7 @@ GameObject:
   - component: {fileID: 52738941974406900}
   - component: {fileID: -2992089044957183339}
   m_Layer: 0
-  m_Name: ui_button_default
+  m_Name: ui_button_lg
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

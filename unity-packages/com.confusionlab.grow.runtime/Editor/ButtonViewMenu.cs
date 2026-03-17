@@ -10,10 +10,10 @@ namespace ConfusionLab.Grow.Editor
     {
         private static readonly Color DefaultButtonColor = new Color(0.8980392f, 0.6117647f, 0f, 1f);
 
-        private const string DefaultNormalSpritePath = "Assets/UI/Sprites/Shapes/button-normal.png";
-        private const string DefaultPressedSpritePath = "Assets/UI/Sprites/Shapes/button-pressed.png";
+        private const string DefaultNormalSpritePath = "Assets/UI/Sprites/Shapes/button-lg-normal.png";
+        private const string DefaultPressedSpritePath = "Assets/UI/Sprites/Shapes/button-lg-pressed.png";
         private const string DefaultPaperTexturePath = "Assets/UI/Sprites/Textures/paper.jpg";
-        private const string DefaultButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
+        private const string DefaultButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_lg.prefab";
 
         [MenuItem("GameObject/ConfusionLab/UI/Button", false, 11)]
         private static void CreateButton(MenuCommand menuCommand)
@@ -39,7 +39,7 @@ namespace ConfusionLab.Grow.Editor
 
         public static void CreateOrUpdateDefaultButtonPrefab()
         {
-            var root = CreateButtonObject("ui_button_default");
+            var root = CreateButtonObject("ui_button_lg");
             try
             {
                 var directory = Path.GetDirectoryName(DefaultButtonPrefabPath);

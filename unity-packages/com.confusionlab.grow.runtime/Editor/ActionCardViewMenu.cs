@@ -9,15 +9,15 @@ namespace ConfusionLab.Grow.Editor
     public static class ActionCardViewMenu
     {
         private static readonly Color CardBaseColor = new Color(0.8803f, 0.82311f, 0.6997f, 1f);
-        private static readonly Color InkColor = new Color(0.09f, 0.19f, 0.29f, 1f);
-        private static readonly Color InkSoftColor = new Color(0.32f, 0.38f, 0.45f, 1f);
+        private static readonly Color InkColor = new Color(0.27058825f, 0.22352941f, 0.12156863f, 1f);
+        private static readonly Color InkSoftColor = new Color(0.27058825f, 0.22352941f, 0.12156863f, 1f);
         private static readonly Color DoneButtonColor = new Color(0.8980392f, 0.6117647f, 0f, 1f);
         private static readonly Vector2 ActionCardSize = new Vector2(ActionCardView.EditorPreviewWidth, ActionCardView.EditorPreviewHeight);
         private static readonly Vector2 ActionButtonSize = ActionCardView.ComputeButtonSize(ActionCardView.EditorPreviewWidth);
 
-        private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
-        private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
-        private const string ActionCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_action_card_default.prefab";
+        private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_sm.prefab";
+        private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_sm.prefab";
+        private const string ActionCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_action_card_sm.prefab";
         private const string ButtonRowNodeName = "ButtonRow";
 
         [MenuItem("GameObject/ConfusionLab/UI/Action Card", false, 12)]
@@ -41,7 +41,7 @@ namespace ConfusionLab.Grow.Editor
 
         public static void CreateOrUpdateDefaultActionCardPrefab()
         {
-            var root = CreateActionCardObject("ui_action_card_default");
+            var root = CreateActionCardObject("ui_action_card_sm");
             try
             {
                 var directory = Path.GetDirectoryName(ActionCardPrefabPath);
@@ -67,12 +67,12 @@ namespace ConfusionLab.Grow.Editor
             var buttonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefabPath);
             if (cardPrefab == null)
             {
-                throw new FileNotFoundException("Action card prefab requires ui_card_default.prefab.", CardPrefabPath);
+                throw new FileNotFoundException("Action card prefab requires ui_card_sm.prefab.", CardPrefabPath);
             }
 
             if (buttonPrefab == null)
             {
-                throw new FileNotFoundException("Action card prefab requires ui_button_default.prefab.", ButtonPrefabPath);
+                throw new FileNotFoundException("Action card prefab requires ui_button_sm.prefab.", ButtonPrefabPath);
             }
 
             var root = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab);
@@ -96,7 +96,7 @@ namespace ConfusionLab.Grow.Editor
 
             var cardView = root.GetComponent<CardView>();
             cardView.SetBackgroundColor(CardBaseColor);
-            cardView.SetContentPadding(new Vector4(40f, 40f, 40f, 40f));
+            cardView.SetContentPadding(new Vector4(16f, 16f, 16f, 16f));
 
             var content = cardView.ContentRoot;
             RemoveComponentIfPresent<VerticalLayoutGroup>(content.gameObject);
@@ -105,27 +105,28 @@ namespace ConfusionLab.Grow.Editor
 
             ClearChildren(content);
             var contentLayout = content.gameObject.AddComponent<VerticalLayoutGroup>();
-            contentLayout.spacing = 8f;
+            contentLayout.spacing = 16f;
             contentLayout.childAlignment = TextAnchor.UpperLeft;
             contentLayout.childControlWidth = true;
             contentLayout.childControlHeight = true;
             contentLayout.childForceExpandWidth = true;
             contentLayout.childForceExpandHeight = false;
 
-            var title = CreateText(content, "Title", "Eat Avocado", 124, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
-            title.lineSpacing = 116f / 124f;
+            var title = CreateText(content, "Title", "Eat Avocado", 48, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
+            title.lineSpacing = 1f;
             title.alignByGeometry = true;
             title.verticalOverflow = VerticalWrapMode.Overflow;
             SetDynamicLayoutHeight(title.rectTransform);
 
-            var points = CreateText(content, "Points", "+3 Food Points", 52, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
-            points.lineSpacing = 56f / 52f;
-            SetLayoutHeight(points.rectTransform, 56f, 56f);
+            var points = CreateText(content, "Points", "+3 Food Points", 25, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
+            points.lineSpacing = 1f;
+            SetLayoutHeight(points.rectTransform, 32f, 32f);
 
             var buttonRow = CreateLayoutContainer(content, ButtonRowNodeName);
             var buttonRowLayoutElement = buttonRow.gameObject.AddComponent<LayoutElement>();
-            buttonRowLayoutElement.flexibleHeight = 1f;
+            buttonRowLayoutElement.flexibleHeight = 0f;
             buttonRowLayoutElement.minHeight = ActionButtonSize.y;
+            buttonRowLayoutElement.preferredHeight = ActionButtonSize.y;
             var buttonRowLayout = buttonRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             buttonRowLayout.spacing = 0f;
             buttonRowLayout.padding = new RectOffset(0, 0, 0, 0);
@@ -140,8 +141,8 @@ namespace ConfusionLab.Grow.Editor
             var buttonView = buttonObject.GetComponent<ButtonView>();
             buttonView.SetColors(DoneButtonColor, Color.white);
             buttonView.SetLabel("Done");
-            buttonView.ConfigureAuthoringLayout(new Vector4(40f, 12f, 40f, 12f), 64, FontStyle.Bold, TextAnchor.MiddleCenter, new Vector2(40f, 40f), 12f);
-            buttonView.SetFixedSize(ActionButtonSize);
+            buttonView.ConfigureAuthoringLayout(new Vector4(20f, 0f, 20f, 6f), 32, FontStyle.Bold, TextAnchor.MiddleCenter, new Vector2(24f, 24f), 12f);
+            buttonView.SetPreferredSize(ActionButtonSize);
 
             var actionCardView = root.GetComponent<ActionCardView>();
             if (actionCardView == null)

@@ -9,17 +9,17 @@ namespace ConfusionLab.Grow.Runtime
     public sealed class ActionCardView : MonoBehaviour
     {
         public const int GridColumnCount = 3;
-        public const float GridGap = 80f;
-        public const float CardHeightRatio = 1.12f;
-        public const float EditorPreviewWidth = 312f;
-        public const float EditorPreviewHeight = 384f;
-        public const float DefaultButtonWidth = 224f;
-        public const float DefaultButtonHeight = 112f;
+        public const float GridGap = 40f;
+        public const float CardHeightRatio = 447f / 375.33334f;
+        public const float EditorPreviewWidth = 375.33334f;
+        public const float EditorPreviewHeight = 447f;
+        public const float DefaultButtonWidth = 176f;
+        public const float DefaultButtonHeight = 70f;
 
         private const string TitleNodeName = "Title";
         private const string PointsNodeName = "Points";
         private const string ActionButtonNodeName = "ActionButton";
-        private const int ActionButtonFontSize = 64;
+        private const int ActionButtonFontSize = 32;
 
         [SerializeField] private CardView cardView;
         [SerializeField] private Text titleText;
@@ -111,20 +111,20 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            actionButtonView.SetFixedSize(size);
+            actionButtonView.SetPreferredSize(size);
         }
 
         public static Vector2 ComputeGridCardSize(float availableWidth)
         {
             var usableWidth = Mathf.Max(1f, availableWidth - (GridGap * (GridColumnCount - 1)));
-            var cardWidth = Mathf.Floor(usableWidth / GridColumnCount);
+            var cardWidth = usableWidth / GridColumnCount;
             var cardHeight = Mathf.Round(cardWidth * CardHeightRatio);
             return new Vector2(cardWidth, cardHeight);
         }
 
         public static Vector2 ComputeButtonSize(float cardWidth)
         {
-            var buttonWidth = Mathf.Clamp(cardWidth - 80f, 160f, DefaultButtonWidth);
+            var buttonWidth = Mathf.Min(DefaultButtonWidth, Mathf.Max(144f, cardWidth - 32f));
             return new Vector2(buttonWidth, DefaultButtonHeight);
         }
 

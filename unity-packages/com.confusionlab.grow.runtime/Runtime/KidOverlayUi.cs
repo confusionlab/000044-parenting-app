@@ -15,9 +15,9 @@ namespace ConfusionLab.Grow.Runtime
     [DisallowMultipleComponent]
     public sealed class KidOverlayUi : MonoBehaviour
     {
-        private const string CardPrefabAssetPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
-        private const string ButtonPrefabAssetPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
-        private const string ActionCardPrefabAssetPath = "Assets/UI/Prefabs/Cards/ui_action_card_default.prefab";
+        private const string CardPrefabAssetPath = "Assets/UI/Prefabs/Cards/ui_card_sm.prefab";
+        private const string ButtonPrefabAssetPath = "Assets/UI/Prefabs/Buttons/ui_button_lg.prefab";
+        private const string ActionCardPrefabAssetPath = "Assets/UI/Prefabs/Cards/ui_action_card_sm.prefab";
 
         [Serializable]
         private sealed class SceneOption
@@ -134,8 +134,14 @@ namespace ConfusionLab.Grow.Runtime
         private static readonly PreviewActionItem[] PreviewActions =
         {
             new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
-            new PreviewActionItem("Brush Teeth", "+1 Health Point", false),
-            new PreviewActionItem("Make Bed", "+2 Home Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
         };
 
         private void Awake()
@@ -1333,7 +1339,7 @@ namespace ConfusionLab.Grow.Runtime
         private RectTransform CreateActionGrid(RectTransform parent)
         {
             var gridRoot = CreateUiObject("ActionGrid", parent).GetComponent<RectTransform>();
-            var cardSize = ActionCardView.ComputeGridCardSize(Mathf.Max(1f, parent.rect.width - 16f));
+            var cardSize = ActionCardView.ComputeGridCardSize(Mathf.Max(1f, parent.rect.width));
             var layoutElement = gridRoot.gameObject.AddComponent<LayoutElement>();
             layoutElement.flexibleWidth = 1f;
             layoutElement.minHeight = cardSize.y;
