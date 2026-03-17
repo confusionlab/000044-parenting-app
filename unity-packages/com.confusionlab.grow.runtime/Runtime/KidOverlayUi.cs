@@ -603,9 +603,23 @@ namespace ConfusionLab.Grow.Runtime
             for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
             {
                 var action = snapshot.AvailableActions[index];
-                var card = CreateCard(parent, "ActionCard_" + action.Id, PaperStrongColor);
-                CreateCardTitle(card, action.Name);
-                CreateCardBody(card, FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true));
+                var card = CreateActionCard(parent, "ActionCard_" + action.Id, PaperStrongColor);
+
+                var title = CreateText(card, "Title", action.Name, 56, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
+                var titleRect = title.GetComponent<RectTransform>();
+                StretchTop(titleRect, 0f, 280f, 0f, 108f);
+
+                var points = CreateText(
+                    card,
+                    "Points",
+                    FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true),
+                    30,
+                    FontStyle.Normal,
+                    InkSoftColor,
+                    TextAnchor.UpperLeft);
+                var pointsRect = points.GetComponent<RectTransform>();
+                StretchTop(pointsRect, 0f, 300f, 116f, 48f);
+
                 var button = CreateCardActionButton(
                     card,
                     action.Availability != null && action.Availability.Allowed ? "Done" : "Wait",
@@ -623,6 +637,9 @@ namespace ConfusionLab.Grow.Runtime
                         isSubmittingRequest = false;
                         RefreshRequestConfirmation();
                     });
+                var buttonRect = button.GetComponent<RectTransform>();
+                buttonRect.sizeDelta = new Vector2(224f, 112f);
+                AnchorBottomRight(buttonRect, 0f, 0f);
                 button.interactable = action.Availability != null && action.Availability.Allowed;
             }
         }
@@ -1112,6 +1129,34 @@ namespace ConfusionLab.Grow.Runtime
 
         private RectTransform CreateCard(Transform parent, string name, Color backgroundColor)
         {
+            var content = CreateCardShell(parent, name, backgroundColor, new Vector4(28f, 24f, 28f, 24f), 220f, 220f);
+            var vertical = content.gameObject.GetComponent<VerticalLayoutGroup>();
+            if (vertical == null)
+            {
+                vertical = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            }
+
+            vertical.spacing = 12;
+            vertical.childControlWidth = true;
+            vertical.childControlHeight = true;
+            vertical.childForceExpandHeight = false;
+            vertical.childForceExpandWidth = true;
+            return content;
+        }
+
+        private RectTransform CreateActionCard(Transform parent, string name, Color backgroundColor)
+        {
+            return CreateCardShell(parent, name, backgroundColor, new Vector4(40f, 40f, 40f, 40f), 300f, 300f);
+        }
+
+        private RectTransform CreateCardShell(
+            Transform parent,
+            string name,
+            Color backgroundColor,
+            Vector4 contentPadding,
+            float minHeight,
+            float preferredHeight)
+        {
             if (cardPrefab == null)
             {
                 throw new MissingReferenceException("KidOverlayUi requires a card prefab.");
@@ -1127,26 +1172,19 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             view.SetBackgroundColor(backgroundColor);
-            view.SetContentPadding(new Vector4(28f, 24f, 28f, 24f));
+            view.SetContentPadding(contentPadding);
 
             var content = view.ContentRoot;
-            var vertical = content.gameObject.GetComponent<VerticalLayoutGroup>();
-            if (vertical == null)
-            {
-                vertical = content.gameObject.AddComponent<VerticalLayoutGroup>();
-            }
-            vertical.spacing = 12;
-            vertical.childControlWidth = true;
-            vertical.childControlHeight = true;
-            vertical.childForceExpandHeight = false;
-            vertical.childForceExpandWidth = true;
+            RemoveComponentIfPresent<VerticalLayoutGroup>(content.gameObject);
+            RemoveComponentIfPresent<HorizontalLayoutGroup>(content.gameObject);
+            RemoveComponentIfPresent<ContentSizeFitter>(content.gameObject);
             var layout = card.gameObject.GetComponent<LayoutElement>();
             if (layout == null)
             {
                 layout = card.gameObject.AddComponent<LayoutElement>();
             }
-            layout.minHeight = 220f;
-            layout.preferredHeight = 220f;
+            layout.minHeight = minHeight;
+            layout.preferredHeight = preferredHeight;
             return content;
         }
 
@@ -1289,6 +1327,24 @@ namespace ConfusionLab.Grow.Runtime
             var gameObject = new GameObject(name, typeof(RectTransform));
             gameObject.transform.SetParent(parent, false);
             return gameObject.GetComponent<RectTransform>();
+        }
+
+        private static void RemoveComponentIfPresent<T>(GameObject target) where T : Component
+        {
+            var component = target.GetComponent<T>();
+            if (component == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                UnityEngine.Object.Destroy(component);
+            }
+            else
+            {
+                UnityEngine.Object.DestroyImmediate(component);
+            }
         }
 
         private static void ClearChildren(Transform parent)
