@@ -599,17 +599,16 @@ namespace ConfusionLab.Grow.Runtime
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null || snapshot.AvailableActions.Count == 0)
             {
-                ConfigureMenuListLayout(parent);
                 CreateEmptyState(parent, "No actions right now.");
                 return;
             }
 
-            ConfigureActionsGridLayout(parent);
+            var gridRoot = CreateActionGrid(parent);
 
             for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
             {
                 var action = snapshot.AvailableActions[index];
-                var actionCard = CreateActionCard(parent, "ActionCard_" + action.Id, CardBaseColor);
+                var actionCard = CreateActionCard(gridRoot, "ActionCard_" + action.Id, CardBaseColor);
                 actionCard.SetUiFont(uiFont);
                 actionCard.SetContent(action.Name, FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true));
                 actionCard.SetButtonVisuals(
@@ -639,8 +638,6 @@ namespace ConfusionLab.Grow.Runtime
 
         private void BuildPointsPanel(RectTransform parent)
         {
-            ConfigureMenuListLayout(parent);
-
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null)
             {
@@ -669,8 +666,6 @@ namespace ConfusionLab.Grow.Runtime
 
         private void BuildQuestsPanel(RectTransform parent)
         {
-            ConfigureMenuListLayout(parent);
-
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null)
             {
@@ -767,8 +762,6 @@ namespace ConfusionLab.Grow.Runtime
 
         private void BuildTicketsPanel(RectTransform parent)
         {
-            ConfigureMenuListLayout(parent);
-
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null || snapshot.TicketCatalog.Count == 0)
             {
@@ -1162,17 +1155,17 @@ namespace ConfusionLab.Grow.Runtime
             return actionCardView;
         }
 
-        private static void ConfigureActionsGridLayout(RectTransform parent)
+        private RectTransform CreateActionGrid(RectTransform parent)
         {
-            RemoveLayoutComponent<VerticalLayoutGroup>(parent.gameObject);
-            RemoveLayoutComponent<HorizontalLayoutGroup>(parent.gameObject);
+            var gridRoot = CreateUiObject("ActionGrid", parent).GetComponent<RectTransform>();
+            var layoutElement = gridRoot.gameObject.AddComponent<LayoutElement>();
+            layoutElement.flexibleWidth = 1f;
+            layoutElement.minHeight = ActionCardView.DefaultHeight;
 
-            var grid = parent.gameObject.GetComponent<GridLayoutGroup>();
-            if (grid == null)
-            {
-                grid = parent.gameObject.AddComponent<GridLayoutGroup>();
-            }
+            var fitter = gridRoot.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
+            var grid = gridRoot.gameObject.AddComponent<GridLayoutGroup>();
             grid.padding = new RectOffset(8, 8, 8, 48);
             grid.spacing = new Vector2(12f, 12f);
             grid.cellSize = new Vector2(ActionCardView.DefaultWidth, ActionCardView.DefaultHeight);
@@ -1181,44 +1174,7 @@ namespace ConfusionLab.Grow.Runtime
             grid.childAlignment = TextAnchor.UpperLeft;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 3;
-        }
-
-        private static void ConfigureMenuListLayout(RectTransform parent)
-        {
-            RemoveLayoutComponent<GridLayoutGroup>(parent.gameObject);
-            RemoveLayoutComponent<HorizontalLayoutGroup>(parent.gameObject);
-
-            var vertical = parent.gameObject.GetComponent<VerticalLayoutGroup>();
-            if (vertical == null)
-            {
-                vertical = parent.gameObject.AddComponent<VerticalLayoutGroup>();
-            }
-
-            vertical.padding = new RectOffset(8, 8, 8, 48);
-            vertical.spacing = 20f;
-            vertical.childControlHeight = true;
-            vertical.childControlWidth = true;
-            vertical.childForceExpandHeight = false;
-            vertical.childForceExpandWidth = true;
-            vertical.childAlignment = TextAnchor.UpperLeft;
-        }
-
-        private static void RemoveLayoutComponent<T>(GameObject target) where T : Component
-        {
-            var component = target.GetComponent<T>();
-            if (component == null)
-            {
-                return;
-            }
-
-            if (Application.isPlaying)
-            {
-                Destroy(component);
-            }
-            else
-            {
-                DestroyImmediate(component);
-            }
+            return gridRoot;
         }
 
         private RectTransform CreateCardShell(
