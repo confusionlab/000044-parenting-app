@@ -623,13 +623,25 @@ namespace ConfusionLab.Grow.Runtime
 
             foreach (var entry in tabButtons)
             {
+                if (entry.Value == null)
+                {
+                    continue;
+                }
+
                 var colors = entry.Key == selectedPanel
                     ? GetTabActiveColor(entry.Key)
                     : GetTabInactiveColor(selectedPanel);
                 var image = entry.Value.GetComponent<Image>();
-                image.color = colors;
+                if (image != null)
+                {
+                    image.color = colors;
+                }
+
                 var label = entry.Value.GetComponentInChildren<Text>(true);
-                label.color = entry.Key == selectedPanel ? InkColor : InkSoftColor;
+                if (label != null)
+                {
+                    label.color = entry.Key == selectedPanel ? InkColor : InkSoftColor;
+                }
             }
 
             var menuSignature = BuildMenuPanelSignature(selectedPanel);

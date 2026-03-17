@@ -64,14 +64,28 @@ namespace ConfusionLab.Grow.Runtime
 
         private void Awake()
         {
-            EnsureHierarchy();
-            ApplyAppearance();
+            if (Application.isPlaying)
+            {
+                EnsureHierarchy();
+                ApplyAppearance();
+                return;
+            }
+
+            ResolveReferences();
+            ApplyAppearance(false);
         }
 
         private void OnEnable()
         {
-            EnsureHierarchy();
-            ApplyAppearance();
+            if (Application.isPlaying)
+            {
+                EnsureHierarchy();
+                ApplyAppearance();
+                return;
+            }
+
+            ResolveReferences();
+            ApplyAppearance(false);
         }
 
         private void OnDisable()
@@ -86,8 +100,8 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnValidate()
         {
-            EnsureHierarchy();
-            ApplyAppearance();
+            ResolveReferences();
+            ApplyAppearance(false);
         }
 
         private void OnRectTransformDimensionsChange()
@@ -259,7 +273,38 @@ namespace ConfusionLab.Grow.Runtime
             ApplySizingMode();
         }
 
-        private void ApplyAppearance()
+        private void ResolveReferences()
+        {
+            backgroundImage = backgroundImage != null ? backgroundImage : GetComponent<Image>();
+            buttonComponent = buttonComponent != null ? buttonComponent : GetComponent<Button>();
+            contentSizeFitter = contentSizeFitter != null ? contentSizeFitter : GetComponent<ContentSizeFitter>();
+
+            if (contentRoot == null)
+            {
+                contentRoot = transform.Find(ContentNodeName) as RectTransform;
+            }
+
+            if (contentRoot != null)
+            {
+                if (iconImage == null || iconLayoutElement == null)
+                {
+                    var icon = contentRoot.Find(IconNodeName);
+                    if (icon != null)
+                    {
+                        iconImage = iconImage != null ? iconImage : icon.GetComponent<Image>();
+                        iconLayoutElement = iconLayoutElement != null ? iconLayoutElement : icon.GetComponent<LayoutElement>();
+                    }
+                }
+
+                if (labelText == null)
+                {
+                    var label = contentRoot.Find(LabelNodeName);
+                    labelText = label != null ? label.GetComponent<Text>() : null;
+                }
+            }
+        }
+
+        private void ApplyAppearance(bool mutateLayout = true)
         {
             if (backgroundImage == null || labelText == null || buttonComponent == null || contentRoot == null)
             {
@@ -271,14 +316,18 @@ namespace ConfusionLab.Grow.Runtime
 
             backgroundImage.raycastTarget = true;
 
-            ConfigureContentRoot(contentRoot);
-            ConfigureIcon(iconImage, iconLayoutElement);
             EnsureLabelDefaults();
             labelText.color = labelColor;
             labelText.raycastTarget = false;
-            ConfigureLabelLayout(labelText.rectTransform);
-            ApplyPadding(contentRoot);
-            ApplySizingMode();
+
+            if (mutateLayout)
+            {
+                ConfigureContentRoot(contentRoot);
+                ConfigureIcon(iconImage, iconLayoutElement);
+                ConfigureLabelLayout(labelText.rectTransform);
+                ApplyPadding(contentRoot);
+                ApplySizingMode();
+            }
 
             UpdateSurfaceMaterial();
         }
@@ -299,7 +348,12 @@ namespace ConfusionLab.Grow.Runtime
 
             EnsureRuntimeMaterial(shader);
 
-            var rectTransform = (RectTransform)transform;
+            var rectTransform = transform as RectTransform;
+            if (rectTransform == null)
+            {
+                return;
+            }
+
             runtimeSurfaceMaterial.SetTexture("_PaperTex", paperTexture != null ? paperTexture : Texture2D.grayTexture);
             runtimeSurfaceMaterial.SetFloat("_PaperIntensity", paperTexture != null ? paperTextureIntensity : 0f);
             runtimeSurfaceMaterial.SetVector(
@@ -335,10 +389,19 @@ namespace ConfusionLab.Grow.Runtime
 
         private void ApplySizingMode()
         {
-            var layout = GetOrAddComponent<LayoutElement>(gameObject);
+            var layout = GetComponent<LayoutElement>();
+            if (layout == null)
+            {
+                return;
+            }
+
             if (contentSizeFitter == null)
             {
-                contentSizeFitter = GetOrAddComponent<ContentSizeFitter>(gameObject);
+                contentSizeFitter = GetComponent<ContentSizeFitter>();
+                if (contentSizeFitter == null)
+                {
+                    return;
+                }
             }
 
             contentSizeFitter.verticalFit = ContentSizeFitter.FitMode.Unconstrained;

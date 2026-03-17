@@ -42,14 +42,28 @@ namespace ConfusionLab.Grow.Runtime
 
         private void Awake()
         {
-            EnsureHierarchy();
-            ApplyAppearance();
+            if (Application.isPlaying)
+            {
+                EnsureHierarchy();
+                ApplyAppearance();
+                return;
+            }
+
+            ResolveReferences();
+            ApplyAppearance(false);
         }
 
         private void OnEnable()
         {
-            EnsureHierarchy();
-            ApplyAppearance();
+            if (Application.isPlaying)
+            {
+                EnsureHierarchy();
+                ApplyAppearance();
+                return;
+            }
+
+            ResolveReferences();
+            ApplyAppearance(false);
         }
 
         private void OnDisable()
@@ -64,8 +78,8 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnValidate()
         {
-            EnsureHierarchy();
-            ApplyAppearance();
+            ResolveReferences();
+            ApplyAppearance(false);
         }
 
         private void OnRectTransformDimensionsChange()
@@ -121,7 +135,33 @@ namespace ConfusionLab.Grow.Runtime
             contentRoot.SetSiblingIndex(2);
         }
 
-        private void ApplyAppearance()
+        private void ResolveReferences()
+        {
+            if (clipMaskImage == null)
+            {
+                var clip = transform.Find(ClipNodeName);
+                clipMaskImage = clip != null ? clip.GetComponent<Image>() : null;
+            }
+
+            if (backgroundImage == null)
+            {
+                var background = transform.Find(ClipNodeName + "/" + BackgroundNodeName);
+                backgroundImage = background != null ? background.GetComponent<Image>() : null;
+            }
+
+            if (paperTextureImage == null)
+            {
+                var texture = transform.Find(ClipNodeName + "/" + TextureNodeName);
+                paperTextureImage = texture != null ? texture.GetComponent<RawImage>() : null;
+            }
+
+            if (contentRoot == null)
+            {
+                contentRoot = transform.Find(ClipNodeName + "/" + ContentNodeName) as RectTransform;
+            }
+        }
+
+        private void ApplyAppearance(bool mutateLayout = true)
         {
             if (clipMaskImage == null || backgroundImage == null || contentRoot == null)
             {
@@ -141,7 +181,11 @@ namespace ConfusionLab.Grow.Runtime
                 paperTextureImage.enabled = false;
             }
 
-            ApplyPadding(contentRoot);
+            if (mutateLayout)
+            {
+                ApplyPadding(contentRoot);
+            }
+
             UpdateSurfaceMaterial();
         }
 
@@ -161,7 +205,12 @@ namespace ConfusionLab.Grow.Runtime
 
             EnsureRuntimeMaterial(shader);
 
-            var rectTransform = (RectTransform)transform;
+            var rectTransform = transform as RectTransform;
+            if (rectTransform == null)
+            {
+                return;
+            }
+
             runtimeSurfaceMaterial.SetTexture("_PaperTex", paperTexture != null ? paperTexture : Texture2D.grayTexture);
             runtimeSurfaceMaterial.SetFloat("_PaperIntensity", paperTexture != null ? paperTextureIntensity : 0f);
             runtimeSurfaceMaterial.SetVector(
