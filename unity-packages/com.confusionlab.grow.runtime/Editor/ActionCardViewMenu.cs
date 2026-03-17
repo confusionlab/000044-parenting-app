@@ -108,13 +108,15 @@ namespace ConfusionLab.Grow.Editor
             contentLayout.spacing = 8f;
             contentLayout.childAlignment = TextAnchor.UpperLeft;
             contentLayout.childControlWidth = true;
-            contentLayout.childControlHeight = false;
+            contentLayout.childControlHeight = true;
             contentLayout.childForceExpandWidth = true;
             contentLayout.childForceExpandHeight = false;
 
             var title = CreateText(content, "Title", "Eat Avocado", 124, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
             title.lineSpacing = 116f / 124f;
-            SetLayoutHeight(title.rectTransform, 124f, 124f);
+            title.alignByGeometry = true;
+            title.verticalOverflow = VerticalWrapMode.Overflow;
+            SetDynamicLayoutHeight(title.rectTransform);
 
             var points = CreateText(content, "Points", "+3 Food Points", 52, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
             points.lineSpacing = 56f / 52f;
@@ -205,6 +207,19 @@ namespace ConfusionLab.Grow.Editor
 
             layout.minHeight = minHeight;
             layout.preferredHeight = preferredHeight;
+            layout.flexibleHeight = 0f;
+        }
+
+        private static void SetDynamicLayoutHeight(RectTransform rectTransform)
+        {
+            var layout = rectTransform.gameObject.GetComponent<LayoutElement>();
+            if (layout == null)
+            {
+                layout = rectTransform.gameObject.AddComponent<LayoutElement>();
+            }
+
+            layout.minHeight = -1f;
+            layout.preferredHeight = -1f;
             layout.flexibleHeight = 0f;
         }
     }
