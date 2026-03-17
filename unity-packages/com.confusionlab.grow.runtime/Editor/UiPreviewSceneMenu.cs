@@ -17,7 +17,7 @@ namespace ConfusionLab.Grow.Editor
         private static readonly Color DoneButtonColor = ParseColor("#E59C00", new Color(0.8980392f, 0.6117647f, 0f, 1f));
         private static readonly Color MutedButtonColor = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
 
-        private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
+        private const string ActionCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_action_card_default.prefab";
         private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
         private const string PreviewScenePath = "Assets/Scenes/UiPreview.unity";
 
@@ -29,12 +29,12 @@ namespace ConfusionLab.Grow.Editor
 
         public static void CreateOrUpdateUiPreviewScene()
         {
-            var cardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CardPrefabPath);
+            var actionCardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ActionCardPrefabPath);
             var buttonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefabPath);
 
-            if (cardPrefab == null)
+            if (actionCardPrefab == null)
             {
-                throw new FileNotFoundException("Card preview scene requires ui_card_default.prefab.", CardPrefabPath);
+                throw new FileNotFoundException("UI preview scene requires ui_action_card_default.prefab.", ActionCardPrefabPath);
             }
 
             if (buttonPrefab == null)
@@ -76,16 +76,18 @@ namespace ConfusionLab.Grow.Editor
 
             var cardsColumn = CreateUiObject("ActionCards", stage);
             Stretch(cardsColumn, 0f, 0f, 132f, 0f);
-            var cardLayout = cardsColumn.gameObject.AddComponent<VerticalLayoutGroup>();
-            cardLayout.spacing = 36;
-            cardLayout.childControlWidth = true;
-            cardLayout.childControlHeight = true;
-            cardLayout.childForceExpandWidth = true;
-            cardLayout.childForceExpandHeight = false;
+            var cardLayout = cardsColumn.gameObject.AddComponent<GridLayoutGroup>();
+            cardLayout.cellSize = new Vector2(ActionCardView.DefaultWidth, ActionCardView.DefaultHeight);
+            cardLayout.spacing = new Vector2(12f, 12f);
             cardLayout.padding = new RectOffset(0, 0, 0, 0);
+            cardLayout.startAxis = GridLayoutGroup.Axis.Horizontal;
+            cardLayout.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            cardLayout.childAlignment = TextAnchor.UpperLeft;
+            cardLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            cardLayout.constraintCount = 3;
 
-            CreateActionCardPreview(cardsColumn, cardPrefab, buttonPrefab, "Eat Avocado", "+3 Food Points", "Done", DoneButtonColor, true);
-            CreateActionCardPreview(cardsColumn, cardPrefab, buttonPrefab, "Brush Teeth", "+1 Health Point", "Wait", MutedButtonColor, false);
+            CreateActionCardPreview(cardsColumn, actionCardPrefab, "Eat Avocado", "+3 Food Points", "Done", DoneButtonColor, true);
+            CreateActionCardPreview(cardsColumn, actionCardPrefab, "Brush Teeth", "+1 Health Point", "Wait", MutedButtonColor, false);
 
             var buttonRow = CreateUiObject("ButtonRow", stage);
             StretchBottom(buttonRow, 0f, 0f, 0f, 112f);
@@ -123,55 +125,32 @@ namespace ConfusionLab.Grow.Editor
 
         private static void CreateActionCardPreview(
             Transform parent,
-            GameObject cardPrefab,
-            GameObject buttonPrefab,
+            GameObject actionCardPrefab,
             string title,
             string points,
             string buttonLabel,
             Color buttonColor,
             bool isEnabled)
         {
-            var cardObject = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, parent);
-            var card = cardObject.GetComponent<CardView>();
-            card.name = title.Replace(" ", string.Empty) + "Card";
-            card.SetBackgroundColor(PaperColor);
-            card.SetContentPadding(new Vector4(40f, 40f, 40f, 40f));
+            var actionCardObject = (GameObject)PrefabUtility.InstantiatePrefab(actionCardPrefab, parent);
+            var actionCard = actionCardObject.GetComponent<ActionCardView>();
+            actionCard.name = title.Replace(" ", string.Empty) + "Card";
+            actionCard.SetUiFont(UiFontProvider.GetRoundedUiFont());
+            actionCard.SetBackgroundColor(PaperColor);
+            actionCard.SetContent(title, points);
+            actionCard.SetButtonVisuals(buttonLabel, buttonColor, isEnabled ? Color.white : InkColor, isEnabled);
+            actionCard.SetButtonSize(new Vector2(ActionCardView.DefaultButtonWidth, ActionCardView.DefaultButtonHeight));
 
-            var cardRect = card.GetComponent<RectTransform>();
-            cardRect.sizeDelta = new Vector2(0f, 300f);
-
-            var layout = card.GetComponent<LayoutElement>();
-            if (layout == null)
+            var layout = actionCard.GetComponent<LayoutElement>();
+            if (layout != null)
             {
-                layout = card.gameObject.AddComponent<LayoutElement>();
+                layout.minWidth = ActionCardView.DefaultWidth;
+                layout.preferredWidth = ActionCardView.DefaultWidth;
+                layout.flexibleWidth = 0f;
+                layout.minHeight = ActionCardView.DefaultHeight;
+                layout.preferredHeight = ActionCardView.DefaultHeight;
+                layout.flexibleHeight = 0f;
             }
-
-            layout.minHeight = 300f;
-            layout.preferredHeight = 300f;
-            layout.flexibleWidth = 1f;
-
-            var content = card.ContentRoot;
-            ClearChildren(content);
-
-            var titleText = CreateText(content, "Title", title, 124, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
-            titleText.lineSpacing = 116f / 124f;
-            StretchTop(titleText.rectTransform, 0f, 280f, 0f, 124f);
-
-            var pointsText = CreateText(content, "Points", points, 52, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
-            pointsText.lineSpacing = 56f / 52f;
-            StretchTop(pointsText.rectTransform, 0f, 300f, 132f, 56f);
-
-            var buttonObject = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, content);
-            var button = buttonObject.GetComponent<ButtonView>();
-            button.name = "ActionButton";
-            button.SetBackgroundColor(buttonColor);
-            button.SetLabelColor(isEnabled ? Color.white : InkColor);
-            button.SetLabel(buttonLabel);
-            button.ButtonComponent.interactable = isEnabled;
-
-            var buttonRect = button.GetComponent<RectTransform>();
-            buttonRect.sizeDelta = new Vector2(224f, 112f);
-            AnchorBottomRight(buttonRect, 0f, 0f);
         }
 
         private static void CreateStandaloneButton(Transform parent, GameObject buttonPrefab, string label, Color backgroundColor, bool isEnabled)

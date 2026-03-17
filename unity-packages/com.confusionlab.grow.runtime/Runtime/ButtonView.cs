@@ -103,6 +103,33 @@ namespace ConfusionLab.Grow.Runtime
             ApplyAppearance();
         }
 
+        public void SetLabelFont(Font font)
+        {
+            if (font == null)
+            {
+                return;
+            }
+
+            EnsureHierarchy();
+            if (labelText != null)
+            {
+                labelText.font = font;
+            }
+        }
+
+        public void SetLabelStyle(int fontSize, FontStyle fontStyle, TextAnchor alignment = TextAnchor.MiddleCenter)
+        {
+            EnsureHierarchy();
+            if (labelText == null)
+            {
+                return;
+            }
+
+            labelText.fontSize = Mathf.Max(1, fontSize);
+            labelText.fontStyle = fontStyle;
+            labelText.alignment = alignment;
+        }
+
         public void SetPaperTextureStyle(float intensity, Vector2 tileSize)
         {
             paperTextureIntensity = Mathf.Clamp01(intensity);

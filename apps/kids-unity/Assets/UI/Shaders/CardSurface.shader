@@ -89,8 +89,9 @@ Shader "UI/ConfusionLab/CardSurface"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                fixed4 sprite = tex2D(_MainTex, i.texcoord) * i.color;
-                float spriteAlpha = sprite.a;
+                fixed4 spriteTex = tex2D(_MainTex, i.texcoord);
+                float spriteAlpha = spriteTex.a * i.color.a;
+                float spriteValue = dot(spriteTex.rgb, fixed3(0.299, 0.587, 0.114));
 
                 float2 tileSize = max(_PaperTileSize.xy, float2(1.0, 1.0));
                 float2 paperUv = frac(i.localPosition / tileSize);
@@ -98,7 +99,7 @@ Shader "UI/ConfusionLab/CardSurface"
                 float paperDelta = (paperSample - 0.5) * 2.0 * _PaperIntensity;
 
                 fixed3 baseColor = i.color.rgb;
-                fixed3 shadedColor = saturate(baseColor * (1.0 + paperDelta));
+                fixed3 shadedColor = saturate(baseColor * spriteValue * (1.0 + paperDelta));
                 fixed4 color = fixed4(shadedColor, spriteAlpha);
 
                 #ifdef UNITY_UI_CLIP_RECT

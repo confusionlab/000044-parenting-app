@@ -61,6 +61,7 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private SceneOption[] sceneOptions = Array.Empty<SceneOption>();
         [SerializeField] private CardView cardPrefab;
         [SerializeField] private ButtonView buttonPrefab;
+        [SerializeField] private ActionCardView actionCardPrefab;
 
         private readonly Dictionary<PanelKind, Button> tabButtons = new Dictionary<PanelKind, Button>();
 
@@ -598,58 +599,48 @@ namespace ConfusionLab.Grow.Runtime
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null || snapshot.AvailableActions.Count == 0)
             {
+                ConfigureMenuListLayout(parent);
                 CreateEmptyState(parent, "No actions right now.");
                 return;
             }
 
+            ConfigureActionsGridLayout(parent);
+
             for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
             {
                 var action = snapshot.AvailableActions[index];
-                var card = CreateActionCard(parent, "ActionCard_" + action.Id, CardBaseColor);
-
-                var title = CreateText(card, "Title", action.Name, 124, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
-                title.lineSpacing = 116f / 124f;
-                var titleRect = title.GetComponent<RectTransform>();
-                StretchTop(titleRect, 0f, 280f, 0f, 124f);
-
-                var points = CreateText(
-                    card,
-                    "Points",
-                    FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true),
-                    52,
-                    FontStyle.Normal,
-                    InkSoftColor,
-                    TextAnchor.UpperLeft);
-                points.lineSpacing = 56f / 52f;
-                var pointsRect = points.GetComponent<RectTransform>();
-                StretchTop(pointsRect, 0f, 300f, 132f, 56f);
-
-                var button = CreateCardActionButton(
-                    card,
+                var actionCard = CreateActionCard(parent, "ActionCard_" + action.Id, CardBaseColor);
+                actionCard.SetUiFont(uiFont);
+                actionCard.SetContent(action.Name, FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true));
+                actionCard.SetButtonVisuals(
                     action.Availability != null && action.Availability.Allowed ? "Done" : "Wait",
                     action.Availability != null && action.Availability.Allowed ? DoneButtonColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
                     InkColor,
-                    () =>
+                    action.Availability != null && action.Availability.Allowed);
+                actionCard.SetButtonSize(new Vector2(ActionCardView.DefaultButtonWidth, ActionCardView.DefaultButtonHeight));
+
+                var button = actionCard.ActionButton;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() =>
+                {
+                    pendingRequest = new PendingRequest
                     {
-                        pendingRequest = new PendingRequest
-                        {
-                            Kind = RequestKind.Action,
-                            Id = action.Id,
-                            Label = action.Name,
-                        };
-                        requestErrorMessage = string.Empty;
-                        isSubmittingRequest = false;
-                        RefreshRequestConfirmation();
-                    });
-                var buttonRect = button.GetComponent<RectTransform>();
-                buttonRect.sizeDelta = new Vector2(224f, 112f);
-                AnchorBottomRight(buttonRect, 0f, 0f);
+                        Kind = RequestKind.Action,
+                        Id = action.Id,
+                        Label = action.Name,
+                    };
+                    requestErrorMessage = string.Empty;
+                    isSubmittingRequest = false;
+                    RefreshRequestConfirmation();
+                });
                 button.interactable = action.Availability != null && action.Availability.Allowed;
             }
         }
 
         private void BuildPointsPanel(RectTransform parent)
         {
+            ConfigureMenuListLayout(parent);
+
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null)
             {
@@ -678,6 +669,8 @@ namespace ConfusionLab.Grow.Runtime
 
         private void BuildQuestsPanel(RectTransform parent)
         {
+            ConfigureMenuListLayout(parent);
+
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null)
             {
@@ -774,6 +767,8 @@ namespace ConfusionLab.Grow.Runtime
 
         private void BuildTicketsPanel(RectTransform parent)
         {
+            ConfigureMenuListLayout(parent);
+
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null || snapshot.TicketCatalog.Count == 0)
             {
@@ -1148,9 +1143,82 @@ namespace ConfusionLab.Grow.Runtime
             return content;
         }
 
-        private RectTransform CreateActionCard(Transform parent, string name, Color backgroundColor)
+        private ActionCardView CreateActionCard(Transform parent, string name, Color backgroundColor)
         {
-            return CreateCardShell(parent, name, backgroundColor, new Vector4(40f, 40f, 40f, 40f), 300f, 300f);
+            if (actionCardPrefab == null)
+            {
+                throw new MissingReferenceException("KidOverlayUi requires an action card prefab.");
+            }
+
+            var actionCardInstance = Instantiate(actionCardPrefab.gameObject, parent, false);
+            actionCardInstance.name = name;
+            var actionCardView = actionCardInstance.GetComponent<ActionCardView>();
+            if (actionCardView == null)
+            {
+                throw new MissingComponentException("The assigned action card prefab must include ActionCardView.");
+            }
+
+            actionCardView.SetBackgroundColor(backgroundColor);
+            return actionCardView;
+        }
+
+        private static void ConfigureActionsGridLayout(RectTransform parent)
+        {
+            RemoveLayoutComponent<VerticalLayoutGroup>(parent.gameObject);
+            RemoveLayoutComponent<HorizontalLayoutGroup>(parent.gameObject);
+
+            var grid = parent.gameObject.GetComponent<GridLayoutGroup>();
+            if (grid == null)
+            {
+                grid = parent.gameObject.AddComponent<GridLayoutGroup>();
+            }
+
+            grid.padding = new RectOffset(8, 8, 8, 48);
+            grid.spacing = new Vector2(12f, 12f);
+            grid.cellSize = new Vector2(ActionCardView.DefaultWidth, ActionCardView.DefaultHeight);
+            grid.startAxis = GridLayoutGroup.Axis.Horizontal;
+            grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
+            grid.childAlignment = TextAnchor.UpperLeft;
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 3;
+        }
+
+        private static void ConfigureMenuListLayout(RectTransform parent)
+        {
+            RemoveLayoutComponent<GridLayoutGroup>(parent.gameObject);
+            RemoveLayoutComponent<HorizontalLayoutGroup>(parent.gameObject);
+
+            var vertical = parent.gameObject.GetComponent<VerticalLayoutGroup>();
+            if (vertical == null)
+            {
+                vertical = parent.gameObject.AddComponent<VerticalLayoutGroup>();
+            }
+
+            vertical.padding = new RectOffset(8, 8, 8, 48);
+            vertical.spacing = 20f;
+            vertical.childControlHeight = true;
+            vertical.childControlWidth = true;
+            vertical.childForceExpandHeight = false;
+            vertical.childForceExpandWidth = true;
+            vertical.childAlignment = TextAnchor.UpperLeft;
+        }
+
+        private static void RemoveLayoutComponent<T>(GameObject target) where T : Component
+        {
+            var component = target.GetComponent<T>();
+            if (component == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(component);
+            }
+            else
+            {
+                DestroyImmediate(component);
+            }
         }
 
         private RectTransform CreateCardShell(
@@ -1179,9 +1247,6 @@ namespace ConfusionLab.Grow.Runtime
             view.SetContentPadding(contentPadding);
 
             var content = view.ContentRoot;
-            RemoveComponentIfPresent<VerticalLayoutGroup>(content.gameObject);
-            RemoveComponentIfPresent<HorizontalLayoutGroup>(content.gameObject);
-            RemoveComponentIfPresent<ContentSizeFitter>(content.gameObject);
             var layout = card.gameObject.GetComponent<LayoutElement>();
             if (layout == null)
             {
@@ -1331,24 +1396,6 @@ namespace ConfusionLab.Grow.Runtime
             var gameObject = new GameObject(name, typeof(RectTransform));
             gameObject.transform.SetParent(parent, false);
             return gameObject.GetComponent<RectTransform>();
-        }
-
-        private static void RemoveComponentIfPresent<T>(GameObject target) where T : Component
-        {
-            var component = target.GetComponent<T>();
-            if (component == null)
-            {
-                return;
-            }
-
-            if (Application.isPlaying)
-            {
-                UnityEngine.Object.Destroy(component);
-            }
-            else
-            {
-                UnityEngine.Object.DestroyImmediate(component);
-            }
         }
 
         private static void ClearChildren(Transform parent)
