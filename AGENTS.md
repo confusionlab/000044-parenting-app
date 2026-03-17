@@ -62,6 +62,10 @@
 - When runtime code must generate or bind Unity content, keep the visual shell and editable structure in prefabs or serialized assets whenever practical.
 - For reusable Unity UI, prefer prefab-driven composition with thin binding/setup code rather than large one-off code paths that fully build the interface at runtime.
 - When adding Unity systems, aim for a workflow where user edits in the editor and agent edits in code stay aligned on the same assets most of the time.
+- For Unity UI, treat prefabs as the source of truth for sizing, spacing, layout, typography values, image placement, and other visual authoring values.
+- Treat C# view scripts as binding/behavior only: wiring references, applying content, handling interaction, and runtime/editor refresh logic.
+- Do not hardcode prefab-owned visual values in C# just to match a design. If a spacing, size, font size, padding, or placement value matters, author it in the prefab.
+- When inspecting or editing prefab structure or prefab-authored values, prefer Unity MCP and the Unity editor view of the asset over direct hand-editing of serialized `.prefab` YAML.
 
 ## Testing Guidance
 

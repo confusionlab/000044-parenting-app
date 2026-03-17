@@ -15,24 +15,13 @@ namespace ConfusionLab.Grow.Runtime
         public const float EditorPreviewHeight = 447f;
         public const float DefaultButtonWidth = 176f;
         public const float DefaultButtonHeight = 70f;
-        public const float DemoImageWidth = 195f;
-        public const float DemoImageHeight = 224f;
-
         private const string TitleNodeName = "Title";
         private const string PointsNodeName = "Points";
-        private const string ImageNodeName = "Image";
         private const string ActionButtonNodeName = "ActionButton";
-        private const int TitleFontSize = 48;
-        private const int PointsFontSize = 24;
-        private const int ActionButtonFontSize = 32;
 
         [SerializeField] private CardView cardView;
         [SerializeField] private Text titleText;
         [SerializeField] private Text pointsText;
-        [SerializeField] private LayoutElement titleLayout;
-        [SerializeField] private LayoutElement pointsLayout;
-        [SerializeField] private Image contentImage;
-        [SerializeField] private LayoutElement contentImageLayout;
         [SerializeField] private ButtonView actionButtonView;
 
         public CardView CardView => cardView;
@@ -71,36 +60,18 @@ namespace ConfusionLab.Grow.Runtime
         {
             if (titleText != null)
             {
-                titleText.fontSize = TitleFontSize;
-                titleText.alignment = TextAnchor.UpperLeft;
-                titleText.alignByGeometry = true;
-                titleText.horizontalOverflow = HorizontalWrapMode.Wrap;
-                titleText.verticalOverflow = VerticalWrapMode.Overflow;
-                titleText.lineSpacing = 1f;
                 UiFontProvider.ApplyFont(titleText, FontStyle.Bold);
             }
 
             if (pointsText != null)
             {
-                pointsText.fontSize = PointsFontSize;
-                pointsText.alignment = TextAnchor.UpperLeft;
-                pointsText.alignByGeometry = false;
-                pointsText.horizontalOverflow = HorizontalWrapMode.Wrap;
-                pointsText.verticalOverflow = VerticalWrapMode.Overflow;
-                pointsText.lineSpacing = 1f;
                 UiFontProvider.ApplyFont(pointsText, FontStyle.Normal);
             }
 
             if (actionButtonView != null && actionButtonView.LabelText != null)
             {
-                var label = actionButtonView.LabelText;
-                label.fontSize = ActionButtonFontSize;
-                label.alignment = TextAnchor.MiddleCenter;
-                UiFontProvider.ApplyFont(label, FontStyle.Bold);
+                UiFontProvider.ApplyFont(actionButtonView.LabelText, FontStyle.Bold);
             }
-
-            ApplyDynamicTextLayout();
-            ApplyImageLayout();
         }
 
         public void SetContent(string title, string points)
@@ -179,17 +150,6 @@ namespace ConfusionLab.Grow.Runtime
                 pointsText = points != null ? points.GetComponent<Text>() : null;
             }
 
-            titleLayout = titleText != null ? titleText.GetComponent<LayoutElement>() : null;
-            pointsLayout = pointsText != null ? pointsText.GetComponent<LayoutElement>() : null;
-
-            if (contentImage == null)
-            {
-                var image = FindDescendant(content, ImageNodeName);
-                contentImage = image != null ? image.GetComponent<Image>() : null;
-            }
-
-            contentImageLayout = contentImage != null ? contentImage.GetComponent<LayoutElement>() : null;
-
             if (actionButtonView == null)
             {
                 var actionButton = FindDescendant(content, ActionButtonNodeName);
@@ -200,49 +160,6 @@ namespace ConfusionLab.Grow.Runtime
         private void ApplyDefaultFonts()
         {
             ApplyTypography();
-        }
-
-        private void ApplyDynamicTextLayout()
-        {
-            SetDynamicLayoutHeight(titleLayout);
-            SetDynamicLayoutHeight(pointsLayout);
-        }
-
-        private void ApplyImageLayout()
-        {
-            if (contentImage == null)
-            {
-                return;
-            }
-
-            contentImage.preserveAspect = true;
-            var imageRect = contentImage.rectTransform;
-            if (imageRect != null)
-            {
-                imageRect.sizeDelta = new Vector2(DemoImageWidth, DemoImageHeight);
-            }
-
-            if (contentImageLayout != null)
-            {
-                contentImageLayout.minWidth = DemoImageWidth;
-                contentImageLayout.preferredWidth = DemoImageWidth;
-                contentImageLayout.minHeight = DemoImageHeight;
-                contentImageLayout.preferredHeight = DemoImageHeight;
-                contentImageLayout.flexibleWidth = 0f;
-                contentImageLayout.flexibleHeight = 0f;
-            }
-        }
-
-        private static void SetDynamicLayoutHeight(LayoutElement layout)
-        {
-            if (layout == null)
-            {
-                return;
-            }
-
-            layout.minHeight = -1f;
-            layout.preferredHeight = -1f;
-            layout.flexibleHeight = 0f;
         }
 
         private static Transform FindDescendant(Transform root, string childName)

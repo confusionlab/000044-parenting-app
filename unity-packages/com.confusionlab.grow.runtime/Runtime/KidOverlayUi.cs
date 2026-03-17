@@ -782,7 +782,7 @@ namespace ConfusionLab.Grow.Runtime
                 actionCard.SetButtonVisuals(
                     action.Availability != null && action.Availability.Allowed ? "Done" : "Wait",
                     action.Availability != null && action.Availability.Allowed ? DoneButtonColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
-                    InkColor,
+                    action.Availability != null && action.Availability.Allowed ? Color.white : InkColor,
                     action.Availability != null && action.Availability.Allowed);
                 actionCard.SetButtonSize(buttonSize);
 
@@ -806,9 +806,8 @@ namespace ConfusionLab.Grow.Runtime
 
         private void BuildPreviewActionsPanel(RectTransform parent)
         {
-            var gridRoot = CreateActionGrid(parent);
-            var grid = gridRoot.GetComponent<GridLayoutGroup>();
-            var cardSize = grid != null ? grid.cellSize : ActionCardView.ComputeGridCardSize(parent.rect.width);
+            var cardSize = new Vector2(ActionCardView.EditorPreviewWidth, ActionCardView.EditorPreviewHeight);
+            var gridRoot = CreateActionGrid(parent, cardSize);
             var buttonSize = ActionCardView.ComputeButtonSize(cardSize.x);
 
             for (var index = 0; index < PreviewActions.Length; index += 1)
@@ -820,7 +819,7 @@ namespace ConfusionLab.Grow.Runtime
                 actionCard.SetButtonVisuals(
                     preview.IsAllowed ? "Done" : "Wait",
                     preview.IsAllowed ? DoneButtonColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
-                    InkColor,
+                    preview.IsAllowed ? Color.white : InkColor,
                     preview.IsAllowed);
                 actionCard.SetButtonSize(buttonSize);
                 actionCard.ActionButton.interactable = preview.IsAllowed;
@@ -1350,8 +1349,12 @@ namespace ConfusionLab.Grow.Runtime
 
         private RectTransform CreateActionGrid(RectTransform parent)
         {
+            return CreateActionGrid(parent, ActionCardView.ComputeGridCardSize(Mathf.Max(1f, parent.rect.width)));
+        }
+
+        private RectTransform CreateActionGrid(RectTransform parent, Vector2 cardSize)
+        {
             var gridRoot = CreateUiObject("ActionGrid", parent).GetComponent<RectTransform>();
-            var cardSize = ActionCardView.ComputeGridCardSize(Mathf.Max(1f, parent.rect.width));
             var layoutElement = gridRoot.gameObject.AddComponent<LayoutElement>();
             layoutElement.flexibleWidth = 1f;
             layoutElement.minHeight = cardSize.y;
