@@ -248,7 +248,7 @@ namespace ConfusionLab.Grow.Runtime
             textObject.transform.SetParent(parent, false);
 
             var text = textObject.GetComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = UiFontProvider.GetRoundedUiFont();
             text.fontSize = fontSize;
             text.fontStyle = fontStyle;
             text.color = color;

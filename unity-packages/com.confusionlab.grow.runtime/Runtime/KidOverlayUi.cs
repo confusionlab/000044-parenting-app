@@ -1432,8 +1432,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private static Font LoadUiFont()
         {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            return font != null ? font : Resources.GetBuiltinResource<Font>("Arial.ttf");
+            return UiFontProvider.GetRoundedUiFont();
         }
 
         private static Color ParseColor(string html, Color fallback)

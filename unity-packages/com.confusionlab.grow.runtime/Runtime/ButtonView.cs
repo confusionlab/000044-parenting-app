@@ -187,7 +187,7 @@ namespace ConfusionLab.Grow.Runtime
 
             if (labelText.font == null)
             {
-                labelText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                labelText.font = UiFontProvider.GetRoundedUiFont();
             }
 
             if (string.IsNullOrEmpty(labelText.text))
