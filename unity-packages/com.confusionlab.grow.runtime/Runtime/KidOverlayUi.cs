@@ -604,6 +604,9 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             var gridRoot = CreateActionGrid(parent);
+            var grid = gridRoot.GetComponent<GridLayoutGroup>();
+            var cardSize = grid != null ? grid.cellSize : ActionCardView.ComputeGridCardSize(parent.rect.width);
+            var buttonSize = ActionCardView.ComputeButtonSize(cardSize.x);
 
             for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
             {
@@ -616,7 +619,7 @@ namespace ConfusionLab.Grow.Runtime
                     action.Availability != null && action.Availability.Allowed ? DoneButtonColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
                     InkColor,
                     action.Availability != null && action.Availability.Allowed);
-                actionCard.SetButtonSize(new Vector2(ActionCardView.DefaultButtonWidth, ActionCardView.DefaultButtonHeight));
+                actionCard.SetButtonSize(buttonSize);
 
                 var button = actionCard.ActionButton;
                 button.onClick.RemoveAllListeners();
@@ -1158,22 +1161,24 @@ namespace ConfusionLab.Grow.Runtime
         private RectTransform CreateActionGrid(RectTransform parent)
         {
             var gridRoot = CreateUiObject("ActionGrid", parent).GetComponent<RectTransform>();
+            var cardSize = ActionCardView.ComputeGridCardSize(Mathf.Max(1f, parent.rect.width - 16f));
             var layoutElement = gridRoot.gameObject.AddComponent<LayoutElement>();
             layoutElement.flexibleWidth = 1f;
-            layoutElement.minHeight = ActionCardView.DefaultHeight;
+            layoutElement.minHeight = cardSize.y;
+            layoutElement.preferredHeight = cardSize.y;
 
             var fitter = gridRoot.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             var grid = gridRoot.gameObject.AddComponent<GridLayoutGroup>();
-            grid.padding = new RectOffset(8, 8, 8, 48);
-            grid.spacing = new Vector2(12f, 12f);
-            grid.cellSize = new Vector2(ActionCardView.DefaultWidth, ActionCardView.DefaultHeight);
+            grid.padding = new RectOffset(0, 0, 0, 0);
+            grid.spacing = new Vector2(ActionCardView.GridGap, ActionCardView.GridGap);
+            grid.cellSize = cardSize;
             grid.startAxis = GridLayoutGroup.Axis.Horizontal;
             grid.startCorner = GridLayoutGroup.Corner.UpperLeft;
             grid.childAlignment = TextAnchor.UpperLeft;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            grid.constraintCount = 3;
+            grid.constraintCount = ActionCardView.GridColumnCount;
             return gridRoot;
         }
 

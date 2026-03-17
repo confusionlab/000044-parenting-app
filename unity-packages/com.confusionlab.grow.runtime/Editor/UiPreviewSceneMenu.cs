@@ -16,6 +16,7 @@ namespace ConfusionLab.Grow.Editor
         private static readonly Color PaperColor = ParseColor("#E0D2B2", new Color(0.8803f, 0.82311f, 0.6997f, 1f));
         private static readonly Color DoneButtonColor = ParseColor("#E59C00", new Color(0.8980392f, 0.6117647f, 0f, 1f));
         private static readonly Color MutedButtonColor = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
+        private static readonly Vector2 PreviewCardSize = ActionCardView.ComputeGridCardSize(1174f);
 
         private const string ActionCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_action_card_default.prefab";
         private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
@@ -77,14 +78,14 @@ namespace ConfusionLab.Grow.Editor
             var cardsColumn = CreateUiObject("ActionCards", stage);
             Stretch(cardsColumn, 0f, 0f, 132f, 0f);
             var cardLayout = cardsColumn.gameObject.AddComponent<GridLayoutGroup>();
-            cardLayout.cellSize = new Vector2(ActionCardView.DefaultWidth, ActionCardView.DefaultHeight);
-            cardLayout.spacing = new Vector2(12f, 12f);
+            cardLayout.cellSize = PreviewCardSize;
+            cardLayout.spacing = new Vector2(ActionCardView.GridGap, ActionCardView.GridGap);
             cardLayout.padding = new RectOffset(0, 0, 0, 0);
             cardLayout.startAxis = GridLayoutGroup.Axis.Horizontal;
             cardLayout.startCorner = GridLayoutGroup.Corner.UpperLeft;
             cardLayout.childAlignment = TextAnchor.UpperLeft;
             cardLayout.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            cardLayout.constraintCount = 3;
+            cardLayout.constraintCount = ActionCardView.GridColumnCount;
 
             CreateActionCardPreview(cardsColumn, actionCardPrefab, "Eat Avocado", "+3 Food Points", "Done", DoneButtonColor, true);
             CreateActionCardPreview(cardsColumn, actionCardPrefab, "Brush Teeth", "+1 Health Point", "Wait", MutedButtonColor, false);
@@ -139,16 +140,16 @@ namespace ConfusionLab.Grow.Editor
             actionCard.SetBackgroundColor(PaperColor);
             actionCard.SetContent(title, points);
             actionCard.SetButtonVisuals(buttonLabel, buttonColor, isEnabled ? Color.white : InkColor, isEnabled);
-            actionCard.SetButtonSize(new Vector2(ActionCardView.DefaultButtonWidth, ActionCardView.DefaultButtonHeight));
+            actionCard.SetButtonSize(ActionCardView.ComputeButtonSize(PreviewCardSize.x));
 
             var layout = actionCard.GetComponent<LayoutElement>();
             if (layout != null)
             {
-                layout.minWidth = ActionCardView.DefaultWidth;
-                layout.preferredWidth = ActionCardView.DefaultWidth;
+                layout.minWidth = PreviewCardSize.x;
+                layout.preferredWidth = PreviewCardSize.x;
                 layout.flexibleWidth = 0f;
-                layout.minHeight = ActionCardView.DefaultHeight;
-                layout.preferredHeight = ActionCardView.DefaultHeight;
+                layout.minHeight = PreviewCardSize.y;
+                layout.preferredHeight = PreviewCardSize.y;
                 layout.flexibleHeight = 0f;
             }
         }

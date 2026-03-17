@@ -12,8 +12,8 @@ namespace ConfusionLab.Grow.Editor
         private static readonly Color InkColor = new Color(0.09f, 0.19f, 0.29f, 1f);
         private static readonly Color InkSoftColor = new Color(0.32f, 0.38f, 0.45f, 1f);
         private static readonly Color DoneButtonColor = new Color(0.8980392f, 0.6117647f, 0f, 1f);
-        private static readonly Vector2 ActionCardSize = new Vector2(ActionCardView.DefaultWidth, ActionCardView.DefaultHeight);
-        private static readonly Vector2 ActionButtonSize = new Vector2(ActionCardView.DefaultButtonWidth, ActionCardView.DefaultButtonHeight);
+        private static readonly Vector2 ActionCardSize = new Vector2(ActionCardView.EditorPreviewWidth, ActionCardView.EditorPreviewHeight);
+        private static readonly Vector2 ActionButtonSize = ActionCardView.ComputeButtonSize(ActionCardView.EditorPreviewWidth);
 
         private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
         private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
