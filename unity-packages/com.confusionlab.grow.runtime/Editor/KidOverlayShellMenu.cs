@@ -274,26 +274,13 @@ namespace ConfusionLab.Grow.Editor
             var buttonObject = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, parent);
             buttonObject.name = name;
             var buttonView = buttonObject.GetComponent<ButtonView>();
-            buttonView.SetBackgroundColor(backgroundColor);
-            buttonView.SetLabelColor(labelColor);
+            buttonView.SetColors(backgroundColor, labelColor);
             buttonView.SetLabel(label);
-            buttonView.SetLabelFont(UiFontProvider.GetRoundedUiFont());
-            buttonView.SetLabelStyle(32, FontStyle.Bold, TextAnchor.MiddleCenter);
+            buttonView.ConfigureAuthoringLayout(new Vector4(40f, 12f, 40f, 12f), 32, FontStyle.Bold, TextAnchor.MiddleCenter, new Vector2(40f, 40f), 12f);
 
             if (size.HasValue)
             {
-                var rect = buttonObject.GetComponent<RectTransform>();
-                rect.sizeDelta = size.Value;
-                var layout = buttonObject.GetComponent<LayoutElement>();
-                if (layout != null)
-                {
-                    layout.minWidth = size.Value.x;
-                    layout.preferredWidth = size.Value.x;
-                    layout.minHeight = size.Value.y;
-                    layout.preferredHeight = size.Value.y;
-                    layout.flexibleWidth = 0f;
-                    layout.flexibleHeight = 0f;
-                }
+                buttonView.SetFixedSize(size.Value);
             }
 
             return buttonView.ButtonComponent;

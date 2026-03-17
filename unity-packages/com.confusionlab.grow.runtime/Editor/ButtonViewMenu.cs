@@ -75,20 +75,11 @@ namespace ConfusionLab.Grow.Editor
             var normalSprite = AssetDatabase.LoadAssetAtPath<Sprite>(DefaultNormalSpritePath);
             var pressedSprite = AssetDatabase.LoadAssetAtPath<Sprite>(DefaultPressedSpritePath);
             var paperTexture = AssetDatabase.LoadAssetAtPath<Texture>(DefaultPaperTexturePath);
-            buttonView.SetArt(normalSprite, pressedSprite, paperTexture);
+            buttonView.ConfigureAuthoringSurface(normalSprite, pressedSprite, paperTexture, 0.78f, new Vector2(512f, 512f));
+            buttonView.ConfigureAuthoringLayout(new Vector4(40f, 12f, 40f, 12f), 58, FontStyle.Bold, TextAnchor.MiddleCenter, new Vector2(40f, 40f), 12f);
             buttonView.SetBackgroundColor(DefaultButtonColor);
             buttonView.SetLabelColor(Color.white);
-            buttonView.SetPaperTextureStyle(0.78f, new Vector2(512f, 512f));
-            buttonView.SetContentPadding(new Vector4(40f, 20f, 40f, 20f));
             buttonView.SetLabel("Done");
-
-            var label = buttonView.LabelText;
-            if (label != null)
-            {
-                label.fontSize = 32;
-                label.fontStyle = FontStyle.Bold;
-                label.alignment = TextAnchor.MiddleCenter;
-            }
 
             return root;
         }

@@ -136,26 +136,10 @@ namespace ConfusionLab.Grow.Editor
             var buttonObject = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, buttonRow);
             buttonObject.name = "ActionButton";
             var buttonView = buttonObject.GetComponent<ButtonView>();
-            buttonView.SetBackgroundColor(DoneButtonColor);
-            buttonView.SetLabelColor(Color.white);
+            buttonView.SetColors(DoneButtonColor, Color.white);
             buttonView.SetLabel("Done");
-            buttonView.SetLabelFont(UiFontProvider.GetRoundedUiFont());
-            buttonView.SetLabelStyle(64, FontStyle.Bold, TextAnchor.MiddleCenter);
-
-            var buttonRect = buttonObject.GetComponent<RectTransform>();
-            buttonRect.sizeDelta = ActionButtonSize;
-            var buttonLayoutElement = buttonObject.GetComponent<LayoutElement>();
-            if (buttonLayoutElement == null)
-            {
-                buttonLayoutElement = buttonObject.AddComponent<LayoutElement>();
-            }
-
-            buttonLayoutElement.minWidth = ActionButtonSize.x;
-            buttonLayoutElement.preferredWidth = ActionButtonSize.x;
-            buttonLayoutElement.minHeight = ActionButtonSize.y;
-            buttonLayoutElement.preferredHeight = ActionButtonSize.y;
-            buttonLayoutElement.flexibleWidth = 0f;
-            buttonLayoutElement.flexibleHeight = 0f;
+            buttonView.ConfigureAuthoringLayout(new Vector4(40f, 12f, 40f, 12f), 64, FontStyle.Bold, TextAnchor.MiddleCenter, new Vector2(40f, 40f), 12f);
+            buttonView.SetFixedSize(ActionButtonSize);
 
             var actionCardView = root.GetComponent<ActionCardView>();
             if (actionCardView == null)
@@ -163,7 +147,7 @@ namespace ConfusionLab.Grow.Editor
                 actionCardView = root.AddComponent<ActionCardView>();
             }
 
-            actionCardView.SetUiFont(UiFontProvider.GetRoundedUiFont());
+            actionCardView.ApplyTypography();
             actionCardView.SetContent("Eat Avocado", "+3 Food Points");
             actionCardView.SetButtonVisuals("Done", DoneButtonColor, Color.white, true);
             return root;

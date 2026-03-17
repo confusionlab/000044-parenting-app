@@ -73,24 +73,21 @@ namespace ConfusionLab.Grow.Runtime
             UpdateSurfaceMaterial();
         }
 
-        public void SetArt(Sprite frame, Texture paper)
+#if UNITY_EDITOR
+        public void ConfigureAuthoringSurface(Sprite frame, Texture paper, float intensity, Vector2 tileSize)
         {
             frameSprite = frame;
             paperTexture = paper;
+            paperTextureIntensity = Mathf.Clamp01(intensity);
+            paperTextureTileSize = tileSize;
             EnsureHierarchy();
             ApplyAppearance();
         }
+#endif
 
         public void SetBackgroundColor(Color color)
         {
             backgroundColor = color;
-            ApplyAppearance();
-        }
-
-        public void SetPaperTextureStyle(float intensity, Vector2 tileSize)
-        {
-            paperTextureIntensity = Mathf.Clamp01(intensity);
-            paperTextureTileSize = tileSize;
             ApplyAppearance();
         }
 

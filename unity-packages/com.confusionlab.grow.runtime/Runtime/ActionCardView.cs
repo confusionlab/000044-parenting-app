@@ -58,7 +58,7 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
-        public void SetUiFont(Font font)
+        public void ApplyTypography()
         {
             if (titleText != null)
             {
@@ -70,10 +70,12 @@ namespace ConfusionLab.Grow.Runtime
                 UiFontProvider.ApplyFont(pointsText, FontStyle.Normal);
             }
 
-            if (actionButtonView != null)
+            if (actionButtonView != null && actionButtonView.LabelText != null)
             {
-                actionButtonView.SetLabelFont(UiFontProvider.GetBoldUiFont());
-                actionButtonView.SetLabelStyle(ActionButtonFontSize, FontStyle.Bold, TextAnchor.MiddleCenter);
+                var label = actionButtonView.LabelText;
+                label.fontSize = ActionButtonFontSize;
+                label.alignment = TextAnchor.MiddleCenter;
+                UiFontProvider.ApplyFont(label, FontStyle.Bold);
             }
         }
 
@@ -97,10 +99,9 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            actionButtonView.SetBackgroundColor(backgroundColor);
-            actionButtonView.SetLabelColor(labelColor);
+            actionButtonView.SetColors(backgroundColor, labelColor);
             actionButtonView.SetLabel(label);
-            actionButtonView.ButtonComponent.interactable = isInteractable;
+            actionButtonView.SetInteractable(isInteractable);
         }
 
         public void SetButtonSize(Vector2 size)
@@ -110,19 +111,7 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            var rect = actionButtonView.GetComponent<RectTransform>();
-            rect.sizeDelta = size;
-
-            var layout = actionButtonView.GetComponent<LayoutElement>();
-            if (layout != null)
-            {
-                layout.minWidth = size.x;
-                layout.preferredWidth = size.x;
-                layout.minHeight = size.y;
-                layout.preferredHeight = size.y;
-                layout.flexibleWidth = 0f;
-                layout.flexibleHeight = 0f;
-            }
+            actionButtonView.SetFixedSize(size);
         }
 
         public static Vector2 ComputeGridCardSize(float availableWidth)
@@ -175,21 +164,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private void ApplyDefaultFonts()
         {
-            if (titleText != null)
-            {
-                UiFontProvider.ApplyFont(titleText, FontStyle.Bold);
-            }
-
-            if (actionButtonView != null)
-            {
-                actionButtonView.SetLabelStyle(ActionButtonFontSize, FontStyle.Bold, TextAnchor.MiddleCenter);
-                actionButtonView.SetLabelFont(UiFontProvider.GetBoldUiFont());
-            }
-
-            if (pointsText != null)
-            {
-                UiFontProvider.ApplyFont(pointsText, FontStyle.Normal);
-            }
+            ApplyTypography();
         }
 
         private static Transform FindDescendant(Transform root, string childName)

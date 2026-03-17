@@ -759,7 +759,7 @@ namespace ConfusionLab.Grow.Runtime
             {
                 var action = snapshot.AvailableActions[index];
                 var actionCard = CreateActionCard(gridRoot, "ActionCard_" + action.Id, CardBaseColor);
-                actionCard.SetUiFont(uiFont);
+                actionCard.ApplyTypography();
                 actionCard.SetContent(action.Name, FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true));
                 actionCard.SetButtonVisuals(
                     action.Availability != null && action.Availability.Allowed ? "Done" : "Wait",
@@ -797,7 +797,7 @@ namespace ConfusionLab.Grow.Runtime
             {
                 var preview = PreviewActions[index];
                 var actionCard = CreateActionCard(gridRoot, "PreviewActionCard_" + index, CardBaseColor);
-                actionCard.SetUiFont(uiFont);
+                actionCard.ApplyTypography();
                 actionCard.SetContent(preview.Name, preview.PointsLabel);
                 actionCard.SetButtonVisuals(
                     preview.IsAllowed ? "Done" : "Wait",
@@ -1220,6 +1220,11 @@ namespace ConfusionLab.Grow.Runtime
         private Button CreateTabButton(Transform parent, string label, Action onClick)
         {
             var button = CreatePillButton(parent, label, GetTabInactiveColor(selectedPanel), InkSoftColor, onClick);
+            var buttonView = button.GetComponent<ButtonView>();
+            if (buttonView != null)
+            {
+                buttonView.SetSizingMode(ButtonView.SizingMode.FillWidth);
+            }
             var layout = button.GetComponent<LayoutElement>();
             if (layout != null)
             {
@@ -1244,18 +1249,14 @@ namespace ConfusionLab.Grow.Runtime
                 throw new MissingComponentException("The assigned button prefab must include ButtonView.");
             }
 
-            buttonView.SetBackgroundColor(backgroundColor);
-            buttonView.SetLabelColor(textColor);
+            buttonView.SetColors(backgroundColor, textColor);
             buttonView.SetLabel(label);
 
             var labelText = buttonView.LabelText;
-            labelText.font = uiFont;
             labelText.text = label;
             labelText.fontSize = 26;
-            labelText.fontStyle = FontStyle.Bold;
             labelText.alignment = TextAnchor.MiddleCenter;
-            labelText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            labelText.verticalOverflow = VerticalWrapMode.Truncate;
+            UiFontProvider.ApplyFont(labelText, FontStyle.Bold);
 
             var button = buttonView.ButtonComponent;
             button.onClick.RemoveAllListeners();
@@ -1325,6 +1326,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             actionCardView.SetBackgroundColor(backgroundColor);
+            actionCardView.ApplyTypography();
             return actionCardView;
         }
 

@@ -136,7 +136,7 @@ namespace ConfusionLab.Grow.Editor
             var actionCardObject = (GameObject)PrefabUtility.InstantiatePrefab(actionCardPrefab, parent);
             var actionCard = actionCardObject.GetComponent<ActionCardView>();
             actionCard.name = title.Replace(" ", string.Empty) + "Card";
-            actionCard.SetUiFont(UiFontProvider.GetRoundedUiFont());
+            actionCard.ApplyTypography();
             actionCard.SetBackgroundColor(PaperColor);
             actionCard.SetContent(title, points);
             actionCard.SetButtonVisuals(buttonLabel, buttonColor, isEnabled ? Color.white : InkColor, isEnabled);
@@ -159,10 +159,9 @@ namespace ConfusionLab.Grow.Editor
             var buttonObject = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, parent);
             var button = buttonObject.GetComponent<ButtonView>();
             button.name = label + "Button";
-            button.SetBackgroundColor(backgroundColor);
-            button.SetLabelColor(isEnabled ? Color.white : InkColor);
+            button.SetColors(backgroundColor, isEnabled ? Color.white : InkColor);
             button.SetLabel(label);
-            button.ButtonComponent.interactable = isEnabled;
+            button.SetInteractable(isEnabled);
 
             var layout = button.GetComponent<LayoutElement>();
             if (layout != null)

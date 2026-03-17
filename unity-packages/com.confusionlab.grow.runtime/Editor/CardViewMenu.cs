@@ -33,7 +33,7 @@ namespace ConfusionLab.Grow.Editor
             var paperTexture = AssetDatabase.LoadAssetAtPath<Texture>(DefaultPaperTexturePath);
             if (frameSprite != null || paperTexture != null)
             {
-                cardView.SetArt(frameSprite, paperTexture);
+                cardView.ConfigureAuthoringSurface(frameSprite, paperTexture, 0.14f, new Vector2(256f, 256f));
                 EditorUtility.SetDirty(cardObject);
             }
 
@@ -63,9 +63,8 @@ namespace ConfusionLab.Grow.Editor
                 var cardView = root.GetComponent<CardView>();
                 var frameSprite = AssetDatabase.LoadAssetAtPath<Sprite>(DefaultFrameSpritePath);
                 var paperTexture = AssetDatabase.LoadAssetAtPath<Texture>(DefaultPaperTexturePath);
-                cardView.SetArt(frameSprite, paperTexture);
+                cardView.ConfigureAuthoringSurface(frameSprite, paperTexture, 0.14f, new Vector2(256f, 256f));
                 cardView.SetBackgroundColor(DefaultCardColor);
-                cardView.SetPaperTextureStyle(0.14f, new Vector2(256f, 256f));
                 cardView.SetContentPadding(new Vector4(28f, 24f, 28f, 24f));
 
                 var directory = Path.GetDirectoryName(DefaultCardPrefabPath);
