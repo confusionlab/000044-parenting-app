@@ -14,10 +14,12 @@ namespace ConfusionLab.Grow.Editor
         private static readonly Color DoneButtonColor = new Color(0.8980392f, 0.6117647f, 0f, 1f);
         private static readonly Vector2 ActionCardSize = new Vector2(ActionCardView.EditorPreviewWidth, ActionCardView.EditorPreviewHeight);
         private static readonly Vector2 ActionButtonSize = ActionCardView.ComputeButtonSize(ActionCardView.EditorPreviewWidth);
+        private static readonly Vector2 DemoImageSize = new Vector2(195f, 224f);
 
         private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_sm.prefab";
         private const string ButtonPrefabPath = "Assets/UI/Prefabs/Buttons/ui_button_sm.prefab";
         private const string ActionCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_action_card_sm.prefab";
+        private const string DemoImagePath = "Assets/UI/Sprites/demo/demo-img.png";
         private const string ButtonRowNodeName = "ButtonRow";
 
         [MenuItem("GameObject/ConfusionLab/UI/Action Card", false, 12)]
@@ -65,6 +67,7 @@ namespace ConfusionLab.Grow.Editor
         {
             var cardPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CardPrefabPath);
             var buttonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ButtonPrefabPath);
+            var demoImageSprite = AssetDatabase.LoadAssetAtPath<Sprite>(DemoImagePath);
             if (cardPrefab == null)
             {
                 throw new FileNotFoundException("Action card prefab requires ui_card_sm.prefab.", CardPrefabPath);
@@ -73,6 +76,11 @@ namespace ConfusionLab.Grow.Editor
             if (buttonPrefab == null)
             {
                 throw new FileNotFoundException("Action card prefab requires ui_button_sm.prefab.", ButtonPrefabPath);
+            }
+
+            if (demoImageSprite == null)
+            {
+                throw new FileNotFoundException("Action card prefab requires demo-img.png as a UI sprite.", DemoImagePath);
             }
 
             var root = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab);
@@ -112,15 +120,41 @@ namespace ConfusionLab.Grow.Editor
             contentLayout.childForceExpandWidth = true;
             contentLayout.childForceExpandHeight = false;
 
-            var title = CreateText(content, "Title", "Eat Avocado", 48, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
+            var textContainer = CreateLayoutContainer(content, "TextContainer");
+            var textContainerLayout = textContainer.gameObject.AddComponent<VerticalLayoutGroup>();
+            textContainerLayout.padding = new RectOffset(16, 16, 8, 8);
+            textContainerLayout.spacing = 0f;
+            textContainerLayout.childAlignment = TextAnchor.UpperLeft;
+            textContainerLayout.childControlWidth = true;
+            textContainerLayout.childControlHeight = true;
+            textContainerLayout.childForceExpandWidth = false;
+            textContainerLayout.childForceExpandHeight = false;
+
+            var title = CreateText(textContainer, "Title", "Eat Avocado", 48, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
             title.lineSpacing = 1f;
             title.alignByGeometry = true;
             title.verticalOverflow = VerticalWrapMode.Overflow;
             SetDynamicLayoutHeight(title.rectTransform);
 
-            var points = CreateText(content, "Points", "+3 Food Points", 25, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
+            var points = CreateText(textContainer, "Points", "+3 Food Points", 25, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
             points.lineSpacing = 1f;
             SetLayoutHeight(points.rectTransform, 32f, 32f);
+
+            var imageContainer = CreateLayoutContainer(content, "ImageContainer");
+            var imageContainerLayoutElement = imageContainer.gameObject.AddComponent<LayoutElement>();
+            imageContainerLayoutElement.minHeight = DemoImageSize.y;
+            imageContainerLayoutElement.preferredHeight = DemoImageSize.y;
+            imageContainerLayoutElement.flexibleHeight = 0f;
+            var imageContainerLayout = imageContainer.gameObject.AddComponent<HorizontalLayoutGroup>();
+            imageContainerLayout.padding = new RectOffset(0, 0, 0, 0);
+            imageContainerLayout.spacing = 0f;
+            imageContainerLayout.childAlignment = TextAnchor.MiddleCenter;
+            imageContainerLayout.childControlWidth = false;
+            imageContainerLayout.childControlHeight = false;
+            imageContainerLayout.childForceExpandWidth = true;
+            imageContainerLayout.childForceExpandHeight = false;
+
+            CreateDemoImage(imageContainer, demoImageSprite);
 
             var buttonRow = CreateLayoutContainer(content, ButtonRowNodeName);
             var buttonRowLayoutElement = buttonRow.gameObject.AddComponent<LayoutElement>();
@@ -154,6 +188,29 @@ namespace ConfusionLab.Grow.Editor
             actionCardView.SetContent("Eat Avocado", "+3 Food Points");
             actionCardView.SetButtonVisuals("Done", DoneButtonColor, Color.white, true);
             return root;
+        }
+
+        private static void CreateDemoImage(Transform parent, Sprite sprite)
+        {
+            var imageObject = new GameObject("Image", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+            imageObject.transform.SetParent(parent, false);
+
+            var imageRect = imageObject.GetComponent<RectTransform>();
+            imageRect.sizeDelta = DemoImageSize;
+
+            var image = imageObject.GetComponent<Image>();
+            image.sprite = sprite;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+
+            var layout = imageObject.GetComponent<LayoutElement>();
+            layout.minWidth = DemoImageSize.x;
+            layout.preferredWidth = DemoImageSize.x;
+            layout.minHeight = DemoImageSize.y;
+            layout.preferredHeight = DemoImageSize.y;
+            layout.flexibleWidth = 0f;
+            layout.flexibleHeight = 0f;
         }
 
         private static Text CreateText(Transform parent, string name, string value, int fontSize, FontStyle fontStyle, Color color, TextAnchor alignment)
