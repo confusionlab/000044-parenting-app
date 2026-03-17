@@ -212,9 +212,10 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            if (labelText.font == null)
+            var roundedFont = UiFontProvider.GetRoundedUiFont();
+            if (roundedFont != null && labelText.font != roundedFont)
             {
-                labelText.font = UiFontProvider.GetRoundedUiFont();
+                labelText.font = roundedFont;
             }
 
             if (string.IsNullOrEmpty(labelText.text))
