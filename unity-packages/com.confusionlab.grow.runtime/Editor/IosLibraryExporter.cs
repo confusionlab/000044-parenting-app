@@ -115,7 +115,8 @@ namespace ConfusionLab.Grow.Editor
             catch (Exception exception)
             {
                 Debug.LogWarning(
-                    "Unity simulator framework export failed. Real-device builds remain available. " +
+                    "Unity simulator framework export failed. Real-device builds remain available, " +
+                    "but iOS Simulator builds need a working simulator UnityFramework.framework. " +
                     exception.Message
                 );
                 return null;
@@ -221,9 +222,21 @@ namespace ConfusionLab.Grow.Editor
                 CopyDirectory(deviceFrameworkSource, Path.Combine(vendorPath, "iphoneos", "UnityFramework.framework"));
             }
 
+            var vendorSimulatorFrameworkPath = Path.Combine(vendorPath, "iphonesimulator", "UnityFramework.framework");
             if (string.IsNullOrWhiteSpace(simulatorFrameworkSource))
             {
-                Debug.LogWarning("Preserving any existing simulator UnityFramework.framework because simulator export was unavailable.");
+                if (Directory.Exists(vendorSimulatorFrameworkPath))
+                {
+                    Debug.Log("Preserving the existing simulator UnityFramework.framework because simulator export was unavailable.");
+                }
+                else
+                {
+                    Debug.LogWarning(
+                        "Simulator UnityFramework.framework is unavailable. " +
+                        "iOS Simulator builds of the native shell will fail until simulator export is fixed. " +
+                        "Real-device builds remain available."
+                    );
+                }
             }
             else if (!Directory.Exists(simulatorFrameworkSource))
             {
@@ -233,7 +246,7 @@ namespace ConfusionLab.Grow.Editor
             {
                 CopyDirectory(
                     simulatorFrameworkSource,
-                    Path.Combine(vendorPath, "iphonesimulator", "UnityFramework.framework")
+                    vendorSimulatorFrameworkPath
                 );
             }
         }
