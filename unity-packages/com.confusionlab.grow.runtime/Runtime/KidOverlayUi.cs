@@ -92,6 +92,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private static readonly Color InkColor = ParseColor("#18314A", new Color(0.09f, 0.19f, 0.29f, 1f));
         private static readonly Color InkSoftColor = ParseColor("#516173", new Color(0.32f, 0.38f, 0.45f, 1f));
+        private static readonly Color CardBaseColor = ParseColor("#E0D2B2", new Color(0.8803f, 0.82311f, 0.6997f, 1f));
         private static readonly Color PaperColor = ParseColor("#FFF7E8", new Color(1f, 0.97f, 0.91f, 1f));
         private static readonly Color PaperStrongColor = Color.white;
         private static readonly Color LineColor = ParseColor("#E6DCC7", new Color(0.9f, 0.86f, 0.78f, 1f));
@@ -536,7 +537,7 @@ namespace ConfusionLab.Grow.Runtime
             for (var index = 0; index < scenes.Count; index += 1)
             {
                 var scene = scenes[index];
-                var card = CreateCard(mapContentRoot, "SceneCard_" + index, PaperStrongColor);
+                var card = CreateCard(mapContentRoot, "SceneCard_" + index, CardBaseColor);
                 CreateCardTitle(card, scene.DisplayName);
                 CreateCardBody(card, activeScene.name == scene.SceneName ? "This world is active now." : "Open this world.");
                 var button = CreateCardActionButton(
@@ -603,7 +604,7 @@ namespace ConfusionLab.Grow.Runtime
             for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
             {
                 var action = snapshot.AvailableActions[index];
-                var card = CreateActionCard(parent, "ActionCard_" + action.Id, PaperStrongColor);
+                var card = CreateActionCard(parent, "ActionCard_" + action.Id, CardBaseColor);
 
                 var title = CreateText(card, "Title", action.Name, 56, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
                 var titleRect = title.GetComponent<RectTransform>();
@@ -653,7 +654,7 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            var totalCard = CreateCard(parent, "PointsTodayCard", PaperStrongColor);
+            var totalCard = CreateCard(parent, "PointsTodayCard", CardBaseColor);
             CreateCardTitle(totalCard, "Points today");
             CreateCardValue(totalCard, snapshot.TodayPointsSummary != null ? snapshot.TodayPointsSummary.Total.ToString(CultureInfo.InvariantCulture) : "0");
 
@@ -666,7 +667,7 @@ namespace ConfusionLab.Grow.Runtime
             for (var index = 0; index < snapshot.PointTypes.Count; index += 1)
             {
                 var pointType = snapshot.PointTypes[index];
-                var balanceCard = CreateCard(parent, "PointCard_" + pointType.Id, PaperStrongColor);
+                var balanceCard = CreateCard(parent, "PointCard_" + pointType.Id, CardBaseColor);
                 CreateCardTitle(balanceCard, pointType.Name);
                 CreateCardValue(balanceCard, snapshotStore.GetBalance(pointType.Id).ToString(CultureInfo.InvariantCulture));
             }
@@ -713,7 +714,7 @@ namespace ConfusionLab.Grow.Runtime
             for (var index = 0; index < quests.Count; index += 1)
             {
                 var quest = quests[index];
-                var card = CreateCard(parent, "QuestCard_" + quest.QuestId, PaperStrongColor);
+                var card = CreateCard(parent, "QuestCard_" + quest.QuestId, CardBaseColor);
                 CreateCardTitle(card, quest.QuestName);
                 CreateCardBody(card, quest.ChallengeLabel);
                 CreateCardDetail(card, quest.ProgressLabel);
@@ -743,7 +744,7 @@ namespace ConfusionLab.Grow.Runtime
             {
                 var quest = quests[index];
                 var cardName = title.Replace(" ", string.Empty) + "QuestCard_" + quest.QuestId;
-                var card = CreateCard(parent, cardName, PaperStrongColor);
+                var card = CreateCard(parent, cardName, CardBaseColor);
                 CreateCardTitle(card, quest.QuestName);
                 CreateCardDetail(card, quest.ProgressLabel);
 

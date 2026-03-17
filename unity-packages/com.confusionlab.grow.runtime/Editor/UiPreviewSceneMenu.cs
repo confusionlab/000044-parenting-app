@@ -13,7 +13,7 @@ namespace ConfusionLab.Grow.Editor
         private static readonly Color BackgroundColor = ParseColor("#BFAF8A", new Color(0.75f, 0.69f, 0.54f, 1f));
         private static readonly Color InkColor = ParseColor("#4D3A1C", new Color(0.3f, 0.23f, 0.11f, 1f));
         private static readonly Color InkSoftColor = ParseColor("#5B4521", new Color(0.36f, 0.27f, 0.13f, 1f));
-        private static readonly Color PaperColor = ParseColor("#FFF7E8", new Color(1f, 0.97f, 0.91f, 1f));
+        private static readonly Color PaperColor = ParseColor("#E0D2B2", new Color(0.8803f, 0.82311f, 0.6997f, 1f));
         private static readonly Color SunColor = ParseColor("#EFA90C", new Color(0.94f, 0.66f, 0.05f, 1f));
         private static readonly Color MutedButtonColor = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
 

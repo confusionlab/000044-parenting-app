@@ -8,6 +8,8 @@ namespace ConfusionLab.Grow.Editor
 {
     public static class CardViewMenu
     {
+        private static readonly Color DefaultCardColor = new Color(0.8803f, 0.82311f, 0.6997f, 1f);
+
         private const string DefaultFrameSpritePath = "Assets/UI/Sprites/Shapes/card-shape.png";
         private const string DefaultPaperTexturePath = "Assets/UI/Sprites/Textures/paper.jpg";
         private const string DefaultCardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
@@ -62,7 +64,7 @@ namespace ConfusionLab.Grow.Editor
                 var frameSprite = AssetDatabase.LoadAssetAtPath<Sprite>(DefaultFrameSpritePath);
                 var paperTexture = AssetDatabase.LoadAssetAtPath<Texture>(DefaultPaperTexturePath);
                 cardView.SetArt(frameSprite, paperTexture);
-                cardView.SetBackgroundColor(Color.white);
+                cardView.SetBackgroundColor(DefaultCardColor);
                 cardView.SetPaperTextureStyle(0.14f, new Vector2(256f, 256f));
                 cardView.SetContentPadding(new Vector4(28f, 24f, 28f, 24f));
 

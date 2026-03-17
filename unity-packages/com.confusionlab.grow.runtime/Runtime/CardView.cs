@@ -17,7 +17,7 @@ namespace ConfusionLab.Grow.Runtime
         [Header("Art")]
         [SerializeField] private Sprite frameSprite;
         [SerializeField] private Texture paperTexture;
-        [SerializeField] private Color backgroundColor = Color.white;
+        [SerializeField] private Color backgroundColor = new Color(0.8803f, 0.82311f, 0.6997f, 1f);
         [SerializeField] [Range(0f, 1f)] private float paperTextureIntensity = 0.18f;
         [SerializeField] private Vector2 paperTextureTileSize = new Vector2(256f, 256f);
 
