@@ -62,6 +62,7 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private CardView cardPrefab;
         [SerializeField] private ButtonView buttonPrefab;
         [SerializeField] private ActionCardView actionCardPrefab;
+        [SerializeField] private KidOverlayShellView shellView;
 
         private readonly Dictionary<PanelKind, Button> tabButtons = new Dictionary<PanelKind, Button>();
 
@@ -232,62 +233,105 @@ namespace ConfusionLab.Grow.Runtime
 
         private void EnsureUi()
         {
-            if (canvas != null)
+            uiFont = LoadUiFont();
+            BindShell();
+            InputSystemSupport.EnsurePointerInputReady(ResolveSceneCamera());
+            WireShellInteractions();
+        }
+
+        private void BindShell()
+        {
+            if (shellView == null)
+            {
+                shellView = GetComponentInChildren<KidOverlayShellView>(true);
+            }
+
+            if (shellView == null)
+            {
+                throw new MissingReferenceException("KidOverlayUi requires a child KidOverlayShellView in the scene hierarchy.");
+            }
+
+            shellView.ResolveReferences();
+
+            canvas = shellView.Canvas;
+            canvasRect = shellView.CanvasRect;
+            floatingButtonsRoot = shellView.FloatingButtonsRoot;
+            menuOverlayRoot = shellView.MenuOverlayRoot;
+            mapOverlayRoot = shellView.MapOverlayRoot;
+            requestConfirmRoot = shellView.RequestConfirmRoot;
+            menuContentRoot = shellView.MenuContentRoot;
+            mapContentRoot = shellView.MapContentRoot;
+            panelTitleText = shellView.PanelTitleText;
+            worldStatusText = shellView.WorldStatusText;
+            inlineErrorText = shellView.InlineErrorText;
+            requestConfirmPromptText = shellView.RequestConfirmPromptText;
+            requestConfirmErrorText = shellView.RequestConfirmErrorText;
+            requestConfirmButton = shellView.RequestConfirmYesButton;
+            requestConfirmPrimaryLabel = shellView.RequestConfirmPrimaryLabel;
+
+            if (canvas == null || canvasRect == null)
+            {
+                throw new MissingReferenceException("KidOverlayShellView is missing its Canvas references.");
+            }
+
+            tabButtons.Clear();
+            if (shellView.ActionsTabButton != null)
+            {
+                tabButtons[PanelKind.Actions] = shellView.ActionsTabButton;
+            }
+
+            if (shellView.PointsTabButton != null)
+            {
+                tabButtons[PanelKind.Points] = shellView.PointsTabButton;
+            }
+
+            if (shellView.QuestsTabButton != null)
+            {
+                tabButtons[PanelKind.Quests] = shellView.QuestsTabButton;
+            }
+
+            if (shellView.TicketsTabButton != null)
+            {
+                tabButtons[PanelKind.Tickets] = shellView.TicketsTabButton;
+            }
+        }
+
+        private void WireShellInteractions()
+        {
+            HookButton(shellView.MapButton, () =>
+            {
+                overlayMode = OverlayMode.Map;
+                RefreshUi();
+            });
+
+            HookButton(shellView.MenuButton, () =>
+            {
+                overlayMode = OverlayMode.Menu;
+                RefreshUi();
+            });
+
+            HookButton(shellView.MenuBackdropButton, CloseOverlays);
+            HookButton(shellView.MapBackdropButton, CloseOverlays);
+            HookButton(shellView.MenuCloseButton, CloseOverlays);
+            HookButton(shellView.MapCloseButton, CloseOverlays);
+            HookButton(shellView.RequestConfirmBackdropButton, DismissRequestConfirmation);
+            HookButton(shellView.RequestConfirmNoButton, DismissRequestConfirmation);
+            HookButton(shellView.RequestConfirmYesButton, ConfirmPendingRequest);
+            HookButton(shellView.ActionsTabButton, () => SelectPanel(PanelKind.Actions));
+            HookButton(shellView.PointsTabButton, () => SelectPanel(PanelKind.Points));
+            HookButton(shellView.QuestsTabButton, () => SelectPanel(PanelKind.Quests));
+            HookButton(shellView.TicketsTabButton, () => SelectPanel(PanelKind.Tickets));
+        }
+
+        private static void HookButton(Button button, Action onClick)
+        {
+            if (button == null)
             {
                 return;
             }
 
-            uiFont = LoadUiFont();
-            InputSystemSupport.EnsurePointerInputReady(ResolveSceneCamera());
-
-            var canvasObject = new GameObject("KidUiCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasObject.transform.SetParent(transform, false);
-            canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 100;
-
-            var scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1366f, 1024f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            canvasRect = canvasObject.GetComponent<RectTransform>();
-            Stretch(canvasRect);
-
-            floatingButtonsRoot = CreateFullStretchChild("FloatingButtons", canvasRect).gameObject;
-            var mapButton = CreateFloatingButton(
-                floatingButtonsRoot.transform,
-                "MapButton",
-                "Map",
-                SkyColor,
-                new Vector2(112f, 112f),
-                new Vector2(48f, 48f),
-                TextAnchor.MiddleCenter,
-                () =>
-                {
-                    overlayMode = OverlayMode.Map;
-                    RefreshUi();
-                });
-            AnchorBottomLeft(mapButton.GetComponent<RectTransform>(), 48f, 48f);
-
-            var menuButton = CreateFloatingButton(
-                floatingButtonsRoot.transform,
-                "MenuButton",
-                "Menu",
-                SunColor,
-                new Vector2(112f, 112f),
-                new Vector2(-48f, 48f),
-                TextAnchor.MiddleCenter,
-                () =>
-                {
-                    overlayMode = OverlayMode.Menu;
-                    RefreshUi();
-                });
-            AnchorBottomRight(menuButton.GetComponent<RectTransform>(), 48f, 48f);
-
-            BuildMenuOverlay();
-            BuildMapOverlay();
-            BuildRequestConfirmation();
+            button.onClick.RemoveAllListeners();
+            button.onClick.AddListener(() => onClick?.Invoke());
         }
 
         private void BuildMenuOverlay()
@@ -464,8 +508,10 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            var panelImage = menuOverlayRoot.transform.Find("MenuPanel").GetComponent<Image>();
-            panelImage.color = GetPanelColor(selectedPanel);
+            if (shellView != null && shellView.MenuPanelImage != null)
+            {
+                shellView.MenuPanelImage.color = GetPanelColor(selectedPanel);
+            }
             panelTitleText.text = selectedPanel switch
             {
                 PanelKind.Actions => "Actions",

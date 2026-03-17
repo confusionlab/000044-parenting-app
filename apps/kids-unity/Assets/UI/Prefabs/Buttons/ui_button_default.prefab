@@ -66,7 +66,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_FontData:
-    m_Font: {fileID: 10102, guid: 0000000000000000e000000000000000, type: 0}
+    m_Font: {fileID: 0}
     m_FontSize: 32
     m_FontStyle: 1
     m_BestFit: 0
@@ -188,7 +188,7 @@ MonoBehaviour:
     m_FadeDuration: 0.1
   m_SpriteState:
     m_HighlightedSprite: {fileID: 21300000, guid: 2e5666be4838449c4aeaeb7c72470605, type: 3}
-    m_PressedSprite: {fileID: 21300000, guid: ec1410be222dc4ef68c9473466921cef, type: 3}
+    m_PressedSprite: {fileID: 21300000, guid: 2e5666be4838449c4aeaeb7c72470605, type: 3}
     m_SelectedSprite: {fileID: 21300000, guid: 2e5666be4838449c4aeaeb7c72470605, type: 3}
     m_DisabledSprite: {fileID: 21300000, guid: 2e5666be4838449c4aeaeb7c72470605, type: 3}
   m_AnimationTriggers:
