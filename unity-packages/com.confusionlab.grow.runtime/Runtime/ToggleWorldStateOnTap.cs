@@ -1,16 +1,22 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Collider))]
-    public sealed class ToggleWorldStateOnTap : MonoBehaviour
+    public sealed class ToggleWorldStateOnTap : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField] private WorldStateBool stateSource;
 
-        private void OnMouseUpAsButton()
+        private void OnEnable()
         {
-            if (UiInputGuard.IsPointerOverUi())
+            InputSystemSupport.EnsurePointerInputReady();
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (!isActiveAndEnabled)
             {
                 return;
             }

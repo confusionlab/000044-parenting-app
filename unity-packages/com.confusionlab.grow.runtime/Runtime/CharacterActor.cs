@@ -1,10 +1,11 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
-    public sealed class CharacterActor : MonoBehaviour
+    public sealed class CharacterActor : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField] private SnapshotStore snapshotStore;
         [SerializeField] private Renderer[] tintRenderers;
@@ -12,6 +13,8 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnEnable()
         {
+            InputSystemSupport.EnsurePointerInputReady();
+            InputSystemSupport.WarnIfMissingRaycastCollider(this);
             AttachSnapshotStore();
             ApplyCurrentChildProfile();
         }
@@ -68,9 +71,9 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
-        private void OnMouseUpAsButton()
+        public void OnPointerClick(PointerEventData eventData)
         {
-            if (!isActiveAndEnabled || UiInputGuard.IsPointerOverUi())
+            if (!isActiveAndEnabled)
             {
                 return;
             }

@@ -1,23 +1,25 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
-    public sealed class TapToMoveSurface : MonoBehaviour
+    public sealed class TapToMoveSurface : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField] private Camera worldCamera;
         [SerializeField] private CharacterMover2D characterMover;
 
         private Camera ActiveCamera => ResolveCamera();
 
-        private void OnMouseUpAsButton()
+        private void OnEnable()
+        {
+            InputSystemSupport.EnsurePointerInputReady(ActiveCamera);
+            InputSystemSupport.WarnIfMissingRaycastCollider(this);
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
         {
             if (!isActiveAndEnabled)
-            {
-                return;
-            }
-
-            if (UiInputGuard.IsPointerOverUi())
             {
                 return;
             }
@@ -34,7 +36,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             var distanceFromCamera = Mathf.Abs(mover.GroundPosition.z - cameraToUse.transform.position.z);
-            var pointer = Input.mousePosition;
+            var pointer = new Vector3(eventData.position.x, eventData.position.y, 0f);
             pointer.z = distanceFromCamera;
             var worldPoint = cameraToUse.ScreenToWorldPoint(pointer);
             mover.MoveTo(worldPoint);

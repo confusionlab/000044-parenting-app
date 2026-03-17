@@ -2,7 +2,8 @@
   "name": "ConfusionLab.Grow.Runtime",
   "rootNamespace": "ConfusionLab.Grow.Runtime",
   "references": [
-    "UnityEngine.UI"
+    "UnityEngine.UI",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

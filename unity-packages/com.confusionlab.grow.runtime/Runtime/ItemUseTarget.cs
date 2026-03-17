@@ -2,11 +2,12 @@ using System;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
-    public sealed class ItemUseTarget : MonoBehaviour
+    public sealed class ItemUseTarget : MonoBehaviour, IPointerClickHandler
     {
         private enum SuccessWriteMode
         {
@@ -72,9 +73,9 @@ namespace ConfusionLab.Grow.Runtime
             return true;
         }
 
-        private void OnMouseUpAsButton()
+        public void OnPointerClick(PointerEventData eventData)
         {
-            if (UiInputGuard.IsPointerOverUi())
+            if (!isActiveAndEnabled)
             {
                 return;
             }
@@ -170,6 +171,9 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnEnable()
         {
+            InputSystemSupport.EnsurePointerInputReady();
+            InputSystemSupport.WarnIfMissingRaycastCollider(this);
+
             if (inventoryStore == null)
             {
                 inventoryStore = InventoryStore.Instance != null

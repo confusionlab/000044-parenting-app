@@ -1,17 +1,23 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Collider))]
-    public sealed class AuthoredPrefabInteraction : MonoBehaviour
+    public sealed class AuthoredPrefabInteraction : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField] private string prefabId = string.Empty;
         [SerializeField] private string worldIdOverride = string.Empty;
 
-        private void OnMouseUpAsButton()
+        private void OnEnable()
         {
-            if (!isActiveAndEnabled || UiInputGuard.IsPointerOverUi())
+            InputSystemSupport.EnsurePointerInputReady();
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (!isActiveAndEnabled)
             {
                 return;
             }

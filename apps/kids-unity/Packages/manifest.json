@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "com.confusionlab.grow.runtime": "file:../../../unity-packages/com.confusionlab.grow.runtime",
+    "com.unity.inputsystem": "1.17.0",
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "com.unity.ugui": "2.0.0",
     "com.unity.modules.adaptiveperformance": "1.0.0",

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace ConfusionLab.Grow.Runtime
@@ -106,7 +106,11 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))
+            var keyboard = Keyboard.current;
+            if (keyboard != null &&
+                (keyboard.spaceKey.wasPressedThisFrame ||
+                 keyboard.enterKey.wasPressedThisFrame ||
+                 keyboard.numpadEnterKey.wasPressedThisFrame))
             {
                 Advance();
             }
@@ -127,7 +131,7 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            EnsureEventSystem();
+            InputSystemSupport.EnsureEventSystem();
 
             var canvasObject = new GameObject("CharacterDialogCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(transform, false);
@@ -253,17 +257,6 @@ namespace ConfusionLab.Grow.Runtime
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;
             return text;
-        }
-
-        private static void EnsureEventSystem()
-        {
-            if (FindFirstObjectByType<EventSystem>() != null)
-            {
-                return;
-            }
-
-            var eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-            DontDestroyOnLoad(eventSystemObject);
         }
 
         private static Color ResolveToneColor(string tone)

@@ -1,11 +1,12 @@
 using System;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
-    public sealed class Draggable2D : MonoBehaviour
+    public sealed class Draggable2D : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [Serializable]
         public sealed class Vector2Event : UnityEvent<Vector2> { }
@@ -32,6 +33,12 @@ namespace ConfusionLab.Grow.Runtime
             IsDragging = false;
         }
 
+        private void OnEnable()
+        {
+            InputSystemSupport.EnsurePointerInputReady(ActiveCamera);
+            InputSystemSupport.WarnIfMissingRaycastCollider(this);
+        }
+
         private Camera ResolveCamera()
         {
             if (worldCamera != null)
@@ -47,13 +54,8 @@ namespace ConfusionLab.Grow.Runtime
             return UnityEngine.Object.FindFirstObjectByType<Camera>();
         }
 
-        private void OnMouseDown()
+        public void OnBeginDrag(PointerEventData eventData)
         {
-            if (UiInputGuard.IsPointerOverUi())
-            {
-                return;
-            }
-
             var cameraToUse = ActiveCamera;
             if (cameraToUse == null)
             {
@@ -66,20 +68,15 @@ namespace ConfusionLab.Grow.Runtime
                 : transform.position;
 
             screenDepth = cameraToUse.WorldToScreenPoint(currentWorldPosition).z;
-            var pointerWorldPosition = PointerToWorldPosition(cameraToUse, screenDepth);
+            var pointerWorldPosition = PointerToWorldPosition(eventData, cameraToUse, screenDepth);
             dragOffset = currentWorldPosition - pointerWorldPosition;
             IsDragging = true;
             onDragStarted?.Invoke();
         }
 
-        private void OnMouseDrag()
+        public void OnDrag(PointerEventData eventData)
         {
             if (!IsDragging)
-            {
-                return;
-            }
-
-            if (UiInputGuard.IsPointerOverUi())
             {
                 return;
             }
@@ -90,12 +87,12 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            var pointerWorldPosition = PointerToWorldPosition(cameraToUse, screenDepth);
+            var pointerWorldPosition = PointerToWorldPosition(eventData, cameraToUse, screenDepth);
             var nextWorldPosition = pointerWorldPosition + dragOffset;
             ApplyPosition(nextWorldPosition);
         }
 
-        private void OnMouseUp()
+        public void OnEndDrag(PointerEventData eventData)
         {
             if (!IsDragging)
             {
@@ -126,9 +123,9 @@ namespace ConfusionLab.Grow.Runtime
             onDragged?.Invoke(new Vector2(nextWorldPosition.x, nextWorldPosition.y));
         }
 
-        private static Vector3 PointerToWorldPosition(Camera cameraToUse, float depth)
+        private static Vector3 PointerToWorldPosition(PointerEventData eventData, Camera cameraToUse, float depth)
         {
-            var pointerPosition = Input.mousePosition;
+            var pointerPosition = new Vector3(eventData.position.x, eventData.position.y, depth);
             pointerPosition.z = depth;
             return cameraToUse.ScreenToWorldPoint(pointerPosition);
         }

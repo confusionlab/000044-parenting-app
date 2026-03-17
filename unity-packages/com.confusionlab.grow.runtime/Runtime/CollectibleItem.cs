@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.EventSystems;
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
-    public sealed class CollectibleItem : MonoBehaviour
+    public sealed class CollectibleItem : MonoBehaviour, IPointerClickHandler
     {
         [SerializeField] private InventoryStore inventoryStore;
         [SerializeField] private SnapshotStore snapshotStore;
@@ -25,6 +26,8 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnEnable()
         {
+            InputSystemSupport.EnsurePointerInputReady();
+            InputSystemSupport.WarnIfMissingRaycastCollider(this);
             AttachStores();
             ApplyPersistedState();
         }
@@ -48,9 +51,9 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
-        private void OnMouseUpAsButton()
+        public void OnPointerClick(PointerEventData eventData)
         {
-            if (UiInputGuard.IsPointerOverUi())
+            if (!isActiveAndEnabled)
             {
                 return;
             }

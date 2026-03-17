@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -181,6 +180,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            InputSystemSupport.EnsurePointerInputReady(ResolveSceneCamera());
             RefreshUi();
         }
 
@@ -229,7 +229,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             uiFont = LoadUiFont();
-            EnsureEventSystem();
+            InputSystemSupport.EnsurePointerInputReady(ResolveSceneCamera());
 
             var canvasObject = new GameObject("KidUiCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(transform, false);
@@ -1102,17 +1102,6 @@ namespace ConfusionLab.Grow.Runtime
             return gameObject.GetComponent<RectTransform>();
         }
 
-        private static void EnsureEventSystem()
-        {
-            if (EventSystem.current != null)
-            {
-                return;
-            }
-
-            var eventSystemObject = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-            UnityEngine.Object.DontDestroyOnLoad(eventSystemObject);
-        }
-
         private static void ClearChildren(Transform parent)
         {
             for (var index = parent.childCount - 1; index >= 0; index -= 1)
@@ -1134,6 +1123,16 @@ namespace ConfusionLab.Grow.Runtime
             var spacer = CreateUiObject("Spacer", parent);
             var layout = spacer.gameObject.AddComponent<LayoutElement>();
             layout.flexibleWidth = 1f;
+        }
+
+        private static Camera ResolveSceneCamera()
+        {
+            if (Camera.main != null)
+            {
+                return Camera.main;
+            }
+
+            return FindFirstObjectByType<Camera>();
         }
 
         private static void Stretch(RectTransform rectTransform, float left = 0f, float right = 0f, float top = 0f, float bottom = 0f)
