@@ -1,1 +1,8 @@
 /apps/kids-native-shell/Vendor/Unity/iphoneos/UnityFramework.framework/UnityFramework filter=lfs diff=lfs merge=lfs -text
+/.codex-tmp/kids-unity-prefab-1773713735/Builds/iOS/iphoneos/BuildProducts-iphoneos/Release-iphoneos/UnityFramework.framework.dSYM/Contents/Resources/DWARF/UnityFramework filter=lfs diff=lfs merge=lfs -text
+/.codex-tmp/kids-unity-prefab-1773713735/Builds/iOS/iphoneos/BuildProducts-iphoneos/Release-iphoneos/UnityFramework.framework.dSYM/Contents/Resources/Relocations/aarch64/UnityFramework.yml filter=lfs diff=lfs merge=lfs -text
+/.codex-tmp/kids-unity-prefab-1773713735/Builds/iOS/iphoneos/BuildProducts-iphoneos/Release-iphoneos/UnityFramework.framework/UnityFramework filter=lfs diff=lfs merge=lfs -text
+/.codex-tmp/kids-unity-prefab-1773713735/Builds/iOS/iphoneos/BuildProducts-iphoneos/Release-iphoneos/libGameAssembly.a filter=lfs diff=lfs merge=lfs -text
+/.codex-tmp/kids-unity-prefab-1773713735/Builds/iOS/iphoneos/Libraries/libiPhone-lib.a filter=lfs diff=lfs merge=lfs -text
+/.codex-tmp/kids-unity-prefab-1773713735/Builds/iOS/iphonesimulator/BuildProducts-iphonesimulator-repro2/Release-iphonesimulator/libGameAssembly.a filter=lfs diff=lfs merge=lfs -text
+/.codex-tmp/kids-unity-prefab-1773713735/Builds/iOS/iphonesimulator/Frameworks/UnityRuntime.framework/UnityRuntime filter=lfs diff=lfs merge=lfs -text

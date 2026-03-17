@@ -54,6 +54,15 @@
 - Keep the tone cute, calm, and child-friendly where appropriate.
 - Do not spend implementation cycles on high-polish visual design; the user will do major UI redesign later.
 
+## Unity Workflow Guidance
+
+- Prefer Unity workflows where the user can edit the source of truth directly in the Unity editor and the agent can also edit that same source through code.
+- Prefer shared prefabs, scenes, serialized assets, and editor-visible components over runtime-only UI or gameplay structure that exists only because code constructs it dynamically.
+- Avoid introducing important Unity UI or content structure that is effectively invisible in the editor unless there is a strong technical reason.
+- When runtime code must generate or bind Unity content, keep the visual shell and editable structure in prefabs or serialized assets whenever practical.
+- For reusable Unity UI, prefer prefab-driven composition with thin binding/setup code rather than large one-off code paths that fully build the interface at runtime.
+- When adding Unity systems, aim for a workflow where user edits in the editor and agent edits in code stay aligned on the same assets most of the time.
+
 ## Testing Guidance
 
 - Prefer real environment separation over mock backend modes.

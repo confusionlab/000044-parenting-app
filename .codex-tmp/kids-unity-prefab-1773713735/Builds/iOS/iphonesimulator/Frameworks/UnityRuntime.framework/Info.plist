@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>CFBundleName</key>
+    <string>UnityRuntime</string>
+    <key>CFBundleExecutable</key>
+    <string>UnityRuntime</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.unity.UnityRuntime</string>
+    <key>UIRequiredDeviceCapabilities</key>
+    <array>
+      <string>x64</string>
+    </array>
+  </dict>
+</plist>
