@@ -14,7 +14,7 @@ namespace ConfusionLab.Grow.Editor
         private static readonly Color InkColor = ParseColor("#4D3A1C", new Color(0.3f, 0.23f, 0.11f, 1f));
         private static readonly Color InkSoftColor = ParseColor("#5B4521", new Color(0.36f, 0.27f, 0.13f, 1f));
         private static readonly Color PaperColor = ParseColor("#E0D2B2", new Color(0.8803f, 0.82311f, 0.6997f, 1f));
-        private static readonly Color SunColor = ParseColor("#EFA90C", new Color(0.94f, 0.66f, 0.05f, 1f));
+        private static readonly Color DoneButtonColor = ParseColor("#E59C00", new Color(0.8980392f, 0.6117647f, 0f, 1f));
         private static readonly Color MutedButtonColor = ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f));
 
         private const string CardPrefabPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
@@ -84,7 +84,7 @@ namespace ConfusionLab.Grow.Editor
             cardLayout.childForceExpandHeight = false;
             cardLayout.padding = new RectOffset(0, 0, 0, 0);
 
-            CreateActionCardPreview(cardsColumn, cardPrefab, buttonPrefab, "Eat Avocado", "+3 Food Points", "Done", SunColor, true);
+            CreateActionCardPreview(cardsColumn, cardPrefab, buttonPrefab, "Eat Avocado", "+3 Food Points", "Done", DoneButtonColor, true);
             CreateActionCardPreview(cardsColumn, cardPrefab, buttonPrefab, "Brush Teeth", "+1 Health Point", "Wait", MutedButtonColor, false);
 
             var buttonRow = CreateUiObject("ButtonRow", stage);
@@ -97,7 +97,7 @@ namespace ConfusionLab.Grow.Editor
             buttonLayout.childForceExpandHeight = true;
             buttonLayout.childAlignment = TextAnchor.MiddleLeft;
 
-            CreateStandaloneButton(buttonRow, buttonPrefab, "Done", SunColor, true);
+            CreateStandaloneButton(buttonRow, buttonPrefab, "Done", DoneButtonColor, true);
             CreateStandaloneButton(buttonRow, buttonPrefab, "Wait", MutedButtonColor, false);
 
             EnsureDirectoryForAsset(PreviewScenePath);
@@ -153,11 +153,13 @@ namespace ConfusionLab.Grow.Editor
             var content = card.ContentRoot;
             ClearChildren(content);
 
-            var titleText = CreateText(content, "Title", title, 56, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
-            StretchTop(titleText.rectTransform, 0f, 280f, 0f, 108f);
+            var titleText = CreateText(content, "Title", title, 124, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
+            titleText.lineSpacing = 116f / 124f;
+            StretchTop(titleText.rectTransform, 0f, 280f, 0f, 124f);
 
-            var pointsText = CreateText(content, "Points", points, 30, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
-            StretchTop(pointsText.rectTransform, 0f, 300f, 116f, 48f);
+            var pointsText = CreateText(content, "Points", points, 52, FontStyle.Normal, InkSoftColor, TextAnchor.UpperLeft);
+            pointsText.lineSpacing = 56f / 52f;
+            StretchTop(pointsText.rectTransform, 0f, 300f, 132f, 56f);
 
             var buttonObject = (GameObject)PrefabUtility.InstantiatePrefab(buttonPrefab, content);
             var button = buttonObject.GetComponent<ButtonView>();

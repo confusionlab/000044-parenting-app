@@ -98,6 +98,7 @@ namespace ConfusionLab.Grow.Runtime
         private static readonly Color LineColor = ParseColor("#E6DCC7", new Color(0.9f, 0.86f, 0.78f, 1f));
         private static readonly Color DangerColor = ParseColor("#C7524D", new Color(0.78f, 0.32f, 0.3f, 1f));
         private static readonly Color SunColor = ParseColor("#FFE27A", new Color(1f, 0.89f, 0.48f, 1f));
+        private static readonly Color DoneButtonColor = ParseColor("#E59C00", new Color(0.8980392f, 0.6117647f, 0f, 1f));
         private static readonly Color SkyColor = ParseColor("#B7EBFF", new Color(0.72f, 0.92f, 1f, 1f));
         private static readonly Color ActionsColor = ParseColor("#FFECF7", new Color(1f, 0.93f, 0.97f, 1f));
         private static readonly Color PointsColor = ParseColor("#E8F6FF", new Color(0.91f, 0.96f, 1f, 1f));
@@ -606,25 +607,27 @@ namespace ConfusionLab.Grow.Runtime
                 var action = snapshot.AvailableActions[index];
                 var card = CreateActionCard(parent, "ActionCard_" + action.Id, CardBaseColor);
 
-                var title = CreateText(card, "Title", action.Name, 56, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
+                var title = CreateText(card, "Title", action.Name, 124, FontStyle.Bold, InkColor, TextAnchor.UpperLeft);
+                title.lineSpacing = 116f / 124f;
                 var titleRect = title.GetComponent<RectTransform>();
-                StretchTop(titleRect, 0f, 280f, 0f, 108f);
+                StretchTop(titleRect, 0f, 280f, 0f, 124f);
 
                 var points = CreateText(
                     card,
                     "Points",
                     FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true),
-                    30,
+                    52,
                     FontStyle.Normal,
                     InkSoftColor,
                     TextAnchor.UpperLeft);
+                points.lineSpacing = 56f / 52f;
                 var pointsRect = points.GetComponent<RectTransform>();
-                StretchTop(pointsRect, 0f, 300f, 116f, 48f);
+                StretchTop(pointsRect, 0f, 300f, 132f, 56f);
 
                 var button = CreateCardActionButton(
                     card,
                     action.Availability != null && action.Availability.Allowed ? "Done" : "Wait",
-                    action.Availability != null && action.Availability.Allowed ? SunColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
+                    action.Availability != null && action.Availability.Allowed ? DoneButtonColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
                     InkColor,
                     () =>
                     {

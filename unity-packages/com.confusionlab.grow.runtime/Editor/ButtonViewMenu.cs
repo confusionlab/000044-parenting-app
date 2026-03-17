@@ -8,7 +8,7 @@ namespace ConfusionLab.Grow.Editor
 {
     public static class ButtonViewMenu
     {
-        private static readonly Color DefaultButtonColor = new Color(0.8867924f, 0.59096104f, 0.037646834f, 1f);
+        private static readonly Color DefaultButtonColor = new Color(0.8980392f, 0.6117647f, 0f, 1f);
 
         private const string DefaultNormalSpritePath = "Assets/UI/Sprites/Shapes/button-normal.png";
         private const string DefaultPressedSpritePath = "Assets/UI/Sprites/Shapes/button-pressed.png";
