@@ -248,14 +248,13 @@ namespace ConfusionLab.Grow.Runtime
             textObject.transform.SetParent(parent, false);
 
             var text = textObject.GetComponent<Text>();
-            text.font = UiFontProvider.GetRoundedUiFont();
             text.fontSize = fontSize;
-            text.fontStyle = fontStyle;
             text.color = color;
             text.alignment = alignment;
             text.supportRichText = false;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;
+            UiFontProvider.ApplyFont(text, fontStyle);
             return text;
         }
 

@@ -1437,14 +1437,13 @@ namespace ConfusionLab.Grow.Runtime
         {
             var textObject = CreateUiObject(name, parent);
             var text = textObject.gameObject.AddComponent<Text>();
-            text.font = uiFont;
             text.text = value;
             text.fontSize = fontSize;
-            text.fontStyle = style;
             text.color = color;
             text.alignment = alignment;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;
+            UiFontProvider.ApplyFont(text, style);
             return text;
         }
 

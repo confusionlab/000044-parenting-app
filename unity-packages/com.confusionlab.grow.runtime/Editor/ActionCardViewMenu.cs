@@ -175,16 +175,15 @@ namespace ConfusionLab.Grow.Editor
             textObject.transform.SetParent(parent, false);
 
             var text = textObject.GetComponent<Text>();
-            text.font = UiFontProvider.GetRoundedUiFont();
             text.text = value;
             text.fontSize = fontSize;
-            text.fontStyle = fontStyle;
             text.color = color;
             text.alignment = alignment;
             text.supportRichText = false;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;
             text.raycastTarget = false;
+            UiFontProvider.ApplyFont(text, fontStyle);
             return text;
         }
 

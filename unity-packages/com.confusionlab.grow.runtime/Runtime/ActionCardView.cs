@@ -62,31 +62,17 @@ namespace ConfusionLab.Grow.Runtime
         {
             if (titleText != null)
             {
-                titleText.fontStyle = FontStyle.Bold;
-            }
-
-            if (font == null)
-            {
-                if (actionButtonView != null)
-                {
-                    actionButtonView.SetLabelStyle(ActionButtonFontSize, FontStyle.Bold, TextAnchor.MiddleCenter);
-                }
-                return;
-            }
-
-            if (titleText != null)
-            {
-                titleText.font = font;
+                UiFontProvider.ApplyFont(titleText, FontStyle.Bold);
             }
 
             if (pointsText != null)
             {
-                pointsText.font = font;
+                UiFontProvider.ApplyFont(pointsText, FontStyle.Normal);
             }
 
             if (actionButtonView != null)
             {
-                actionButtonView.SetLabelFont(font);
+                actionButtonView.SetLabelFont(UiFontProvider.GetBoldUiFont());
                 actionButtonView.SetLabelStyle(ActionButtonFontSize, FontStyle.Bold, TextAnchor.MiddleCenter);
             }
         }
@@ -189,34 +175,20 @@ namespace ConfusionLab.Grow.Runtime
 
         private void ApplyDefaultFonts()
         {
-            var font = UiFontProvider.GetRoundedUiFont();
             if (titleText != null)
             {
-                titleText.fontStyle = FontStyle.Bold;
+                UiFontProvider.ApplyFont(titleText, FontStyle.Bold);
             }
 
             if (actionButtonView != null)
             {
                 actionButtonView.SetLabelStyle(ActionButtonFontSize, FontStyle.Bold, TextAnchor.MiddleCenter);
-                if (font != null)
-                {
-                    actionButtonView.SetLabelFont(font);
-                }
-            }
-
-            if (font == null)
-            {
-                return;
-            }
-
-            if (titleText != null)
-            {
-                titleText.font = font;
+                actionButtonView.SetLabelFont(UiFontProvider.GetBoldUiFont());
             }
 
             if (pointsText != null)
             {
-                pointsText.font = font;
+                UiFontProvider.ApplyFont(pointsText, FontStyle.Normal);
             }
         }
 

@@ -178,15 +178,14 @@ namespace ConfusionLab.Grow.Editor
         {
             var textObject = CreateUiObject(name, parent);
             var text = textObject.gameObject.AddComponent<Text>();
-            text.font = UiFontProvider.GetRoundedUiFont();
             text.text = value;
             text.fontSize = fontSize;
-            text.fontStyle = fontStyle;
             text.color = color;
             text.alignment = alignment;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Truncate;
             text.raycastTarget = false;
+            UiFontProvider.ApplyFont(text, fontStyle);
             return text;
         }
 

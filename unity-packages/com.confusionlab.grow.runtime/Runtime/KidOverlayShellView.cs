@@ -153,7 +153,7 @@ namespace ConfusionLab.Grow.Runtime
                     continue;
                 }
 
-                target.font = font;
+                UiFontProvider.ApplyFont(target, target.fontStyle);
             }
         }
 

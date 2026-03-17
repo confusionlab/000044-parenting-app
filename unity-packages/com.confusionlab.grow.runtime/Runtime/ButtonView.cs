@@ -105,15 +105,10 @@ namespace ConfusionLab.Grow.Runtime
 
         public void SetLabelFont(Font font)
         {
-            if (font == null)
-            {
-                return;
-            }
-
             EnsureHierarchy();
             if (labelText != null)
             {
-                labelText.font = font;
+                labelText.font = font != null ? font : UiFontProvider.GetBoldUiFont();
             }
         }
 
@@ -126,8 +121,8 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             labelText.fontSize = Mathf.Max(1, fontSize);
-            labelText.fontStyle = fontStyle;
             labelText.alignment = alignment;
+            UiFontProvider.ApplyFont(labelText, fontStyle);
         }
 
         public void SetPaperTextureStyle(float intensity, Vector2 tileSize)
@@ -212,11 +207,7 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            var roundedFont = UiFontProvider.GetRoundedUiFont();
-            if (roundedFont != null && labelText.font != roundedFont)
-            {
-                labelText.font = roundedFont;
-            }
+            UiFontProvider.ApplyFont(labelText, FontStyle.Bold);
 
             if (string.IsNullOrEmpty(labelText.text))
             {
@@ -228,7 +219,6 @@ namespace ConfusionLab.Grow.Runtime
                 labelText.fontSize = 28;
             }
 
-            labelText.fontStyle = FontStyle.Bold;
             labelText.alignment = TextAnchor.MiddleCenter;
             labelText.horizontalOverflow = HorizontalWrapMode.Wrap;
             labelText.verticalOverflow = VerticalWrapMode.Truncate;
