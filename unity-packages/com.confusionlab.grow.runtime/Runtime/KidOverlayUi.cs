@@ -127,10 +127,6 @@ namespace ConfusionLab.Grow.Runtime
         private static readonly Color SunColor = ParseColor("#FFE27A", new Color(1f, 0.89f, 0.48f, 1f));
         private static readonly Color DoneButtonColor = ParseColor("#E59C00", new Color(0.8980392f, 0.6117647f, 0f, 1f));
         private static readonly Color SkyColor = ParseColor("#B7EBFF", new Color(0.72f, 0.92f, 1f, 1f));
-        private static readonly Color ActionsColor = ParseColor("#FFECF7", new Color(1f, 0.93f, 0.97f, 1f));
-        private static readonly Color PointsColor = ParseColor("#E8F6FF", new Color(0.91f, 0.96f, 1f, 1f));
-        private static readonly Color QuestsColor = ParseColor("#E2F8D8", new Color(0.89f, 0.97f, 0.85f, 1f));
-        private static readonly Color TicketsColor = ParseColor("#EFE1FF", new Color(0.94f, 0.88f, 1f, 1f));
         private static readonly PreviewActionItem[] PreviewActions =
         {
             new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
@@ -442,8 +438,7 @@ namespace ConfusionLab.Grow.Runtime
             CreateBackdrop(menuOverlayRoot.transform, CloseOverlays);
 
             var panel = CreateFullStretchChild("MenuPanel", menuOverlayRoot.transform);
-            var panelImage = panel.gameObject.AddComponent<Image>();
-            panelImage.color = GetPanelColor(selectedPanel);
+            panel.gameObject.AddComponent<Image>();
 
             panelTitleText = CreateText(
                 panel,
@@ -609,10 +604,6 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            if (shellView != null && shellView.MenuPanelImage != null)
-            {
-                shellView.MenuPanelImage.color = GetPanelColor(selectedPanel);
-            }
             panelTitleText.text = selectedPanel switch
             {
                 PanelKind.Actions => "Actions",
@@ -1681,17 +1672,6 @@ namespace ConfusionLab.Grow.Runtime
         private static Color ParseColor(string html, Color fallback)
         {
             return ColorUtility.TryParseHtmlString(html, out var color) ? color : fallback;
-        }
-
-        private static Color GetPanelColor(PanelKind panel)
-        {
-            return panel switch
-            {
-                PanelKind.Actions => ActionsColor,
-                PanelKind.Points => PointsColor,
-                PanelKind.Quests => QuestsColor,
-                _ => TicketsColor,
-            };
         }
 
         private static Color GetTabActiveColor(PanelKind panel)
