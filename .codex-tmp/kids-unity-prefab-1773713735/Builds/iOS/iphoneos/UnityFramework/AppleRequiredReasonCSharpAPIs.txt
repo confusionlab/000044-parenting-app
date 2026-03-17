@@ -1,3 +1,0 @@
-File timestamp APIs usage:
-	"System.IO.File::GetLastWriteTime" used in assemblies:		ConfusionLab.Grow.Runtime
-	"System.IO.File::GetLastWriteTimeUtc" used in assemblies:		ConfusionLab.Grow.Runtime

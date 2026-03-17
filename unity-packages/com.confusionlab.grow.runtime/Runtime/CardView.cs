@@ -12,12 +12,13 @@ namespace ConfusionLab.Grow.Runtime
         private const string BackgroundNodeName = "Background";
         private const string TextureNodeName = "PaperTexture";
         private const string ContentNodeName = "Content";
+        private const string CardSurfaceShaderName = "UI/ConfusionLab/CardSurface";
 
         [Header("Art")]
         [SerializeField] private Sprite frameSprite;
         [SerializeField] private Texture paperTexture;
         [SerializeField] private Color backgroundColor = Color.white;
-        [SerializeField] [Range(0f, 1f)] private float paperTextureOpacity = 0.18f;
+        [SerializeField] [Range(0f, 1f)] private float paperTextureIntensity = 0.18f;
         [SerializeField] private Vector2 paperTextureTileSize = new Vector2(256f, 256f);
 
         [Header("Layout")]
@@ -28,6 +29,8 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private Image backgroundImage;
         [SerializeField] private RawImage paperTextureImage;
         [SerializeField] private RectTransform contentRoot;
+
+        private Material runtimeSurfaceMaterial;
 
         public RectTransform ContentRoot => contentRoot;
 
@@ -49,6 +52,16 @@ namespace ConfusionLab.Grow.Runtime
             ApplyAppearance();
         }
 
+        private void OnDisable()
+        {
+            DisposeRuntimeMaterial();
+        }
+
+        private void OnDestroy()
+        {
+            DisposeRuntimeMaterial();
+        }
+
         private void OnValidate()
         {
             EnsureHierarchy();
@@ -57,7 +70,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnRectTransformDimensionsChange()
         {
-            UpdateTextureTiling();
+            UpdateSurfaceMaterial();
         }
 
         public void SetArt(Sprite frame, Texture paper)
@@ -74,9 +87,9 @@ namespace ConfusionLab.Grow.Runtime
             ApplyAppearance();
         }
 
-        public void SetPaperTextureStyle(float opacity, Vector2 tileSize)
+        public void SetPaperTextureStyle(float intensity, Vector2 tileSize)
         {
-            paperTextureOpacity = Mathf.Clamp01(opacity);
+            paperTextureIntensity = Mathf.Clamp01(intensity);
             paperTextureTileSize = tileSize;
             ApplyAppearance();
         }
@@ -113,53 +126,69 @@ namespace ConfusionLab.Grow.Runtime
 
         private void ApplyAppearance()
         {
-            if (clipMaskImage == null || backgroundImage == null || paperTextureImage == null || contentRoot == null)
+            if (clipMaskImage == null || backgroundImage == null || contentRoot == null)
             {
                 return;
             }
 
-            ConfigureSlicedImage(clipMaskImage, frameSprite, Color.white);
-            ConfigureSlicedImage(backgroundImage, frameSprite, backgroundColor);
+            ConfigureMaskImage(clipMaskImage, frameSprite);
+            ConfigureCardImage(backgroundImage, frameSprite, backgroundColor);
 
             clipMaskImage.raycastTarget = false;
             backgroundImage.raycastTarget = false;
-            paperTextureImage.raycastTarget = false;
 
-            paperTextureImage.texture = paperTexture;
-            paperTextureImage.color = new Color(1f, 1f, 1f, paperTexture != null ? paperTextureOpacity : 0f);
+            if (paperTextureImage != null)
+            {
+                paperTextureImage.raycastTarget = false;
+                paperTextureImage.color = new Color(1f, 1f, 1f, 0f);
+                paperTextureImage.enabled = false;
+            }
 
             ApplyPadding(contentRoot);
-            UpdateTextureTiling();
+            UpdateSurfaceMaterial();
         }
 
-        private void UpdateTextureTiling()
+        private void UpdateSurfaceMaterial()
         {
-            if (paperTextureImage == null)
+            if (backgroundImage == null)
             {
                 return;
             }
 
-            if (paperTexture == null)
+            var shader = Shader.Find(CardSurfaceShaderName);
+            if (shader == null)
             {
-                paperTextureImage.uvRect = new Rect(0f, 0f, 1f, 1f);
+                backgroundImage.material = null;
                 return;
             }
+
+            EnsureRuntimeMaterial(shader);
 
             var rectTransform = (RectTransform)transform;
-            var tileWidth = Mathf.Max(1f, paperTextureTileSize.x);
-            var tileHeight = Mathf.Max(1f, paperTextureTileSize.y);
-
-            paperTextureImage.uvRect = new Rect(
-                0f,
-                0f,
-                Mathf.Max(1f, rectTransform.rect.width) / tileWidth,
-                Mathf.Max(1f, rectTransform.rect.height) / tileHeight);
+            runtimeSurfaceMaterial.SetTexture("_PaperTex", paperTexture != null ? paperTexture : Texture2D.grayTexture);
+            runtimeSurfaceMaterial.SetFloat("_PaperIntensity", paperTexture != null ? paperTextureIntensity : 0f);
+            runtimeSurfaceMaterial.SetVector(
+                "_PaperTileSize",
+                new Vector4(
+                    Mathf.Max(1f, paperTextureTileSize.x),
+                    Mathf.Max(1f, paperTextureTileSize.y),
+                    Mathf.Max(1f, rectTransform.rect.width),
+                    Mathf.Max(1f, rectTransform.rect.height)));
+            backgroundImage.material = runtimeSurfaceMaterial;
         }
 
-        private static void ConfigureSlicedImage(Image image, Sprite sprite, Color color)
+        private static void ConfigureCardImage(Image image, Sprite sprite, Color color)
         {
             image.sprite = sprite;
             image.color = color;
+            image.type = sprite != null ? Image.Type.Tiled : Image.Type.Simple;
+            image.preserveAspect = false;
+        }
+
+        private static void ConfigureMaskImage(Image image, Sprite sprite)
+        {
+            image.sprite = sprite;
+            image.color = Color.white;
             image.type = sprite != null ? Image.Type.Sliced : Image.Type.Simple;
             image.preserveAspect = false;
         }
@@ -203,6 +232,45 @@ namespace ConfusionLab.Grow.Runtime
             rectTransform.offsetMax = new Vector2(-contentPadding.z, -contentPadding.w);
             rectTransform.anchoredPosition = Vector2.zero;
             rectTransform.localScale = Vector3.one;
+        }
+
+        private void EnsureRuntimeMaterial(Shader shader)
+        {
+            if (runtimeSurfaceMaterial != null && runtimeSurfaceMaterial.shader == shader)
+            {
+                return;
+            }
+
+            DisposeRuntimeMaterial();
+            runtimeSurfaceMaterial = new Material(shader)
+            {
+                name = "CardSurface (Runtime)"
+            };
+            runtimeSurfaceMaterial.hideFlags = HideFlags.HideAndDontSave;
+        }
+
+        private void DisposeRuntimeMaterial()
+        {
+            if (runtimeSurfaceMaterial == null)
+            {
+                return;
+            }
+
+            if (backgroundImage != null && backgroundImage.material == runtimeSurfaceMaterial)
+            {
+                backgroundImage.material = null;
+            }
+
+            if (Application.isPlaying)
+            {
+                Destroy(runtimeSurfaceMaterial);
+            }
+            else
+            {
+                DestroyImmediate(runtimeSurfaceMaterial);
+            }
+
+            runtimeSurfaceMaterial = null;
         }
     }
 }

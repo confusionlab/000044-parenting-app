@@ -52,7 +52,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &7407901819335900102
 RectTransform:
   m_ObjectHideFlags: 0
@@ -87,13 +87,13 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4361750595718054450}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.RawImage
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.641}
+  m_Color: {r: 1, g: 1, b: 1, a: 0}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -234,8 +234,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 360, y: 460}
+  m_AnchoredPosition: {x: -12.9423, y: 28.9659}
+  m_SizeDelta: {x: 334.1155, y: 517.9319}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &4347194900682931444
 MonoBehaviour:
@@ -271,8 +271,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.CardView
   frameSprite: {fileID: 21300000, guid: 185eedda8598443c5a357182f2eaab83, type: 3}
   paperTexture: {fileID: 2800000, guid: dbc054e1230e4443ca93dc1519cfb467, type: 3}
-  backgroundColor: {r: 0.8867924, g: 0.59096104, b: 0.037646834, a: 1}
-  paperTextureOpacity: 0.641
+  backgroundColor: {r: 1, g: 1, b: 1, a: 1}
+  paperTextureIntensity: 0.798
   paperTextureTileSize: {x: 512, y: 512}
   contentPadding: {x: 28, y: 24, z: 28, w: 24}
   clipMaskImage: {fileID: 7943904436093089896}
@@ -337,7 +337,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.8867924, g: 0.59096104, b: 0.037646834, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -345,7 +345,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 185eedda8598443c5a357182f2eaab83, type: 3}
-  m_Type: 1
+  m_Type: 2
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
