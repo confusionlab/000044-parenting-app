@@ -73,10 +73,10 @@ MonoBehaviour:
     m_MinSize: 10
     m_MaxSize: 86
     m_Alignment: 4
-    m_AlignByGeometry: 0
+    m_AlignByGeometry: 1
     m_RichText: 0
-    m_HorizontalOverflow: 0
-    m_VerticalOverflow: 0
+    m_HorizontalOverflow: 1
+    m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: Done
 --- !u!1 &1884709298429357054
@@ -241,7 +241,7 @@ MonoBehaviour:
   labelColor: {r: 1, g: 1, b: 1, a: 1}
   paperTextureIntensity: 0.78
   paperTextureTileSize: {x: 512, y: 512}
-  contentPadding: {x: 40, y: 20, z: 40, w: 20}
+  contentPadding: {x: 40, y: 12, z: 40, w: 12}
   backgroundImage: {fileID: 2062002621746482178}
   labelText: {fileID: 5234476711545080228}
   buttonComponent: {fileID: 7327868834164078658}

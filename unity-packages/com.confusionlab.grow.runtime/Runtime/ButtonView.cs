@@ -21,7 +21,7 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private Vector2 paperTextureTileSize = new Vector2(256f, 256f);
 
         [Header("Layout")]
-        [SerializeField] private Vector4 contentPadding = new Vector4(40f, 20f, 40f, 20f);
+        [SerializeField] private Vector4 contentPadding = new Vector4(40f, 12f, 40f, 12f);
 
         [Header("References")]
         [SerializeField] private Image backgroundImage;
@@ -220,8 +220,9 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             labelText.alignment = TextAnchor.MiddleCenter;
-            labelText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            labelText.verticalOverflow = VerticalWrapMode.Truncate;
+            labelText.alignByGeometry = true;
+            labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            labelText.verticalOverflow = VerticalWrapMode.Overflow;
             labelText.supportRichText = false;
         }
 
