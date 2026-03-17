@@ -8,12 +8,22 @@ namespace ConfusionLab.Grow.Runtime
     {
         public static void EnsurePointerInputReady(Camera worldCamera = null)
         {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             EnsureEventSystem();
             EnsureWorldRaycasters(worldCamera);
         }
 
         public static void EnsureEventSystem()
         {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             var eventSystem = EventSystem.current;
             if (eventSystem == null)
             {
@@ -33,6 +43,11 @@ namespace ConfusionLab.Grow.Runtime
 
         public static void EnsureWorldRaycasters(Camera worldCamera = null)
         {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             var resolvedCamera = worldCamera != null
                 ? worldCamera
                 : Camera.main != null
