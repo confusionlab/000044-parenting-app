@@ -221,6 +221,10 @@ MonoBehaviour:
   snapshotStore: {fileID: 892323007}
   bootstrapController: {fileID: 892323008}
   sceneOptions: []
+  cardFrameSprite: {fileID: 21300000, guid: 185eedda8598443c5a357182f2eaab83, type: 3}
+  cardPaperTexture: {fileID: 2800000, guid: dbc054e1230e4443ca93dc1519cfb467, type: 3}
+  cardPaperTextureOpacity: 0.14
+  cardPaperTextureTileSize: {x: 256, y: 256}
 --- !u!1 &1790092635
 GameObject:
   m_ObjectHideFlags: 0
