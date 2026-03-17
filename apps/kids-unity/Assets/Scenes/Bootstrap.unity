@@ -224,7 +224,7 @@ MonoBehaviour:
   sceneOptions: []
   cardPrefab: {fileID: 3670602717715842149, guid: 568f3c8dc75404c3aa0bb9d7323e9b71, type: 3}
   buttonPrefab: {fileID: 52738941974406900, guid: 324264be54b414bd49769fd848ebe258, type: 3}
-  actionCardPrefab: {fileID: 0}
+  actionCardPrefab: {fileID: 251650384529737468, guid: 65250a4e424a74b92baffaae8b5c157b, type: 3}
   shellView: {fileID: 0}
 --- !u!1001 &1681588320
 PrefabInstance:

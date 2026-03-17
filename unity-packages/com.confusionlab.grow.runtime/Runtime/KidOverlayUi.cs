@@ -5,12 +5,19 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace ConfusionLab.Grow.Runtime
 {
     [DisallowMultipleComponent]
     public sealed class KidOverlayUi : MonoBehaviour
     {
+        private const string CardPrefabAssetPath = "Assets/UI/Prefabs/Cards/ui_card_default.prefab";
+        private const string ButtonPrefabAssetPath = "Assets/UI/Prefabs/Buttons/ui_button_default.prefab";
+        private const string ActionCardPrefabAssetPath = "Assets/UI/Prefabs/Cards/ui_action_card_default.prefab";
+
         [Serializable]
         private sealed class SceneOption
         {
@@ -109,11 +116,13 @@ namespace ConfusionLab.Grow.Runtime
 
         private void Awake()
         {
+            EnsurePrefabReferences();
             DontDestroyOnLoad(gameObject);
         }
 
         private void OnEnable()
         {
+            EnsurePrefabReferences();
             AttachStores();
             SceneManager.sceneLoaded += HandleSceneLoaded;
             EnsureUi();
@@ -123,9 +132,15 @@ namespace ConfusionLab.Grow.Runtime
 
         private void Start()
         {
+            EnsurePrefabReferences();
             AttachStores();
             EnsureUi();
             RefreshUi();
+        }
+
+        private void OnValidate()
+        {
+            EnsurePrefabReferences();
         }
 
         private void OnDisable()
@@ -1492,6 +1507,34 @@ namespace ConfusionLab.Grow.Runtime
         {
             return UiFontProvider.GetRoundedUiFont();
         }
+
+        private void EnsurePrefabReferences()
+        {
+#if UNITY_EDITOR
+            if (cardPrefab == null)
+            {
+                cardPrefab = LoadEditorAsset<CardView>(CardPrefabAssetPath);
+            }
+
+            if (buttonPrefab == null)
+            {
+                buttonPrefab = LoadEditorAsset<ButtonView>(ButtonPrefabAssetPath);
+            }
+
+            if (actionCardPrefab == null)
+            {
+                actionCardPrefab = LoadEditorAsset<ActionCardView>(ActionCardPrefabAssetPath);
+            }
+#endif
+        }
+
+#if UNITY_EDITOR
+        private static T LoadEditorAsset<T>(string assetPath) where T : Component
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            return prefab != null ? prefab.GetComponent<T>() : null;
+        }
+#endif
 
         private static Color ParseColor(string html, Color fallback)
         {
