@@ -11,6 +11,7 @@ using UnityEditor;
 
 namespace ConfusionLab.Grow.Runtime
 {
+    [ExecuteAlways]
     [DisallowMultipleComponent]
     public sealed class KidOverlayUi : MonoBehaviour
     {
@@ -63,6 +64,20 @@ namespace ConfusionLab.Grow.Runtime
             public string Label = string.Empty;
         }
 
+        private readonly struct PreviewActionItem
+        {
+            public PreviewActionItem(string name, string pointsLabel, bool isAllowed)
+            {
+                Name = name;
+                PointsLabel = pointsLabel;
+                IsAllowed = isAllowed;
+            }
+
+            public string Name { get; }
+            public string PointsLabel { get; }
+            public bool IsAllowed { get; }
+        }
+
         [SerializeField] private SnapshotStore snapshotStore;
         [SerializeField] private BootstrapController bootstrapController;
         [SerializeField] private SceneOption[] sceneOptions = Array.Empty<SceneOption>();
@@ -70,6 +85,9 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private ButtonView buttonPrefab;
         [SerializeField] private ActionCardView actionCardPrefab;
         [SerializeField] private KidOverlayShellView shellView;
+        [Header("Editor Preview")]
+        [SerializeField] private bool previewInEditor = true;
+        [SerializeField] private PanelKind previewPanel = PanelKind.Actions;
 
         private readonly Dictionary<PanelKind, Button> tabButtons = new Dictionary<PanelKind, Button>();
 
@@ -113,26 +131,47 @@ namespace ConfusionLab.Grow.Runtime
         private static readonly Color PointsColor = ParseColor("#E8F6FF", new Color(0.91f, 0.96f, 1f, 1f));
         private static readonly Color QuestsColor = ParseColor("#E2F8D8", new Color(0.89f, 0.97f, 0.85f, 1f));
         private static readonly Color TicketsColor = ParseColor("#EFE1FF", new Color(0.94f, 0.88f, 1f, 1f));
+        private static readonly PreviewActionItem[] PreviewActions =
+        {
+            new PreviewActionItem("Eat Avocado", "+3 Food Points", true),
+            new PreviewActionItem("Brush Teeth", "+1 Health Point", false),
+            new PreviewActionItem("Make Bed", "+2 Home Points", true),
+        };
 
         private void Awake()
         {
             EnsurePrefabReferences();
-            DontDestroyOnLoad(gameObject);
+            if (Application.isPlaying)
+            {
+                DontDestroyOnLoad(gameObject);
+            }
         }
 
         private void OnEnable()
         {
             EnsurePrefabReferences();
-            AttachStores();
-            SceneManager.sceneLoaded += HandleSceneLoaded;
-            EnsureUi();
-            Subscribe();
-            RefreshUi();
+            if (Application.isPlaying)
+            {
+                AttachStores();
+                SceneManager.sceneLoaded += HandleSceneLoaded;
+                EnsureUi();
+                Subscribe();
+                RefreshUi();
+                return;
+            }
+
+            RefreshEditorPreview();
         }
 
         private void Start()
         {
             EnsurePrefabReferences();
+            if (!Application.isPlaying)
+            {
+                RefreshEditorPreview();
+                return;
+            }
+
             AttachStores();
             EnsureUi();
             RefreshUi();
@@ -141,16 +180,30 @@ namespace ConfusionLab.Grow.Runtime
         private void OnValidate()
         {
             EnsurePrefabReferences();
+            if (!Application.isPlaying)
+            {
+                RefreshEditorPreview();
+            }
         }
 
         private void OnDisable()
         {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             SceneManager.sceneLoaded -= HandleSceneLoaded;
             Unsubscribe();
         }
 
         private void OnDestroy()
         {
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+
             SceneManager.sceneLoaded -= HandleSceneLoaded;
             Unsubscribe();
         }
@@ -252,6 +305,33 @@ namespace ConfusionLab.Grow.Runtime
             BindShell();
             InputSystemSupport.EnsurePointerInputReady(ResolveSceneCamera());
             WireShellInteractions();
+        }
+
+        private void RefreshEditorPreview()
+        {
+            if (Application.isPlaying)
+            {
+                return;
+            }
+
+            EnsureUi();
+
+            if (!previewInEditor)
+            {
+                overlayMode = OverlayMode.None;
+                pendingRequest = null;
+                RefreshUi();
+                return;
+            }
+
+            overlayMode = OverlayMode.Menu;
+            selectedPanel = previewPanel;
+            pendingRequest = null;
+            requestErrorMessage = string.Empty;
+            isSubmittingRequest = false;
+            hasRenderedMenuContent = false;
+            renderedMenuSignature = string.Empty;
+            RefreshUi();
         }
 
         private void BindShell()
@@ -657,6 +737,12 @@ namespace ConfusionLab.Grow.Runtime
 
         private void BuildActionsPanel(RectTransform parent)
         {
+            if (!Application.isPlaying && previewInEditor)
+            {
+                BuildPreviewActionsPanel(parent);
+                return;
+            }
+
             var snapshot = snapshotStore?.CurrentSnapshot;
             if (snapshot == null || snapshot.AvailableActions.Count == 0)
             {
@@ -697,6 +783,29 @@ namespace ConfusionLab.Grow.Runtime
                     RefreshRequestConfirmation();
                 });
                 button.interactable = action.Availability != null && action.Availability.Allowed;
+            }
+        }
+
+        private void BuildPreviewActionsPanel(RectTransform parent)
+        {
+            var gridRoot = CreateActionGrid(parent);
+            var grid = gridRoot.GetComponent<GridLayoutGroup>();
+            var cardSize = grid != null ? grid.cellSize : ActionCardView.ComputeGridCardSize(parent.rect.width);
+            var buttonSize = ActionCardView.ComputeButtonSize(cardSize.x);
+
+            for (var index = 0; index < PreviewActions.Length; index += 1)
+            {
+                var preview = PreviewActions[index];
+                var actionCard = CreateActionCard(gridRoot, "PreviewActionCard_" + index, CardBaseColor);
+                actionCard.SetUiFont(uiFont);
+                actionCard.SetContent(preview.Name, preview.PointsLabel);
+                actionCard.SetButtonVisuals(
+                    preview.IsAllowed ? "Done" : "Wait",
+                    preview.IsAllowed ? DoneButtonColor : ParseColor("#F2E6CF", new Color(0.95f, 0.9f, 0.81f, 1f)),
+                    InkColor,
+                    preview.IsAllowed);
+                actionCard.SetButtonSize(buttonSize);
+                actionCard.ActionButton.interactable = preview.IsAllowed;
             }
         }
 
