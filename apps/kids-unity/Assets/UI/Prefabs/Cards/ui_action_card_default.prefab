@@ -68,10 +68,10 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 12800000, guid: dd3181622635247749e6bc6b187f321e, type: 3}
-    m_FontSize: 38
+    m_FontSize: 25
     m_FontStyle: 0
     m_BestFit: 0
-    m_MinSize: 10
+    m_MinSize: 3
     m_MaxSize: 72
     m_Alignment: 0
     m_AlignByGeometry: 0
@@ -252,7 +252,7 @@ MonoBehaviour:
       m_Calls: []
   m_FontData:
     m_Font: {fileID: 12800000, guid: b1d97174016b34d69bc3a35f97004829, type: 3}
-    m_FontSize: 85
+    m_FontSize: 64
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 10
@@ -374,11 +374,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8927028552008218063, guid: 568f3c8dc75404c3aa0bb9d7323e9b71, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 676.9219
+      value: 421.4825
       objectReference: {fileID: 0}
     - target: {fileID: 8927028552008218063, guid: 568f3c8dc75404c3aa0bb9d7323e9b71, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 595.4832
+      value: 448.1861
       objectReference: {fileID: 0}
     - target: {fileID: 8927028552008218063, guid: 568f3c8dc75404c3aa0bb9d7323e9b71, type: 3}
       propertyPath: m_LocalPosition.x
@@ -410,11 +410,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8927028552008218063, guid: 568f3c8dc75404c3aa0bb9d7323e9b71, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 169.5187
+      value: 41.7991
       objectReference: {fileID: 0}
     - target: {fileID: 8927028552008218063, guid: 568f3c8dc75404c3aa0bb9d7323e9b71, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -76.77562
+      value: -3.1271
       objectReference: {fileID: 0}
     - target: {fileID: 8927028552008218063, guid: 568f3c8dc75404c3aa0bb9d7323e9b71, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -598,11 +598,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2114745207970469602, guid: 324264be54b414bd49769fd848ebe258, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 183
+      value: 229.48251
       objectReference: {fileID: 0}
     - target: {fileID: 2114745207970469602, guid: 324264be54b414bd49769fd848ebe258, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -56
+      value: -131.1861
       objectReference: {fileID: 0}
     - target: {fileID: 2114745207970469602, guid: 324264be54b414bd49769fd848ebe258, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
