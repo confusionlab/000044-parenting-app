@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main",
     "com.confusionlab.grow.runtime": "file:../../../unity-packages/com.confusionlab.grow.runtime",
     "com.unity.inputsystem": "1.17.0",
     "com.unity.nuget.newtonsoft-json": "3.2.2",
