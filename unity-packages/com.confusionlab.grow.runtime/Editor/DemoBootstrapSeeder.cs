@@ -226,24 +226,7 @@ namespace ConfusionLab.Grow.Editor
                             UnlockName = null,
                         },
                     },
-                    AvailableActions = new System.Collections.Generic.List<ActionCatalogEntrySnapshot>
-                    {
-                        new ActionCatalogEntrySnapshot
-                        {
-                            Id = "help_clean_up",
-                            FamilyId = DemoFamilyId,
-                            Name = "Help clean up",
-                            PointTypeId = "stars",
-                            PointsAwarded = 2,
-                            Status = "active",
-                            SortOrder = 0,
-                            Availability = new RateLimitSnapshot
-                            {
-                                Allowed = true,
-                                WindowUsage = 0,
-                            },
-                        },
-                    },
+                    AvailableActions = BuildDemoActions(),
                     TicketCatalog = new System.Collections.Generic.List<TicketCatalogEntrySnapshot>
                     {
                         new TicketCatalogEntrySnapshot
@@ -311,6 +294,41 @@ namespace ConfusionLab.Grow.Editor
         private static string GetPersistentDataPath()
         {
             return Application.persistentDataPath;
+        }
+
+        private static System.Collections.Generic.List<ActionCatalogEntrySnapshot> BuildDemoActions()
+        {
+            return new System.Collections.Generic.List<ActionCatalogEntrySnapshot>
+            {
+                CreateDemoAction("eat_avocado", "Eat avocado", 3, 0),
+                CreateDemoAction("drink_water", "Drink water", 2, 1),
+                CreateDemoAction("brush_teeth", "Brush teeth", 2, 2),
+                CreateDemoAction("put_away_toys", "Put away toys", 3, 3),
+                CreateDemoAction("make_bed", "Make bed", 4, 4),
+                CreateDemoAction("feed_cat", "Feed cat", 2, 5),
+                CreateDemoAction("read_book", "Read book", 3, 6),
+                CreateDemoAction("help_set_table", "Help set table", 4, 7),
+                CreateDemoAction("pack_bag", "Pack bag", 5, 8),
+            };
+        }
+
+        private static ActionCatalogEntrySnapshot CreateDemoAction(string id, string name, int pointsAwarded, int sortOrder)
+        {
+            return new ActionCatalogEntrySnapshot
+            {
+                Id = id,
+                FamilyId = DemoFamilyId,
+                Name = name,
+                PointTypeId = "stars",
+                PointsAwarded = pointsAwarded,
+                Status = "active",
+                SortOrder = sortOrder,
+                Availability = new RateLimitSnapshot
+                {
+                    Allowed = true,
+                    WindowUsage = 0,
+                },
+            };
         }
     }
 }
