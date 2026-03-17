@@ -59,6 +59,10 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private SnapshotStore snapshotStore;
         [SerializeField] private BootstrapController bootstrapController;
         [SerializeField] private SceneOption[] sceneOptions = Array.Empty<SceneOption>();
+        [SerializeField] private Sprite cardFrameSprite;
+        [SerializeField] private Texture cardPaperTexture;
+        [SerializeField] [Range(0f, 1f)] private float cardPaperTextureOpacity = 0.14f;
+        [SerializeField] private Vector2 cardPaperTextureTileSize = new Vector2(256f, 256f);
 
         private readonly Dictionary<PanelKind, Button> tabButtons = new Dictionary<PanelKind, Button>();
 
@@ -1081,19 +1085,23 @@ namespace ConfusionLab.Grow.Runtime
         private RectTransform CreateCard(Transform parent, string name, Color backgroundColor)
         {
             var card = CreateUiObject(name, parent);
-            var image = card.gameObject.AddComponent<Image>();
-            image.color = backgroundColor;
-            var vertical = card.gameObject.AddComponent<VerticalLayoutGroup>();
-            vertical.padding = new RectOffset(28, 28, 24, 24);
+            var view = card.gameObject.AddComponent<CardView>();
+            view.SetArt(cardFrameSprite, cardPaperTexture);
+            view.SetBackgroundColor(backgroundColor);
+            view.SetPaperTextureStyle(cardPaperTextureOpacity, cardPaperTextureTileSize);
+            view.SetContentPadding(new Vector4(28f, 24f, 28f, 24f));
+
+            var content = view.ContentRoot;
+            var vertical = content.gameObject.AddComponent<VerticalLayoutGroup>();
             vertical.spacing = 12;
             vertical.childControlWidth = true;
             vertical.childControlHeight = true;
             vertical.childForceExpandHeight = false;
             vertical.childForceExpandWidth = true;
-            card.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var layout = card.gameObject.AddComponent<LayoutElement>();
-            layout.minHeight = 120f;
-            return card;
+            layout.minHeight = 220f;
+            layout.preferredHeight = 220f;
+            return content;
         }
 
         private Text CreateCardTitle(Transform parent, string value)
@@ -1194,9 +1202,12 @@ namespace ConfusionLab.Grow.Runtime
             rect.sizeDelta = size;
             rect.anchoredPosition = Vector2.zero;
 
-            var image = card.gameObject.AddComponent<Image>();
-            image.color = PaperColor;
-            return rect;
+            var view = card.gameObject.AddComponent<CardView>();
+            view.SetArt(cardFrameSprite, cardPaperTexture);
+            view.SetBackgroundColor(PaperColor);
+            view.SetPaperTextureStyle(cardPaperTextureOpacity, cardPaperTextureTileSize);
+            view.SetContentPadding(new Vector4(36f, 36f, 36f, 36f));
+            return view.ContentRoot;
         }
 
         private static RectTransform CreateFullStretchChild(string name, Transform parent)

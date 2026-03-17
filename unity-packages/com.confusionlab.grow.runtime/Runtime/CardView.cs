@@ -60,6 +60,34 @@ namespace ConfusionLab.Grow.Runtime
             UpdateTextureTiling();
         }
 
+        public void SetArt(Sprite frame, Texture paper)
+        {
+            frameSprite = frame;
+            paperTexture = paper;
+            EnsureHierarchy();
+            ApplyAppearance();
+        }
+
+        public void SetBackgroundColor(Color color)
+        {
+            backgroundColor = color;
+            ApplyAppearance();
+        }
+
+        public void SetPaperTextureStyle(float opacity, Vector2 tileSize)
+        {
+            paperTextureOpacity = Mathf.Clamp01(opacity);
+            paperTextureTileSize = tileSize;
+            ApplyAppearance();
+        }
+
+        public void SetContentPadding(Vector4 padding)
+        {
+            contentPadding = padding;
+            EnsureHierarchy();
+            ApplyAppearance();
+        }
+
         private void EnsureHierarchy()
         {
             var clip = EnsureChild(ClipNodeName, transform);
