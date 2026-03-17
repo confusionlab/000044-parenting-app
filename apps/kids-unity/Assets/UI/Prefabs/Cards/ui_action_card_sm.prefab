@@ -77,7 +77,7 @@ MonoBehaviour:
     m_AlignByGeometry: 0
     m_RichText: 0
     m_HorizontalOverflow: 0
-    m_VerticalOverflow: 0
+    m_VerticalOverflow: 1
     m_LineSpacing: 1
   m_Text: +3 Food Points
 --- !u!114 &7659816079807725201
@@ -94,9 +94,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
   m_IgnoreLayout: 0
   m_MinWidth: -1
-  m_MinHeight: 32
+  m_MinHeight: -1
   m_PreferredWidth: -1
-  m_PreferredHeight: 32
+  m_PreferredHeight: -1
   m_FlexibleWidth: -1
   m_FlexibleHeight: 0
   m_LayoutPriority: 1
@@ -712,6 +712,10 @@ MonoBehaviour:
   cardView: {fileID: 8110736345404178979}
   titleText: {fileID: 3168122690413978873}
   pointsText: {fileID: 3273152275112829137}
+  titleLayout: {fileID: 9119218550930778175}
+  pointsLayout: {fileID: 7659816079807725201}
+  contentImage: {fileID: 3531976543210000024}
+  contentImageLayout: {fileID: 3531976543210000025}
   actionButtonView: {fileID: 7897107957639998305}
 --- !u!224 &6454098997771225638 stripped
 RectTransform:
