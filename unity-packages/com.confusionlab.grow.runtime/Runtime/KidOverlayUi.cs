@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -67,6 +68,9 @@ namespace ConfusionLab.Grow.Runtime
         private PendingRequest pendingRequest;
         private string requestErrorMessage = string.Empty;
         private bool isSubmittingRequest;
+        private bool hasRenderedMenuContent;
+        private PanelKind renderedMenuPanel = PanelKind.Points;
+        private string renderedMenuSignature = string.Empty;
 
         private Canvas canvas;
         private RectTransform canvasRect;
@@ -476,6 +480,14 @@ namespace ConfusionLab.Grow.Runtime
                 label.color = entry.Key == selectedPanel ? InkColor : InkSoftColor;
             }
 
+            var menuSignature = BuildMenuPanelSignature(selectedPanel);
+            if (hasRenderedMenuContent &&
+                renderedMenuPanel == selectedPanel &&
+                string.Equals(renderedMenuSignature, menuSignature, StringComparison.Ordinal))
+            {
+                return;
+            }
+
             ClearChildren(menuContentRoot);
             switch (selectedPanel)
             {
@@ -492,6 +504,10 @@ namespace ConfusionLab.Grow.Runtime
                     BuildTicketsPanel(menuContentRoot);
                     break;
             }
+
+            renderedMenuPanel = selectedPanel;
+            renderedMenuSignature = menuSignature;
+            hasRenderedMenuContent = true;
         }
 
         private void RefreshMapPanel()
@@ -869,6 +885,113 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             return resolved;
+        }
+
+        private string BuildMenuPanelSignature(PanelKind panel)
+        {
+            var snapshot = snapshotStore?.CurrentSnapshot;
+            var builder = new StringBuilder();
+            builder.Append((int)panel).Append('|');
+
+            if (snapshot == null)
+            {
+                builder.Append("snapshot:none");
+                return builder.ToString();
+            }
+
+            switch (panel)
+            {
+                case PanelKind.Actions:
+                    builder.Append("actions:").Append(snapshot.AvailableActions.Count);
+                    for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
+                    {
+                        var action = snapshot.AvailableActions[index];
+                        builder
+                            .Append('|').Append(action.Id)
+                            .Append('|').Append(action.Name)
+                            .Append('|').Append(action.PointTypeId)
+                            .Append('|').Append(action.PointsAwarded)
+                            .Append('|').Append(action.Availability != null && action.Availability.Allowed ? '1' : '0');
+                    }
+                    break;
+                case PanelKind.Points:
+                    builder.Append("points:");
+                    builder.Append(snapshot.TodayPointsSummary != null ? snapshot.TodayPointsSummary.Total : 0);
+                    builder.Append('|').Append(snapshot.PointTypes.Count);
+                    for (var index = 0; index < snapshot.PointTypes.Count; index += 1)
+                    {
+                        var pointType = snapshot.PointTypes[index];
+                        builder
+                            .Append('|').Append(pointType.Id)
+                            .Append('|').Append(pointType.Name)
+                            .Append('|').Append(snapshotStore != null ? snapshotStore.GetBalance(pointType.Id) : 0);
+                    }
+                    break;
+                case PanelKind.Quests:
+                    AppendQuestProgressSignature(builder, "active", snapshot.ActiveQuests);
+                    AppendQuestBookSignature(builder, "planned", snapshot.PlannedQuests);
+                    AppendQuestBookSignature(builder, "completed", snapshot.CompletedQuests);
+                    AppendQuestBookSignature(builder, "canceled", snapshot.CanceledQuests);
+                    break;
+                case PanelKind.Tickets:
+                    builder.Append("tickets:").Append(snapshot.TicketCatalog.Count);
+                    for (var index = 0; index < snapshot.TicketCatalog.Count; index += 1)
+                    {
+                        var ticket = snapshot.TicketCatalog[index];
+                        builder
+                            .Append('|').Append(ticket.Id)
+                            .Append('|').Append(ticket.Name)
+                            .Append('|').Append(ticket.PointTypeId)
+                            .Append('|').Append(ticket.CostPoints)
+                            .Append('|').Append(ticket.Affordable ? '1' : '0')
+                            .Append('|').Append(ticket.Availability != null && ticket.Availability.Allowed ? '1' : '0');
+                    }
+                    break;
+            }
+
+            return builder.ToString();
+        }
+
+        private static void AppendQuestProgressSignature(StringBuilder builder, string label, List<QuestProgressSnapshot> quests)
+        {
+            builder.Append('|').Append(label).Append(':').Append(quests != null ? quests.Count : 0);
+            if (quests == null)
+            {
+                return;
+            }
+
+            for (var index = 0; index < quests.Count; index += 1)
+            {
+                var quest = quests[index];
+                builder
+                    .Append('|').Append(quest.QuestId)
+                    .Append('|').Append(quest.QuestName)
+                    .Append('|').Append(quest.ChallengeLabel)
+                    .Append('|').Append(quest.ProgressLabel)
+                    .Append('|').Append(quest.UnlockName)
+                    .Append('|').Append(quest.IsCompleted ? '1' : '0');
+            }
+        }
+
+        private static void AppendQuestBookSignature(StringBuilder builder, string label, List<QuestBookEntrySnapshot> quests)
+        {
+            builder.Append('|').Append(label).Append(':').Append(quests != null ? quests.Count : 0);
+            if (quests == null)
+            {
+                return;
+            }
+
+            for (var index = 0; index < quests.Count; index += 1)
+            {
+                var quest = quests[index];
+                builder
+                    .Append('|').Append(quest.QuestId)
+                    .Append('|').Append(quest.QuestName)
+                    .Append('|').Append(quest.ProgressLabel)
+                    .Append('|').Append(quest.UnlockName)
+                    .Append('|').Append(quest.ActivatedAt)
+                    .Append('|').Append(quest.CompletedAt);
+            }
         }
 
         private string GetPointTypeName(string pointTypeId)
