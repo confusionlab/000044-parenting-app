@@ -36,17 +36,14 @@ namespace ConfusionLab.Grow.Runtime
 
         public Task ShowLinesAsync(IReadOnlyList<string> lines, string speakerName, string tone)
         {
-            var overlay = KidOverlayUi.Instance != null
-                ? KidOverlayUi.Instance
-                : FindFirstObjectByType<KidOverlayUi>();
-
-            if (overlay == null)
+            var worldHud = WorldHudController.EnsureInstance();
+            if (worldHud == null)
             {
-                Debug.LogWarning("CharacterDialogPresenter could not find KidOverlayUi to show dialog.");
+                Debug.LogWarning("CharacterDialogPresenter could not find WorldHudController to show dialog.");
                 return Task.CompletedTask;
             }
 
-            return overlay.ShowDialogAsync(lines, speakerName, tone);
+            return worldHud.ShowDialogAsync(lines, speakerName, tone);
         }
 
         private void Awake()

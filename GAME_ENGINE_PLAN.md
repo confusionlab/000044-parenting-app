@@ -1,5 +1,13 @@
 # Game Engine Plan
 
+## Current Architecture Note
+
+This document is historical context from the pre-Unity child-runtime direction.
+
+Use [unity-migration.md](./unity-migration.md) and [UNITY_IMPLEMENTATION_PLAN.md](./UNITY_IMPLEMENTATION_PLAN.md) as the source of truth for the current child-app architecture.
+
+Any references here to kid mode, the React child renderer, or the web world editor are superseded.
+
 ## Goal
 
 Upgrade the current kid-world stack from a strong prototype into a durable game-engine foundation that can support:

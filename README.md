@@ -1,6 +1,6 @@
 # Parenting App
 
-Monorepo for the parent apps, Convex backend, and the new Unity-based child app stack.
+Monorepo for the parent apps, Convex backend, and the Unity-based child app stack.
 
 ## Apps
 
@@ -74,6 +74,7 @@ If Convex reports `No auth provider found matching the given token`, the backend
 - Convex functions live in `packages/convex/convex`.
 - The backend will fail fast if `CLERK_JWT_ISSUER_DOMAIN` is missing instead of using a fake auth domain.
 - File-backed CDN assets live in [packages/game-world-content/assets-source](/Users/kihaahn/code/0044-parenting-app/packages/game-world-content/assets-source) and sync to R2 with `pnpm assets:sync`.
+- The old standalone `world-editor` app is retired. Any remaining non-Unity content, export, or release tooling should live in `packages/tooling`, `packages/game-world-content`, or the Unity project/package workflow instead.
 - The child app architecture is `native iOS shell + Unity runtime + Convex backend`.
 - Generate and build the child shell with `pnpm kids:shell:generate`, `pnpm kids:shell:resolve`, and `pnpm kids:shell:build`.
 - Export the Unity runtime into the shell with `pnpm kids:unity:export:ios`.

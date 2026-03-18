@@ -236,7 +236,7 @@ Auth and access assumptions:
 - the first parent account creates and owns the family initially
 - additional parents join by invite email or invite link
 - children do not have standalone auth identities in v1
-- kid mode is entered from a parent-authenticated session by selecting a child profile
+- the child app is launched from a parent-authenticated session by selecting a child profile
 - returning to parent controls requires a parent PIN
 
 ### 6.2 Parent-authored config entities
@@ -717,7 +717,7 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - daily character greeting payload
 - character context payload
 - prepared character message payload
-- world editor content graph
+- content release and configuration graph
 - configurable world parameter values
 
 ### Internal modules
@@ -725,11 +725,11 @@ There is no ticket-inventory concept in the core model. Once approved and purcha
 - `config`
 - `events`
 - `progression`
-- `character-runtime`
+- `character-preparation`
 - `world-content`
 - `read-models`
 - `ai-assistant`
-- `world-editor`
+- `content-publishing`
 - `notifications`
 
 Keep these as code modules inside one backend before considering service extraction.
@@ -902,20 +902,24 @@ The product needs an internal editor-oriented content system that is:
 
 Recommended content layout inside the monorepo:
 
-- `apps/world-editor`
-- `packages/world-content`
-- `packages/world-runtime`
-- `packages/world-renderer-react`
-- `packages/world-schema`
+- `apps/kids-unity`
+- `unity-packages/com.confusionlab.grow.runtime`
+- `packages/game-world-content`
+- `packages/game-world-schema`
+- `packages/tooling`
 
-Recommended authored filesystem shape:
+Unity scenes, prefabs, and ScriptableObjects should be the source of truth for child-world layout and interaction wiring.
 
-- `packages/world-content/maps/<map_key>.map.jsonc`
-- `packages/world-content/game-worlds/<game_world_key>.world.jsonc`
-- `packages/world-content/prefabs/<prefab_key>.prefab.jsonc`
-- `packages/world-content/character/<script_pack_key>.script.jsonc`
-- `packages/world-content/assets/<asset_group>/...`
-- `packages/world-content/manifests/assets.manifest.json`
+Repo-managed JSON and manifest files should be limited to shared configuration, generated exports, script catalogs, and backend-facing metadata that still need to exist outside Unity.
+
+Recommended authored filesystem shape for the remaining repo-managed content:
+
+- `packages/game-world-content/maps/<map_key>.map.jsonc`
+- `packages/game-world-content/game-worlds/<game_world_key>.world.jsonc`
+- `packages/game-world-content/prefabs/<prefab_key>.prefab.jsonc`
+- `packages/game-world-content/character/<script_pack_key>.script.jsonc`
+- `packages/game-world-content/assets/<asset_group>/...`
+- `packages/game-world-content/manifests/assets.manifest.json`
 
 JSONC is preferred over raw TypeScript for authored content so the editor can save deterministic files while still allowing comments and clean diffs.
 

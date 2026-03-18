@@ -5,7 +5,7 @@ This Unity project is the child runtime.
 ## Current setup
 
 - Unity version is pinned in `ProjectSettings/ProjectVersion.txt`.
-- Static product assets, prefabs, scenes, and world-facing child UI should live in Unity.
+- Static product assets, prefabs, scenes, and small world-facing child HUD elements should live in Unity.
 - The Unity runtime owns the world, the floating `Map` button, and in-world dialog overlays.
 - The detached full-screen `Menu` surface now lives in the iOS shell as a React Native brownfield screen.
 - The iOS shell stays focused on auth, session, Convex, runtime switching, and launching Unity.
@@ -100,7 +100,7 @@ Recommended usage:
 
 The native shell now pushes live bootstrap updates and runtime error messages into Unity while the game is running, so parent-side config, unlocks, balances, and character changes can update without restarting the app.
 
-The in-world Unity shell UI is still built by `KidOverlayUi` in the runtime package. The `Menu` button now emits a native bridge intent so the iOS shell can pause Unity and present the React Native menu using the same live Convex-backed snapshot.
+The old UI Toolkit overlay has been removed. Unity now builds only a small non-Toolkit world HUD for `Map` and dialog, and the `Menu` button emits a native bridge intent so the iOS shell can pause Unity and present the React Native menu using the same live Convex-backed snapshot.
 
 ## Running in the Unity Editor
 

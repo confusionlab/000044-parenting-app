@@ -18,7 +18,7 @@ export function MissingConfigScreen({
         <Surface tone="sand">
           <SectionHeading
             title="Native app"
-            caption="Add the real Expo env vars before using the live parent and kid flows."
+            caption="Add the real Expo env vars before using the live parent app."
           />
           <View style={styles.badgeRow}>
             <Pill text={hasClerk ? "Clerk ready" : "Missing EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY"} />
@@ -26,8 +26,8 @@ export function MissingConfigScreen({
             <Pill text={signInStrategy ? `SSO: ${signInStrategy}` : "Missing EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY"} />
           </View>
           <Text style={styles.copy}>
-            The app shell, parent dashboard, kid mode, PIN exit, and live mutations are wired. Runtime auth stays blocked
-            until the real Expo keys are present.
+            The parent app shell, dashboard, and live mutations are wired. Runtime auth stays blocked until the real Expo
+            keys are present.
           </Text>
         </Surface>
       </ScrollView>

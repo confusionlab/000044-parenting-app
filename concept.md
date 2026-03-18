@@ -25,8 +25,8 @@ This separation keeps the system clear and prevents children from feeling like t
 - Additional parents can join the same family by invite link or invite email.
 - A family can have multiple children / siblings.
 - Children do not create standalone accounts in v1.
-- Child access happens from a parent-authenticated session by selecting a child profile and entering kid mode.
-- Exiting kid mode or switching children should require a parent PIN.
+- Child access happens from a parent-authenticated session by selecting a child profile and launching the child app.
+- Exiting the child app or switching children should remain parent-controlled and require a parent PIN when appropriate.
 
 ---
 

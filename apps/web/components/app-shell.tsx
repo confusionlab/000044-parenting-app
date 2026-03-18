@@ -1592,7 +1592,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
                         {child.avatarEmoji} {child.name}
                       </strong>
                       <span style={{ color: "var(--color-ink-soft)", fontSize: 14 }}>
-                        {selectedCharacter?.description ?? "Pick the guide for kid mode."}
+                        {selectedCharacter?.description ?? "Pick the guide for the child app."}
                       </span>
                       <select
                         value={selectedCharacterId}
@@ -1650,7 +1650,7 @@ function ConfigSection({ familyId }: { familyId: string }) {
             </Button>
           </form>
         </Card>
-        <Card title="World Parameters" subtitle="Live values resolve at runtime in kid mode.">
+        <Card title="World Parameters" subtitle="Live values resolve at runtime in the child app.">
           <Stack>
             {worldParameterError ? <Badge tone="danger">{worldParameterError}</Badge> : null}
             {sharedWorldParameters.length > 0 ? (

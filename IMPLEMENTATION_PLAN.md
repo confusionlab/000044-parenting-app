@@ -9,9 +9,9 @@ Use [unity-migration.md](./unity-migration.md) and [UNITY_IMPLEMENTATION_PLAN.md
 - the separate child app
 - the native iOS shell hosting Unity
 - the native `Clerk -> Convex -> Unity` bridge
-- the retirement of the old in-app React kid renderer and web world editor
+- the retirement of the old in-app React kid renderer and standalone web world editor
 
-This document still describes the broader product and parent/backend scope, but any older references here to `kid mode`, the React child renderer, or the web `world-editor` should be treated as superseded.
+This document still describes the broader product and parent/backend scope, but any older references here to `kid mode`, the React child renderer, or the web `world-editor` should be treated as historical context rather than the current architecture.
 
 ## Purpose
 
@@ -39,11 +39,11 @@ Implement all decided v1 functionality:
 - family-scoped tenancy
 - multiple parents per family
 - multiple children per family
-- kid-mode entry from a parent-authenticated session
-- parent PIN to exit/switch kid mode
+- child-app launch from a parent-authenticated session
+- parent-controlled child-app exit/switching with PIN protection
 - parent web dashboard
 - parent native app
-- kid native app
+- separate child app with native shell + Unity runtime
 - parent quick-add actions
 - child-submitted action requests with parent approval/rejection
 - points, tickets, quests, and history
@@ -51,7 +51,7 @@ Implement all decided v1 functionality:
 - child world-first experience
 - personal and shared family progression
 - product-authored `game_world` content
-- internal localhost `world-editor`
+- non-Unity script/config tooling that still supports parent/backend systems
 - parent-configurable `game_world` parameters
 - character runtime with hybrid authored/scripted/LLM blocks
 - prepared character message generation and replacement
@@ -95,17 +95,16 @@ Recommended top-level structure:
 
 - `apps/web`
 - `apps/native`
-- `apps/world-editor`
+- `apps/kids-native-shell`
+- `apps/kids-unity`
 - `packages/domain`
 - `packages/convex`
+- `packages/kids-contracts`
 - `packages/ui-web`
 - `packages/ui-native`
 - `packages/design-tokens`
 - `packages/game-world-schema`
 - `packages/game-world-content`
-- `packages/game-world-runtime`
-- `packages/game-world-renderer-react`
-- `packages/character-runtime`
 - `packages/tooling`
 
 ### App responsibilities
@@ -114,12 +113,13 @@ Recommended top-level structure:
   - parent-only surface in v1
   - dashboard, config, approvals, history, family management
 - `apps/native`
-  - parent and kid surfaces in one app
-  - parent tools and kid-mode handoff
-  - world renderer and kid overlay
-- `apps/world-editor`
-  - localhost authoring tool for maps, `game_world`s, prefabs, behavior components, parameters, and script packs
-  - backed by a local Node file API for deterministic repo writes
+  - parent-only mobile surface
+  - launches the separate child app when needed
+- `apps/kids-native-shell`
+  - native child-app host
+  - auth, Convex bridge, lifecycle, and native integrations
+- `apps/kids-unity`
+  - Unity child runtime and primary child-content authoring surface
 
 ### Shared packages
 
@@ -127,16 +127,12 @@ Recommended top-level structure:
   - pure domain types, commands, event payload types, validation, progression rules
 - `packages/convex`
   - Convex schema, queries, mutations, actions, auth helpers, read models
+- `packages/kids-contracts`
+  - child bootstrap payloads and native-to-Unity bridge contracts
 - `packages/game-world-schema`
-  - JSONC authoring schemas and compile-time validation
+  - temporary shared schemas for generated exports and parent/backend-facing configuration
 - `packages/game-world-content`
-  - product-authored maps, `game_world`s, prefabs, script packs, and asset manifests
-- `packages/game-world-runtime`
-  - runtime loaders, placement resolution, state graph evaluation, configurable parameter application
-- `packages/game-world-renderer-react`
-  - React/React Native renderer for `game_world` data
-- `packages/character-runtime`
-  - script-pack assembly, live fact block assembly, LLM block orchestration, message preparation rules
+  - temporary shared content catalogs, manifests, and non-Unity configuration that still support parent/backend flows
 
 ---
 
@@ -148,20 +144,18 @@ These should be treated as settled, not revisited during implementation:
 - auth is Clerk-backed Confusion Lab account identity
 - family is the tenancy boundary
 - web is parent-first only in v1
-- native contains both parent surface and kid surface
+- native parent app is parent-only and launches the separate child app
+- child runtime is Unity hosted inside a thin native shell
+- Unity Editor is the child-content authoring source of truth
 - v1 is online-only
 - `map -> game_world` is the world structure
 - `game_world` is the free-movement loaded unit
-- React-view renderer is the v1 world renderer
-- renderer must stay abstract enough for a future Skia implementation
 - Rive is optional for character/hero objects, never the source of truth
 - product-authored `game_world` content is mutable, with stable IDs and explicit migrations for breaking changes
 - content lives in repo, heavy assets publish to Cloudflare R2
-- authoring files use JSONC
-- runtime consumes compiled JSON manifests
+- Unity-authored content exports generated manifests for backend and parent surfaces
 - prefabs are flattened at compile time for runtime
-- preview should use compiled output
-- world behavior is declarative data referencing fixed TypeScript behavior modules
+- preview should use exported/compiled output where applicable
 - child action requests require parent approval
 - ticket requests require parent approval
 - parent notes are passed verbatim in v1, subject only to length limits

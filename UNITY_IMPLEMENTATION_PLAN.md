@@ -27,7 +27,7 @@ The repo already contains the first full cutover pieces for this plan:
 - `GrowSnapshotStore` in the Unity runtime now exposes unlocks, balances, world state, world parameters, tickets, and action requests directly from the native bootstrap payload
 - the native shell now pushes live bootstrap updates and runtime errors into Unity while the runtime is active
 - the Unity runtime package now includes first-pass world-building primitives for unlock gating, persisted bool state, persisted 2D positions, taps, and dragging
-- the old React child renderer, runtime, character-runtime package, and world editor have been removed from the active workspace
+- the old React child renderer, runtime, character-runtime package, and world editor have been removed from the active workspace, with only narrow non-Unity config/export responsibilities still surviving in shared packages and tooling where needed
 
 ## Goals
 
@@ -46,7 +46,7 @@ This plan does not target:
 
 - a single-binary parent+child app
 - preserving the current React child-world renderer
-- keeping the current web `world-editor` as the primary world-authoring tool
+- keeping any standalone web `world-editor` as the primary world-authoring tool
 - full parent-authored world layout editing
 - deep backward compatibility with the current child-world packages
 
@@ -116,9 +116,9 @@ unity-packages/com.confusionlab.grow.runtime
 - `packages/kids-contracts`
   - shared child bootstrap payloads and native-to-Unity bridge contracts
 - `packages/game-world-schema`
-  - temporary shared content schemas still used by parent/backend flows
+  - temporary shared content/export schemas still used by parent/backend flows
 - `packages/game-world-content`
-  - temporary shared content catalogs still used by parent/backend flows
+  - temporary shared content catalogs and non-Unity configuration still used by parent/backend flows
 - `packages/tooling`
   - release tooling, asset publishing scripts, contract generation helpers
 - `unity-packages/com.confusionlab.grow.runtime`
@@ -159,6 +159,7 @@ unity-packages/com.confusionlab.grow.runtime
 Future state:
 
 - retired
+- if a web replacement is ever needed later, keep it as narrow release/config tooling rather than a child-world editor
 
 #### `packages/game-world-schema`
 
