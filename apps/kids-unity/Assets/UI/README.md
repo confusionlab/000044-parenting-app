@@ -10,8 +10,6 @@ Recommended layout:
   - reusable UI icons, badges, checkmarks, tabs, and currency marks
 - `Fonts`
   - imported UI font assets that should act as the project source of truth for typography
-- `Prefabs`
-  - optional prefab-based UI shells that are intentionally still authored as GameObjects
 - `Resources/UI/Toolkit`
   - the active kid overlay UXML, USS, panel settings, and reusable Toolkit templates
 

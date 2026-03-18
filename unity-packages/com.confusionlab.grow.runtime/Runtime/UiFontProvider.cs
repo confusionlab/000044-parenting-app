@@ -75,21 +75,6 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
-        public static void ApplyFont(UnityEngine.UI.Text text, FontStyle style)
-        {
-            if (text == null)
-            {
-                return;
-            }
-
-            var font = GetUiFont(style);
-            if (font != null)
-            {
-                text.font = font;
-                text.fontStyle = UsesDedicatedFontForStyle(style) ? FontStyle.Normal : style;
-            }
-        }
-
         private static bool UsesDedicatedFontForStyle(FontStyle style)
         {
             return (style == FontStyle.Bold || style == FontStyle.BoldAndItalic) &&
