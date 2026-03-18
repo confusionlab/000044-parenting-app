@@ -24,8 +24,8 @@
 }
 
 .button-surface--sm {
-    -unity-slice-left: 32px;
-    -unity-slice-right: 32px;
+    -unity-slice-left: 35px;
+    -unity-slice-right: 35px;
     -unity-slice-top: 0px;
     -unity-slice-bottom: 0px;
 }

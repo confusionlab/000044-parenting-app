@@ -223,6 +223,13 @@ MonoBehaviour:
   bootstrapController: {fileID: 892323008}
   sceneOptions: []
   uiDocument: {fileID: 0}
+  smallCardArt: {fileID: 2800000, guid: 89d5b564f15654ed78c64df4be82cf62, type: 3}
+  largeCardArt: {fileID: 2800000, guid: 185eedda8598443c5a357182f2eaab83, type: 3}
+  smallButtonArt: {fileID: 2800000, guid: ef6c36a011ee948e6a439565fa3d8d39, type: 3}
+  smallButtonPressedArt: {fileID: 2800000, guid: 265d6e720a8574e1f92c6968da3a4437, type: 3}
+  largeButtonArt: {fileID: 2800000, guid: 2e5666be4838449c4aeaeb7c72470605, type: 3}
+  largeButtonPressedArt: {fileID: 2800000, guid: aa2fd51a7c15f47aa805c145b93c0fa7, type: 3}
+  paperTexture: {fileID: 2800000, guid: dbc054e1230e4443ca93dc1519cfb467, type: 3}
 --- !u!114 &892323013
 MonoBehaviour:
   m_ObjectHideFlags: 0

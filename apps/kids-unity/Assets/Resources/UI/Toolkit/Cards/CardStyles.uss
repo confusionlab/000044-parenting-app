@@ -71,17 +71,12 @@
     height: 224px;
     margin-top: 8px;
     margin-bottom: 16px;
-    border-top-left-radius: 22px;
-    border-top-right-radius: 22px;
-    border-bottom-left-radius: 22px;
-    border-bottom-right-radius: 22px;
-    background-color: rgba(255, 255, 255, 0.45);
     -unity-background-scale-mode: scale-to-fit;
 }
 
 .action-card__button {
     width: 176px;
-    min-height: 72px;
+    height: 70px;
     align-self: flex-end;
 }
 
@@ -128,7 +123,7 @@
 }
 
 .standard-card__button-row .pill-button {
-    min-height: 72px;
+    height: 70px;
 }
 
 .standard-card--scene-active {

@@ -18,13 +18,6 @@ namespace ConfusionLab.Grow.Runtime
         private const string ActionCardTemplateResourcesPath = "UI/Toolkit/Cards/ActionCard";
         private const string StandardCardTemplateResourcesPath = "UI/Toolkit/Cards/StandardCard";
         private const string DemoActionImageResourcesPath = "UI/Toolkit/demo-img";
-        private const string SmallCardArtResourcesPath = "UI/Toolkit/Art/card-sm";
-        private const string LargeCardArtResourcesPath = "UI/Toolkit/Art/card-lg";
-        private const string SmallButtonArtResourcesPath = "UI/Toolkit/Art/button-sm-normal";
-        private const string SmallButtonPressedArtResourcesPath = "UI/Toolkit/Art/button-sm-pressed";
-        private const string LargeButtonArtResourcesPath = "UI/Toolkit/Art/button-lg-normal";
-        private const string LargeButtonPressedArtResourcesPath = "UI/Toolkit/Art/button-lg-pressed";
-        private const string PaperTextureResourcesPath = "UI/Toolkit/Art/paper";
         private const string ButtonSurfacePressedClass = "is-pressed-art";
         private const string ButtonSurfaceBoundClass = "is-press-art-bound";
         private const string ClickableBoundClass = "is-click-bound";
@@ -95,6 +88,13 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private BootstrapController bootstrapController;
         [SerializeField] private SceneOption[] sceneOptions = Array.Empty<SceneOption>();
         [SerializeField] private UIDocument uiDocument;
+        [SerializeField] private Texture2D smallCardArt;
+        [SerializeField] private Texture2D largeCardArt;
+        [SerializeField] private Texture2D smallButtonArt;
+        [SerializeField] private Texture2D smallButtonPressedArt;
+        [SerializeField] private Texture2D largeButtonArt;
+        [SerializeField] private Texture2D largeButtonPressedArt;
+        [SerializeField] private Texture2D paperTexture;
 
         private readonly Dictionary<PanelKind, VisualElement> tabButtons = new Dictionary<PanelKind, VisualElement>();
         private readonly List<string> dialogLines = new List<string>();
@@ -104,13 +104,6 @@ namespace ConfusionLab.Grow.Runtime
         private VisualTreeAsset actionCardTemplate;
         private VisualTreeAsset standardCardTemplate;
         private Texture2D defaultActionImage;
-        private Texture2D smallCardArt;
-        private Texture2D largeCardArt;
-        private Texture2D smallButtonArt;
-        private Texture2D smallButtonPressedArt;
-        private Texture2D largeButtonArt;
-        private Texture2D largeButtonPressedArt;
-        private Texture2D paperTexture;
 
         private OverlayMode overlayMode = OverlayMode.None;
         private PanelKind selectedPanel = PanelKind.Actions;
@@ -442,40 +435,6 @@ namespace ConfusionLab.Grow.Runtime
                 defaultActionImage = Resources.Load<Texture2D>(DemoActionImageResourcesPath);
             }
 
-            if (smallCardArt == null)
-            {
-                smallCardArt = Resources.Load<Texture2D>(SmallCardArtResourcesPath);
-            }
-
-            if (largeCardArt == null)
-            {
-                largeCardArt = Resources.Load<Texture2D>(LargeCardArtResourcesPath);
-            }
-
-            if (smallButtonArt == null)
-            {
-                smallButtonArt = Resources.Load<Texture2D>(SmallButtonArtResourcesPath);
-            }
-
-            if (largeButtonArt == null)
-            {
-                largeButtonArt = Resources.Load<Texture2D>(LargeButtonArtResourcesPath);
-            }
-
-            if (smallButtonPressedArt == null)
-            {
-                smallButtonPressedArt = Resources.Load<Texture2D>(SmallButtonPressedArtResourcesPath);
-            }
-
-            if (largeButtonPressedArt == null)
-            {
-                largeButtonPressedArt = Resources.Load<Texture2D>(LargeButtonPressedArtResourcesPath);
-            }
-
-            if (paperTexture == null)
-            {
-                paperTexture = Resources.Load<Texture2D>(PaperTextureResourcesPath);
-            }
         }
 
         private void QueryElements()
