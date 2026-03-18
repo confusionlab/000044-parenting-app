@@ -27,6 +27,19 @@ packages:
   ClerkConvex:
     url: https://github.com/clerk/clerk-convex-swift
     from: 0.1.0
+schemes:
+  GrowKids:
+    build:
+      targets:
+        GrowKids: all
+    run:
+      config: Debug
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+    profile:
+      config: Release
 targets:
   GrowKids:
     type: application
