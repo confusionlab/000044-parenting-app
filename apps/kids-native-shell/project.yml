@@ -47,9 +47,6 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources
-      - path: Vendor
-        excludes:
-          - "**/*.framework"
     dependencies:
       - package: Clerk
         product: ClerkKit
