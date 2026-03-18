@@ -47,6 +47,16 @@ Optional env overrides:
 - `GROW_IOS_SIMULATOR_NAME`
 - `GROW_IOS_SIMULATOR_ID`
 
+## React Native-only loop
+
+When you are only editing the React Native menu, use:
+
+```bash
+pnpm rn:dev
+```
+
+Then leave the app installed on the device and just reload the menu. You do not need to rerun Unity export, Xcode project generation, or the full device build for JS/TS-only menu changes.
+
 ## One-command real iPad run
 
 For real Unity and full-device testing, use:

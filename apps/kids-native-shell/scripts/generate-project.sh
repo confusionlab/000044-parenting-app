@@ -28,10 +28,30 @@ if [ -z "${GROW_IOS_DEVELOPMENT_TEAM:-}" ] && command -v security >/dev/null 2>&
   export GROW_IOS_DEVELOPMENT_TEAM
 fi
 
+run_pod_install() {
+  local max_attempts=2
+  local attempt=1
+
+  while [ "$attempt" -le "$max_attempts" ]; do
+    if pod install; then
+      return 0
+    fi
+
+    if [ "$attempt" -ge "$max_attempts" ]; then
+      echo "pod install failed after $attempt attempts." >&2
+      return 1
+    fi
+
+    echo "pod install failed on attempt $attempt. Cleaning CocoaPods outputs and retrying..." >&2
+    rm -rf "$APP_DIR/Pods" "$APP_DIR/Podfile.lock"
+    attempt=$((attempt + 1))
+  done
+}
+
 cd "$APP_DIR"
 xcodegen generate
 python3 "$SCRIPT_DIR/apply_local_settings.py" "$APP_DIR/GrowKids.xcodeproj/project.pbxproj"
 
 if [ -f "$APP_DIR/Podfile" ]; then
-  pod install
+  run_pod_install
 fi
