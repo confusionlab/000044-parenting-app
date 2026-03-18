@@ -23,7 +23,7 @@
 
 .confirm-button {
     flex-grow: 1;
-    min-height: 96px;
+    min-height: 112px;
 }
 
 .confirm-button--with-gap {

@@ -49,7 +49,7 @@
 
 .floating-button {
     width: 224px;
-    min-height: 96px;
+    min-height: 112px;
 }
 
 .panel {
@@ -99,7 +99,7 @@
 
 .panel-close-button {
     width: 224px;
-    min-height: 96px;
+    min-height: 112px;
 }
 
 .panel-scroll {
@@ -121,12 +121,12 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: stretch;
-    min-height: 132px;
+    min-height: 148px;
 }
 
 .tab-button {
     flex-grow: 1;
-    min-height: 96px;
+    min-height: 112px;
 }
 
 .tab-button--with-gap {

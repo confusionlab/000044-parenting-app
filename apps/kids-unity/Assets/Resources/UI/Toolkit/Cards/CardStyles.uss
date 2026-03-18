@@ -81,7 +81,7 @@
 
 .action-card__button {
     width: 176px;
-    min-height: 70px;
+    min-height: 72px;
     align-self: flex-end;
 }
 
@@ -128,7 +128,7 @@
 }
 
 .standard-card__button-row .pill-button {
-    min-height: 70px;
+    min-height: 72px;
 }
 
 .standard-card--scene-active {
