@@ -43,7 +43,11 @@ async function cloneTable(
     .collect();
 
   for (const row of rows) {
-    const { _creationTime, _id, ...rest } = row;
+    const rest = Object.fromEntries(
+      Object.entries(row).filter(
+        ([key]) => key !== "_creationTime" && key !== "_id",
+      ),
+    );
     await ctx.db.insert(tableName, {
       ...rest,
       configVersionId: toVersionId,

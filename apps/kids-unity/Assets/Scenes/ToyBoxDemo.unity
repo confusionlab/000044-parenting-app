@@ -497,12 +497,12 @@ TextMesh:
   m_GameObject: {fileID: 1397784352}
   m_Text: Statue listens to unlock_demo_statue
   m_OffsetZ: 0
-  m_CharacterSize: 0.09
+  m_CharacterSize: 0.05
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
   m_TabSize: 4
-  m_FontSize: 36
+  m_FontSize: 24
   m_FontStyle: 0
   m_RichText: 1
   m_Font: {fileID: 0}
@@ -746,12 +746,12 @@ TextMesh:
 
     Tap the ground to make the cat hop.'
   m_OffsetZ: 0
-  m_CharacterSize: 0.09
+  m_CharacterSize: 0.05
   m_LineSpacing: 1
   m_Anchor: 4
   m_Alignment: 1
   m_TabSize: 4
-  m_FontSize: 52
+  m_FontSize: 36
   m_FontStyle: 0
   m_RichText: 1
   m_Font: {fileID: 0}

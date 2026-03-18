@@ -12,7 +12,7 @@ import { useMutation, useQuery } from "convex/react";
 import * as Linking from "expo-linking";
 import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   Dimensions,
   Image,
@@ -49,10 +49,6 @@ import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 import { ParentAddScreen } from "./parent-add-screen";
 import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
-
-type ParentSection = "dashboard" | "approvals" | "history" | "config" | "family";
-
-const parentSections: ParentSection[] = ["dashboard", "approvals", "history", "config", "family"];
 const parentBottomNavBaseHeight = 58;
 const pointIconOptions: Array<{ value: PointType["icon"]; label: string }> = [
   { value: "star", label: "Star" },
@@ -113,10 +109,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function coercePositiveInt(value: unknown, fallback: number) {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
-}
-
-function coerceStringOrEmpty(value: unknown) {
-  return typeof value === "string" ? value : "";
 }
 
 function coerceNullableId(value: unknown) {
@@ -234,10 +226,6 @@ function compareQuestItems(
   return left.id.localeCompare(right.id);
 }
 
-function sumPoints(balanceMap: Record<string, number> | undefined) {
-  return Object.values(balanceMap ?? {}).reduce((sum, value) => sum + value, 0);
-}
-
 function describeQuestOwnerLabel(
   children: Array<{ id: string; name: string }>,
   ownerScopeType: "child" | "family_shared",
@@ -262,77 +250,11 @@ function describeQuestStateLabel(state: Quest["state"]) {
   }
 }
 
-function describeQuestStateCaption(state: Quest["state"]) {
-  switch (state) {
-    case "active":
-      return "In progress now";
-    case "queued":
-      return "Already paired";
-    case "completed":
-      return "Reward granted";
-    case "canceled":
-      return "Stopped early";
-  }
-}
-
 function getQuestRewardLabel(unlockDefinitionId: string | null | undefined) {
   if (!unlockDefinitionId) {
     return null;
   }
   return unlockNameById.get(unlockDefinitionId) ?? unlockDefinitionId;
-}
-
-function HeaderBar({
-  title,
-  subtitle,
-  action,
-}: {
-  title: string;
-  subtitle: string;
-  action?: ReactNode;
-}) {
-  return (
-    <View style={styles.headerBar}>
-      <View style={{ gap: 4, flex: 1 }}>
-        <Text style={styles.headerTitle}>{title}</Text>
-        <Text style={styles.headerSubtitle}>{subtitle}</Text>
-      </View>
-      {action}
-    </View>
-  );
-}
-
-function TabRow<T extends string>({
-  value,
-  values,
-  onChange,
-}: {
-  value: T;
-  values: readonly T[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.tabScrollContent}
-    >
-      <View style={styles.tabRow}>
-        {values.map((item) => {
-          const active = item === value;
-          return (
-            <Pressable
-              key={item}
-              onPress={() => onChange(item)}
-              style={[styles.tabButton, active ? styles.tabButtonActive : null]}
-            >
-              <Text style={[styles.tabLabel, active ? styles.tabLabelActive : null]}>{item}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
-  );
 }
 
 function SignInScreen({ signInStrategy }: { signInStrategy: string | null }) {
@@ -429,348 +351,6 @@ function BootstrapFamilyScreen() {
         }}
       />
     </Surface>
-  );
-}
-
-function DashboardSection({
-  familyId,
-}: {
-  familyId: string;
-}) {
-  const dashboard = useQuery(api.dashboard.parentDashboard, { familyId });
-  const quickAdd = useMutation(api.events.logAction);
-  const logNote = useMutation(api.events.logParentNote);
-  const [selectedChildIds, setSelectedChildIds] = useState<string[]>([]);
-  const [shoutOut, setShoutOut] = useState("");
-  const [noteText, setNoteText] = useState("");
-  const [busyActionId, setBusyActionId] = useState<string | null>(null);
-
-  if (!dashboard) {
-    return <LoadingSurface label="Loading parent dashboard..." />;
-  }
-
-  const childIds = selectedChildIds.length > 0 ? selectedChildIds : dashboard.children.map((child) => child.id);
-  const describeDashboardQuestOwner = (
-    ownerScopeType: "child" | "family_shared",
-    ownerScopeId: string,
-  ) =>
-    describeQuestOwnerLabel(
-      dashboard.children,
-      ownerScopeType,
-      ownerScopeId,
-    );
-  const questLaneCards = [
-    {
-      key: `family_shared:${dashboard.family.id}`,
-      label: "Family",
-      activeCount: dashboard.activeQuests.filter(
-        (quest) =>
-          quest.ownerScopeType === "family_shared" &&
-          quest.ownerScopeId === dashboard.family.id,
-      ).length,
-      queuedCount: dashboard.plannedQuests.filter(
-        (quest) =>
-          quest.ownerScopeType === "family_shared" &&
-          quest.ownerScopeId === dashboard.family.id,
-      ).length,
-    },
-    ...dashboard.children.map((child) => ({
-      key: `child:${child.id}`,
-      label: `${child.avatarEmoji} ${child.name}`,
-      activeCount: dashboard.activeQuests.filter(
-        (quest) =>
-          quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
-      ).length,
-      queuedCount: dashboard.plannedQuests.filter(
-        (quest) =>
-          quest.ownerScopeType === "child" && quest.ownerScopeId === child.id,
-      ).length,
-    })),
-  ];
-  const questBoardSections = [
-    {
-      key: "active",
-      title: "Active now",
-      emptyLabel: "No quests are active right now.",
-      quests: dashboard.activeQuests.map((quest) => ({
-        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}`,
-        questName: quest.questName,
-        ownerLabel: describeDashboardQuestOwner(
-          quest.ownerScopeType,
-          quest.ownerScopeId,
-        ),
-        stateLabel: "Active",
-        progressLabel: quest.progressLabel,
-        rewardLabel: quest.unlockName,
-      })),
-    },
-    {
-      key: "queued",
-      title: "Queued next",
-      emptyLabel: "No quests are waiting in the queue.",
-      quests: dashboard.plannedQuests.map((quest) => ({
-        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-queued`,
-        questName: quest.questName,
-        ownerLabel: describeDashboardQuestOwner(
-          quest.ownerScopeType,
-          quest.ownerScopeId,
-        ),
-        stateLabel: "Queued",
-        progressLabel: `Queue #${quest.queuePosition + 1} · ${quest.progressLabel}`,
-        rewardLabel: quest.unlockName,
-      })),
-    },
-    {
-      key: "completed",
-      title: "Recently completed",
-      emptyLabel: "No completed quests yet.",
-      quests: dashboard.completedQuests.slice(0, 6).map((quest) => ({
-        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-done`,
-        questName: quest.questName,
-        ownerLabel: describeDashboardQuestOwner(
-          quest.ownerScopeType,
-          quest.ownerScopeId,
-        ),
-        stateLabel: "Completed",
-        progressLabel: quest.progressLabel,
-        rewardLabel: quest.unlockName,
-      })),
-    },
-    {
-      key: "canceled",
-      title: "Canceled",
-      emptyLabel: "No canceled quests.",
-      quests: dashboard.canceledQuests.slice(0, 4).map((quest) => ({
-        key: `${quest.ownerScopeType}-${quest.ownerScopeId}-${quest.questId}-canceled`,
-        questName: quest.questName,
-        ownerLabel: describeDashboardQuestOwner(
-          quest.ownerScopeType,
-          quest.ownerScopeId,
-        ),
-        stateLabel: "Canceled",
-        progressLabel: quest.progressLabel,
-        rewardLabel: quest.unlockName,
-      })),
-    },
-  ];
-
-  return (
-    <View style={styles.sectionStack}>
-      <Surface tone="paper">
-        <SectionHeading title="Children" caption="Pick one, many, or everyone." />
-        <View style={styles.badgeRow}>
-          <Chip
-            label="All"
-            active={selectedChildIds.length === 0 || selectedChildIds.length === dashboard.children.length}
-            onPress={() => setSelectedChildIds([])}
-          />
-          {dashboard.children.map((child) => {
-            const active = childIds.includes(child.id);
-            return (
-              <Chip
-                key={child.id}
-                label={`${child.avatarEmoji} ${child.name}`}
-                active={active}
-                onPress={() =>
-                  setSelectedChildIds((current) =>
-                    active ? current.filter((item) => item !== child.id) : [...current, child.id],
-                  )
-                }
-              />
-            );
-          })}
-        </View>
-      </Surface>
-
-      <Surface tone="sky">
-        <SectionHeading title="Shout-out" caption="Feeds the character greeting." />
-        <LabeledInput value={shoutOut} onChangeText={setShoutOut} placeholder="Short note" multiline />
-        <AppButton
-          label="Save note"
-          tone="secondary"
-          onPress={async () => {
-            await logNote({ familyId, childIds, noteText: shoutOut });
-            setShoutOut("");
-          }}
-        />
-      </Surface>
-
-      <Surface tone="paper">
-        <SectionHeading title="Quick add" caption="Optional note goes with each action." />
-        <LabeledInput value={noteText} onChangeText={setNoteText} placeholder="Optional note" multiline />
-        <View style={styles.cardGrid}>
-          {dashboard.actions
-            .filter((action) => action.status === "active")
-            .map((action) => {
-              const limitedChild = childIds.find(
-                (childId) => !dashboard.actionAvailabilityByChild[childId]?.[action.id]?.allowed,
-              );
-              return (
-                <Surface key={action.id} tone={limitedChild ? "sand" : "paper"}>
-                  <SectionHeading
-                    title={action.name}
-                    caption={`+${action.pointsAwarded} pts`}
-                  />
-                  <AppButton
-                    label={limitedChild ? "Rate limited" : busyActionId === action.id ? "Saving..." : "Log action"}
-                    onPress={async () => {
-                      setBusyActionId(action.id);
-                      try {
-                        await quickAdd({
-                          familyId,
-                          childIds,
-                          actionDefinitionId: action.id,
-                          noteText: noteText.trim() || undefined,
-                          idempotencyKey: `${Date.now()}-${action.id}`,
-                        });
-                        setNoteText("");
-                      } finally {
-                        setBusyActionId(null);
-                      }
-                    }}
-                    tone={limitedChild ? "ghost" : "primary"}
-                  />
-                </Surface>
-              );
-            })}
-        </View>
-      </Surface>
-
-      <Surface tone="grass">
-        <SectionHeading title="Balances" caption="Current point totals." />
-        <View style={styles.cardGrid}>
-          {dashboard.children.map((child) => (
-            <Surface key={child.id} tone="paper">
-              <SectionHeading
-                title={`${child.avatarEmoji} ${child.name}`}
-                caption={`${sumPoints(dashboard.balancesByChild[child.id])} total points`}
-              />
-            </Surface>
-          ))}
-        </View>
-      </Surface>
-
-      <Surface tone="paper">
-        <SectionHeading
-          title="Quest board"
-          caption="Rewards are paired when a quest enters the queue."
-        />
-        <View style={styles.questLaneGrid}>
-          {questLaneCards.map((lane) => (
-            <View key={lane.key} style={styles.questLaneCard}>
-              <Text style={styles.questLaneLabel}>{lane.label}</Text>
-              <Text style={styles.questLaneValue}>
-                {lane.activeCount}/{dashboard.activeQuestLimitPerOwner}
-              </Text>
-              <Text style={styles.questLaneCaption}>
-                {lane.queuedCount > 0
-                  ? `${lane.queuedCount} waiting`
-                  : "Queue clear"}
-              </Text>
-            </View>
-          ))}
-        </View>
-        <View style={styles.questBoardSectionList}>
-          {questBoardSections.map((section) => (
-            <View key={section.key} style={styles.questBoardSection}>
-              <Text style={styles.questBoardSectionTitle}>{section.title}</Text>
-              <View style={styles.questBoardCardList}>
-                {section.quests.length ? (
-                  section.quests.map((quest) => (
-                    <View key={quest.key} style={styles.questBoardCard}>
-                      <View style={styles.questBoardBadgeRow}>
-                        <View style={styles.questBoardBadge}>
-                          <Text style={styles.questBoardBadgeLabel}>
-                            {quest.ownerLabel}
-                          </Text>
-                        </View>
-                        <View
-                          style={[
-                            styles.questBoardBadge,
-                            styles.questBoardStateBadge,
-                          ]}
-                        >
-                          <Text style={styles.questBoardStateBadgeLabel}>
-                            {quest.stateLabel}
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={styles.listTitle}>{quest.questName}</Text>
-                      <Text style={styles.listSubtitle}>{quest.progressLabel}</Text>
-                      {quest.rewardLabel ? (
-                        <Text style={styles.questBoardRewardText}>
-                          Reward: {quest.rewardLabel}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ))
-                ) : (
-                  <Text style={styles.listSubtitle}>{section.emptyLabel}</Text>
-                )}
-              </View>
-            </View>
-          ))}
-        </View>
-      </Surface>
-    </View>
-  );
-}
-
-function ApprovalsSection({ familyId }: { familyId: string }) {
-  const approvals = useQuery(api.dashboard.pendingApprovals, { familyId });
-  const approveAction = useMutation(api.events.approveActionRequest);
-  const rejectAction = useMutation(api.events.rejectActionRequest);
-  const approveTicket = useMutation(api.events.approveTicketRequest);
-  const rejectTicket = useMutation(api.events.rejectTicketRequest);
-
-  if (!approvals) {
-    return <LoadingSurface label="Loading approvals..." />;
-  }
-
-  return (
-    <View style={styles.sectionStack}>
-      <Surface tone="sky">
-        <SectionHeading title="Action requests" caption="Child asks for credit, parent decides." />
-        {approvals.pendingActionRequests.length === 0 ? <Pill text="No pending actions" /> : null}
-        <View style={styles.list}>
-          {approvals.pendingActionRequests.map((request) => (
-            <View key={request.requestId} style={styles.requestCard}>
-              <Text style={styles.listTitle}>{request.actionName}</Text>
-              <Text style={styles.listSubtitle}>{request.noteText || "No note"}</Text>
-              <View style={styles.actionRow}>
-                <AppButton label="Approve" onPress={() => approveAction({ familyId, requestEventId: request.requestId })} />
-                <AppButton
-                  label="Reject"
-                  tone="ghost"
-                  onPress={() => rejectAction({ familyId, requestEventId: request.requestId, reason: "Not this time" })}
-                />
-              </View>
-            </View>
-          ))}
-        </View>
-      </Surface>
-
-      <Surface tone="sand">
-        <SectionHeading title="Ticket requests" caption="Points are only spent on approval." />
-        {approvals.pendingTicketRequests.length === 0 ? <Pill text="No pending tickets" /> : null}
-        <View style={styles.list}>
-          {approvals.pendingTicketRequests.map((request) => (
-            <View key={request.requestId} style={styles.requestCard}>
-              <Text style={styles.listTitle}>{request.ticketName}</Text>
-              <Text style={styles.listSubtitle}>{request.costPoints} points</Text>
-              <View style={styles.actionRow}>
-                <AppButton label="Approve" onPress={() => approveTicket({ familyId, requestEventId: request.requestId })} />
-                <AppButton
-                  label="Reject"
-                  tone="ghost"
-                  onPress={() => rejectTicket({ familyId, requestEventId: request.requestId, reason: "Try later" })}
-                />
-              </View>
-            </View>
-          ))}
-        </View>
-      </Surface>
-    </View>
   );
 }
 
@@ -1063,7 +643,7 @@ function ConfigSection({
   const familyMedia = useQuery(api.media.listFamilyMedia, { familyId }) ?? [];
   const setConfigEntityStatus = useMutation(api.config.setConfigEntityStatus);
   const [activeTab, setActiveTab] = useState<ConfigTab>("actions");
-  const [questTarget, setQuestTarget] = useState("5");
+  const [questTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
   const [childCharacterDrafts, setChildCharacterDrafts] = useState<Record<string, string>>({});
   const [childCharacterNameDrafts, setChildCharacterNameDrafts] = useState<Record<string, string>>({});
@@ -1233,11 +813,6 @@ function ConfigSection({
       ownerScopeType,
       ownerScopeId,
     );
-  }
-
-  function normalizeOptionalText(value: string) {
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : undefined;
   }
 
   async function handleSaveAiProfile() {
@@ -2883,96 +2458,6 @@ function LoadingScreen({ label }: { label: string }) {
   );
 }
 
-function ConfigGroup({
-  title,
-  value,
-  onChangeText,
-  placeholder,
-  onSubmit,
-  items,
-  extraValue,
-  onExtraValueChange,
-  extraPlaceholder,
-}: {
-  title: string;
-  value: string;
-  onChangeText: (value: string) => void;
-  placeholder: string;
-  onSubmit: () => Promise<void>;
-  items: Array<{ id: string; title: string; subtitle?: string; action?: () => Promise<unknown> }>;
-  extraValue?: string;
-  onExtraValueChange?: (value: string) => void;
-  extraPlaceholder?: string;
-}) {
-  return (
-    <Surface tone="paper">
-      <SectionHeading title={title} caption="Draft edit" />
-      <LabeledInput value={value} onChangeText={onChangeText} placeholder={placeholder} />
-      {extraValue !== undefined && onExtraValueChange ? (
-        <LabeledInput
-          value={extraValue}
-          onChangeText={onExtraValueChange}
-          placeholder={extraPlaceholder ?? ""}
-          keyboardType="number-pad"
-        />
-      ) : null}
-      <AppButton label={`Add ${title.toLowerCase()}`} onPress={() => void onSubmit()} />
-      <View style={styles.list}>
-        {items.map((item) => (
-          <View key={item.id} style={styles.listRow}>
-            <View style={{ gap: 2, flex: 1 }}>
-              <Text style={styles.listTitle}>{item.title}</Text>
-              {item.subtitle ? <Text style={styles.listSubtitle}>{item.subtitle}</Text> : null}
-            </View>
-            {item.action ? <AppButton label="Archive" tone="ghost" onPress={() => void item.action?.()} /> : null}
-          </View>
-        ))}
-      </View>
-    </Surface>
-  );
-}
-
-function ConfigListGroup({
-  title,
-  items,
-}: {
-  title: string;
-  items: Array<{
-    id: string;
-    title: string;
-    subtitle?: string;
-    onSelect?: () => void;
-    trailingText?: string;
-  }>;
-}) {
-  return (
-    <Surface tone="paper">
-      <SectionHeading title={title} caption="Draft edit" />
-      <View style={styles.list}>
-        {items.map((item) => (
-          <View key={item.id} style={styles.listRow}>
-            <Pressable
-              onPress={item.onSelect}
-              disabled={!item.onSelect}
-              style={({ pressed }) => [
-                styles.configListItemPressable,
-                item.trailingText ? styles.configListItemPressableWithTrailing : null,
-                pressed ? styles.configListItemPressed : null,
-              ]}
-            >
-              <View style={{ gap: 2, flex: 1 }}>
-                <Text style={styles.listTitle}>{item.title}</Text>
-                {item.subtitle ? <Text style={styles.listSubtitle}>{item.subtitle}</Text> : null}
-              </View>
-              {item.trailingText ? <Text style={styles.configListTrailingText}>{item.trailingText}</Text> : null}
-            </Pressable>
-          </View>
-        ))}
-      </View>
-    </Surface>
-  );
-}
-
 function InlineArchivedSection({
   title = "Archived",
   items,
@@ -3392,14 +2877,6 @@ function LabeledInput({
       style={[styles.input, multiline ? styles.textArea : null]}
       placeholderTextColor={colors.inkSoft}
     />
-  );
-}
-
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.chip, active ? styles.chipActive : null]}>
-      <Text style={[styles.chipLabel, active ? styles.chipLabelActive : null]}>{label}</Text>
-    </Pressable>
   );
 }
 

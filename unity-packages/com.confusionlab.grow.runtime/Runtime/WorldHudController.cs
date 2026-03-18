@@ -10,6 +10,17 @@ namespace ConfusionLab.Grow.Runtime
     [DisallowMultipleComponent]
     public sealed class WorldHudController : MonoBehaviour
     {
+        private const int HudButtonFontSize = 64;
+        private const int HudTitleFontSize = 64;
+        private const int HudDialogSpeakerFontSize = 68;
+        private const int HudDialogBodyFontSize = 56;
+        private const int HudDialogHintFontSize = 42;
+        private const float HudButtonCharacterSizeFactor = 0.16f;
+        private const float HudMapTitleCharacterSizeFactor = 0.085f;
+        private const float HudDialogSpeakerCharacterSizeFactor = 0.055f;
+        private const float HudDialogBodyCharacterSizeFactor = 0.045f;
+        private const float HudDialogHintCharacterSizeFactor = 0.03f;
+
         private sealed class HudQuad
         {
             public GameObject Root;
@@ -264,13 +275,13 @@ namespace ConfusionLab.Grow.Runtime
 
             mapBackdrop = CreatePanel("MapBackdrop", new Color(0.11f, 0.18f, 0.27f, 0.26f), "close_map");
             mapPanel = CreatePanel("MapPanel", new Color(0.99f, 0.95f, 0.88f, 0.98f));
-            mapTitle = CreateLabel("MapTitle", "Worlds", 86, new Color(0.15f, 0.28f, 0.4f), visualsRoot);
+            mapTitle = CreateLabel("MapTitle", "Worlds", HudTitleFontSize, new Color(0.15f, 0.28f, 0.4f), visualsRoot);
 
             dialogBackdrop = CreatePanel("DialogBackdrop", new Color(0.11f, 0.18f, 0.27f, 0.18f), "dialog_next");
             dialogPanel = CreatePanel("DialogPanel", new Color(1f, 0.98f, 0.92f, 0.98f), "dialog_next");
-            dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, 96, new Color(0.22f, 0.39f, 0.57f), TextAnchor.MiddleLeft);
-            dialogBodyText = CreateText("DialogBody", visualsRoot, 84, new Color(0.17f, 0.2f, 0.24f), TextAnchor.MiddleLeft);
-            dialogHintText = CreateText("DialogHint", visualsRoot, 66, new Color(0.42f, 0.48f, 0.56f), TextAnchor.MiddleCenter);
+            dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.MiddleLeft);
+            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.MiddleLeft);
+            dialogHintText = CreateText("DialogHint", visualsRoot, HudDialogHintFontSize, new Color(0.42f, 0.48f, 0.56f), TextAnchor.MiddleCenter);
 
             RebuildMapButtons();
             RefreshVisibility();
@@ -291,7 +302,7 @@ namespace ConfusionLab.Grow.Runtime
                 mapTitle.Label,
                 mapPanel.Transform.position + (mapPanel.Transform.up * (mapPanel.Transform.localScale.y * 0.34f)) - (mapPanel.Transform.forward * 0.08f),
                 mapPanel.Transform.rotation,
-                mapPanel.Transform.localScale.y * 0.12f
+                mapPanel.Transform.localScale.y * HudMapTitleCharacterSizeFactor
             );
             LayoutMapButtons();
 
@@ -326,7 +337,7 @@ namespace ConfusionLab.Grow.Runtime
                     (mapPanel.Transform.forward * 0.08f);
                 button.Transform.rotation = mapPanel.Transform.rotation;
                 button.Transform.localScale = new Vector3(buttonWidth, buttonHeight, 0.06f);
-                LayoutTextQuad(button, Vector2.zero, 0.24f);
+                LayoutTextQuad(button, Vector2.zero, HudButtonCharacterSizeFactor);
             }
         }
 
@@ -348,19 +359,19 @@ namespace ConfusionLab.Grow.Runtime
                 dialogSpeakerText,
                 panelPosition + (right * (-panelScale.x * 0.38f)) + (up * (panelScale.y * 0.24f)) - (forward * 0.08f),
                 rotation,
-                panelScale.y * 0.09f
+                panelScale.y * HudDialogSpeakerCharacterSizeFactor
             );
             LayoutText(
                 dialogBodyText,
                 panelPosition + (right * (-panelScale.x * 0.38f)) - (forward * 0.08f),
                 rotation,
-                panelScale.y * 0.075f
+                panelScale.y * HudDialogBodyCharacterSizeFactor
             );
             LayoutText(
                 dialogHintText,
                 panelPosition + (up * (-panelScale.y * 0.28f)) - (forward * 0.08f),
                 rotation,
-                panelScale.y * 0.055f
+                panelScale.y * HudDialogHintCharacterSizeFactor
             );
         }
 
@@ -501,7 +512,7 @@ namespace ConfusionLab.Grow.Runtime
         private HudQuad CreateButton(string name, string label, Color color, string actionId, Transform parent = null)
         {
             var button = CreatePanel(name, color, actionId, parent);
-            button.Label = CreateText(name + "_Label", button.Transform, 88, Color.white, TextAnchor.MiddleCenter);
+            button.Label = CreateText(name + "_Label", button.Transform, HudButtonFontSize, Color.white, TextAnchor.MiddleCenter);
             button.Label.text = label ?? string.Empty;
             return button;
         }
@@ -606,7 +617,7 @@ namespace ConfusionLab.Grow.Runtime
 
             if (quad.Label != null)
             {
-                LayoutTextQuad(quad, Vector2.zero, 0.24f);
+                LayoutTextQuad(quad, Vector2.zero, HudButtonCharacterSizeFactor);
             }
         }
 

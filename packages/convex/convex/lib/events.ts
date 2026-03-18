@@ -50,6 +50,14 @@ export async function insertDomainEvent(ctx: MutationCtx, event: DomainEvent) {
   return event;
 }
 
+function compareEventsByTime(left: DomainEvent, right: DomainEvent): number {
+  if (left.occurredAt !== right.occurredAt) {
+    return left.occurredAt.localeCompare(right.occurredAt);
+  }
+
+  return left.eventId.localeCompare(right.eventId);
+}
+
 function makeActionEvent(params: {
   familyId: string;
   childId: string;
@@ -95,6 +103,53 @@ export function assertCompletionCandidatesHaveUnlocks(
   throw new Error(
     `Quest "${missingUnlock.questId}" for ${missingUnlock.ownerScopeType}:${missingUnlock.ownerScopeId} completed without an eligible unlock. Add an active unlock for that scope before materializing progression.`,
   );
+}
+
+export function getActionRequestStatus(
+  events: DomainEvent[],
+  requestEventId: string,
+): "pending" | "approved" | "rejected" {
+  const latestResolution = [...events]
+    .filter(
+      (event): event is Extract<DomainEvent, { kind: "action_request_resolved" }> =>
+        event.kind === "action_request_resolved" &&
+        event.requestEventId === requestEventId,
+    )
+    .sort(compareEventsByTime)
+    .at(-1);
+
+  if (!latestResolution) {
+    return "pending";
+  }
+
+  return latestResolution.resolution;
+}
+
+export function getTicketRequestStatus(
+  events: DomainEvent[],
+  requestEventId: string,
+): "pending" | "purchased" | "rejected" {
+  const latestResolution = [...events]
+    .filter(
+      (
+        event,
+      ): event is
+        | Extract<DomainEvent, { kind: "ticket_request_rejected" }>
+        | Extract<DomainEvent, { kind: "ticket_purchased" }> =>
+        (event.kind === "ticket_request_rejected" ||
+          event.kind === "ticket_purchased") &&
+        event.requestEventId === requestEventId,
+    )
+    .sort(compareEventsByTime)
+    .at(-1);
+
+  if (!latestResolution) {
+    return "pending";
+  }
+
+  return latestResolution.kind === "ticket_purchased"
+    ? "purchased"
+    : "rejected";
 }
 
 export async function materializeProgression(ctx: MutationCtx, familyId: string) {

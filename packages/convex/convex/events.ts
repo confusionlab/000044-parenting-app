@@ -1,15 +1,36 @@
-import { createStableId, getLocalDateKey } from "@repo/domain";
-import { mutation } from "./_generated/server";
+import { createStableId, getLocalDateKey, type DomainEvent } from "@repo/domain";
+import { mutation, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 
 import { requireFamilyMembership } from "./lib/auth";
 import {
+  getActionRequestStatus,
+  getTicketRequestStatus,
   insertDomainEvent,
   logActionForChildren,
   materializeProgression,
   resolveTicket,
 } from "./lib/events";
 import { buildDashboardView, loadFamilyGraph } from "./lib/projections";
+
+async function loadFamilyEventsByKinds(
+  ctx: MutationCtx,
+  familyId: string,
+  kinds: DomainEvent["kind"][],
+): Promise<DomainEvent[]> {
+  const batches = await Promise.all(
+    kinds.map((kind) =>
+      ctx.db
+        .query("events")
+        .withIndex("by_family_kind", (query) =>
+          query.eq("familyId", familyId).eq("kind", kind),
+        )
+        .collect(),
+    ),
+  );
+
+  return batches.flatMap((rows) => rows.map((row) => row.payload));
+}
 
 export const logAction = mutation({
   args: {
@@ -77,6 +98,16 @@ export const approveActionRequest = mutation({
     if (!request || request.familyId !== args.familyId || request.kind !== "action_request_submitted") {
       throw new Error("Request not found.");
     }
+    const requestStatus = getActionRequestStatus(
+      await loadFamilyEventsByKinds(ctx, args.familyId, ["action_request_resolved"]),
+      args.requestEventId,
+    );
+    if (requestStatus === "approved") {
+      return { ok: true };
+    }
+    if (requestStatus === "rejected") {
+      throw new Error("Request already rejected.");
+    }
     await insertDomainEvent(ctx, {
       kind: "action_request_resolved",
       eventId: createStableId("evt"),
@@ -115,6 +146,16 @@ export const rejectActionRequest = mutation({
       .unique();
     if (!request || request.familyId !== args.familyId || request.kind !== "action_request_submitted") {
       throw new Error("Request not found.");
+    }
+    const requestStatus = getActionRequestStatus(
+      await loadFamilyEventsByKinds(ctx, args.familyId, ["action_request_resolved"]),
+      args.requestEventId,
+    );
+    if (requestStatus === "rejected") {
+      return { ok: true };
+    }
+    if (requestStatus === "approved") {
+      throw new Error("Request already approved.");
     }
     await insertDomainEvent(ctx, {
       kind: "action_request_resolved",
@@ -236,6 +277,19 @@ export const approveTicketRequest = mutation({
     if (!request || request.familyId !== args.familyId || request.kind !== "ticket_purchase_requested") {
       throw new Error("Ticket request not found.");
     }
+    const requestStatus = getTicketRequestStatus(
+      await loadFamilyEventsByKinds(ctx, args.familyId, [
+        "ticket_request_rejected",
+        "ticket_purchased",
+      ]),
+      args.requestEventId,
+    );
+    if (requestStatus === "purchased") {
+      return { ok: true };
+    }
+    if (requestStatus === "rejected") {
+      throw new Error("Ticket request already rejected.");
+    }
     const dashboard = await buildDashboardView(ctx, args.familyId);
     const balance =
       dashboard.projection.balancesByChild[request.childId!]?.[request.payload.snapshot.pointTypeId as string] ?? 0;
@@ -316,6 +370,19 @@ export const rejectTicketRequest = mutation({
       .unique();
     if (!request || request.familyId !== args.familyId || request.kind !== "ticket_purchase_requested") {
       throw new Error("Ticket request not found.");
+    }
+    const requestStatus = getTicketRequestStatus(
+      await loadFamilyEventsByKinds(ctx, args.familyId, [
+        "ticket_request_rejected",
+        "ticket_purchased",
+      ]),
+      args.requestEventId,
+    );
+    if (requestStatus === "rejected") {
+      return { ok: true };
+    }
+    if (requestStatus === "purchased") {
+      throw new Error("Ticket request already purchased.");
     }
     await insertDomainEvent(ctx, {
       kind: "ticket_request_rejected",

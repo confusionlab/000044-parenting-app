@@ -19,7 +19,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
+import { colors, radii, shadows, spacing } from "@repo/design-tokens";
 
 export type SegmentedPagerTab<T extends string> = {
   key: T;
