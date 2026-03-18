@@ -24,6 +24,59 @@ pnpm --filter @repo/kids-native-shell project:resolve
 
 `project:generate` now keeps CocoaPods in sync too, so the generated `.xcworkspace` is ready for React Native builds immediately after generation.
 
+## One-command local run
+
+From `apps/kids-native-shell`, use:
+
+```bash
+pnpm ios:dev
+```
+
+That command will:
+
+- export the Unity iOS library into `Vendor/Unity`
+- regenerate the Xcode project
+- resolve Swift packages
+- start Metro in the background if it is not already running
+- boot an iOS simulator
+- build the Debug app for that simulator
+- install and launch the app
+
+Optional env overrides:
+
+- `GROW_IOS_SIMULATOR_NAME`
+- `GROW_IOS_SIMULATOR_ID`
+
+## One-command real iPad run
+
+For real Unity and full-device testing, use:
+
+```bash
+pnpm ios:device
+```
+
+That command will:
+
+- export the Unity iOS library into `Vendor/Unity`
+- regenerate the Xcode project
+- resolve Swift packages
+- start Metro in the background if it is not already running
+- build a Debug device app for a connected physical iOS device
+- install it to the device
+- launch it on device
+
+By default it prefers a connected iPad. Optional env overrides:
+
+- `GROW_IOS_DEVICE_NAME`
+- `GROW_IOS_DEVICE_ID`
+- `GROW_IOS_DEVELOPMENT_TEAM`
+
+Real-device notes:
+
+- the iPad must be connected, unlocked, and trusted
+- Xcode signing must be set up on this Mac
+- `GROW_IOS_DEVELOPMENT_TEAM` helps if automatic signing needs an explicit team
+
 ## Build with real env
 
 The child shell reads its settings from:
@@ -56,6 +109,13 @@ pnpm --filter @repo/kids-native-shell project:resolve
 pnpm --filter @repo/kids-native-shell metro
 open GrowKids.xcworkspace
 ```
+
+## What Needs A Rebuild
+
+- React Native menu code only: keep Metro running and reload the app. No Unity export or Xcode rebuild needed.
+- Native shell Swift/Obj-C, `project.yml`, Podfile, or dependency changes: rerun `pnpm ios:dev`.
+- Unity C# or Unity-authored assets/content that ship through the embedded iOS export: rerun `pnpm ios:device` for real hardware testing, or `pnpm ios:dev` for simulator testing.
+- Env changes that affect generated build settings: rerun at least `pnpm project:generate`, and `pnpm ios:dev` is the safest full reset.
 
 If you open Xcode from Finder instead, add the same keys to `GrowKids > Edit Scheme > Run > Arguments > Environment Variables`.
 

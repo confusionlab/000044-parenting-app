@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$APP_DIR/../.." && pwd)"
+UNITY_DIR="$REPO_ROOT/apps/kids-unity"
+
+load_env_files() {
+  set -a
+  if [ -f "$REPO_ROOT/.env.local" ]; then
+    . "$REPO_ROOT/.env.local"
+  fi
+  if [ -f "$REPO_ROOT/apps/native/.env.local" ]; then
+    . "$REPO_ROOT/apps/native/.env.local"
+  fi
+  set +a
+}
+
+ensure_required_tool() {
+  local tool_name="$1"
+  if ! command -v "$tool_name" >/dev/null 2>&1; then
+    echo "Missing required tool: $tool_name" >&2
+    exit 1
+  fi
+}
+
+ensure_metro() {
+  local metro_log_dir="$APP_DIR/build/logs"
+  local metro_log_path="$metro_log_dir/metro.log"
+
+  mkdir -p "$metro_log_dir"
+
+  if curl --silent --fail http://127.0.0.1:8081/status >/dev/null 2>&1; then
+    echo "Metro already running on :8081"
+    return
+  fi
+
+  echo "Starting Metro in background..."
+  nohup pnpm metro >"$metro_log_path" 2>&1 &
+  local metro_pid=$!
+
+  for _ in $(seq 1 30); do
+    if curl --silent --fail http://127.0.0.1:8081/status >/dev/null 2>&1; then
+      echo "Metro started (pid $metro_pid)"
+      return
+    fi
+    sleep 1
+  done
+
+  echo "Metro did not become ready. Check $metro_log_path" >&2
+  exit 1
+}
+
+pick_device_id() {
+  if [ -n "${GROW_IOS_DEVICE_ID:-}" ]; then
+    echo "$GROW_IOS_DEVICE_ID"
+    return
+  fi
+
+  local requested_name="${GROW_IOS_DEVICE_NAME:-}"
+
+  python3 - "$requested_name" <<'PY'
+import json
+import subprocess
+import sys
+
+requested_name = sys.argv[1]
+
+raw = subprocess.check_output(["xcrun", "xcdevice", "list"], text=True)
+devices = json.loads(raw)
+
+physical = [
+    device for device in devices
+    if not device.get("simulator")
+    and device.get("available") is True
+    and device.get("platform") == "com.apple.platform.iphoneos"
+]
+
+if requested_name:
+    for device in physical:
+        if device.get("name") == requested_name:
+            print(device["identifier"])
+            sys.exit(0)
+
+for device in physical:
+    model_name = device.get("modelName", "")
+    name = device.get("name", "")
+    if "iPad" in model_name or "iPad" in name:
+        print(device["identifier"])
+        sys.exit(0)
+
+if physical:
+    print(physical[0]["identifier"])
+    sys.exit(0)
+
+sys.exit(1)
+PY
+}
+
+load_env_files
+
+ensure_required_tool pnpm
+ensure_required_tool xcodebuild
+ensure_required_tool xcrun
+ensure_required_tool curl
+ensure_required_tool python3
+
+export GROW_CLERK_PUBLISHABLE_KEY="${GROW_CLERK_PUBLISHABLE_KEY:-${EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:-}}"
+export GROW_CONVEX_URL="${GROW_CONVEX_URL:-${EXPO_PUBLIC_CONVEX_URL:-${CONVEX_URL:-}}}"
+export GROW_RELEASE_CHANNEL="${GROW_RELEASE_CHANNEL:-development}"
+export GROW_APP_SCHEME="${GROW_APP_SCHEME:-grow-kids}"
+export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
+
+cd "$APP_DIR"
+
+DEVICE_ID="$(pick_device_id || true)"
+if [ -z "$DEVICE_ID" ]; then
+  echo "No connected physical iOS device found. Connect and unlock your iPad, then trust this Mac if needed." >&2
+  exit 1
+fi
+
+DERIVED_DATA_PATH="${GROW_IOS_DERIVED_DATA_PATH:-$APP_DIR/build/DerivedData}"
+SOURCE_PACKAGES_PATH="${GROW_IOS_SOURCE_PACKAGES_PATH:-$DERIVED_DATA_PATH/SourcePackages}"
+APP_BUNDLE_PATH="$DERIVED_DATA_PATH/Build/Products/Debug-iphoneos/GrowKids.app"
+
+echo "Using device: $DEVICE_ID"
+
+echo "Exporting Unity iOS library..."
+pnpm --dir "$UNITY_DIR" export:ios
+
+echo "Generating Xcode project..."
+pnpm project:generate
+
+echo "Resolving Xcode packages..."
+pnpm project:resolve
+
+ensure_metro
+
+echo "Building GrowKids for the connected iOS device..."
+
+XCODEBUILD_ARGS=(
+  -workspace GrowKids.xcworkspace
+  -scheme GrowKids
+  -configuration Debug
+  -destination "id=$DEVICE_ID"
+  -derivedDataPath "$DERIVED_DATA_PATH"
+  -clonedSourcePackagesDirPath "$SOURCE_PACKAGES_PATH"
+  -allowProvisioningUpdates
+  -allowProvisioningDeviceRegistration
+  GROW_CLERK_PUBLISHABLE_KEY="$GROW_CLERK_PUBLISHABLE_KEY"
+  GROW_CONVEX_URL="$GROW_CONVEX_URL"
+  GROW_RELEASE_CHANNEL="$GROW_RELEASE_CHANNEL"
+  GROW_APP_SCHEME="$GROW_APP_SCHEME"
+  PRODUCT_BUNDLE_IDENTIFIER="$GROW_IOS_BUNDLE_ID"
+  build
+)
+
+if [ -n "${GROW_IOS_DEVELOPMENT_TEAM:-}" ]; then
+  XCODEBUILD_ARGS+=(DEVELOPMENT_TEAM="$GROW_IOS_DEVELOPMENT_TEAM")
+fi
+
+xcodebuild "${XCODEBUILD_ARGS[@]}"
+
+if [ ! -d "$APP_BUNDLE_PATH" ]; then
+  echo "Expected app bundle missing at $APP_BUNDLE_PATH" >&2
+  exit 1
+fi
+
+echo "Installing app on device..."
+xcrun devicectl device install app --device "$DEVICE_ID" "$APP_BUNDLE_PATH"
+
+echo "Launching app on device..."
+xcrun devicectl device process launch --device "$DEVICE_ID" --terminate-existing "$GROW_IOS_BUNDLE_ID"
+
+echo
+echo "GrowKids is running on the connected iOS device."
+echo "Metro logs: $APP_DIR/build/logs/metro.log"

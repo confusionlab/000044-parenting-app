@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+REPO_ROOT="$(cd "$APP_DIR/../.." && pwd)"
+UNITY_DIR="$REPO_ROOT/apps/kids-unity"
+
+load_env_files() {
+  set -a
+  if [ -f "$REPO_ROOT/.env.local" ]; then
+    . "$REPO_ROOT/.env.local"
+  fi
+  if [ -f "$REPO_ROOT/apps/native/.env.local" ]; then
+    . "$REPO_ROOT/apps/native/.env.local"
+  fi
+  set +a
+}
+
+ensure_required_tool() {
+  local tool_name="$1"
+  if ! command -v "$tool_name" >/dev/null 2>&1; then
+    echo "Missing required tool: $tool_name" >&2
+    exit 1
+  fi
+}
+
+ensure_metro() {
+  local metro_log_dir="$APP_DIR/build/logs"
+  local metro_log_path="$metro_log_dir/metro.log"
+
+  mkdir -p "$metro_log_dir"
+
+  if curl --silent --fail http://127.0.0.1:8081/status >/dev/null 2>&1; then
+    echo "Metro already running on :8081"
+    return
+  fi
+
+  echo "Starting Metro in background..."
+  nohup pnpm metro >"$metro_log_path" 2>&1 &
+  local metro_pid=$!
+
+  for _ in $(seq 1 30); do
+    if curl --silent --fail http://127.0.0.1:8081/status >/dev/null 2>&1; then
+      echo "Metro started (pid $metro_pid)"
+      return
+    fi
+    sleep 1
+  done
+
+  echo "Metro did not become ready. Check $metro_log_path" >&2
+  exit 1
+}
+
+pick_simulator_id() {
+  if [ -n "${GROW_IOS_SIMULATOR_ID:-}" ]; then
+    echo "$GROW_IOS_SIMULATOR_ID"
+    return
+  fi
+
+  local requested_name="${GROW_IOS_SIMULATOR_NAME:-iPhone 16}"
+  local available_devices
+  available_devices="$(xcrun simctl list devices available)"
+
+  local matched_id
+  matched_id="$(
+    printf '%s\n' "$available_devices" \
+      | awk -v name="$requested_name" '
+          index($0, name " (") {
+            if (match($0, /\(([0-9A-F-]+)\)/)) {
+              print substr($0, RSTART + 1, RLENGTH - 2)
+              exit
+            }
+          }
+        '
+  )"
+
+  if [ -n "$matched_id" ]; then
+    echo "$matched_id"
+    return
+  fi
+
+  matched_id="$(
+    printf '%s\n' "$available_devices" \
+      | awk '
+          /iPhone/ {
+            if (match($0, /\(([0-9A-F-]+)\)/)) {
+              print substr($0, RSTART + 1, RLENGTH - 2)
+              exit
+            }
+          }
+        '
+  )"
+
+  if [ -z "$matched_id" ]; then
+    echo "No available iOS simulator found." >&2
+    exit 1
+  fi
+
+  echo "$matched_id"
+}
+
+load_env_files
+
+ensure_required_tool pnpm
+ensure_required_tool xcodebuild
+ensure_required_tool xcrun
+ensure_required_tool curl
+
+export GROW_CLERK_PUBLISHABLE_KEY="${GROW_CLERK_PUBLISHABLE_KEY:-${EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:-}}"
+export GROW_CONVEX_URL="${GROW_CONVEX_URL:-${EXPO_PUBLIC_CONVEX_URL:-${CONVEX_URL:-}}}"
+export GROW_RELEASE_CHANNEL="${GROW_RELEASE_CHANNEL:-development}"
+export GROW_APP_SCHEME="${GROW_APP_SCHEME:-grow-kids}"
+export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
+
+cd "$APP_DIR"
+
+echo "Exporting Unity iOS library..."
+pnpm --dir "$UNITY_DIR" export:ios
+
+echo "Generating Xcode project..."
+pnpm project:generate
+
+echo "Resolving Xcode packages..."
+pnpm project:resolve
+
+ensure_metro
+
+SIMULATOR_ID="$(pick_simulator_id)"
+DERIVED_DATA_PATH="${GROW_IOS_DERIVED_DATA_PATH:-$APP_DIR/build/DerivedData}"
+SOURCE_PACKAGES_PATH="${GROW_IOS_SOURCE_PACKAGES_PATH:-$DERIVED_DATA_PATH/SourcePackages}"
+APP_BUNDLE_PATH="$DERIVED_DATA_PATH/Build/Products/Debug-iphonesimulator/GrowKids.app"
+
+echo "Booting simulator $SIMULATOR_ID..."
+open -a Simulator >/dev/null 2>&1 || true
+xcrun simctl boot "$SIMULATOR_ID" >/dev/null 2>&1 || true
+
+echo "Building GrowKids for the iOS simulator..."
+xcodebuild \
+  -workspace GrowKids.xcworkspace \
+  -scheme GrowKids \
+  -configuration Debug \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+  -derivedDataPath "$DERIVED_DATA_PATH" \
+  -clonedSourcePackagesDirPath "$SOURCE_PACKAGES_PATH" \
+  GROW_CLERK_PUBLISHABLE_KEY="$GROW_CLERK_PUBLISHABLE_KEY" \
+  GROW_CONVEX_URL="$GROW_CONVEX_URL" \
+  GROW_RELEASE_CHANNEL="$GROW_RELEASE_CHANNEL" \
+  GROW_APP_SCHEME="$GROW_APP_SCHEME" \
+  PRODUCT_BUNDLE_IDENTIFIER="$GROW_IOS_BUNDLE_ID" \
+  build
+
+if [ ! -d "$APP_BUNDLE_PATH" ]; then
+  echo "Expected app bundle missing at $APP_BUNDLE_PATH" >&2
+  exit 1
+fi
+
+echo "Installing app on simulator..."
+xcrun simctl install "$SIMULATOR_ID" "$APP_BUNDLE_PATH"
+
+echo "Launching app..."
+xcrun simctl terminate "$SIMULATOR_ID" "$GROW_IOS_BUNDLE_ID" >/dev/null 2>&1 || true
+xcrun simctl launch "$SIMULATOR_ID" "$GROW_IOS_BUNDLE_ID"
+
+echo
+echo "GrowKids is running on the simulator."
+echo "Metro logs: $APP_DIR/build/logs/metro.log"
