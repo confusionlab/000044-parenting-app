@@ -7,7 +7,7 @@
     "ios:dev:full": "GROW_IOS_REGENERATE_PROJECT=1 bash ./scripts/dev-ios.sh",
     "ios:device": "bash ./scripts/device-ios.sh",
     "ios:device:full": "GROW_IOS_REGENERATE_PROJECT=1 bash ./scripts/device-ios.sh",
-    "rn:dev": "pnpm metro",
+    "rn:dev": "bash ./scripts/rn-dev.sh",
     "project:generate": "bash ./scripts/generate-project.sh",
     "project:pods": "pod install",
     "project:resolve": "if [ ! -d GrowKids.xcworkspace ]; then bash ./scripts/generate-project.sh; fi && DERIVED_DATA_PATH=\"${GROW_IOS_DERIVED_DATA_PATH:-$PWD/build/DerivedData}\" && SOURCE_PACKAGES_PATH=\"${GROW_IOS_SOURCE_PACKAGES_PATH:-$DERIVED_DATA_PATH/SourcePackages}\" && xcodebuild -resolvePackageDependencies -workspace GrowKids.xcworkspace -scheme GrowKids -derivedDataPath \"$DERIVED_DATA_PATH\" -clonedSourcePackagesDirPath \"$SOURCE_PACKAGES_PATH\"",
