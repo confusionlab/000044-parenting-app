@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "ios:dev": "bash ./scripts/dev-ios.sh",
+    "ios:dev:full": "GROW_IOS_REGENERATE_PROJECT=1 bash ./scripts/dev-ios.sh",
     "ios:device": "bash ./scripts/device-ios.sh",
+    "ios:device:full": "GROW_IOS_REGENERATE_PROJECT=1 bash ./scripts/device-ios.sh",
     "rn:dev": "pnpm metro",
     "project:generate": "bash ./scripts/generate-project.sh",
     "project:pods": "pod install",

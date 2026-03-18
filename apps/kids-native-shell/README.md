@@ -35,7 +35,7 @@ pnpm ios:dev
 That command will:
 
 - export the Unity iOS library into `Vendor/Unity`
-- regenerate the Xcode project
+- reuse the existing Xcode project and signing settings by default
 - resolve Swift packages
 - start Metro in the background if it is not already running
 - boot an iOS simulator
@@ -68,7 +68,7 @@ pnpm ios:device
 That command will:
 
 - export the Unity iOS library into `Vendor/Unity`
-- regenerate the Xcode project
+- reuse the existing Xcode project and signing settings by default
 - resolve Swift packages
 - start Metro in the background if it is not already running
 - build a Debug device app for a connected physical iOS device
@@ -85,8 +85,9 @@ Real-device notes:
 
 - the iPad must be connected, unlocked, and trusted
 - Xcode signing must be set up on this Mac
-- the script will try to auto-detect an Apple Development team from your local signing identities
-- `GROW_IOS_DEVELOPMENT_TEAM` lets you override that if automatic detection picks the wrong team
+- normal `pnpm ios:device` will not overwrite your Xcode-selected development team
+- if you want a fresh regenerated project, use `pnpm ios:device:full`
+- only force `DEVELOPMENT_TEAM` from env when you explicitly set `GROW_IOS_FORCE_DEVELOPMENT_TEAM=1`
 - if automatic signing cannot create a profile for the default bundle id, override `GROW_IOS_BUNDLE_ID` with a unique personal dev id such as `com.<yourname>.growkids.dev`
 
 ## Build with real env

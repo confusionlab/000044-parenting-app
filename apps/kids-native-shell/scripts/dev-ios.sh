@@ -29,11 +29,12 @@ ensure_required_tool() {
   fi
 }
 
-detect_development_team() {
-  if command -v security >/dev/null 2>&1; then
-    security find-identity -v -p codesigning 2>/dev/null \
-      | sed -n 's/.*(\([A-Z0-9]\{10\}\))".*/\1/p' \
-      | head -n 1
+ensure_project_generated() {
+  if [ ! -d "$APP_DIR/GrowKids.xcworkspace" ] || [ "${GROW_IOS_REGENERATE_PROJECT:-0}" = "1" ]; then
+    echo "Generating Xcode project..."
+    pnpm project:generate
+  else
+    echo "Reusing existing Xcode project and signing settings."
   fi
 }
 
@@ -124,15 +125,13 @@ export GROW_CONVEX_URL="${GROW_CONVEX_URL:-${EXPO_PUBLIC_CONVEX_URL:-${CONVEX_UR
 export GROW_RELEASE_CHANNEL="${GROW_RELEASE_CHANNEL:-development}"
 export GROW_APP_SCHEME="${GROW_APP_SCHEME:-grow-kids}"
 export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
-export GROW_IOS_DEVELOPMENT_TEAM="${GROW_IOS_DEVELOPMENT_TEAM:-$(detect_development_team)}"
 
 cd "$APP_DIR"
 
 echo "Exporting Unity iOS library..."
 pnpm --dir "$UNITY_DIR" export:ios
 
-echo "Generating Xcode project..."
-pnpm project:generate
+ensure_project_generated
 
 echo "Resolving Xcode packages..."
 pnpm project:resolve
@@ -149,19 +148,28 @@ open -a Simulator >/dev/null 2>&1 || true
 xcrun simctl boot "$SIMULATOR_ID" >/dev/null 2>&1 || true
 
 echo "Building GrowKids for the iOS simulator..."
-xcodebuild \
-  -workspace GrowKids.xcworkspace \
-  -scheme GrowKids \
-  -configuration Debug \
-  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-  -derivedDataPath "$DERIVED_DATA_PATH" \
-  -clonedSourcePackagesDirPath "$SOURCE_PACKAGES_PATH" \
-  GROW_CLERK_PUBLISHABLE_KEY="$GROW_CLERK_PUBLISHABLE_KEY" \
-  GROW_CONVEX_URL="$GROW_CONVEX_URL" \
-  GROW_RELEASE_CHANNEL="$GROW_RELEASE_CHANNEL" \
-  GROW_APP_SCHEME="$GROW_APP_SCHEME" \
-  PRODUCT_BUNDLE_IDENTIFIER="$GROW_IOS_BUNDLE_ID" \
-  build
+XCODEBUILD_ARGS=(
+  -workspace GrowKids.xcworkspace
+  -scheme GrowKids
+  -configuration Debug
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID"
+  -derivedDataPath "$DERIVED_DATA_PATH"
+  -clonedSourcePackagesDirPath "$SOURCE_PACKAGES_PATH"
+  GROW_CLERK_PUBLISHABLE_KEY="$GROW_CLERK_PUBLISHABLE_KEY"
+  GROW_CONVEX_URL="$GROW_CONVEX_URL"
+  GROW_RELEASE_CHANNEL="$GROW_RELEASE_CHANNEL"
+  GROW_APP_SCHEME="$GROW_APP_SCHEME"
+)
+
+if [ -n "${GROW_IOS_BUNDLE_ID:-}" ]; then
+  XCODEBUILD_ARGS+=(PRODUCT_BUNDLE_IDENTIFIER="$GROW_IOS_BUNDLE_ID")
+fi
+
+if [ "${GROW_IOS_FORCE_DEVELOPMENT_TEAM:-0}" = "1" ] && [ -n "${GROW_IOS_DEVELOPMENT_TEAM:-}" ]; then
+  XCODEBUILD_ARGS+=(DEVELOPMENT_TEAM="$GROW_IOS_DEVELOPMENT_TEAM")
+fi
+
+xcodebuild "${XCODEBUILD_ARGS[@]}" build
 
 if [ ! -d "$APP_BUNDLE_PATH" ]; then
   echo "Expected app bundle missing at $APP_BUNDLE_PATH" >&2
