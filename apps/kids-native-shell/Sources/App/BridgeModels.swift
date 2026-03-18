@@ -383,6 +383,7 @@ struct ChildSelectorEnvelope: Codable, Equatable {
 
 enum UnityBridgeEvent: Decodable {
   case ready
+  case openMenu
   case refreshSnapshot
   case requestTicket(RequestTicketPayload)
   case requestActionCredit(RequestActionCreditPayload)
@@ -439,6 +440,8 @@ enum UnityBridgeEvent: Decodable {
     switch kind {
     case "ready":
       self = .ready
+    case "open_menu":
+      self = .openMenu
     case "refresh_snapshot":
       self = .refreshSnapshot
     case "request_ticket":

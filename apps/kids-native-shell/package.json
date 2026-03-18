@@ -4,10 +4,30 @@
   "private": true,
   "scripts": {
     "project:generate": "bash ./scripts/generate-project.sh",
-    "project:resolve": "xcodebuild -resolvePackageDependencies -project GrowKids.xcodeproj",
-    "build": "xcodebuild -project GrowKids.xcodeproj -scheme GrowKids -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO GROW_CLERK_PUBLISHABLE_KEY=\"${GROW_CLERK_PUBLISHABLE_KEY:-}\" GROW_CONVEX_URL=\"${GROW_CONVEX_URL:-}\" GROW_RELEASE_CHANNEL=\"${GROW_RELEASE_CHANNEL:-development}\" GROW_APP_SCHEME=\"${GROW_APP_SCHEME:-grow-kids}\" PRODUCT_BUNDLE_IDENTIFIER=\"${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}\" build",
-    "typecheck": "test -f project.yml",
+    "project:pods": "pod install",
+    "project:resolve": "if [ ! -d GrowKids.xcworkspace ]; then bash ./scripts/generate-project.sh; fi && xcodebuild -resolvePackageDependencies -workspace GrowKids.xcworkspace -scheme GrowKids",
+    "build": "if [ ! -d GrowKids.xcworkspace ]; then bash ./scripts/generate-project.sh; fi && xcodebuild -workspace GrowKids.xcworkspace -scheme GrowKids -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO GROW_CLERK_PUBLISHABLE_KEY=\"${GROW_CLERK_PUBLISHABLE_KEY:-}\" GROW_CONVEX_URL=\"${GROW_CONVEX_URL:-}\" GROW_RELEASE_CHANNEL=\"${GROW_RELEASE_CHANNEL:-development}\" GROW_APP_SCHEME=\"${GROW_APP_SCHEME:-grow-kids}\" PRODUCT_BUNDLE_IDENTIFIER=\"${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}\" build",
+    "metro": "react-native start --config metro.config.js",
+    "typecheck": "tsc --noEmit",
     "lint": "test -d Sources",
     "clean": "rm -rf GrowKids.xcodeproj"
+  },
+  "dependencies": {
+    "@babel/runtime": "^7.29.0",
+    "@repo/design-tokens": "workspace:*",
+    "@repo/ui-native": "workspace:*",
+    "react": "19.2.0",
+    "react-native": "0.83.2"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "@react-native-community/cli": "20.0.2",
+    "@react-native-community/cli-platform-ios": "20.0.2",
+    "@react-native/babel-preset": "0.83.2",
+    "@react-native/metro-config": "0.83.2",
+    "@repo/typescript-config": "workspace:*",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.1.12",
+    "typescript": "^5.9.2"
   }
 }

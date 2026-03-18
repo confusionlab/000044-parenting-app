@@ -5,10 +5,12 @@ import SwiftUI
 struct RootView: View {
   @StateObject private var sessionStore = AppSessionStore()
   @StateObject private var unityRuntimeLoader = UnityRuntimeLoader.shared
+  @StateObject private var presentationStore = ChildPresentationStore.shared
 
   var body: some View {
     content
       .background(Color(red: 0.96, green: 0.93, blue: 0.88).ignoresSafeArea())
+      .background(WindowCaptureView())
   }
 
   @ViewBuilder
@@ -30,7 +32,8 @@ struct RootView: View {
       ChildExperienceView(
         bootstrap: bootstrap,
         sessionStore: sessionStore,
-        unityRuntimeLoader: unityRuntimeLoader
+        unityRuntimeLoader: unityRuntimeLoader,
+        presentationStore: presentationStore
       )
     case .failure(let message):
       FailureStateView(message: message)

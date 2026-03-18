@@ -53,6 +53,15 @@ namespace ConfusionLab.Grow.Runtime
             });
         }
 
+        public static void EmitOpenMenu()
+        {
+            Emit(new
+            {
+                kind = "open_menu",
+                payload = new { },
+            });
+        }
+
         public static void EmitRefreshSnapshot()
         {
             Emit(new

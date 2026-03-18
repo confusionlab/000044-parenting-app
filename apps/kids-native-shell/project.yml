@@ -7,6 +7,7 @@ settings:
     SWIFT_VERSION: 6.0
     IPHONEOS_DEPLOYMENT_TARGET: 17.0
     PRODUCT_BUNDLE_IDENTIFIER: com.confusionlab.grow.kids
+    USER_SCRIPT_SANDBOXING: NO
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1,2"
     DEVELOPMENT_TEAM: ""
@@ -66,6 +67,7 @@ targets:
         GROW_CONVEX_URL: $(GROW_CONVEX_URL)
         GROW_RELEASE_CHANNEL: $(GROW_RELEASE_CHANNEL)
         GROW_APP_SCHEME: $(GROW_APP_SCHEME)
+        UIViewControllerBasedStatusBarAppearance: false
     preBuildScripts:
       - name: Embed Unity Runtime If Present
         shell: /bin/sh
@@ -99,3 +101,18 @@ targets:
           else
             echo "warning: Unity Data folder not found at $UNITY_DATA_SOURCE"
           fi
+      - name: Bundle React Native Menu
+        shell: /bin/sh
+        inputFiles:
+          - $(SRCROOT)/index.js
+          - $(SRCROOT)/babel.config.js
+          - $(SRCROOT)/metro.config.js
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/main.jsbundle
+        script: |
+          set -eu
+          export PROJECT_ROOT="$SRCROOT"
+          export ENTRY_FILE=index.js
+          export WITH_ENVIRONMENT="$SRCROOT/node_modules/react-native/scripts/xcode/with-environment.sh"
+          export REACT_NATIVE_XCODE="$SRCROOT/node_modules/react-native/scripts/react-native-xcode.sh"
+          /bin/sh -c "$WITH_ENVIRONMENT $REACT_NATIVE_XCODE"

@@ -19,6 +19,11 @@ build
 apps/native/ios
 apps/native/android
 apps/kids-native-shell/GrowKids.xcodeproj
+apps/kids-native-shell/GrowKids.xcworkspace
+apps/kids-native-shell/Pods
+apps/kids-native-shell/.xcode.env
+apps/kids-native-shell/.xcode.env.local
+apps/kids-native-shell/PrivacyInfo.xcprivacy
 apps/kids-unity/Library
 apps/kids-unity/Logs
 apps/kids-unity/Temp

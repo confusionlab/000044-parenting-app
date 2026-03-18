@@ -24,3 +24,7 @@ export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
 cd "$APP_DIR"
 xcodegen generate
 python3 "$SCRIPT_DIR/apply_local_settings.py" "$APP_DIR/GrowKids.xcodeproj/project.pbxproj"
+
+if [ -f "$APP_DIR/Podfile" ]; then
+  pod install
+fi

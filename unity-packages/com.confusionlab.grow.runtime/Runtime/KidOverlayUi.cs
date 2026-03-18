@@ -486,8 +486,7 @@ namespace ConfusionLab.Grow.Runtime
             });
             BindClickable(root.Q<VisualElement>("MenuButton"), () =>
             {
-                overlayMode = OverlayMode.Menu;
-                RefreshUi();
+                bootstrapController?.OpenMenu();
             });
             BindClickable(root.Q<VisualElement>("MenuBackdropButton"), CloseOverlays);
             BindClickable(root.Q<VisualElement>("MapBackdropButton"), CloseOverlays);

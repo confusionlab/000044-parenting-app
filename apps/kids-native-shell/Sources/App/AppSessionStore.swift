@@ -26,7 +26,11 @@ final class AppSessionStore: ObservableObject {
   }
 
   @Published private(set) var state: State = .loadingAuth
-  @Published private(set) var runtimeErrorMessage: String?
+  @Published private(set) var runtimeErrorMessage: String? {
+    didSet {
+      GrowKidsMenuBridgeStore.shared.updateRuntimeError(runtimeErrorMessage)
+    }
+  }
 
   private let environment: AppEnvironment
   private let bootstrapFileStore: BootstrapFileStore
@@ -69,6 +73,7 @@ final class AppSessionStore: ObservableObject {
       convexClient = nil
     }
     selectedChildContext = loadPersistedSelectedChildContext()
+    GrowKidsMenuBridgeStore.shared.bind(sessionStore: self)
     log("init isConfigured=\(environment.isConfigured) selectedChild=\(selectedChildContext?.childId ?? "none")")
     observeUnityEvents()
     startAuthObservation()
@@ -78,12 +83,29 @@ final class AppSessionStore: ObservableObject {
     runtimeErrorMessage = nil
     switch authStatus {
     case .authenticated:
-      subscribeToBootstrapIfPossible(force: true)
+      subscribeToBootstrapIfPossible(force: true, preserveVisibleState: true)
     case .unauthenticated:
       state = .unauthenticated
     case .loading:
       state = .loadingAuth
     }
+  }
+
+  func refreshSnapshotFromMenu() {
+    if lastReadyBootstrap != nil {
+      subscribeToBootstrapIfPossible(force: true, preserveVisibleState: true)
+      return
+    }
+
+    retryBootstrap()
+  }
+
+  func requestTicketFromMenu(_ ticketDefinitionId: String) async {
+    await requestTicket(ticketDefinitionId, fromUnity: false)
+  }
+
+  func requestActionCreditFromMenu(_ actionDefinitionId: String, noteText: String?) async {
+    await requestActionCredit(actionDefinitionId, noteText: noteText, fromUnity: false)
   }
 
   func selectChild(_ childId: String) {
@@ -117,6 +139,11 @@ final class AppSessionStore: ObservableObject {
       await convexClient.logout()
       state = .unauthenticated
     }
+  }
+
+  private func updateLastReadyBootstrap(_ bootstrap: ChildBootstrapEnvelope?) {
+    lastReadyBootstrap = bootstrap
+    GrowKidsMenuBridgeStore.shared.updateBootstrap(bootstrap)
   }
 
   private func startAuthObservation() {
@@ -162,7 +189,7 @@ final class AppSessionStore: ObservableObject {
           self.selectedChildContext = nil
           self.activeSubscriptionContext = nil
           self.hasRecordedLaunch = false
-          self.lastReadyBootstrap = nil
+          self.updateLastReadyBootstrap(nil)
           self.runtimeErrorMessage = nil
           self.clearPersistedSelectedChildContext()
           self.state = .unauthenticated
@@ -297,7 +324,7 @@ final class AppSessionStore: ObservableObject {
       bootstrapSubscription?.cancel()
       bootstrapSubscription = nil
       activeSubscriptionContext = nil
-      lastReadyBootstrap = nil
+      updateLastReadyBootstrap(nil)
       state = .failure("No family membership found for this account.")
       return
     }
@@ -306,7 +333,7 @@ final class AppSessionStore: ObservableObject {
       bootstrapSubscription?.cancel()
       bootstrapSubscription = nil
       activeSubscriptionContext = nil
-      lastReadyBootstrap = nil
+      updateLastReadyBootstrap(nil)
       state = .failure("Add a child profile in the parent app before using Grow Kids.")
       return
     }
@@ -341,13 +368,16 @@ final class AppSessionStore: ObservableObject {
     bootstrapSubscription?.cancel()
     bootstrapSubscription = nil
     activeSubscriptionContext = nil
-    lastReadyBootstrap = nil
+    updateLastReadyBootstrap(nil)
     runtimeErrorMessage = nil
     state = .selectingChild(envelope)
   }
 
-  private func subscribeToBootstrapIfPossible(force: Bool = false) {
-    log("subscribeToBootstrapIfPossible force=\(force) authStatus=\(describe(authStatus)) selectedChild=\(selectedChildContext?.childId ?? "none")")
+  private func subscribeToBootstrapIfPossible(
+    force: Bool = false,
+    preserveVisibleState: Bool = false
+  ) {
+    log("subscribeToBootstrapIfPossible force=\(force) preserveVisibleState=\(preserveVisibleState) authStatus=\(describe(authStatus)) selectedChild=\(selectedChildContext?.childId ?? "none")")
     guard environment.isConfigured else {
       state = .failure(environment.configurationIssues.joined(separator: "\n"))
       return
@@ -392,7 +422,9 @@ final class AppSessionStore: ObservableObject {
     }
 
     runtimeErrorMessage = nil
-    state = .loadingSnapshot
+    if !(preserveVisibleState && lastReadyBootstrap != nil) {
+      state = .loadingSnapshot
+    }
     let args = convexArgs {
       setArg("familyId", value: selectedChildContext.familyId, in: &$0)
       setArg("childId", value: selectedChildContext.childId, in: &$0)
@@ -427,7 +459,7 @@ final class AppSessionStore: ObservableObject {
           guard let self else { return }
           do {
             try self.bootstrapFileStore.write(bootstrap)
-            self.lastReadyBootstrap = bootstrap
+            self.updateLastReadyBootstrap(bootstrap)
             UnityRuntimeLoader.shared.pushBootstrapIfRunning(bootstrap)
             self.runtimeErrorMessage = nil
             self.state = .ready(bootstrap)
@@ -482,7 +514,146 @@ final class AppSessionStore: ObservableObject {
     }
   }
 
+  private func requestTicket(_ ticketDefinitionId: String, fromUnity: Bool) async {
+    guard let selectedChildContext else {
+      let message = "No child is selected."
+      runtimeErrorMessage = message
+      if fromUnity {
+        UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+          code: "child_selection_missing",
+          message: message
+        )
+      }
+      GrowKidsMenuBridgeStore.shared.publishRequestResult(
+        requestKind: "ticket",
+        success: false,
+        message: message
+      )
+      return
+    }
+
+    do {
+      _ = try await performAckMutation("childApp:requestTicket") {
+        setArg("familyId", value: selectedChildContext.familyId, in: &$0)
+        setArg("childId", value: selectedChildContext.childId, in: &$0)
+        setArg("ticketDefinitionId", value: ticketDefinitionId, in: &$0)
+      }
+      runtimeErrorMessage = nil
+      if fromUnity {
+        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
+          requestKind: "ticket",
+          success: true,
+          message: nil
+        )
+      }
+      GrowKidsMenuBridgeStore.shared.publishRequestResult(
+        requestKind: "ticket",
+        success: true,
+        message: nil
+      )
+      subscribeToBootstrapIfPossible(force: true)
+    } catch {
+      let errorDescription = describeError(error)
+      log("ticket request error: \(errorDescription)")
+      runtimeErrorMessage = errorDescription
+      if fromUnity {
+        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
+          requestKind: "ticket",
+          success: false,
+          message: errorDescription
+        )
+      }
+      GrowKidsMenuBridgeStore.shared.publishRequestResult(
+        requestKind: "ticket",
+        success: false,
+        message: errorDescription
+      )
+      UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+        code: "mutation_error",
+        message: errorDescription
+      )
+      if lastReadyBootstrap != nil {
+        subscribeToBootstrapIfPossible(force: true, preserveVisibleState: true)
+      }
+    }
+  }
+
+  private func requestActionCredit(
+    _ actionDefinitionId: String,
+    noteText: String?,
+    fromUnity: Bool
+  ) async {
+    guard let selectedChildContext else {
+      let message = "No child is selected."
+      runtimeErrorMessage = message
+      if fromUnity {
+        UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+          code: "child_selection_missing",
+          message: message
+        )
+      }
+      GrowKidsMenuBridgeStore.shared.publishRequestResult(
+        requestKind: "action",
+        success: false,
+        message: message
+      )
+      return
+    }
+
+    do {
+      _ = try await performAckMutation("childApp:requestActionCredit") {
+        setArg("familyId", value: selectedChildContext.familyId, in: &$0)
+        setArg("childId", value: selectedChildContext.childId, in: &$0)
+        setArg("actionDefinitionId", value: actionDefinitionId, in: &$0)
+        setOptionalStringArg("noteText", value: noteText, trimWhitespace: true, in: &$0)
+      }
+      runtimeErrorMessage = nil
+      if fromUnity {
+        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
+          requestKind: "action",
+          success: true,
+          message: nil
+        )
+      }
+      GrowKidsMenuBridgeStore.shared.publishRequestResult(
+        requestKind: "action",
+        success: true,
+        message: nil
+      )
+      subscribeToBootstrapIfPossible(force: true, preserveVisibleState: true)
+    } catch {
+      let errorDescription = describeError(error)
+      log("action request error: \(errorDescription)")
+      runtimeErrorMessage = errorDescription
+      if fromUnity {
+        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
+          requestKind: "action",
+          success: false,
+          message: errorDescription
+        )
+      }
+      GrowKidsMenuBridgeStore.shared.publishRequestResult(
+        requestKind: "action",
+        success: false,
+        message: errorDescription
+      )
+      UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(
+        code: "mutation_error",
+        message: errorDescription
+      )
+      if lastReadyBootstrap != nil {
+        subscribeToBootstrapIfPossible(force: true, preserveVisibleState: true)
+      }
+    }
+  }
+
   private func handleUnityEvent(_ event: UnityBridgeEvent) async {
+    if case .openMenu = event {
+      ChildPresentationStore.shared.openMenu()
+      runtimeErrorMessage = nil
+      return
+    }
+
     guard let convexClient else {
       let message = "Convex client is not configured."
       runtimeErrorMessage = message
@@ -512,30 +683,17 @@ final class AppSessionStore: ObservableObject {
         }
         runtimeErrorMessage = nil
         return
+      case .openMenu:
+        return
       case .refreshSnapshot:
         retryBootstrap()
       case .requestTicket(let payload):
-        _ = try await performAckMutation("childApp:requestTicket") {
-          setArg("familyId", value: selectedChildContext.familyId, in: &$0)
-          setArg("childId", value: selectedChildContext.childId, in: &$0)
-          setArg("ticketDefinitionId", value: payload.ticketDefinitionId, in: &$0)
-        }
-        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
-          requestKind: "ticket",
-          success: true,
-          message: nil
-        )
+        await requestTicket(payload.ticketDefinitionId, fromUnity: true)
       case .requestActionCredit(let payload):
-        _ = try await performAckMutation("childApp:requestActionCredit") {
-          setArg("familyId", value: selectedChildContext.familyId, in: &$0)
-          setArg("childId", value: selectedChildContext.childId, in: &$0)
-          setArg("actionDefinitionId", value: payload.actionDefinitionId, in: &$0)
-          setOptionalStringArg("noteText", value: payload.noteText, trimWhitespace: true, in: &$0)
-        }
-        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
-          requestKind: "action",
-          success: true,
-          message: nil
+        await requestActionCredit(
+          payload.actionDefinitionId,
+          noteText: payload.noteText,
+          fromUnity: true
         )
       case .generateAiBeatLine(let payload):
         let line: String? = try await convexClient.action(
@@ -560,17 +718,9 @@ final class AppSessionStore: ObservableObject {
       runtimeErrorMessage = errorDescription
       switch event {
       case .requestTicket:
-        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
-          requestKind: "ticket",
-          success: false,
-          message: errorDescription
-        )
+        break
       case .requestActionCredit:
-        UnityRuntimeLoader.shared.pushRequestResultIfRunning(
-          requestKind: "action",
-          success: false,
-          message: errorDescription
-        )
+        break
       case .generateAiBeatLine(let payload):
         UnityRuntimeLoader.shared.pushAiLineResultIfRunning(
           requestId: payload.requestId,
@@ -578,7 +728,7 @@ final class AppSessionStore: ObservableObject {
           line: nil,
           error: errorDescription
         )
-      case .ready, .refreshSnapshot:
+      case .ready, .refreshSnapshot, .openMenu:
         break
       }
       UnityRuntimeLoader.shared.pushRuntimeErrorIfRunning(

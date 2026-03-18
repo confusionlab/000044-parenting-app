@@ -1,5 +1,6 @@
 import Foundation
 import MachO
+import UIKit
 
 @_silgen_name("GrowKidsGetExecuteHeader")
 private func GrowKidsGetExecuteHeader() -> UnsafePointer<mach_header_64>
@@ -86,6 +87,38 @@ final class UnityRuntimeLoader: ObservableObject {
     self.unityFramework = unityFramework
     self.isUnityMessageBridgeReady = false
     self.pendingCommands.removeAll(keepingCapacity: true)
+  }
+
+  func pauseIfRunning(_ paused: Bool) {
+    guard let unityFramework else {
+      return
+    }
+
+    let selector = NSSelectorFromString("pause:")
+    guard unityFramework.responds(to: selector), let method = unityFramework.method(for: selector) else {
+      return
+    }
+
+    typealias Function = @convention(c) (AnyObject, Selector, Bool) -> Void
+    let implementation = unsafeBitCast(method, to: Function.self)
+    implementation(unityFramework, selector, paused)
+  }
+
+  func hideUnityWindowIfRunning() {
+    guard let appController = appControllerIfAvailable() else {
+      return
+    }
+
+    (appController.value(forKey: "window") as? UIWindow)?.isHidden = true
+  }
+
+  func showUnityWindowIfRunning() {
+    guard let unityFramework else {
+      return
+    }
+
+    (appControllerIfAvailable()?.value(forKey: "window") as? UIWindow)?.isHidden = false
+    try? showUnityWindow(unityFramework)
   }
 
   func pushBootstrapIfRunning(_ bootstrap: ChildBootstrapEnvelope) {
@@ -211,6 +244,21 @@ final class UnityRuntimeLoader: ObservableObject {
     typealias Function = @convention(c) (AnyObject, Selector) -> NSObject?
     let implementation = unsafeBitCast(method, to: Function.self)
     return implementation(framework, selector) != nil
+  }
+
+  private func appControllerIfAvailable() -> NSObject? {
+    guard let unityFramework else {
+      return nil
+    }
+
+    let selector = NSSelectorFromString("appController")
+    guard unityFramework.responds(to: selector), let method = unityFramework.method(for: selector) else {
+      return nil
+    }
+
+    typealias Function = @convention(c) (AnyObject, Selector) -> NSObject?
+    let implementation = unsafeBitCast(method, to: Function.self)
+    return implementation(unityFramework, selector)
   }
 
   private func showUnityWindow(_ framework: NSObject) throws {

@@ -115,6 +115,11 @@ namespace ConfusionLab.Grow.Runtime
             nextBootstrapPollTime = 0f;
         }
 
+        public void OpenMenu()
+        {
+            NativeBridge.EmitOpenMenu();
+        }
+
         public void RequestTicket(string ticketDefinitionId)
         {
             if (!HasBootstrap())

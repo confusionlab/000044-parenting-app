@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "lib": ["ESNext"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ESNext",
+    "types": ["react", "react-native"],
+    "baseUrl": ".",
+    "paths": {
+      "@repo/design-tokens": ["../../packages/design-tokens/src/index.ts"],
+      "@repo/ui-native": ["../../packages/ui-native/src/index.tsx"]
+    }
+  },
+  "include": [
+    "index.js",
+    "react-native/**/*.ts",
+    "react-native/**/*.tsx"
+  ]
+}

@@ -250,6 +250,10 @@ export const unityBridgeEventSchema = z.discriminatedUnion("kind", [
     }),
   }),
   z.object({
+    kind: z.literal("open_menu"),
+    payload: z.object({}),
+  }),
+  z.object({
     kind: z.literal("refresh_snapshot"),
     payload: z.object({}),
   }),

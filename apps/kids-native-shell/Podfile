@@ -1,0 +1,26 @@
+require File.join(File.dirname(`node --print "require.resolve('react-native/package.json')"`), "scripts/react_native_pods")
+
+platform :ios, '17.0'
+
+prepare_react_native_project!
+
+target 'GrowKids' do
+  config = use_native_modules!([
+    'node',
+    '-e',
+    "process.argv=['', '', 'config'];require('@react-native-community/cli').run()"
+  ])
+
+  use_react_native!(
+    :path => config[:reactNativePath],
+    :app_path => Pod::Config.instance.installation_root.to_s
+  )
+
+  post_install do |installer|
+    react_native_post_install(
+      installer,
+      config[:reactNativePath],
+      :mac_catalyst_enabled => false
+    )
+  end
+end

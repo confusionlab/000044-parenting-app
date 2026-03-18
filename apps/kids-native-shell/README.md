@@ -1,6 +1,6 @@
 # Grow Kids Native Shell
 
-This app is the iOS-native container for the Unity child experience.
+This app is the iOS-native container for the child experience.
 
 Responsibilities:
 
@@ -10,15 +10,19 @@ Responsibilities:
 - Persist the latest child bootstrap payload to disk for Unity.
 - Receive Unity intents and forward them to Convex mutations.
 - Dynamically launch Unity when an exported runtime is embedded.
+- Host the React Native child menu when the Unity world asks for app-style UI.
 
 ## Generate the Xcode project
 
 Install `xcodegen` first if it is not already available on your machine.
+Install CocoaPods too, because the child menu now runs through a brownfield React Native surface inside the shell.
 
 ```bash
 pnpm --filter @repo/kids-native-shell project:generate
 pnpm --filter @repo/kids-native-shell project:resolve
 ```
+
+`project:generate` now keeps CocoaPods in sync too, so the generated `.xcworkspace` is ready for React Native builds immediately after generation.
 
 ## Build with real env
 
@@ -49,7 +53,8 @@ Example:
 ```bash
 pnpm --filter @repo/kids-native-shell project:generate
 pnpm --filter @repo/kids-native-shell project:resolve
-open GrowKids.xcodeproj
+pnpm --filter @repo/kids-native-shell metro
+open GrowKids.xcworkspace
 ```
 
 If you open Xcode from Finder instead, add the same keys to `GrowKids > Edit Scheme > Run > Arguments > Environment Variables`.
@@ -61,6 +66,15 @@ export GROW_CLERK_PUBLISHABLE_KEY="$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY"
 export GROW_CONVEX_URL="$EXPO_PUBLIC_CONVEX_URL"
 pnpm --filter @repo/kids-native-shell build
 ```
+
+## Child shell surfaces
+
+The child shell is now the host for two full-screen runtimes:
+
+- Unity for world mode
+- React Native for the detached full-screen menu
+
+The shell owns switching between them. Unity stays resident in memory; opening the menu pauses Unity, hides the Unity window, and brings the shell window back to the front with the React Native menu. Closing the menu returns to the already-loaded Unity runtime.
 
 ## Expected Unity export location
 
