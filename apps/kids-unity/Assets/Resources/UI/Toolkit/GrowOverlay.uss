@@ -63,6 +63,7 @@
     padding-right: 32px;
     padding-top: 34px;
     padding-bottom: 28px;
+    overflow: hidden;
 }
 
 .panel--map {
@@ -182,6 +183,24 @@
     color: rgb(24, 49, 74);
 }
 
+.button-surface {
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.button-surface--lg {
+    -unity-slice-left: 56px;
+    -unity-slice-right: 56px;
+    -unity-slice-top: 0px;
+    -unity-slice-bottom: 0px;
+}
+
+.button-surface--sm {
+    -unity-slice-left: 32px;
+    -unity-slice-right: 32px;
+    -unity-slice-top: 0px;
+    -unity-slice-bottom: 0px;
+}
+
 .pill-button:disabled {
     opacity: 0.7;
 }
@@ -247,6 +266,35 @@
     border-bottom-right-radius: 28px;
     margin-right: 40px;
     margin-bottom: 40px;
+}
+
+.card-surface {
+    overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.card-surface--sm {
+    -unity-slice-left: 48px;
+    -unity-slice-right: 48px;
+    -unity-slice-top: 48px;
+    -unity-slice-bottom: 48px;
+}
+
+.card-surface--lg {
+    -unity-slice-left: 104px;
+    -unity-slice-right: 104px;
+    -unity-slice-top: 104px;
+    -unity-slice-bottom: 104px;
+}
+
+.surface-texture {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 12px;
+    bottom: 12px;
+    opacity: 0.14;
+    -unity-background-scale-mode: stretch-to-fill;
 }
 
 .action-card {
@@ -414,6 +462,7 @@
     border-top-right-radius: 28px;
     border-bottom-left-radius: 28px;
     border-bottom-right-radius: 28px;
+    overflow: hidden;
 }
 
 .dialog-panel.tone--sunny {

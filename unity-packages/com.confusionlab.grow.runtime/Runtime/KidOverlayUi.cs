@@ -18,6 +18,11 @@ namespace ConfusionLab.Grow.Runtime
         private const string ActionCardTemplateResourcesPath = "UI/Toolkit/Templates/ActionCard";
         private const string StandardCardTemplateResourcesPath = "UI/Toolkit/Templates/StandardCard";
         private const string DemoActionImageResourcesPath = "UI/Toolkit/demo-img";
+        private const string SmallCardArtResourcesPath = "UI/Toolkit/Art/card-sm";
+        private const string LargeCardArtResourcesPath = "UI/Toolkit/Art/card-lg";
+        private const string SmallButtonArtResourcesPath = "UI/Toolkit/Art/button-sm-normal";
+        private const string LargeButtonArtResourcesPath = "UI/Toolkit/Art/button-lg-normal";
+        private const string PaperTextureResourcesPath = "UI/Toolkit/Art/paper";
 
         [Serializable]
         private sealed class SceneOption
@@ -93,6 +98,11 @@ namespace ConfusionLab.Grow.Runtime
         private VisualTreeAsset actionCardTemplate;
         private VisualTreeAsset standardCardTemplate;
         private Texture2D defaultActionImage;
+        private Texture2D smallCardArt;
+        private Texture2D largeCardArt;
+        private Texture2D smallButtonArt;
+        private Texture2D largeButtonArt;
+        private Texture2D paperTexture;
 
         private OverlayMode overlayMode = OverlayMode.None;
         private PanelKind selectedPanel = PanelKind.Actions;
@@ -157,6 +167,7 @@ namespace ConfusionLab.Grow.Runtime
             "tone--calm",
             "tone--cozy",
         };
+        private static readonly Color ClearColor = new Color(0f, 0f, 0f, 0f);
 
         private void Reset()
         {
@@ -393,6 +404,7 @@ namespace ConfusionLab.Grow.Runtime
             QueryElements();
             WireInteractions();
             ApplyFonts(root);
+            ApplySurfaceArt(root);
             uiInitialized = true;
         }
 
@@ -421,6 +433,31 @@ namespace ConfusionLab.Grow.Runtime
             if (defaultActionImage == null)
             {
                 defaultActionImage = Resources.Load<Texture2D>(DemoActionImageResourcesPath);
+            }
+
+            if (smallCardArt == null)
+            {
+                smallCardArt = Resources.Load<Texture2D>(SmallCardArtResourcesPath);
+            }
+
+            if (largeCardArt == null)
+            {
+                largeCardArt = Resources.Load<Texture2D>(LargeCardArtResourcesPath);
+            }
+
+            if (smallButtonArt == null)
+            {
+                smallButtonArt = Resources.Load<Texture2D>(SmallButtonArtResourcesPath);
+            }
+
+            if (largeButtonArt == null)
+            {
+                largeButtonArt = Resources.Load<Texture2D>(LargeButtonArtResourcesPath);
+            }
+
+            if (paperTexture == null)
+            {
+                paperTexture = Resources.Load<Texture2D>(PaperTextureResourcesPath);
             }
         }
 
@@ -508,6 +545,7 @@ namespace ConfusionLab.Grow.Runtime
             RefreshMenuPanel();
             RefreshMapPanel();
             RefreshRequestConfirmation();
+            ApplySurfaceArt(root);
         }
 
         private void RefreshInlineError()
@@ -874,6 +912,7 @@ namespace ConfusionLab.Grow.Runtime
             });
 
             ApplyFonts(card);
+            ApplySurfaceArt(card);
             return card;
         }
 
@@ -922,6 +961,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             ApplyFonts(card);
+            ApplySurfaceArt(card);
             return card;
         }
 
@@ -1178,6 +1218,65 @@ namespace ConfusionLab.Grow.Runtime
             {
                 element.EnableInClassList(variants[index], string.Equals(variants[index], activeVariant, StringComparison.Ordinal));
             }
+        }
+
+        private void ApplySurfaceArt(VisualElement scope)
+        {
+            if (scope == null)
+            {
+                return;
+            }
+
+            var cardSurfaces = scope.Query<VisualElement>(className: "card-surface").ToList();
+            for (var index = 0; index < cardSurfaces.Count; index += 1)
+            {
+                ApplySurfaceArt(cardSurfaces[index], cardSurfaces[index].ClassListContains("card-surface--lg") ? largeCardArt : smallCardArt);
+            }
+
+            var buttonSurfaces = scope.Query<VisualElement>(className: "button-surface").ToList();
+            for (var index = 0; index < buttonSurfaces.Count; index += 1)
+            {
+                ApplySurfaceArt(buttonSurfaces[index], buttonSurfaces[index].ClassListContains("button-surface--lg") ? largeButtonArt : smallButtonArt);
+            }
+
+            var texturedSurfaces = scope.Query<VisualElement>(className: "surface-texture--paper").ToList();
+            for (var index = 0; index < texturedSurfaces.Count; index += 1)
+            {
+                ApplyPaperTexture(texturedSurfaces[index]);
+            }
+        }
+
+        private void ApplySurfaceArt(VisualElement element, Texture2D artTexture)
+        {
+            if (element == null || artTexture == null)
+            {
+                return;
+            }
+
+            element.style.backgroundImage = new StyleBackground(artTexture);
+            element.style.unityBackgroundImageTintColor = ResolveSurfaceTint(element);
+        }
+
+        private void ApplyPaperTexture(VisualElement element)
+        {
+            if (element == null || paperTexture == null)
+            {
+                return;
+            }
+
+            element.style.backgroundImage = new StyleBackground(paperTexture);
+            element.pickingMode = PickingMode.Ignore;
+        }
+
+        private static Color ResolveSurfaceTint(VisualElement element)
+        {
+            if (element == null)
+            {
+                return Color.white;
+            }
+
+            var backgroundColor = element.resolvedStyle.backgroundColor;
+            return Mathf.Approximately(backgroundColor.a, ClearColor.a) ? Color.white : backgroundColor;
         }
 
         private static void ApplyFonts(VisualElement scope)
