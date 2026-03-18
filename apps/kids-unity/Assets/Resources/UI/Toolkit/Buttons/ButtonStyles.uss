@@ -30,7 +30,8 @@
     -unity-slice-bottom: 0px;
 }
 
-.pill-button:disabled {
+.pill-button:disabled,
+.pill-button.unity-disabled {
     opacity: 0.7;
 }
 

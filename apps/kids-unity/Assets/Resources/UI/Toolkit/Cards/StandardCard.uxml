@@ -8,9 +8,9 @@
         <ui:Label name="StandardCardMeta" class="standard-card__meta font-bold is-hidden" text="" />
         <ui:Label name="StandardCardFooter" class="standard-card__footer font-bold is-hidden" text="" />
         <ui:VisualElement name="StandardCardButtonRow" class="standard-card__button-row is-hidden">
-            <ui:Button name="StandardCardButton" class="pill-button button-surface button-surface--sm pill-button--sky">
+            <ui:VisualElement name="StandardCardButton" class="pill-button button-surface button-surface--sm pill-button--sky">
                 <ui:Label name="StandardCardButtonLabel" class="button-label font-bold" text="Open" />
-            </ui:Button>
+            </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

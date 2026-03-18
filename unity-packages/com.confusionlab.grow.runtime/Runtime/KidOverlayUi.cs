@@ -21,8 +21,12 @@ namespace ConfusionLab.Grow.Runtime
         private const string SmallCardArtResourcesPath = "UI/Toolkit/Art/card-sm";
         private const string LargeCardArtResourcesPath = "UI/Toolkit/Art/card-lg";
         private const string SmallButtonArtResourcesPath = "UI/Toolkit/Art/button-sm-normal";
+        private const string SmallButtonPressedArtResourcesPath = "UI/Toolkit/Art/button-sm-pressed";
         private const string LargeButtonArtResourcesPath = "UI/Toolkit/Art/button-lg-normal";
+        private const string LargeButtonPressedArtResourcesPath = "UI/Toolkit/Art/button-lg-pressed";
         private const string PaperTextureResourcesPath = "UI/Toolkit/Art/paper";
+        private const string ButtonSurfacePressedClass = "is-pressed-art";
+        private const string ButtonSurfaceBoundClass = "is-press-art-bound";
 
         [Serializable]
         private sealed class SceneOption
@@ -90,7 +94,7 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private SceneOption[] sceneOptions = Array.Empty<SceneOption>();
         [SerializeField] private UIDocument uiDocument;
 
-        private readonly Dictionary<PanelKind, Button> tabButtons = new Dictionary<PanelKind, Button>();
+        private readonly Dictionary<PanelKind, VisualElement> tabButtons = new Dictionary<PanelKind, VisualElement>();
         private readonly List<string> dialogLines = new List<string>();
 
         private PanelSettings panelSettingsAsset;
@@ -101,7 +105,9 @@ namespace ConfusionLab.Grow.Runtime
         private Texture2D smallCardArt;
         private Texture2D largeCardArt;
         private Texture2D smallButtonArt;
+        private Texture2D smallButtonPressedArt;
         private Texture2D largeButtonArt;
+        private Texture2D largeButtonPressedArt;
         private Texture2D paperTexture;
 
         private OverlayMode overlayMode = OverlayMode.None;
@@ -129,7 +135,7 @@ namespace ConfusionLab.Grow.Runtime
         private Label dialogSpeakerText;
         private Label dialogBodyText;
         private Label dialogHintText;
-        private Button requestConfirmButton;
+        private VisualElement requestConfirmButton;
 
         private TaskCompletionSource<bool> activeDialogCompletion;
         private int currentDialogLineIndex;
@@ -454,6 +460,16 @@ namespace ConfusionLab.Grow.Runtime
                 largeButtonArt = Resources.Load<Texture2D>(LargeButtonArtResourcesPath);
             }
 
+            if (smallButtonPressedArt == null)
+            {
+                smallButtonPressedArt = Resources.Load<Texture2D>(SmallButtonPressedArtResourcesPath);
+            }
+
+            if (largeButtonPressedArt == null)
+            {
+                largeButtonPressedArt = Resources.Load<Texture2D>(LargeButtonPressedArtResourcesPath);
+            }
+
             if (paperTexture == null)
             {
                 paperTexture = Resources.Load<Texture2D>(PaperTextureResourcesPath);
@@ -481,40 +497,40 @@ namespace ConfusionLab.Grow.Runtime
 
             menuContentRoot = root.Q<ScrollView>("MenuContent");
             mapContentRoot = root.Q<ScrollView>("MapContent");
-            requestConfirmButton = root.Q<Button>("RequestConfirmYesButton");
+            requestConfirmButton = root.Q<VisualElement>("RequestConfirmYesButton");
 
             tabButtons.Clear();
-            tabButtons[PanelKind.Actions] = root.Q<Button>("ActionsTabButton");
-            tabButtons[PanelKind.Points] = root.Q<Button>("PointsTabButton");
-            tabButtons[PanelKind.Quests] = root.Q<Button>("QuestsTabButton");
-            tabButtons[PanelKind.Tickets] = root.Q<Button>("TicketsTabButton");
+            tabButtons[PanelKind.Actions] = root.Q<VisualElement>("ActionsTabButton");
+            tabButtons[PanelKind.Points] = root.Q<VisualElement>("PointsTabButton");
+            tabButtons[PanelKind.Quests] = root.Q<VisualElement>("QuestsTabButton");
+            tabButtons[PanelKind.Tickets] = root.Q<VisualElement>("TicketsTabButton");
         }
 
         private void WireInteractions()
         {
-            BindButton(root.Q<Button>("MapButton"), () =>
+            BindClickable(root.Q<VisualElement>("MapButton"), () =>
             {
                 overlayMode = OverlayMode.Map;
                 RefreshUi();
             });
-            BindButton(root.Q<Button>("MenuButton"), () =>
+            BindClickable(root.Q<VisualElement>("MenuButton"), () =>
             {
                 overlayMode = OverlayMode.Menu;
                 RefreshUi();
             });
-            BindButton(root.Q<Button>("MenuBackdropButton"), CloseOverlays);
-            BindButton(root.Q<Button>("MapBackdropButton"), CloseOverlays);
-            BindButton(root.Q<Button>("MenuCloseButton"), CloseOverlays);
-            BindButton(root.Q<Button>("MapCloseButton"), CloseOverlays);
-            BindButton(root.Q<Button>("RequestConfirmBackdropButton"), DismissRequestConfirmation);
-            BindButton(root.Q<Button>("RequestConfirmNoButton"), DismissRequestConfirmation);
-            BindButton(root.Q<Button>("RequestConfirmYesButton"), ConfirmPendingRequest);
-            BindButton(root.Q<Button>("DialogBackdropButton"), AdvanceDialog);
+            BindClickable(root.Q<VisualElement>("MenuBackdropButton"), CloseOverlays);
+            BindClickable(root.Q<VisualElement>("MapBackdropButton"), CloseOverlays);
+            BindClickable(root.Q<VisualElement>("MenuCloseButton"), CloseOverlays);
+            BindClickable(root.Q<VisualElement>("MapCloseButton"), CloseOverlays);
+            BindClickable(root.Q<VisualElement>("RequestConfirmBackdropButton"), DismissRequestConfirmation);
+            BindClickable(root.Q<VisualElement>("RequestConfirmNoButton"), DismissRequestConfirmation);
+            BindClickable(root.Q<VisualElement>("RequestConfirmYesButton"), ConfirmPendingRequest);
+            BindClickable(root.Q<VisualElement>("DialogBackdropButton"), AdvanceDialog);
 
-            BindButton(tabButtons[PanelKind.Actions], () => SelectPanel(PanelKind.Actions));
-            BindButton(tabButtons[PanelKind.Points], () => SelectPanel(PanelKind.Points));
-            BindButton(tabButtons[PanelKind.Quests], () => SelectPanel(PanelKind.Quests));
-            BindButton(tabButtons[PanelKind.Tickets], () => SelectPanel(PanelKind.Tickets));
+            BindClickable(tabButtons[PanelKind.Actions], () => SelectPanel(PanelKind.Actions));
+            BindClickable(tabButtons[PanelKind.Points], () => SelectPanel(PanelKind.Points));
+            BindClickable(tabButtons[PanelKind.Quests], () => SelectPanel(PanelKind.Quests));
+            BindClickable(tabButtons[PanelKind.Tickets], () => SelectPanel(PanelKind.Tickets));
 
             if (dialogPanel != null)
             {
@@ -878,7 +894,7 @@ namespace ConfusionLab.Grow.Runtime
             var title = card.Q<Label>("ActionCardTitle");
             var points = card.Q<Label>("ActionCardPoints");
             var image = card.Q<VisualElement>("ActionCardImage");
-            var button = card.Q<Button>("ActionCardButton");
+            var button = card.Q<VisualElement>("ActionCardButton");
             var buttonLabel = card.Q<Label>("ActionCardButtonLabel");
 
             if (title != null)
@@ -946,7 +962,7 @@ namespace ConfusionLab.Grow.Runtime
             SetLabelText(card.Q<Label>("StandardCardFooter"), footer, false);
 
             var buttonRow = card.Q<VisualElement>("StandardCardButtonRow");
-            var button = card.Q<Button>("StandardCardButton");
+            var button = card.Q<VisualElement>("StandardCardButton");
             var buttonLabel = card.Q<Label>("StandardCardButtonLabel");
 
             if (buttonData != null)
@@ -975,7 +991,7 @@ namespace ConfusionLab.Grow.Runtime
             SetDisplayed(label, alwaysShow || !string.IsNullOrWhiteSpace(text));
         }
 
-        private void ConfigureButton(Button button, Label label, string text, string variantClass, bool enabled, Action onClick)
+        private void ConfigureButton(VisualElement button, Label label, string text, string variantClass, bool enabled, Action onClick)
         {
             if (button == null)
             {
@@ -989,17 +1005,23 @@ namespace ConfusionLab.Grow.Runtime
                 label.text = text ?? string.Empty;
             }
 
-            button.clicked += () => onClick?.Invoke();
+            BindClickable(button, onClick);
         }
 
-        private static void BindButton(Button button, Action onClick)
+        private static void BindClickable(VisualElement element, Action onClick)
         {
-            if (button == null)
+            if (element == null || onClick == null)
             {
                 return;
             }
 
-            button.clicked += () => onClick?.Invoke();
+            element.AddManipulator(new Clickable(() =>
+            {
+                if (element.enabledInHierarchy)
+                {
+                    onClick.Invoke();
+                }
+            }));
         }
 
         private Label CreateSectionHeading(string text)
@@ -1235,7 +1257,8 @@ namespace ConfusionLab.Grow.Runtime
             var buttonSurfaces = scope.Query<VisualElement>(className: "button-surface").ToList();
             for (var index = 0; index < buttonSurfaces.Count; index += 1)
             {
-                ApplySurfaceArt(buttonSurfaces[index], buttonSurfaces[index].ClassListContains("button-surface--lg") ? largeButtonArt : smallButtonArt);
+                BindButtonSurfaceState(buttonSurfaces[index]);
+                ApplySurfaceArt(buttonSurfaces[index], ResolveButtonArt(buttonSurfaces[index]));
             }
 
             var texturedSurfaces = scope.Query<VisualElement>(className: "surface-texture--paper").ToList();
@@ -1253,6 +1276,53 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             element.style.backgroundImage = new StyleBackground(artTexture);
+        }
+
+        private Texture2D ResolveButtonArt(VisualElement element)
+        {
+            if (element == null)
+            {
+                return null;
+            }
+
+            var isLarge = element.ClassListContains("button-surface--lg");
+            var isPressed = element.ClassListContains(ButtonSurfacePressedClass);
+            if (isLarge)
+            {
+                return isPressed ? largeButtonPressedArt ?? largeButtonArt : largeButtonArt;
+            }
+
+            return isPressed ? smallButtonPressedArt ?? smallButtonArt : smallButtonArt;
+        }
+
+        private void BindButtonSurfaceState(VisualElement button)
+        {
+            if (button == null || button.ClassListContains(ButtonSurfaceBoundClass))
+            {
+                return;
+            }
+
+            button.AddToClassList(ButtonSurfaceBoundClass);
+            button.RegisterCallback<PointerDownEvent>(_ =>
+            {
+                button.AddToClassList(ButtonSurfacePressedClass);
+                ApplySurfaceArt(button, ResolveButtonArt(button));
+            });
+            button.RegisterCallback<PointerUpEvent>(_ =>
+            {
+                button.RemoveFromClassList(ButtonSurfacePressedClass);
+                ApplySurfaceArt(button, ResolveButtonArt(button));
+            });
+            button.RegisterCallback<PointerLeaveEvent>(_ =>
+            {
+                button.RemoveFromClassList(ButtonSurfacePressedClass);
+                ApplySurfaceArt(button, ResolveButtonArt(button));
+            });
+            button.RegisterCallback<PointerCancelEvent>(_ =>
+            {
+                button.RemoveFromClassList(ButtonSurfacePressedClass);
+                ApplySurfaceArt(button, ResolveButtonArt(button));
+            });
         }
 
         private void ApplyPaperTexture(VisualElement element)

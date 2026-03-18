@@ -5,16 +5,16 @@
     <ui:Style src="../Dialog/DialogStyles.uss" />
     <ui:VisualElement name="AppRoot" class="app-root">
         <ui:VisualElement name="FloatingButtons" class="floating-buttons">
-            <ui:Button name="MapButton" class="pill-button button-surface button-surface--lg pill-button--sky floating-button">
+            <ui:VisualElement name="MapButton" class="pill-button button-surface button-surface--lg pill-button--sky floating-button">
                 <ui:Label name="MapButtonLabel" class="button-label font-bold" text="Map" />
-            </ui:Button>
-            <ui:Button name="MenuButton" class="pill-button button-surface button-surface--lg pill-button--sun floating-button">
+            </ui:VisualElement>
+            <ui:VisualElement name="MenuButton" class="pill-button button-surface button-surface--lg pill-button--sun floating-button">
                 <ui:Label name="MenuButtonLabel" class="button-label font-bold" text="Menu" />
-            </ui:Button>
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="MenuOverlay" class="overlay is-hidden">
-            <ui:Button name="MenuBackdropButton" class="overlay-scrim" />
+            <ui:VisualElement name="MenuBackdropButton" class="overlay-scrim" />
             <ui:VisualElement name="MenuPanel" class="panel panel--menu card-surface card-surface--lg">
                 <ui:VisualElement name="MenuPanelTexture" class="surface-texture surface-texture--paper" />
                 <ui:VisualElement class="panel-header">
@@ -22,39 +22,39 @@
                         <ui:Label name="PanelTitle" class="panel-title font-bold" text="Actions" />
                         <ui:Label name="InlineError" class="inline-error font-bold is-hidden" text="" />
                     </ui:VisualElement>
-                    <ui:Button name="MenuCloseButton" class="pill-button button-surface button-surface--lg pill-button--ink panel-close-button">
+                    <ui:VisualElement name="MenuCloseButton" class="pill-button button-surface button-surface--lg pill-button--ink panel-close-button">
                         <ui:Label class="button-label font-bold" text="Close" />
-                    </ui:Button>
+                    </ui:VisualElement>
                 </ui:VisualElement>
 
                 <ui:ScrollView name="MenuContent" class="panel-scroll panel-scroll--menu" />
 
                 <ui:VisualElement name="TabBar" class="tab-bar">
-                    <ui:Button name="ActionsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--with-gap tab-button--actions is-active">
+                    <ui:VisualElement name="ActionsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--with-gap tab-button--actions is-active">
                         <ui:Label class="button-label font-bold" text="Actions" />
-                    </ui:Button>
-                    <ui:Button name="PointsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--with-gap tab-button--points">
+                    </ui:VisualElement>
+                    <ui:VisualElement name="PointsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--with-gap tab-button--points">
                         <ui:Label class="button-label font-bold" text="Points" />
-                    </ui:Button>
-                    <ui:Button name="QuestsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--with-gap tab-button--quests">
+                    </ui:VisualElement>
+                    <ui:VisualElement name="QuestsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--with-gap tab-button--quests">
                         <ui:Label class="button-label font-bold" text="Quests" />
-                    </ui:Button>
-                    <ui:Button name="TicketsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--tickets">
+                    </ui:VisualElement>
+                    <ui:VisualElement name="TicketsTabButton" class="pill-button button-surface button-surface--lg tab-button tab-button--tickets">
                         <ui:Label class="button-label font-bold" text="Tickets" />
-                    </ui:Button>
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="MapOverlay" class="overlay is-hidden">
-            <ui:Button name="MapBackdropButton" class="overlay-scrim" />
+            <ui:VisualElement name="MapBackdropButton" class="overlay-scrim" />
             <ui:VisualElement name="MapPanel" class="panel panel--map card-surface card-surface--lg">
                 <ui:VisualElement name="MapPanelTexture" class="surface-texture surface-texture--paper" />
                 <ui:VisualElement class="panel-header">
                     <ui:Label name="MapTitle" class="panel-title font-bold" text="Map" />
-                    <ui:Button name="MapCloseButton" class="pill-button button-surface button-surface--lg pill-button--ink panel-close-button">
+                    <ui:VisualElement name="MapCloseButton" class="pill-button button-surface button-surface--lg pill-button--ink panel-close-button">
                         <ui:Label class="button-label font-bold" text="Close" />
-                    </ui:Button>
+                    </ui:VisualElement>
                 </ui:VisualElement>
 
                 <ui:ScrollView name="MapContent" class="panel-scroll panel-scroll--map" />
@@ -62,24 +62,24 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="RequestConfirmation" class="overlay overlay--center is-hidden">
-            <ui:Button name="RequestConfirmBackdropButton" class="overlay-scrim" />
+            <ui:VisualElement name="RequestConfirmBackdropButton" class="overlay-scrim" />
             <ui:VisualElement name="ConfirmCard" class="confirm-card card-surface card-surface--lg">
                 <ui:VisualElement name="ConfirmCardTexture" class="surface-texture surface-texture--paper" />
                 <ui:Label name="RequestConfirmPrompt" class="confirm-prompt font-bold" text="" />
                 <ui:Label name="RequestConfirmError" class="inline-error font-bold is-hidden" text="" />
                 <ui:VisualElement name="ConfirmButtons" class="confirm-buttons">
-                    <ui:Button name="RequestConfirmNoButton" class="pill-button button-surface button-surface--lg pill-button--muted confirm-button confirm-button--with-gap">
+                    <ui:VisualElement name="RequestConfirmNoButton" class="pill-button button-surface button-surface--lg pill-button--muted confirm-button confirm-button--with-gap">
                         <ui:Label class="button-label font-bold" text="No" />
-                    </ui:Button>
-                    <ui:Button name="RequestConfirmYesButton" class="pill-button button-surface button-surface--lg pill-button--sun confirm-button">
+                    </ui:VisualElement>
+                    <ui:VisualElement name="RequestConfirmYesButton" class="pill-button button-surface button-surface--lg pill-button--sun confirm-button">
                         <ui:Label name="RequestConfirmPrimaryLabel" class="button-label font-bold" text="Yes" />
-                    </ui:Button>
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
         <ui:VisualElement name="DialogOverlay" class="overlay overlay--center is-hidden">
-            <ui:Button name="DialogBackdropButton" class="overlay-scrim overlay-scrim--dialog" />
+            <ui:VisualElement name="DialogBackdropButton" class="overlay-scrim overlay-scrim--dialog" />
             <ui:VisualElement name="DialogPanel" class="dialog-panel card-surface card-surface--lg tone--sunny">
                 <ui:VisualElement name="DialogPanelTexture" class="surface-texture surface-texture--paper" />
                 <ui:Label name="DialogSpeaker" class="dialog-speaker font-bold" text="Friend" />

@@ -105,11 +105,16 @@
 .panel-scroll {
     flex-grow: 1;
     margin-bottom: 20px;
-    padding-right: 8px;
+    padding-right: 0;
 }
 
 .unity-scroll-view__content-container {
     padding-bottom: 24px;
+}
+
+.panel-scroll .unity-scroll-view__vertical-scroller,
+.panel-scroll .unity-scroll-view__horizontal-scroller {
+    display: none;
 }
 
 .tab-bar {
