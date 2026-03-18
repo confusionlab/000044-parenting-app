@@ -71,6 +71,8 @@ Folder: `/Users/kihaahn/code/0044-parenting-app/apps/kids-native-shell`
 | Command                 | Use                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm rn:dev`           | Start Metro only, or reuse the existing Metro server if one is already running. Best loop for React Native menu JS/TS work. |
+| `pnpm rn:status`        | Check whether Metro is running on port `8081`.                                                                             |
+| `pnpm rn:stop`          | Stop the Metro process on port `8081`.                                                                                     |
 | `pnpm ios:device`       | Export Unity, reuse the current Xcode project/signing, build for a connected iPad/iPhone, install, and launch.            |
 | `pnpm ios:device:full`  | Same as `ios:device`, but force a fresh Xcode project regeneration first. Use this only when you want a clean regenerate. |
 | `pnpm ios:dev`          | Export Unity, reuse the current Xcode project/signing, build for the iOS Simulator, install, and launch.                  |
