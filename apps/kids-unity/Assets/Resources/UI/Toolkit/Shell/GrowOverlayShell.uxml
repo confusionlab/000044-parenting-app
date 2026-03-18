@@ -64,7 +64,6 @@
         <ui:VisualElement name="RequestConfirmation" class="overlay overlay--center is-hidden">
             <ui:VisualElement name="RequestConfirmBackdropButton" class="overlay-scrim" />
             <ui:VisualElement name="ConfirmCard" class="confirm-card card-surface card-surface--lg">
-                <ui:VisualElement name="ConfirmCardTexture" class="surface-texture surface-texture--paper" />
                 <ui:Label name="RequestConfirmPrompt" class="confirm-prompt font-bold" text="" />
                 <ui:Label name="RequestConfirmError" class="inline-error font-bold is-hidden" text="" />
                 <ui:VisualElement name="ConfirmButtons" class="confirm-buttons">
@@ -81,7 +80,6 @@
         <ui:VisualElement name="DialogOverlay" class="overlay overlay--center is-hidden">
             <ui:VisualElement name="DialogBackdropButton" class="overlay-scrim overlay-scrim--dialog" />
             <ui:VisualElement name="DialogPanel" class="dialog-panel card-surface card-surface--lg tone--sunny">
-                <ui:VisualElement name="DialogPanelTexture" class="surface-texture surface-texture--paper" />
                 <ui:Label name="DialogSpeaker" class="dialog-speaker font-bold" text="Friend" />
                 <ui:Label name="DialogBody" class="dialog-body font-regular" text="" />
                 <ui:Label name="DialogHint" class="dialog-hint font-regular" text="Tap to continue" />
