@@ -13,6 +13,9 @@ fi
 if [ -f "$REPO_ROOT/apps/native/.env.local" ]; then
   . "$REPO_ROOT/apps/native/.env.local"
 fi
+if [ -f "$APP_DIR/.env.local" ]; then
+  . "$APP_DIR/.env.local"
+fi
 set +a
 
 export GROW_CLERK_PUBLISHABLE_KEY="${GROW_CLERK_PUBLISHABLE_KEY:-${EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY:-}}"
@@ -23,7 +26,8 @@ export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
 if [ -z "${GROW_IOS_DEVELOPMENT_TEAM:-}" ] && command -v security >/dev/null 2>&1; then
   GROW_IOS_DEVELOPMENT_TEAM="$(
     security find-identity -v -p codesigning 2>/dev/null \
-      | awk -F'[()]' '/Apple Development:/ { print $2; exit }'
+      | sed -n 's/.*(\([A-Z0-9]\{10\}\))".*/\1/p' \
+      | head -n 1
   )"
   export GROW_IOS_DEVELOPMENT_TEAM
 fi

@@ -87,6 +87,7 @@ Real-device notes:
 - Xcode signing must be set up on this Mac
 - the script will try to auto-detect an Apple Development team from your local signing identities
 - `GROW_IOS_DEVELOPMENT_TEAM` lets you override that if automatic detection picks the wrong team
+- if automatic signing cannot create a profile for the default bundle id, override `GROW_IOS_BUNDLE_ID` with a unique personal dev id such as `com.<yourname>.growkids.dev`
 
 ## Build with real env
 
@@ -99,6 +100,7 @@ For local development, `project:generate` now reads values from the repo env fil
 
 - `/.env.local`
 - `/apps/native/.env.local`
+- `/apps/kids-native-shell/.env.local`
 
 The safest flow is still to regenerate the Xcode project before opening it, so the child shell project gets fresh local settings baked in.
 

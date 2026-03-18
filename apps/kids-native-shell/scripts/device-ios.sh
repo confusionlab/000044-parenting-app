@@ -15,6 +15,9 @@ load_env_files() {
   if [ -f "$REPO_ROOT/apps/native/.env.local" ]; then
     . "$REPO_ROOT/apps/native/.env.local"
   fi
+  if [ -f "$APP_DIR/.env.local" ]; then
+    . "$APP_DIR/.env.local"
+  fi
   set +a
 }
 
@@ -29,7 +32,8 @@ ensure_required_tool() {
 detect_development_team() {
   if command -v security >/dev/null 2>&1; then
     security find-identity -v -p codesigning 2>/dev/null \
-      | awk -F'[()]' '/Apple Development:/ { print $2; exit }'
+      | sed -n 's/.*(\([A-Z0-9]\{10\}\))".*/\1/p' \
+      | head -n 1
   fi
 }
 
