@@ -7,8 +7,7 @@ namespace ConfusionLab.Grow.Runtime
 {
     public static class UiFontProvider
     {
-        private const string FontConfigResourcesPath = "UI/UiFontConfig";
-        private const string FontConfigAssetPath = "Assets/Resources/UI/UiFontConfig.asset";
+        private const string FontConfigAssetPath = "Assets/UI/UiFontConfig.asset";
         private const string RegularFontAssetPath = "Assets/UI/Fonts/Nunito-Regular.ttf";
         private const string BoldFontAssetPath = "Assets/UI/Fonts/Nunito-Bold.ttf";
         private static UiFontConfig cachedConfig;
@@ -29,6 +28,18 @@ namespace ConfusionLab.Grow.Runtime
             boldUiFont = null;
             fallbackRoundedUiFont = null;
             hasTriedLoadFallbackRoundedUiFont = false;
+        }
+
+        public static void SetFontConfig(UiFontConfig config)
+        {
+            if (cachedConfig == config)
+            {
+                return;
+            }
+
+            cachedConfig = config;
+            regularUiFont = null;
+            boldUiFont = null;
         }
 
         public static Font GetRegularUiFont()
@@ -89,7 +100,6 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            cachedConfig = Resources.Load<UiFontConfig>(FontConfigResourcesPath);
 #if UNITY_EDITOR
             if (cachedConfig == null)
             {

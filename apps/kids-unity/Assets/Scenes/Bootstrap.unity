@@ -230,6 +230,12 @@ MonoBehaviour:
   largeButtonArt: {fileID: 2800000, guid: 2e5666be4838449c4aeaeb7c72470605, type: 3}
   largeButtonPressedArt: {fileID: 2800000, guid: aa2fd51a7c15f47aa805c145b93c0fa7, type: 3}
   paperTexture: {fileID: 2800000, guid: dbc054e1230e4443ca93dc1519cfb467, type: 3}
+  defaultActionImage: {fileID: 2800000, guid: d54b6f01d58224d7d8886c3b72232299, type: 3}
+  panelSettingsAsset: {fileID: 11400000, guid: 63e75a5797ffa47cbb4c26fa80ad296a, type: 2}
+  overlayTreeAsset: {fileID: 9197481963319205126, guid: 76767a2ad6aba4d2a99932c324692ae8, type: 3}
+  actionCardTemplate: {fileID: 9197481963319205126, guid: a90df93b389864e7d825cc76fb8216f8, type: 3}
+  standardCardTemplate: {fileID: 9197481963319205126, guid: c64824dcb3de4422981ac327b9b3a59b, type: 3}
+  uiFontConfig: {fileID: 11400000, guid: ce816fff1d8ba435b83510d94345f442, type: 2}
 --- !u!114 &892323013
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -10,7 +10,7 @@ Recommended layout:
   - reusable UI icons, badges, checkmarks, tabs, and currency marks
 - `Fonts`
   - imported UI font assets that should act as the project source of truth for typography
-- `Resources/UI/Toolkit`
+- `Toolkit`
   - the active kid overlay UXML, USS, panel settings, and reusable Toolkit templates
 
 For cards, keep the rounded shape/frame and the paper texture as separate assets:

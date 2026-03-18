@@ -9,15 +9,13 @@ namespace ConfusionLab.Grow.Editor
     {
         private const string RegularFontPath = "Assets/UI/Fonts/Nunito-Regular.ttf";
         private const string BoldFontPath = "Assets/UI/Fonts/Nunito-Bold.ttf";
-        private const string ResourcesFolderPath = "Assets/Resources";
-        private const string UiResourcesFolderPath = "Assets/Resources/UI";
-        private const string ConfigAssetPath = "Assets/Resources/UI/UiFontConfig.asset";
+        private const string UiFolderPath = "Assets/UI";
+        private const string ConfigAssetPath = "Assets/UI/UiFontConfig.asset";
 
         [MenuItem("Assets/ConfusionLab/UI/Create Or Update Font Config", false, 14)]
         public static void CreateOrUpdateFontConfig()
         {
-            EnsureFolder(ResourcesFolderPath);
-            EnsureFolder(UiResourcesFolderPath);
+            EnsureFolder(UiFolderPath);
 
             var config = AssetDatabase.LoadAssetAtPath<UiFontConfig>(ConfigAssetPath);
             if (config == null)

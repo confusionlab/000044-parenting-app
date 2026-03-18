@@ -6,6 +6,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace ConfusionLab.Grow.Runtime
 {
@@ -13,11 +16,12 @@ namespace ConfusionLab.Grow.Runtime
     [RequireComponent(typeof(UIDocument))]
     public sealed class KidOverlayUi : MonoBehaviour
     {
-        private const string PanelSettingsResourcesPath = "UI/Toolkit/GrowRuntimePanelSettings";
-        private const string OverlayTreeResourcesPath = "UI/Toolkit/Shell/GrowOverlayShell";
-        private const string ActionCardTemplateResourcesPath = "UI/Toolkit/Cards/ActionCard";
-        private const string StandardCardTemplateResourcesPath = "UI/Toolkit/Cards/StandardCard";
-        private const string DemoActionImageResourcesPath = "UI/Toolkit/demo-img";
+        private const string PanelSettingsAssetPath = "Assets/UI/Toolkit/GrowRuntimePanelSettings.asset";
+        private const string OverlayTreeAssetPath = "Assets/UI/Toolkit/Shell/GrowOverlayShell.uxml";
+        private const string ActionCardTemplateAssetPath = "Assets/UI/Toolkit/Cards/ActionCard.uxml";
+        private const string StandardCardTemplateAssetPath = "Assets/UI/Toolkit/Cards/StandardCard.uxml";
+        private const string DemoActionImageAssetPath = "Assets/UI/Toolkit/demo-img.png";
+        private const string FontConfigAssetPath = "Assets/UI/UiFontConfig.asset";
         private const string ButtonSurfacePressedClass = "is-pressed-art";
         private const string ButtonSurfaceBoundClass = "is-press-art-bound";
         private const string ClickableBoundClass = "is-click-bound";
@@ -95,15 +99,15 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private Texture2D largeButtonArt;
         [SerializeField] private Texture2D largeButtonPressedArt;
         [SerializeField] private Texture2D paperTexture;
+        [SerializeField] private Texture2D defaultActionImage;
+        [SerializeField] private PanelSettings panelSettingsAsset;
+        [SerializeField] private VisualTreeAsset overlayTreeAsset;
+        [SerializeField] private VisualTreeAsset actionCardTemplate;
+        [SerializeField] private VisualTreeAsset standardCardTemplate;
+        [SerializeField] private UiFontConfig uiFontConfig;
 
         private readonly Dictionary<PanelKind, VisualElement> tabButtons = new Dictionary<PanelKind, VisualElement>();
         private readonly List<string> dialogLines = new List<string>();
-
-        private PanelSettings panelSettingsAsset;
-        private VisualTreeAsset overlayTreeAsset;
-        private VisualTreeAsset actionCardTemplate;
-        private VisualTreeAsset standardCardTemplate;
-        private Texture2D defaultActionImage;
 
         private OverlayMode overlayMode = OverlayMode.None;
         private PanelKind selectedPanel = PanelKind.Actions;
@@ -173,6 +177,7 @@ namespace ConfusionLab.Grow.Runtime
         {
             uiDocument = GetComponent<UIDocument>();
             AttachStores();
+            AssignDefaultUiAssetsInEditor();
         }
 
         private void Awake()
@@ -194,6 +199,11 @@ namespace ConfusionLab.Grow.Runtime
             EnsureUi();
             Subscribe();
             RefreshUi();
+        }
+
+        private void OnValidate()
+        {
+            AssignDefaultUiAssetsInEditor();
         }
 
         private void Start()
@@ -410,31 +420,31 @@ namespace ConfusionLab.Grow.Runtime
 
         private void EnsureAssetsLoaded()
         {
-            if (panelSettingsAsset == null)
-            {
-                panelSettingsAsset = Resources.Load<PanelSettings>(PanelSettingsResourcesPath);
-            }
+            AssignDefaultUiAssetsInEditor();
+            UiFontProvider.SetFontConfig(uiFontConfig);
 
-            if (overlayTreeAsset == null)
+            if (panelSettingsAsset == null ||
+                overlayTreeAsset == null ||
+                actionCardTemplate == null ||
+                standardCardTemplate == null ||
+                defaultActionImage == null ||
+                uiFontConfig == null)
             {
-                overlayTreeAsset = Resources.Load<VisualTreeAsset>(OverlayTreeResourcesPath);
+                throw new InvalidOperationException(
+                    "KidOverlayUi is missing required UI assets. Expected assets under Assets/UI/Toolkit and a UiFontConfig at Assets/UI/UiFontConfig.asset.");
             }
+        }
 
-            if (actionCardTemplate == null)
-            {
-                actionCardTemplate = Resources.Load<VisualTreeAsset>(ActionCardTemplateResourcesPath);
-            }
-
-            if (standardCardTemplate == null)
-            {
-                standardCardTemplate = Resources.Load<VisualTreeAsset>(StandardCardTemplateResourcesPath);
-            }
-
-            if (defaultActionImage == null)
-            {
-                defaultActionImage = Resources.Load<Texture2D>(DemoActionImageResourcesPath);
-            }
-
+        private void AssignDefaultUiAssetsInEditor()
+        {
+#if UNITY_EDITOR
+            panelSettingsAsset ??= AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsAssetPath);
+            overlayTreeAsset ??= AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(OverlayTreeAssetPath);
+            actionCardTemplate ??= AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(ActionCardTemplateAssetPath);
+            standardCardTemplate ??= AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(StandardCardTemplateAssetPath);
+            defaultActionImage ??= AssetDatabase.LoadAssetAtPath<Texture2D>(DemoActionImageAssetPath);
+            uiFontConfig ??= AssetDatabase.LoadAssetAtPath<UiFontConfig>(FontConfigAssetPath);
+#endif
         }
 
         private void QueryElements()
