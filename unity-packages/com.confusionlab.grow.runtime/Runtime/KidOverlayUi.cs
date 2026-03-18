@@ -27,6 +27,8 @@ namespace ConfusionLab.Grow.Runtime
         private const string PaperTextureResourcesPath = "UI/Toolkit/Art/paper";
         private const string ButtonSurfacePressedClass = "is-pressed-art";
         private const string ButtonSurfaceBoundClass = "is-press-art-bound";
+        private const string ClickableBoundClass = "is-click-bound";
+        private const string ClickableArmedClass = "is-click-armed";
 
         [Serializable]
         private sealed class SceneOption
@@ -1015,14 +1017,44 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            MakeDescendantsIgnorePicking(element);
-            element.AddManipulator(new Clickable(() =>
+            if (element.ClassListContains(ClickableBoundClass))
             {
-                if (element.enabledInHierarchy)
+                return;
+            }
+
+            element.AddToClassList(ClickableBoundClass);
+            element.pickingMode = PickingMode.Position;
+            MakeDescendantsIgnorePicking(element);
+            element.RegisterCallback<PointerDownEvent>(_ =>
+            {
+                if (!element.enabledInHierarchy)
+                {
+                    return;
+                }
+
+                element.AddToClassList(ClickableArmedClass);
+            }, TrickleDown.TrickleDown);
+            element.RegisterCallback<PointerUpEvent>(evt =>
+            {
+                var shouldInvoke =
+                    element.enabledInHierarchy &&
+                    element.ClassListContains(ClickableArmedClass) &&
+                    element.worldBound.Contains(evt.position);
+
+                element.RemoveFromClassList(ClickableArmedClass);
+                if (shouldInvoke)
                 {
                     onClick.Invoke();
                 }
-            }));
+            }, TrickleDown.TrickleDown);
+            element.RegisterCallback<PointerLeaveEvent>(_ =>
+            {
+                element.RemoveFromClassList(ClickableArmedClass);
+            }, TrickleDown.TrickleDown);
+            element.RegisterCallback<PointerCancelEvent>(_ =>
+            {
+                element.RemoveFromClassList(ClickableArmedClass);
+            }, TrickleDown.TrickleDown);
         }
 
         private Label CreateSectionHeading(string text)
@@ -1337,6 +1369,11 @@ namespace ConfusionLab.Grow.Runtime
             var descendants = element.Query<VisualElement>().ToList();
             for (var index = 0; index < descendants.Count; index += 1)
             {
+                if (ReferenceEquals(descendants[index], element))
+                {
+                    continue;
+                }
+
                 descendants[index].pickingMode = PickingMode.Ignore;
             }
         }
