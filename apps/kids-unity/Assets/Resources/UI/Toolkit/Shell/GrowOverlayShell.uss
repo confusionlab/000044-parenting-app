@@ -58,7 +58,6 @@
     right: 0;
     top: 0;
     bottom: 0;
-    background-color: rgb(182, 169, 140);
     padding-left: 32px;
     padding-right: 32px;
     padding-top: 34px;
@@ -66,8 +65,12 @@
     overflow: hidden;
 }
 
+.panel--menu {
+    -unity-background-image-tint-color: rgb(182, 169, 140);
+}
+
 .panel--map {
-    background-color: rgb(255, 247, 232);
+    -unity-background-image-tint-color: rgb(255, 247, 232);
 }
 
 .panel-header {
@@ -126,42 +129,42 @@
 }
 
 .tab-button--actions {
-    background-color: rgb(234, 213, 224);
+    -unity-background-image-tint-color: rgb(234, 213, 224);
     color: rgb(81, 97, 115);
 }
 
 .tab-button--actions.is-active {
-    background-color: rgb(255, 159, 200);
+    -unity-background-image-tint-color: rgb(255, 159, 200);
     color: rgb(24, 49, 74);
 }
 
 .tab-button--points {
-    background-color: rgb(211, 232, 243);
+    -unity-background-image-tint-color: rgb(211, 232, 243);
     color: rgb(81, 97, 115);
 }
 
 .tab-button--points.is-active {
-    background-color: rgb(141, 216, 255);
+    -unity-background-image-tint-color: rgb(141, 216, 255);
     color: rgb(24, 49, 74);
 }
 
 .tab-button--quests {
-    background-color: rgb(217, 232, 205);
+    -unity-background-image-tint-color: rgb(217, 232, 205);
     color: rgb(81, 97, 115);
 }
 
 .tab-button--quests.is-active {
-    background-color: rgb(134, 224, 108);
+    -unity-background-image-tint-color: rgb(134, 224, 108);
     color: rgb(24, 49, 74);
 }
 
 .tab-button--tickets {
-    background-color: rgb(226, 221, 243);
+    -unity-background-image-tint-color: rgb(226, 221, 243);
     color: rgb(81, 97, 115);
 }
 
 .tab-button--tickets.is-active {
-    background-color: rgb(197, 173, 255);
+    -unity-background-image-tint-color: rgb(197, 173, 255);
     color: rgb(24, 49, 74);
 }
 

@@ -1,1 +1,10 @@
 @import url("unity-theme://default");
+
+Button {
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+    border-top-width: 0;
+    border-right-width: 0;
+    border-bottom-width: 0;
+    border-left-width: 0;
+}

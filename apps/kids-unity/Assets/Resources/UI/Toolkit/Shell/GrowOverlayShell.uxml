@@ -15,7 +15,7 @@
 
         <ui:VisualElement name="MenuOverlay" class="overlay is-hidden">
             <ui:Button name="MenuBackdropButton" class="overlay-scrim" />
-            <ui:VisualElement name="MenuPanel" class="panel panel--menu">
+            <ui:VisualElement name="MenuPanel" class="panel panel--menu card-surface card-surface--lg">
                 <ui:VisualElement name="MenuPanelTexture" class="surface-texture surface-texture--paper" />
                 <ui:VisualElement class="panel-header">
                     <ui:VisualElement class="panel-heading-stack">
@@ -48,7 +48,7 @@
 
         <ui:VisualElement name="MapOverlay" class="overlay is-hidden">
             <ui:Button name="MapBackdropButton" class="overlay-scrim" />
-            <ui:VisualElement name="MapPanel" class="panel panel--map">
+            <ui:VisualElement name="MapPanel" class="panel panel--map card-surface card-surface--lg">
                 <ui:VisualElement name="MapPanelTexture" class="surface-texture surface-texture--paper" />
                 <ui:VisualElement class="panel-header">
                     <ui:Label name="MapTitle" class="panel-title font-bold" text="Map" />
