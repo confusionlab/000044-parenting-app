@@ -1,0 +1,173 @@
+.app-root {
+    flex-grow: 1;
+    color: rgb(24, 49, 74);
+}
+
+.is-hidden {
+    display: none;
+}
+
+.overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    justify-content: center;
+    align-items: center;
+}
+
+.overlay--center {
+    justify-content: center;
+    align-items: center;
+}
+
+.overlay-scrim {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(15, 28, 41, 0.34);
+}
+
+.overlay-scrim--dialog {
+    background-color: rgba(15, 28, 41, 0.14);
+}
+
+.floating-buttons {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 48px;
+    padding-left: 48px;
+    padding-right: 48px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+
+.floating-button {
+    width: 224px;
+    min-height: 96px;
+}
+
+.panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgb(182, 169, 140);
+    padding-left: 32px;
+    padding-right: 32px;
+    padding-top: 34px;
+    padding-bottom: 28px;
+    overflow: hidden;
+}
+
+.panel--map {
+    background-color: rgb(255, 247, 232);
+}
+
+.panel-header {
+    min-height: 112px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 28px;
+}
+
+.panel-heading-stack {
+    flex-grow: 1;
+    margin-right: 24px;
+}
+
+.panel-title {
+    color: rgb(24, 49, 74);
+    font-size: 54px;
+    margin-bottom: 8px;
+}
+
+.inline-error {
+    color: rgb(199, 82, 77);
+    font-size: 22px;
+}
+
+.panel-close-button {
+    width: 224px;
+    min-height: 96px;
+}
+
+.panel-scroll {
+    flex-grow: 1;
+    margin-bottom: 20px;
+    padding-right: 8px;
+}
+
+.unity-scroll-view__content-container {
+    padding-bottom: 24px;
+}
+
+.tab-bar {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: stretch;
+    min-height: 132px;
+}
+
+.tab-button {
+    flex-grow: 1;
+    min-height: 96px;
+}
+
+.tab-button--with-gap {
+    margin-right: 16px;
+}
+
+.tab-button--actions {
+    background-color: rgb(234, 213, 224);
+    color: rgb(81, 97, 115);
+}
+
+.tab-button--actions.is-active {
+    background-color: rgb(255, 159, 200);
+    color: rgb(24, 49, 74);
+}
+
+.tab-button--points {
+    background-color: rgb(211, 232, 243);
+    color: rgb(81, 97, 115);
+}
+
+.tab-button--points.is-active {
+    background-color: rgb(141, 216, 255);
+    color: rgb(24, 49, 74);
+}
+
+.tab-button--quests {
+    background-color: rgb(217, 232, 205);
+    color: rgb(81, 97, 115);
+}
+
+.tab-button--quests.is-active {
+    background-color: rgb(134, 224, 108);
+    color: rgb(24, 49, 74);
+}
+
+.tab-button--tickets {
+    background-color: rgb(226, 221, 243);
+    color: rgb(81, 97, 115);
+}
+
+.tab-button--tickets.is-active {
+    background-color: rgb(197, 173, 255);
+    color: rgb(24, 49, 74);
+}
+
+.section-heading {
+    color: rgb(81, 97, 115);
+    font-size: 24px;
+    margin-top: 8px;
+    margin-bottom: 12px;
+}

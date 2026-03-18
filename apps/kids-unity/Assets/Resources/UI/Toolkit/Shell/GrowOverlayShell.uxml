@@ -1,5 +1,8 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
-    <ui:Style src="GrowOverlay.uss" />
+    <ui:Style src="GrowOverlayShell.uss" />
+    <ui:Style src="../Buttons/ButtonStyles.uss" />
+    <ui:Style src="../Cards/CardStyles.uss" />
+    <ui:Style src="../Dialog/DialogStyles.uss" />
     <ui:VisualElement name="AppRoot" class="app-root">
         <ui:VisualElement name="FloatingButtons" class="floating-buttons">
             <ui:Button name="MapButton" class="pill-button button-surface button-surface--lg pill-button--sky floating-button">

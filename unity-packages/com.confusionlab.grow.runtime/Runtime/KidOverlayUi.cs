@@ -14,9 +14,9 @@ namespace ConfusionLab.Grow.Runtime
     public sealed class KidOverlayUi : MonoBehaviour
     {
         private const string PanelSettingsResourcesPath = "UI/Toolkit/GrowRuntimePanelSettings";
-        private const string OverlayTreeResourcesPath = "UI/Toolkit/GrowOverlay";
-        private const string ActionCardTemplateResourcesPath = "UI/Toolkit/Templates/ActionCard";
-        private const string StandardCardTemplateResourcesPath = "UI/Toolkit/Templates/StandardCard";
+        private const string OverlayTreeResourcesPath = "UI/Toolkit/Shell/GrowOverlayShell";
+        private const string ActionCardTemplateResourcesPath = "UI/Toolkit/Cards/ActionCard";
+        private const string StandardCardTemplateResourcesPath = "UI/Toolkit/Cards/StandardCard";
         private const string DemoActionImageResourcesPath = "UI/Toolkit/demo-img";
         private const string SmallCardArtResourcesPath = "UI/Toolkit/Art/card-sm";
         private const string LargeCardArtResourcesPath = "UI/Toolkit/Art/card-lg";
