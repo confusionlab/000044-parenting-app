@@ -1,4 +1,4 @@
-This folder is the home for reusable runtime UI art and prefabs.
+This folder is the home for reusable runtime UI art.
 
 Recommended layout:
 
@@ -10,8 +10,10 @@ Recommended layout:
   - reusable UI icons, badges, checkmarks, tabs, and currency marks
 - `Fonts`
   - imported UI font assets that should act as the project source of truth for typography
-- `Prefabs/Cards`
-  - prefab variants built on top of the shared `CardView`
+- `Prefabs`
+  - optional prefab-based UI shells that are intentionally still authored as GameObjects
+- `Resources/UI/Toolkit`
+  - the active kid overlay UXML, USS, panel settings, and reusable Toolkit templates
 
 For cards, keep the rounded shape/frame and the paper texture as separate assets:
 
@@ -23,5 +25,5 @@ Suggested naming:
 - `ui_shape_card_soft_01`
 - `ui_tex_paper_warm_01`
 - `ui_icon_check_fill_01`
-- `ui_font_sf_compact_rounded_bold`
+- `ui_font_nunito_bold`
 - `ui_card_task_default`

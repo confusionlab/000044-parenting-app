@@ -11,19 +11,9 @@ namespace ConfusionLab.Grow.Runtime
         private const string FontConfigAssetPath = "Assets/Resources/UI/UiFontConfig.asset";
         private const string RegularFontAssetPath = "Assets/UI/Fonts/Nunito-Regular.ttf";
         private const string BoldFontAssetPath = "Assets/UI/Fonts/Nunito-Bold.ttf";
-        private static readonly string[] PreferredRoundedFontNames =
-        {
-            "SF Compact Rounded",
-            ".SF Compact Rounded",
-            "SFCompactRounded-Regular",
-            "SFCompactRounded-Medium",
-            "SFCompactRounded-Bold",
-        };
-
         private static UiFontConfig cachedConfig;
         private static Font regularUiFont;
         private static Font boldUiFont;
-        private static bool hasTriedLoadProjectFonts;
         private static Font fallbackRoundedUiFont;
         private static bool hasTriedLoadFallbackRoundedUiFont;
 
@@ -37,7 +27,6 @@ namespace ConfusionLab.Grow.Runtime
             cachedConfig = null;
             regularUiFont = null;
             boldUiFont = null;
-            hasTriedLoadProjectFonts = false;
             fallbackRoundedUiFont = null;
             hasTriedLoadFallbackRoundedUiFont = false;
         }
@@ -115,7 +104,6 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            hasTriedLoadProjectFonts = true;
             cachedConfig = Resources.Load<UiFontConfig>(FontConfigResourcesPath);
 #if UNITY_EDITOR
             if (cachedConfig == null)
@@ -169,16 +157,14 @@ namespace ConfusionLab.Grow.Runtime
             if (!hasTriedLoadFallbackRoundedUiFont)
             {
                 hasTriedLoadFallbackRoundedUiFont = true;
-                fallbackRoundedUiFont = Font.CreateDynamicFontFromOSFont(PreferredRoundedFontNames, 32);
+                fallbackRoundedUiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                if (fallbackRoundedUiFont == null)
+                {
+                    fallbackRoundedUiFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                }
             }
 
-            if (fallbackRoundedUiFont != null)
-            {
-                return fallbackRoundedUiFont;
-            }
-
-            var builtin = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            return builtin != null ? builtin : Resources.GetBuiltinResource<Font>("Arial.ttf");
+            return fallbackRoundedUiFont;
         }
     }
 }

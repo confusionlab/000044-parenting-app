@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="ActionCardRoot" class="card action-card">
+        <ui:VisualElement class="action-card__text">
+            <ui:Label name="ActionCardTitle" class="action-card__title font-bold" text="Action" />
+            <ui:Label name="ActionCardPoints" class="action-card__points font-regular" text="+3 Stars" />
+        </ui:VisualElement>
+        <ui:VisualElement name="ActionCardImage" class="action-card__image" />
+        <ui:Button name="ActionCardButton" class="pill-button pill-button--done action-card__button">
+            <ui:Label name="ActionCardButtonLabel" class="button-label font-bold" text="Done" />
+        </ui:Button>
+    </ui:VisualElement>
+</ui:UXML>
