@@ -939,7 +939,7 @@ GameObject:
   - component: {fileID: 2095379980}
   - component: {fileID: 2095379979}
   m_Layer: 0
-  m_Name: CharacterSlot
+  m_Name: CharacterSpawnPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -954,16 +954,15 @@ MonoBehaviour:
   m_GameObject: {fileID: 2095379978}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 03e3ffacc0e34576ad020bde6d334262, type: 3}
+  m_Script: {fileID: 11500000, guid: 8ba9c83c9be24a5b9580a8bfbf83f88e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.CharacterSlot
-  snapshotStore: {fileID: 0}
-  defaultCharacterId: cat
-  defaultPrefab: {fileID: 5635763944233372772, guid: 3770af74384b2485e9e8971ee1f32818, type: 3}
-  characterPrefabs:
-  - characterId: cat
-    prefab: {fileID: 5635763944233372772, guid: 3770af74384b2485e9e8971ee1f32818, type: 3}
-  instantiateAsChild: 1
+  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.CharacterSpawnPoint
+  worldId: toy_box_demo
+  stateKey: characterPosition
+  clampX: 1
+  xRange: {x: -5.1, y: 5.1}
+  clampY: 1
+  yRange: {x: -2.5, y: 2.5}
 --- !u!4 &2095379980
 Transform:
   m_ObjectHideFlags: 0

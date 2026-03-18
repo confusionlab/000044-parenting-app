@@ -132,6 +132,7 @@ GameObject:
   - component: {fileID: 892323007}
   - component: {fileID: 892323010}
   - component: {fileID: 892323011}
+  - component: {fileID: 892323012}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -149,7 +150,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9ae821f81cdc3487a858df7e85013504, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.SnapshotStore
   bootstrapController: {fileID: 0}
 --- !u!114 &892323008
@@ -205,6 +206,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.LocalWorldStateStore
   snapshotStore: {fileID: 892323007}
+--- !u!114 &892323012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 892323006}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 964e72914a7141b9b715426ec40e023b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.PersistentMainCharacterBootstrap
+  snapshotStore: {fileID: 892323007}
+  defaultCharacterId: cat
+  defaultPrefab: {fileID: 5635763944233372772, guid: 3770af74384b2485e9e8971ee1f32818, type: 3}
+  characterPrefabs:
+  - characterId: cat
+    prefab: {fileID: 5635763944233372772, guid: 3770af74384b2485e9e8971ee1f32818, type: 3}
+  hideCharacterWhenSceneHasNoSpawnPoint: 1
 --- !u!1 &1790092635
 GameObject:
   m_ObjectHideFlags: 0

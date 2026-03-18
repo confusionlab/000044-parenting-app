@@ -127,6 +127,19 @@ namespace ConfusionLab.Grow.Runtime
             );
         }
 
+        public void ConfigureStateTarget(string nextWorldId, string nextStateKey = null)
+        {
+            if (!string.IsNullOrWhiteSpace(nextWorldId))
+            {
+                worldId = nextWorldId.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(nextStateKey))
+            {
+                stateKey = nextStateKey.Trim();
+            }
+        }
+
         private void AttachStores()
         {
             var nextStore = snapshotStore != null

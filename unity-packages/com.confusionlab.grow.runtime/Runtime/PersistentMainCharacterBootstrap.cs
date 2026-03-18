@@ -1,26 +1,17 @@
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace ConfusionLab.Grow.Runtime
 {
-    [Serializable]
-    public sealed class CharacterPrefabEntry
-    {
-        [SerializeField] private string characterId = string.Empty;
-        [SerializeField] private GameObject prefab;
-
-        public string CharacterId => characterId;
-        public GameObject Prefab => prefab;
-    }
-
     [DisallowMultipleComponent]
-    public sealed class CharacterSlot : MonoBehaviour
+    public sealed class PersistentMainCharacterBootstrap : MonoBehaviour
     {
         [SerializeField] private SnapshotStore snapshotStore;
         [SerializeField] private string defaultCharacterId = "cat";
         [SerializeField] private GameObject defaultPrefab;
         [SerializeField] private CharacterPrefabEntry[] characterPrefabs = Array.Empty<CharacterPrefabEntry>();
-        [SerializeField] private bool instantiateAsChild = true;
+        [SerializeField] private bool hideCharacterWhenSceneHasNoSpawnPoint = true;
 
         private GameObject currentCharacter;
         private GameObject currentPrefab;
@@ -28,22 +19,35 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnEnable()
         {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
             AttachSnapshotStore();
-            EnsureCharacter();
+            EnsureCharacterForActiveScene();
         }
 
         private void Start()
         {
             AttachSnapshotStore();
-            EnsureCharacter();
+            EnsureCharacterForActiveScene();
         }
 
         private void OnDisable()
         {
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
             if (snapshotStore != null)
             {
                 snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             }
+        }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            EnsureCharacterForActiveScene();
+        }
+
+        private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
+        {
+            EnsureCharacterForActiveScene();
         }
 
         private void AttachSnapshotStore()
@@ -69,13 +73,19 @@ namespace ConfusionLab.Grow.Runtime
             snapshotStore.SnapshotChanged += HandleSnapshotChanged;
         }
 
-        private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
+        private void EnsureCharacterForActiveScene()
         {
-            EnsureCharacter();
-        }
+            var spawnPoint = FindSpawnPointInActiveScene();
+            if (spawnPoint == null)
+            {
+                if (hideCharacterWhenSceneHasNoSpawnPoint && currentCharacter != null)
+                {
+                    currentCharacter.SetActive(false);
+                }
 
-        private void EnsureCharacter()
-        {
+                return;
+            }
+
             var selectedCharacterId = ResolveSelectedCharacterId();
             var nextPrefab = ResolvePrefab(selectedCharacterId, out var resolvedCharacterId);
             if (nextPrefab == null)
@@ -92,8 +102,43 @@ namespace ConfusionLab.Grow.Runtime
                 SwapCharacter(nextPrefab, resolvedCharacterId);
             }
 
-            var actor = currentCharacter != null ? currentCharacter.GetComponent<CharacterActor>() : null;
+            if (currentCharacter == null)
+            {
+                return;
+            }
+
+            if (!currentCharacter.activeSelf)
+            {
+                currentCharacter.SetActive(true);
+            }
+
+            ApplySceneConfiguration(spawnPoint);
+
+            var actor = currentCharacter.GetComponent<CharacterActor>();
             actor?.ApplyCurrentChildProfile();
+        }
+
+        private CharacterSpawnPoint FindSpawnPointInActiveScene()
+        {
+            var activeScene = SceneManager.GetActiveScene();
+            if (!activeScene.IsValid())
+            {
+                return null;
+            }
+
+            var spawnPoints = FindObjectsByType<CharacterSpawnPoint>(FindObjectsSortMode.None);
+            for (var index = 0; index < spawnPoints.Length; index += 1)
+            {
+                var spawnPoint = spawnPoints[index];
+                if (spawnPoint == null || spawnPoint.gameObject.scene != activeScene)
+                {
+                    continue;
+                }
+
+                return spawnPoint;
+            }
+
+            return null;
         }
 
         private string ResolveSelectedCharacterId()
@@ -146,25 +191,29 @@ namespace ConfusionLab.Grow.Runtime
                 Destroy(currentCharacter);
             }
 
-            currentCharacter = instantiateAsChild
-                ? Instantiate(prefab, transform)
-                : Instantiate(prefab);
-
-            if (instantiateAsChild)
-            {
-                currentCharacter.transform.localPosition = Vector3.zero;
-                currentCharacter.transform.localRotation = Quaternion.identity;
-            }
-            else
-            {
-                currentCharacter.transform.position = transform.position;
-                currentCharacter.transform.rotation = transform.rotation;
-            }
-
+            currentCharacter = Instantiate(prefab, transform);
+            currentCharacter.name = "MainCharacterRuntime";
             currentPrefab = prefab;
             currentCharacterId = resolvedCharacterId;
+        }
+
+        private void ApplySceneConfiguration(CharacterSpawnPoint spawnPoint)
+        {
+            if (currentCharacter == null || spawnPoint == null)
+            {
+                return;
+            }
+
+            currentCharacter.transform.position = spawnPoint.transform.position;
+            currentCharacter.transform.rotation = spawnPoint.transform.rotation;
+
+            var persistedPosition = currentCharacter.GetComponent<PersistedPosition2D>();
+            persistedPosition?.ConfigureStateTarget(spawnPoint.WorldId, spawnPoint.StateKey);
 
             var mover = currentCharacter.GetComponent<CharacterMover2D>();
+            mover?.ApplyBounds(spawnPoint.ClampX, spawnPoint.XRange, spawnPoint.ClampY, spawnPoint.YRange);
+
+            persistedPosition?.ApplySavedPosition();
             mover?.SnapToTransform();
         }
     }

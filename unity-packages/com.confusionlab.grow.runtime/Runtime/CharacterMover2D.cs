@@ -148,6 +148,14 @@ namespace ConfusionLab.Grow.Runtime
             nextJumpStartTime = Time.unscaledTime + motion.FollowDelayMs / 1000f;
         }
 
+        public void ApplyBounds(bool nextClampX, Vector2 nextXRange, bool nextClampY, Vector2 nextYRange)
+        {
+            clampX = nextClampX;
+            xRange = nextXRange;
+            clampY = nextClampY;
+            yRange = nextYRange;
+        }
+
         private void StartNextJump()
         {
             var jump = CharacterJumpMotion.PlanJump(currentGroundPosition, targetGroundPosition, motion);

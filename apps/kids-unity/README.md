@@ -85,8 +85,10 @@ The local UPM runtime package now includes the first reusable world-building com
   - tap-to-move controller with bouncy jump motion and persisted settle position
 - `TapToMoveSurface`
   - background/world surface that routes empty-ground taps to the active character
-- `CharacterSlot`
-  - scene anchor that loads the currently selected character prefab from `selectedCharacterId`
+- `CharacterSpawnPoint`
+  - scene marker that defines where the reusable main character should appear and which world-state keys and bounds it should use
+- `PersistentMainCharacterBootstrap`
+  - bootstrap-owned loader that instantiates the selected character prefab once and repositions it per scene
 
 `TapInteractable` and `Draggable2D` expect the object to have a collider so Unity can hit-test touches.
 
@@ -148,13 +150,14 @@ Character setup is now:
 
 - shared structure in `Assets/Characters/Base/CharacterBase.prefab`
 - character-specific prefabs in `Assets/Characters/*`
-- scene anchor in `Assets/Scenes/ToyBoxDemo.unity` via `CharacterSlot`
+- bootstrap-owned character loader in `Assets/Scenes/Bootstrap.unity` via `PersistentMainCharacterBootstrap`
+- scene-authored spawn marker in `Assets/Scenes/ToyBoxDemo.unity` via `CharacterSpawnPoint`
 
 Right now the demo ships with `cat`, backed by:
 
 - `Assets/Characters/Cat/CatCharacter.prefab`
 - `Assets/Characters/Cat/base.png`
 
-To add another character later, create another character prefab under `Assets/Characters/<Name>/`, then add its `characterId -> prefab` mapping on the `CharacterSlot` in the scene.
+To add another character later, create another character prefab under `Assets/Characters/<Name>/`, then add its `characterId -> prefab` mapping on `PersistentMainCharacterBootstrap` in `Assets/Scenes/Bootstrap.unity`.
 
 Use `Assets/Scenes/ToyBoxDemo.unity` when you want to edit the world itself. Use `Assets/Scenes/Bootstrap.unity` when you want the full data-backed runtime path.
