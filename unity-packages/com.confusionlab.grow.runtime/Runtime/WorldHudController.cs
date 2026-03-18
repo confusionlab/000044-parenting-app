@@ -10,16 +10,19 @@ namespace ConfusionLab.Grow.Runtime
     [DisallowMultipleComponent]
     public sealed class WorldHudController : MonoBehaviour
     {
+        private const string TopButtonsPrefabResourcePath = "Grow/WorldHudTopButtons";
+        private const bool ShowDialogSpeakerName = false;
+        private const int DialogWrapCharactersPerLine = 28;
         private const int HudButtonFontSize = 64;
         private const int HudTitleFontSize = 64;
         private const int HudDialogSpeakerFontSize = 68;
-        private const int HudDialogBodyFontSize = 56;
-        private const int HudDialogHintFontSize = 42;
+        private const int HudDialogBodyFontSize = 40;
+        private const int HudDialogHintFontSize = 28;
         private const float HudButtonCharacterSizeFactor = 0.16f;
         private const float HudMapTitleCharacterSizeFactor = 0.085f;
         private const float HudDialogSpeakerCharacterSizeFactor = 0.055f;
-        private const float HudDialogBodyCharacterSizeFactor = 0.045f;
-        private const float HudDialogHintCharacterSizeFactor = 0.03f;
+        private const float HudDialogBodyCharacterSizeFactor = 0.03f;
+        private const float HudDialogHintCharacterSizeFactor = 0.02f;
 
         private sealed class HudQuad
         {
@@ -28,6 +31,8 @@ namespace ConfusionLab.Grow.Runtime
             public Renderer Renderer;
             public Collider Collider;
             public TextMesh Label;
+            public bool PreserveScale;
+            public bool PreserveLabelLayout;
         }
 
         public static WorldHudController Instance { get; private set; }
@@ -39,6 +44,7 @@ namespace ConfusionLab.Grow.Runtime
         private BootstrapController bootstrapController;
         private Camera activeCamera;
         private Transform visualsRoot;
+        private GameObject topButtonsRoot;
         private HudQuad mapButton;
         private HudQuad menuButton;
         private HudQuad mapBackdrop;
@@ -170,7 +176,9 @@ namespace ConfusionLab.Grow.Runtime
             isDialogVisible = true;
             isMapVisible = false;
 
-            dialogSpeakerText.text = string.IsNullOrWhiteSpace(speakerName) ? "Friend" : speakerName.Trim();
+            dialogSpeakerText.text = ShowDialogSpeakerName && !string.IsNullOrWhiteSpace(speakerName)
+                ? speakerName.Trim()
+                : string.Empty;
             ApplyDialogTone(tone);
             RefreshDialogLine();
             RefreshVisibility();
@@ -270,14 +278,13 @@ namespace ConfusionLab.Grow.Runtime
             visualsRoot = new GameObject("WorldHudVisuals").transform;
             visualsRoot.SetParent(transform, false);
 
-            mapButton = CreateButton("MapButton", "Map", new Color(0.42f, 0.71f, 0.95f), "toggle_map");
-            menuButton = CreateButton("MenuButton", "Menu", new Color(1f, 0.76f, 0.34f), "open_menu");
+            EnsureTopButtons();
 
             mapBackdrop = CreatePanel("MapBackdrop", new Color(0.11f, 0.18f, 0.27f, 0.26f), "close_map");
             mapPanel = CreatePanel("MapPanel", new Color(0.99f, 0.95f, 0.88f, 0.98f));
             mapTitle = CreateLabel("MapTitle", "Worlds", HudTitleFontSize, new Color(0.15f, 0.28f, 0.4f), visualsRoot);
 
-            dialogBackdrop = CreatePanel("DialogBackdrop", new Color(0.11f, 0.18f, 0.27f, 0.18f), "dialog_next");
+            dialogBackdrop = CreatePanel("DialogBackdrop", new Color(0.11f, 0.18f, 0.27f, 0f), "dialog_next");
             dialogPanel = CreatePanel("DialogPanel", new Color(1f, 0.98f, 0.92f, 0.98f), "dialog_next");
             dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.MiddleLeft);
             dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.MiddleLeft);
@@ -287,14 +294,41 @@ namespace ConfusionLab.Grow.Runtime
             RefreshVisibility();
         }
 
+        private void EnsureTopButtons()
+        {
+            if (topButtonsRoot != null)
+            {
+                mapButton ??= BindPrefabHudQuad(topButtonsRoot.transform.Find("MapButton"), preserveScale: true, preserveLabelLayout: true);
+                menuButton ??= BindPrefabHudQuad(topButtonsRoot.transform.Find("MenuButton"), preserveScale: true, preserveLabelLayout: true);
+                if (mapButton != null && menuButton != null)
+                {
+                    return;
+                }
+            }
+
+            var prefab = Resources.Load<GameObject>(TopButtonsPrefabResourcePath);
+            if (prefab == null)
+            {
+                Debug.LogError($"WorldHudController could not load top button prefab at Resources/{TopButtonsPrefabResourcePath}.prefab");
+                return;
+            }
+
+            topButtonsRoot = Instantiate(prefab, visualsRoot, false);
+            topButtonsRoot.name = prefab.name;
+
+            mapButton = BindPrefabHudQuad(topButtonsRoot.transform.Find("MapButton"), preserveScale: true, preserveLabelLayout: true);
+            menuButton = BindPrefabHudQuad(topButtonsRoot.transform.Find("MenuButton"), preserveScale: true, preserveLabelLayout: true);
+
+            if (mapButton == null || menuButton == null)
+            {
+                Debug.LogError("WorldHudController top button prefab is missing MapButton or MenuButton.");
+            }
+        }
+
         private void LayoutVisuals(Camera worldCamera)
         {
             var viewportWidth = GetViewportWorldWidth(worldCamera, 1f);
             var viewportHeight = GetViewportWorldHeight(worldCamera, 1f);
-            var buttonSize = new Vector2(viewportWidth * 0.18f, viewportHeight * 0.11f);
-
-            LayoutQuad(mapButton, worldCamera, new Vector2(0.14f, 0.11f), buttonSize, 1.1f);
-            LayoutQuad(menuButton, worldCamera, new Vector2(0.86f, 0.11f), buttonSize, 1.1f);
 
             LayoutQuad(mapBackdrop, worldCamera, new Vector2(0.5f, 0.5f), new Vector2(viewportWidth, viewportHeight), 1.05f);
             LayoutQuad(mapPanel, worldCamera, new Vector2(0.5f, 0.56f), new Vector2(viewportWidth * 0.58f, viewportHeight * 0.55f), 1.04f);
@@ -307,7 +341,7 @@ namespace ConfusionLab.Grow.Runtime
             LayoutMapButtons();
 
             LayoutQuad(dialogBackdrop, worldCamera, new Vector2(0.5f, 0.5f), new Vector2(viewportWidth, viewportHeight), 0.99f);
-            LayoutQuad(dialogPanel, worldCamera, new Vector2(0.5f, 0.74f), new Vector2(viewportWidth * 0.72f, viewportHeight * 0.26f), 0.98f);
+            LayoutQuad(dialogPanel, worldCamera, new Vector2(0.5f, 0.72f), new Vector2(viewportWidth * 0.72f, viewportHeight * 0.28f), 0.98f);
             LayoutDialogTexts();
         }
 
@@ -363,13 +397,13 @@ namespace ConfusionLab.Grow.Runtime
             );
             LayoutText(
                 dialogBodyText,
-                panelPosition + (right * (-panelScale.x * 0.38f)) - (forward * 0.08f),
+                panelPosition + (right * (-panelScale.x * 0.39f)) + (up * (ShowDialogSpeakerName ? 0f : panelScale.y * 0.08f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogBodyCharacterSizeFactor
             );
             LayoutText(
                 dialogHintText,
-                panelPosition + (up * (-panelScale.y * 0.28f)) - (forward * 0.08f),
+                panelPosition + (up * (-panelScale.y * 0.32f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogHintCharacterSizeFactor
             );
@@ -449,7 +483,7 @@ namespace ConfusionLab.Grow.Runtime
 
             SetHudQuadActive(dialogBackdrop, isDialogVisible);
             SetHudQuadActive(dialogPanel, isDialogVisible);
-            SetTextActive(dialogSpeakerText, isDialogVisible);
+            SetTextActive(dialogSpeakerText, isDialogVisible && ShowDialogSpeakerName);
             SetTextActive(dialogBodyText, isDialogVisible);
             SetTextActive(dialogHintText, isDialogVisible);
         }
@@ -464,7 +498,7 @@ namespace ConfusionLab.Grow.Runtime
             var currentLine = currentDialogLineIndex >= 0 && currentDialogLineIndex < dialogLines.Count
                 ? dialogLines[currentDialogLineIndex]
                 : string.Empty;
-            dialogBodyText.text = WrapText(currentLine, 42);
+            dialogBodyText.text = WrapText(currentLine, DialogWrapCharactersPerLine);
             dialogHintText.text = currentDialogLineIndex < dialogLines.Count - 1 ? "Tap to continue" : "Tap to close";
         }
 
@@ -613,12 +647,38 @@ namespace ConfusionLab.Grow.Runtime
             var worldPoint = worldCamera.ViewportToWorldPoint(new Vector3(viewportAnchor.x, viewportAnchor.y, distanceFromCamera));
             quad.Transform.position = worldPoint;
             quad.Transform.rotation = worldCamera.transform.rotation;
-            quad.Transform.localScale = new Vector3(size.x, size.y, 0.06f);
+            if (!quad.PreserveScale)
+            {
+                quad.Transform.localScale = new Vector3(size.x, size.y, 0.06f);
+            }
 
-            if (quad.Label != null)
+            if (quad.Label != null && !quad.PreserveLabelLayout)
             {
                 LayoutTextQuad(quad, Vector2.zero, HudButtonCharacterSizeFactor);
             }
+        }
+
+        private HudQuad BindPrefabHudQuad(Transform target, bool preserveScale, bool preserveLabelLayout)
+        {
+            if (target == null)
+            {
+                return null;
+            }
+
+            var root = target.gameObject;
+            var interactive = root.GetComponent<WorldHudInteractive>();
+            interactive?.Bind(this);
+
+            return new HudQuad
+            {
+                Root = root,
+                Transform = target,
+                Renderer = root.GetComponent<Renderer>(),
+                Collider = root.GetComponent<Collider>(),
+                Label = root.GetComponentInChildren<TextMesh>(true),
+                PreserveScale = preserveScale,
+                PreserveLabelLayout = preserveLabelLayout,
+            };
         }
 
         private static void LayoutTextQuad(HudQuad quad, Vector2 localPosition, float characterSizeFactor)
