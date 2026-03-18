@@ -20,6 +20,7 @@ import {
   type ChildMenuRequestResultPayload,
   type ChildMenuStatePayload,
 } from "./GrowKidsMenuBridge";
+import { KidTicketCard } from "./KidTicketCard";
 
 type PanelKey = "actions" | "points" | "quests" | "tickets";
 type RequestDraft =
@@ -297,35 +298,36 @@ export function GrowKidsMenuApp({
                     const pointTypeName =
                       pointTypeNameById.get(ticket.pointTypeId) ?? "points";
                     const canRequest = ticket.affordable && ticket.availability.allowed;
+                    const pointsNeeded = Math.max(
+                      ticket.costPoints - (childSnapshot.balances[ticket.pointTypeId] ?? 0),
+                      0,
+                    );
+                    const statusLabel = canRequest
+                      ? "Ready now"
+                      : !ticket.affordable
+                        ? `Need ${pointsNeeded} more ${pointTypeName}`
+                        : ticket.availability.nextAvailableAt
+                          ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
+                          : "Not available yet";
                     return (
-                      <Surface key={ticket.id} tone="sand">
-                        <View style={styles.cardHeader}>
-                          <Text style={styles.cardTitle}>{ticket.name}</Text>
-                          <Pill text={`${ticket.costPoints} ${pointTypeName}`} />
-                        </View>
-                        <Text style={styles.cardMeta}>
-                          {canRequest
-                            ? "Ready now"
-                            : !ticket.affordable
-                              ? "Not enough points"
-                              : ticket.availability.nextAvailableAt
-                                ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
-                                : "Not available yet"}
-                        </Text>
-                        <AppButton
-                          label={canRequest ? "Request" : "Unavailable"}
-                          onPress={() =>
-                            canRequest
-                              ? openRequestDraft({
-                                  kind: "ticket",
-                                  id: ticket.id,
-                                  title: ticket.name,
-                                })
-                              : undefined
-                          }
-                          tone={canRequest ? "secondary" : "ghost"}
-                        />
-                      </Surface>
+                      <KidTicketCard
+                        key={ticket.id}
+                        id={ticket.id}
+                        name={ticket.name}
+                        costLabel={`${ticket.costPoints} ${pointTypeName}`}
+                        statusLabel={statusLabel}
+                        canRequest={canRequest}
+                        colorIndex={ticket.sortOrder}
+                        onPress={() =>
+                          canRequest
+                            ? openRequestDraft({
+                                kind: "ticket",
+                                id: ticket.id,
+                                title: ticket.name,
+                              })
+                            : undefined
+                        }
+                      />
                     );
                   })
                 ) : (

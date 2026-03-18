@@ -24,7 +24,8 @@
     "@repo/design-tokens": "workspace:*",
     "@repo/ui-native": "workspace:*",
     "react": "19.2.0",
-    "react-native": "0.83.2"
+    "react-native": "0.83.2",
+    "react-native-svg": "15.15.3"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
