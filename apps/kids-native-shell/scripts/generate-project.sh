@@ -20,6 +20,13 @@ export GROW_CONVEX_URL="${GROW_CONVEX_URL:-${EXPO_PUBLIC_CONVEX_URL:-${CONVEX_UR
 export GROW_RELEASE_CHANNEL="${GROW_RELEASE_CHANNEL:-development}"
 export GROW_APP_SCHEME="${GROW_APP_SCHEME:-grow-kids}"
 export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
+if [ -z "${GROW_IOS_DEVELOPMENT_TEAM:-}" ] && command -v security >/dev/null 2>&1; then
+  GROW_IOS_DEVELOPMENT_TEAM="$(
+    security find-identity -v -p codesigning 2>/dev/null \
+      | awk -F'[()]' '/Apple Development:/ { print $2; exit }'
+  )"
+  export GROW_IOS_DEVELOPMENT_TEAM
+fi
 
 cd "$APP_DIR"
 xcodegen generate

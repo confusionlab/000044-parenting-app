@@ -30,6 +30,7 @@ def main() -> int:
         "GROW_CONVEX_URL": os.environ.get("GROW_CONVEX_URL", ""),
         "GROW_RELEASE_CHANNEL": os.environ.get("GROW_RELEASE_CHANNEL", "development"),
         "GROW_APP_SCHEME": os.environ.get("GROW_APP_SCHEME", "grow-kids"),
+        "DEVELOPMENT_TEAM": os.environ.get("GROW_IOS_DEVELOPMENT_TEAM", ""),
         "PRODUCT_BUNDLE_IDENTIFIER": os.environ.get("GROW_IOS_BUNDLE_ID", "com.confusionlab.grow.kids"),
     }
 

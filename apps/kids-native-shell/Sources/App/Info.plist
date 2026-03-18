@@ -39,8 +39,6 @@
 	<string>$(GROW_CONVEX_URL)</string>
 	<key>GROW_RELEASE_CHANNEL</key>
 	<string>$(GROW_RELEASE_CHANNEL)</string>
-	<key>RCTNewArchEnabled</key>
-	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>

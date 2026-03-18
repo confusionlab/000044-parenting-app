@@ -75,7 +75,8 @@ Real-device notes:
 
 - the iPad must be connected, unlocked, and trusted
 - Xcode signing must be set up on this Mac
-- `GROW_IOS_DEVELOPMENT_TEAM` helps if automatic signing needs an explicit team
+- the script will try to auto-detect an Apple Development team from your local signing identities
+- `GROW_IOS_DEVELOPMENT_TEAM` lets you override that if automatic detection picks the wrong team
 
 ## Build with real env
 

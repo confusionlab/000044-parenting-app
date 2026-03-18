@@ -26,6 +26,13 @@ ensure_required_tool() {
   fi
 }
 
+detect_development_team() {
+  if command -v security >/dev/null 2>&1; then
+    security find-identity -v -p codesigning 2>/dev/null \
+      | awk -F'[()]' '/Apple Development:/ { print $2; exit }'
+  fi
+}
+
 ensure_metro() {
   local metro_log_dir="$APP_DIR/build/logs"
   local metro_log_path="$metro_log_dir/metro.log"
@@ -113,6 +120,7 @@ export GROW_CONVEX_URL="${GROW_CONVEX_URL:-${EXPO_PUBLIC_CONVEX_URL:-${CONVEX_UR
 export GROW_RELEASE_CHANNEL="${GROW_RELEASE_CHANNEL:-development}"
 export GROW_APP_SCHEME="${GROW_APP_SCHEME:-grow-kids}"
 export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
+export GROW_IOS_DEVELOPMENT_TEAM="${GROW_IOS_DEVELOPMENT_TEAM:-$(detect_development_team)}"
 
 cd "$APP_DIR"
 
