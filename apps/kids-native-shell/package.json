@@ -5,12 +5,12 @@
   "scripts": {
     "project:generate": "bash ./scripts/generate-project.sh",
     "project:pods": "pod install",
-    "project:resolve": "if [ ! -d GrowKids.xcworkspace ]; then bash ./scripts/generate-project.sh; fi && xcodebuild -resolvePackageDependencies -workspace GrowKids.xcworkspace -scheme GrowKids",
-    "build": "if [ ! -d GrowKids.xcworkspace ]; then bash ./scripts/generate-project.sh; fi && xcodebuild -workspace GrowKids.xcworkspace -scheme GrowKids -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO GROW_CLERK_PUBLISHABLE_KEY=\"${GROW_CLERK_PUBLISHABLE_KEY:-}\" GROW_CONVEX_URL=\"${GROW_CONVEX_URL:-}\" GROW_RELEASE_CHANNEL=\"${GROW_RELEASE_CHANNEL:-development}\" GROW_APP_SCHEME=\"${GROW_APP_SCHEME:-grow-kids}\" PRODUCT_BUNDLE_IDENTIFIER=\"${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}\" build",
+    "project:resolve": "if [ ! -d GrowKids.xcworkspace ]; then bash ./scripts/generate-project.sh; fi && DERIVED_DATA_PATH=\"${GROW_IOS_DERIVED_DATA_PATH:-$PWD/build/DerivedData}\" && SOURCE_PACKAGES_PATH=\"${GROW_IOS_SOURCE_PACKAGES_PATH:-$DERIVED_DATA_PATH/SourcePackages}\" && xcodebuild -resolvePackageDependencies -workspace GrowKids.xcworkspace -scheme GrowKids -derivedDataPath \"$DERIVED_DATA_PATH\" -clonedSourcePackagesDirPath \"$SOURCE_PACKAGES_PATH\"",
+    "build": "if [ ! -d GrowKids.xcworkspace ]; then bash ./scripts/generate-project.sh; fi && DERIVED_DATA_PATH=\"${GROW_IOS_DERIVED_DATA_PATH:-$PWD/build/DerivedData}\" && SOURCE_PACKAGES_PATH=\"${GROW_IOS_SOURCE_PACKAGES_PATH:-$DERIVED_DATA_PATH/SourcePackages}\" && xcodebuild -workspace GrowKids.xcworkspace -scheme GrowKids -destination 'generic/platform=iOS' -derivedDataPath \"$DERIVED_DATA_PATH\" -clonedSourcePackagesDirPath \"$SOURCE_PACKAGES_PATH\" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO GROW_CLERK_PUBLISHABLE_KEY=\"${GROW_CLERK_PUBLISHABLE_KEY:-}\" GROW_CONVEX_URL=\"${GROW_CONVEX_URL:-}\" GROW_RELEASE_CHANNEL=\"${GROW_RELEASE_CHANNEL:-development}\" GROW_APP_SCHEME=\"${GROW_APP_SCHEME:-grow-kids}\" PRODUCT_BUNDLE_IDENTIFIER=\"${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}\" build",
     "metro": "react-native start --config metro.config.js",
     "typecheck": "tsc --noEmit",
     "lint": "test -d Sources",
-    "clean": "rm -rf GrowKids.xcodeproj"
+    "clean": "rm -rf GrowKids.xcodeproj build/DerivedData"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.0",
