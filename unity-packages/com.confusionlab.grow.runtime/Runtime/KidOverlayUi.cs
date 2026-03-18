@@ -1015,6 +1015,7 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
+            MakeDescendantsIgnorePicking(element);
             element.AddManipulator(new Clickable(() =>
             {
                 if (element.enabledInHierarchy)
@@ -1303,26 +1304,41 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             button.AddToClassList(ButtonSurfaceBoundClass);
+            MakeDescendantsIgnorePicking(button);
             button.RegisterCallback<PointerDownEvent>(_ =>
             {
                 button.AddToClassList(ButtonSurfacePressedClass);
                 ApplySurfaceArt(button, ResolveButtonArt(button));
-            });
+            }, TrickleDown.TrickleDown);
             button.RegisterCallback<PointerUpEvent>(_ =>
             {
                 button.RemoveFromClassList(ButtonSurfacePressedClass);
                 ApplySurfaceArt(button, ResolveButtonArt(button));
-            });
+            }, TrickleDown.TrickleDown);
             button.RegisterCallback<PointerLeaveEvent>(_ =>
             {
                 button.RemoveFromClassList(ButtonSurfacePressedClass);
                 ApplySurfaceArt(button, ResolveButtonArt(button));
-            });
+            }, TrickleDown.TrickleDown);
             button.RegisterCallback<PointerCancelEvent>(_ =>
             {
                 button.RemoveFromClassList(ButtonSurfacePressedClass);
                 ApplySurfaceArt(button, ResolveButtonArt(button));
-            });
+            }, TrickleDown.TrickleDown);
+        }
+
+        private static void MakeDescendantsIgnorePicking(VisualElement element)
+        {
+            if (element == null)
+            {
+                return;
+            }
+
+            var descendants = element.Query<VisualElement>().ToList();
+            for (var index = 0; index < descendants.Count; index += 1)
+            {
+                descendants[index].pickingMode = PickingMode.Ignore;
+            }
         }
 
         private void ApplyPaperTexture(VisualElement element)
