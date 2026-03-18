@@ -189,7 +189,26 @@ echo "Installing app on device..."
 xcrun devicectl device install app --device "$DEVICE_ID" "$APP_BUNDLE_PATH"
 
 echo "Launching app on device..."
-xcrun devicectl device process launch --device "$DEVICE_ID" --terminate-existing "$GROW_IOS_BUNDLE_ID"
+LAUNCH_LOG="$(mktemp)"
+set +e
+xcrun devicectl device process launch --device "$DEVICE_ID" --terminate-existing "$GROW_IOS_BUNDLE_ID" 2>&1 | tee "$LAUNCH_LOG"
+LAUNCH_EXIT_CODE=${PIPESTATUS[0]}
+set -e
+
+if [ "$LAUNCH_EXIT_CODE" -ne 0 ]; then
+  if grep -qi "could not be unlocked\|Unable to launch .* because the device was not, or could not be, unlocked\|BSErrorCodeDescription = Locked" "$LAUNCH_LOG"; then
+    echo
+    echo "The app was installed successfully, but the device was locked during launch."
+    echo "Unlock the iPad and run 'pnpm ios:launch' from $APP_DIR, or open the app manually on the device."
+    rm -f "$LAUNCH_LOG"
+    exit 0
+  fi
+
+  rm -f "$LAUNCH_LOG"
+  exit "$LAUNCH_EXIT_CODE"
+fi
+
+rm -f "$LAUNCH_LOG"
 
 echo
 echo "GrowKids is running on the connected iOS device."

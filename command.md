@@ -75,6 +75,7 @@ Folder: `/Users/kihaahn/code/0044-parenting-app/apps/kids-native-shell`
 | `pnpm rn:stop`          | Stop the Metro process on port `8081`.                                                                                     |
 | `pnpm ios:device`       | Export Unity, reuse the current Xcode project/signing, build for a connected iPad/iPhone, install, and launch.            |
 | `pnpm ios:device:full`  | Same as `ios:device`, but force a fresh Xcode project regeneration first. Use this only when you want a clean regenerate. |
+| `pnpm ios:launch`       | Launch the already-installed child shell app on the connected physical device.                                             |
 | `pnpm ios:dev`          | Export Unity, reuse the current Xcode project/signing, build for the iOS Simulator, install, and launch.                  |
 | `pnpm ios:dev:full`     | Same as `ios:dev`, but force a fresh Xcode project regeneration first.                                                    |
 | `pnpm project:generate` | Generate the Xcode project and run CocoaPods.                                                                             |
