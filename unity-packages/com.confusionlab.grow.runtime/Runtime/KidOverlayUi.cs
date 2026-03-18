@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -18,9 +17,7 @@ namespace ConfusionLab.Grow.Runtime
     {
         private const string PanelSettingsAssetPath = "Assets/UI/Toolkit/GrowRuntimePanelSettings.asset";
         private const string OverlayTreeAssetPath = "Assets/UI/Toolkit/Shell/GrowOverlayShell.uxml";
-        private const string ActionCardTemplateAssetPath = "Assets/UI/Toolkit/Cards/ActionCard.uxml";
         private const string StandardCardTemplateAssetPath = "Assets/UI/Toolkit/Cards/StandardCard.uxml";
-        private const string DemoActionImageAssetPath = "Assets/UI/Toolkit/demo-img.png";
         private const string FontConfigAssetPath = "Assets/UI/UiFontConfig.asset";
         private const string ButtonSurfacePressedClass = "is-pressed-art";
         private const string ButtonSurfaceBoundClass = "is-press-art-bound";
@@ -40,30 +37,7 @@ namespace ConfusionLab.Grow.Runtime
         private enum OverlayMode
         {
             None = 0,
-            Menu = 1,
-            Map = 2,
-        }
-
-        private enum PanelKind
-        {
-            Actions = 0,
-            Points = 1,
-            Quests = 2,
-            Tickets = 3,
-        }
-
-        private enum RequestKind
-        {
-            None = 0,
-            Action = 1,
-            Ticket = 2,
-        }
-
-        private sealed class PendingRequest
-        {
-            public RequestKind Kind;
-            public string Id = string.Empty;
-            public string Label = string.Empty;
+            Map = 1,
         }
 
         private readonly struct ResolvedSceneOption
@@ -99,42 +73,26 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private Texture2D largeButtonArt;
         [SerializeField] private Texture2D largeButtonPressedArt;
         [SerializeField] private Texture2D paperTexture;
-        [SerializeField] private Texture2D defaultActionImage;
         [SerializeField] private PanelSettings panelSettingsAsset;
         [SerializeField] private VisualTreeAsset overlayTreeAsset;
-        [SerializeField] private VisualTreeAsset actionCardTemplate;
         [SerializeField] private VisualTreeAsset standardCardTemplate;
         [SerializeField] private UiFontConfig uiFontConfig;
 
-        private readonly Dictionary<PanelKind, VisualElement> tabButtons = new Dictionary<PanelKind, VisualElement>();
         private readonly List<string> dialogLines = new List<string>();
 
         private OverlayMode overlayMode = OverlayMode.None;
-        private PanelKind selectedPanel = PanelKind.Actions;
-        private PendingRequest pendingRequest;
-        private string requestErrorMessage = string.Empty;
-        private bool isSubmittingRequest;
         private bool uiInitialized;
 
         private VisualElement root;
         private VisualElement floatingButtonsRoot;
-        private VisualElement menuOverlayRoot;
         private VisualElement mapOverlayRoot;
-        private VisualElement requestConfirmRoot;
         private VisualElement dialogOverlayRoot;
         private VisualElement dialogPanel;
-        private ScrollView menuContentRoot;
         private ScrollView mapContentRoot;
-        private Label panelTitleText;
-        private Label inlineErrorText;
         private Label mapTitleText;
-        private Label requestConfirmPromptText;
-        private Label requestConfirmErrorText;
-        private Label requestConfirmPrimaryLabel;
         private Label dialogSpeakerText;
         private Label dialogBodyText;
         private Label dialogHintText;
-        private VisualElement requestConfirmButton;
 
         private TaskCompletionSource<bool> activeDialogCompletion;
         private int currentDialogLineIndex;
@@ -142,13 +100,6 @@ namespace ConfusionLab.Grow.Runtime
 
         private static readonly string[] FontRegularClasses = { "font-regular" };
         private static readonly string[] FontBoldClasses = { "font-bold" };
-        private static readonly string[] TabVariantClasses =
-        {
-            "tab-button--actions",
-            "tab-button--points",
-            "tab-button--quests",
-            "tab-button--tickets",
-        };
         private static readonly string[] ButtonVariantClasses =
         {
             "pill-button--ink",
@@ -158,13 +109,6 @@ namespace ConfusionLab.Grow.Runtime
             "pill-button--done",
             "pill-button--light",
             "pill-button--ghost-light",
-        };
-        private static readonly string[] TicketVariantClasses =
-        {
-            "standard-card--ticket-0",
-            "standard-card--ticket-1",
-            "standard-card--ticket-2",
-            "standard-card--ticket-3",
         };
         private static readonly string[] DialogToneClasses =
         {
@@ -244,11 +188,6 @@ namespace ConfusionLab.Grow.Runtime
                 snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
             }
 
-            if (bootstrapController != null)
-            {
-                bootstrapController.RuntimeErrorChanged -= HandleRuntimeErrorChanged;
-                bootstrapController.RequestResultReceived -= HandleRequestResultReceived;
-            }
         }
 
         private void OnDestroy()
@@ -333,13 +272,6 @@ namespace ConfusionLab.Grow.Runtime
                 snapshotStore.SnapshotChanged += HandleSnapshotChanged;
             }
 
-            if (bootstrapController != null)
-            {
-                bootstrapController.RuntimeErrorChanged -= HandleRuntimeErrorChanged;
-                bootstrapController.RuntimeErrorChanged += HandleRuntimeErrorChanged;
-                bootstrapController.RequestResultReceived -= HandleRequestResultReceived;
-                bootstrapController.RequestResultReceived += HandleRequestResultReceived;
-            }
         }
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -350,37 +282,6 @@ namespace ConfusionLab.Grow.Runtime
         private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
         {
             RefreshUi();
-        }
-
-        private void HandleRuntimeErrorChanged(string message)
-        {
-            RefreshInlineError();
-        }
-
-        private void HandleRequestResultReceived(BootstrapController.RequestResultPayload payload)
-        {
-            if (pendingRequest == null || payload == null)
-            {
-                return;
-            }
-
-            var expectedKind = pendingRequest.Kind == RequestKind.Action ? "action" : "ticket";
-            if (!string.Equals(payload.RequestKind, expectedKind, StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            isSubmittingRequest = false;
-            if (payload.Success)
-            {
-                pendingRequest = null;
-                requestErrorMessage = string.Empty;
-                RefreshUi();
-                return;
-            }
-
-            requestErrorMessage = payload.Message ?? "Could not send that yet.";
-            RefreshRequestConfirmation();
         }
 
         private void EnsureUi()
@@ -425,9 +326,7 @@ namespace ConfusionLab.Grow.Runtime
 
             if (panelSettingsAsset == null ||
                 overlayTreeAsset == null ||
-                actionCardTemplate == null ||
                 standardCardTemplate == null ||
-                defaultActionImage == null ||
                 uiFontConfig == null)
             {
                 throw new InvalidOperationException(
@@ -440,9 +339,7 @@ namespace ConfusionLab.Grow.Runtime
 #if UNITY_EDITOR
             panelSettingsAsset ??= AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsAssetPath);
             overlayTreeAsset ??= AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(OverlayTreeAssetPath);
-            actionCardTemplate ??= AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(ActionCardTemplateAssetPath);
             standardCardTemplate ??= AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(StandardCardTemplateAssetPath);
-            defaultActionImage ??= AssetDatabase.LoadAssetAtPath<Texture2D>(DemoActionImageAssetPath);
             uiFontConfig ??= AssetDatabase.LoadAssetAtPath<UiFontConfig>(FontConfigAssetPath);
 #endif
         }
@@ -450,31 +347,16 @@ namespace ConfusionLab.Grow.Runtime
         private void QueryElements()
         {
             floatingButtonsRoot = root.Q<VisualElement>("FloatingButtons");
-            menuOverlayRoot = root.Q<VisualElement>("MenuOverlay");
             mapOverlayRoot = root.Q<VisualElement>("MapOverlay");
-            requestConfirmRoot = root.Q<VisualElement>("RequestConfirmation");
             dialogOverlayRoot = root.Q<VisualElement>("DialogOverlay");
             dialogPanel = root.Q<VisualElement>("DialogPanel");
 
-            panelTitleText = root.Q<Label>("PanelTitle");
-            inlineErrorText = root.Q<Label>("InlineError");
             mapTitleText = root.Q<Label>("MapTitle");
-            requestConfirmPromptText = root.Q<Label>("RequestConfirmPrompt");
-            requestConfirmErrorText = root.Q<Label>("RequestConfirmError");
-            requestConfirmPrimaryLabel = root.Q<Label>("RequestConfirmPrimaryLabel");
             dialogSpeakerText = root.Q<Label>("DialogSpeaker");
             dialogBodyText = root.Q<Label>("DialogBody");
             dialogHintText = root.Q<Label>("DialogHint");
 
-            menuContentRoot = root.Q<ScrollView>("MenuContent");
             mapContentRoot = root.Q<ScrollView>("MapContent");
-            requestConfirmButton = root.Q<VisualElement>("RequestConfirmYesButton");
-
-            tabButtons.Clear();
-            tabButtons[PanelKind.Actions] = root.Q<VisualElement>("ActionsTabButton");
-            tabButtons[PanelKind.Points] = root.Q<VisualElement>("PointsTabButton");
-            tabButtons[PanelKind.Quests] = root.Q<VisualElement>("QuestsTabButton");
-            tabButtons[PanelKind.Tickets] = root.Q<VisualElement>("TicketsTabButton");
         }
 
         private void WireInteractions()
@@ -488,19 +370,9 @@ namespace ConfusionLab.Grow.Runtime
             {
                 bootstrapController?.OpenMenu();
             });
-            BindClickable(root.Q<VisualElement>("MenuBackdropButton"), CloseOverlays);
             BindClickable(root.Q<VisualElement>("MapBackdropButton"), CloseOverlays);
-            BindClickable(root.Q<VisualElement>("MenuCloseButton"), CloseOverlays);
             BindClickable(root.Q<VisualElement>("MapCloseButton"), CloseOverlays);
-            BindClickable(root.Q<VisualElement>("RequestConfirmBackdropButton"), DismissRequestConfirmation);
-            BindClickable(root.Q<VisualElement>("RequestConfirmNoButton"), DismissRequestConfirmation);
-            BindClickable(root.Q<VisualElement>("RequestConfirmYesButton"), ConfirmPendingRequest);
             BindClickable(root.Q<VisualElement>("DialogBackdropButton"), AdvanceDialog);
-
-            BindClickable(tabButtons[PanelKind.Actions], () => SelectPanel(PanelKind.Actions));
-            BindClickable(tabButtons[PanelKind.Points], () => SelectPanel(PanelKind.Points));
-            BindClickable(tabButtons[PanelKind.Quests], () => SelectPanel(PanelKind.Quests));
-            BindClickable(tabButtons[PanelKind.Tickets], () => SelectPanel(PanelKind.Tickets));
 
             if (dialogPanel != null)
             {
@@ -521,67 +393,11 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             SetDisplayed(floatingButtonsRoot, overlayMode == OverlayMode.None && !isDialogVisible);
-            SetDisplayed(menuOverlayRoot, overlayMode == OverlayMode.Menu);
             SetDisplayed(mapOverlayRoot, overlayMode == OverlayMode.Map);
-            SetDisplayed(requestConfirmRoot, pendingRequest != null);
             SetDisplayed(dialogOverlayRoot, isDialogVisible);
 
-            RefreshInlineError();
-            RefreshMenuPanel();
             RefreshMapPanel();
-            RefreshRequestConfirmation();
             ApplySurfaceArt(root);
-        }
-
-        private void RefreshInlineError()
-        {
-            if (inlineErrorText == null)
-            {
-                return;
-            }
-
-            var message = bootstrapController != null ? bootstrapController.LastRuntimeError : string.Empty;
-            inlineErrorText.text = message ?? string.Empty;
-            SetDisplayed(inlineErrorText, !string.IsNullOrWhiteSpace(message));
-        }
-
-        private void RefreshMenuPanel()
-        {
-            if (panelTitleText == null || menuContentRoot == null)
-            {
-                return;
-            }
-
-            panelTitleText.text = selectedPanel switch
-            {
-                PanelKind.Actions => "Actions",
-                PanelKind.Points => "Points",
-                PanelKind.Quests => "Quests",
-                _ => "Tickets",
-            };
-
-            UpdateTabState();
-
-            var content = menuContentRoot.contentContainer;
-            content.Clear();
-
-            switch (selectedPanel)
-            {
-                case PanelKind.Actions:
-                    BuildActionsPanel(content);
-                    break;
-                case PanelKind.Points:
-                    BuildPointsPanel(content);
-                    break;
-                case PanelKind.Quests:
-                    BuildQuestsPanel(content);
-                    break;
-                case PanelKind.Tickets:
-                    BuildTicketsPanel(content);
-                    break;
-            }
-
-            ApplyFonts(content);
         }
 
         private void RefreshMapPanel()
@@ -640,265 +456,6 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             ApplyFonts(content);
-        }
-
-        private void RefreshRequestConfirmation()
-        {
-            if (requestConfirmRoot == null || requestConfirmPromptText == null || requestConfirmErrorText == null || requestConfirmPrimaryLabel == null || requestConfirmButton == null)
-            {
-                return;
-            }
-
-            var isActive = pendingRequest != null;
-            SetDisplayed(requestConfirmRoot, isActive);
-            if (!isActive)
-            {
-                return;
-            }
-
-            requestConfirmPromptText.text = pendingRequest.Kind == RequestKind.Action
-                ? "Did you do " + pendingRequest.Label + "?"
-                : "Do you want " + pendingRequest.Label + "?";
-            requestConfirmErrorText.text = requestErrorMessage ?? string.Empty;
-            SetDisplayed(requestConfirmErrorText, !string.IsNullOrWhiteSpace(requestErrorMessage));
-            requestConfirmButton.SetEnabled(!isSubmittingRequest);
-            requestConfirmPrimaryLabel.text = isSubmittingRequest ? "Sending..." : "Yes";
-        }
-
-        private void BuildActionsPanel(VisualElement parent)
-        {
-            var snapshot = snapshotStore?.CurrentSnapshot;
-            if (snapshot == null || snapshot.AvailableActions.Count == 0)
-            {
-                parent.Add(CreateEmptyState("No actions right now."));
-                return;
-            }
-
-            var grid = new VisualElement();
-            grid.name = "ActionGrid";
-            grid.AddToClassList("card-grid");
-            parent.Add(grid);
-
-            for (var index = 0; index < snapshot.AvailableActions.Count; index += 1)
-            {
-                var action = snapshot.AvailableActions[index];
-                grid.Add(CreateActionCard(action));
-            }
-        }
-
-        private void BuildPointsPanel(VisualElement parent)
-        {
-            var snapshot = snapshotStore?.CurrentSnapshot;
-            if (snapshot == null)
-            {
-                parent.Add(CreateEmptyState("No points yet."));
-                return;
-            }
-
-            parent.Add(CreateStandardCard(
-                "PointsTodayCard",
-                "Points today",
-                snapshot.TodayPointsSummary != null
-                    ? snapshot.TodayPointsSummary.Total.ToString(CultureInfo.InvariantCulture)
-                    : "0"));
-
-            if (snapshot.PointTypes.Count == 0)
-            {
-                parent.Add(CreateEmptyState("No points yet."));
-                return;
-            }
-
-            for (var index = 0; index < snapshot.PointTypes.Count; index += 1)
-            {
-                var pointType = snapshot.PointTypes[index];
-                parent.Add(CreateStandardCard(
-                    "PointCard_" + pointType.Id,
-                    pointType.Name,
-                    snapshotStore != null
-                        ? snapshotStore.GetBalance(pointType.Id).ToString(CultureInfo.InvariantCulture)
-                        : "0"));
-            }
-        }
-
-        private void BuildQuestsPanel(VisualElement parent)
-        {
-            var snapshot = snapshotStore?.CurrentSnapshot;
-            if (snapshot == null)
-            {
-                parent.Add(CreateEmptyState("No quests right now."));
-                return;
-            }
-
-            var hasAnyQuests =
-                snapshot.ActiveQuests.Count > 0 ||
-                snapshot.PlannedQuests.Count > 0 ||
-                snapshot.CompletedQuests.Count > 0 ||
-                snapshot.CanceledQuests.Count > 0;
-
-            if (!hasAnyQuests)
-            {
-                parent.Add(CreateEmptyState("No quests right now."));
-                return;
-            }
-
-            BuildQuestProgressSection(parent, "Active now", snapshot.ActiveQuests);
-            BuildQuestBookSection(parent, "Up next", snapshot.PlannedQuests);
-            BuildQuestBookSection(parent, "Finished", snapshot.CompletedQuests);
-            BuildQuestBookSection(parent, "Stopped", snapshot.CanceledQuests);
-        }
-
-        private void BuildQuestProgressSection(VisualElement parent, string title, List<QuestProgressSnapshot> quests)
-        {
-            if (quests == null || quests.Count == 0)
-            {
-                return;
-            }
-
-            parent.Add(CreateSectionHeading(title));
-            for (var index = 0; index < quests.Count; index += 1)
-            {
-                var quest = quests[index];
-                var footer = !string.IsNullOrWhiteSpace(quest.UnlockName)
-                    ? "Prize: " + quest.UnlockName
-                    : string.Empty;
-                var meta = quest.IsCompleted ? "Ready to collect" : quest.ProgressLabel;
-                parent.Add(CreateStandardCard(
-                    "QuestCard_" + quest.QuestId,
-                    quest.QuestName,
-                    null,
-                    quest.ChallengeLabel,
-                    meta,
-                    footer));
-            }
-        }
-
-        private void BuildQuestBookSection(VisualElement parent, string title, List<QuestBookEntrySnapshot> quests)
-        {
-            if (quests == null || quests.Count == 0)
-            {
-                return;
-            }
-
-            parent.Add(CreateSectionHeading(title));
-            for (var index = 0; index < quests.Count; index += 1)
-            {
-                var quest = quests[index];
-                var status = !string.IsNullOrWhiteSpace(quest.CompletedAt)
-                    ? "Finished"
-                    : !string.IsNullOrWhiteSpace(quest.ActivatedAt)
-                        ? "Started"
-                        : "Waiting";
-                var footer = !string.IsNullOrWhiteSpace(quest.UnlockName)
-                    ? "Prize: " + quest.UnlockName
-                    : string.Empty;
-                parent.Add(CreateStandardCard(
-                    title.Replace(" ", string.Empty) + "QuestCard_" + quest.QuestId,
-                    quest.QuestName,
-                    null,
-                    status,
-                    quest.ProgressLabel,
-                    footer));
-            }
-        }
-
-        private void BuildTicketsPanel(VisualElement parent)
-        {
-            var snapshot = snapshotStore?.CurrentSnapshot;
-            if (snapshot == null || snapshot.TicketCatalog.Count == 0)
-            {
-                parent.Add(CreateEmptyState("No tickets right now."));
-                return;
-            }
-
-            for (var index = 0; index < snapshot.TicketCatalog.Count; index += 1)
-            {
-                var ticket = snapshot.TicketCatalog[index];
-                var variantClass = TicketVariantClasses[index % TicketVariantClasses.Length];
-                var canRequest = ticket.Affordable && ticket.Availability != null && ticket.Availability.Allowed;
-                var buttonLabel = canRequest
-                    ? "Ask Parent!"
-                    : ticket.Affordable
-                        ? "Wait"
-                        : "Earn " + Mathf.Max(0, ticket.CostPoints - snapshotStore.GetBalance(ticket.PointTypeId))
-                            .ToString(CultureInfo.InvariantCulture) + " " + GetPointTypeName(ticket.PointTypeId);
-                parent.Add(CreateStandardCard(
-                    "TicketCard_" + ticket.Id,
-                    ticket.Name,
-                    null,
-                    FormatPointsLabel(ticket.PointTypeId, ticket.CostPoints, false),
-                    null,
-                    null,
-                    variantClass,
-                    new StandardCardButtonData
-                    {
-                        Label = buttonLabel,
-                        VariantClass = canRequest ? "pill-button--light" : "pill-button--ghost-light",
-                        Enabled = canRequest,
-                        OnClick = () =>
-                        {
-                            pendingRequest = new PendingRequest
-                            {
-                                Kind = RequestKind.Ticket,
-                                Id = ticket.Id,
-                                Label = ticket.Name,
-                            };
-                            requestErrorMessage = string.Empty;
-                            isSubmittingRequest = false;
-                            RefreshRequestConfirmation();
-                        },
-                    }));
-            }
-        }
-
-        private VisualElement CreateActionCard(ActionCatalogEntrySnapshot action)
-        {
-            if (actionCardTemplate == null)
-            {
-                throw new MissingReferenceException("KidOverlayUi requires the UI Toolkit action card template.");
-            }
-
-            var template = actionCardTemplate.CloneTree();
-            var card = template.Q<VisualElement>("ActionCardRoot") ?? template;
-            card.name = "ActionCard_" + action.Id;
-
-            var title = card.Q<Label>("ActionCardTitle");
-            var points = card.Q<Label>("ActionCardPoints");
-            var image = card.Q<VisualElement>("ActionCardImage");
-            var button = card.Q<VisualElement>("ActionCardButton");
-            var buttonLabel = card.Q<Label>("ActionCardButtonLabel");
-
-            if (title != null)
-            {
-                title.text = action.Name ?? string.Empty;
-            }
-
-            if (points != null)
-            {
-                points.text = FormatPointsLabel(action.PointTypeId, action.PointsAwarded, true);
-            }
-
-            if (image != null && defaultActionImage != null)
-            {
-                image.style.backgroundImage = new StyleBackground(defaultActionImage);
-            }
-
-            var isAllowed = action.Availability != null && action.Availability.Allowed;
-            ConfigureButton(button, buttonLabel, isAllowed ? "Done" : "Wait", isAllowed ? "pill-button--done" : "pill-button--muted", isAllowed, () =>
-            {
-                pendingRequest = new PendingRequest
-                {
-                    Kind = RequestKind.Action,
-                    Id = action.Id,
-                    Label = action.Name,
-                };
-                requestErrorMessage = string.Empty;
-                isSubmittingRequest = false;
-                RefreshRequestConfirmation();
-            });
-
-            ApplyFonts(card);
-            ApplySurfaceArt(card);
-            return card;
         }
 
         private VisualElement CreateStandardCard(
@@ -1043,64 +600,10 @@ namespace ConfusionLab.Grow.Runtime
             return label;
         }
 
-        private void UpdateTabState()
-        {
-            foreach (var entry in tabButtons)
-            {
-                if (entry.Value == null)
-                {
-                    continue;
-                }
-
-                entry.Value.EnableInClassList("is-active", entry.Key == selectedPanel);
-            }
-        }
-
-        private void ConfirmPendingRequest()
-        {
-            if (pendingRequest == null || bootstrapController == null || isSubmittingRequest)
-            {
-                return;
-            }
-
-            requestErrorMessage = string.Empty;
-            isSubmittingRequest = true;
-            RefreshRequestConfirmation();
-
-            switch (pendingRequest.Kind)
-            {
-                case RequestKind.Action:
-                    bootstrapController.RequestActionCredit(pendingRequest.Id);
-                    break;
-                case RequestKind.Ticket:
-                    bootstrapController.RequestTicket(pendingRequest.Id);
-                    break;
-            }
-        }
-
-        private void DismissRequestConfirmation()
-        {
-            if (isSubmittingRequest)
-            {
-                return;
-            }
-
-            pendingRequest = null;
-            requestErrorMessage = string.Empty;
-            RefreshRequestConfirmation();
-        }
-
         private void CloseOverlays()
         {
             overlayMode = OverlayMode.None;
-            DismissRequestConfirmation();
             RefreshUi();
-        }
-
-        private void SelectPanel(PanelKind panel)
-        {
-            selectedPanel = panel;
-            RefreshMenuPanel();
         }
 
         private void RefreshDialogLine()
@@ -1173,31 +676,6 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             return resolved;
-        }
-
-        private string GetPointTypeName(string pointTypeId)
-        {
-            var snapshot = snapshotStore?.CurrentSnapshot;
-            if (snapshot == null)
-            {
-                return "points";
-            }
-
-            for (var index = 0; index < snapshot.PointTypes.Count; index += 1)
-            {
-                if (string.Equals(snapshot.PointTypes[index].Id, pointTypeId, StringComparison.Ordinal))
-                {
-                    return snapshot.PointTypes[index].Name;
-                }
-            }
-
-            return pointTypeId;
-        }
-
-        private string FormatPointsLabel(string pointTypeId, int amount, bool showPlus)
-        {
-            var prefix = showPlus ? "+" : string.Empty;
-            return prefix + amount.ToString(CultureInfo.InvariantCulture) + " " + GetPointTypeName(pointTypeId);
         }
 
         private static string PrettySceneName(string sceneName)

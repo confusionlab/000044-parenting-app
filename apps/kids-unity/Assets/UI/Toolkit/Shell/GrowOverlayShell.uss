@@ -65,10 +65,6 @@
     overflow: hidden;
 }
 
-.panel--menu {
-    -unity-background-image-tint-color: rgb(182, 169, 140);
-}
-
 .panel--map {
     -unity-background-image-tint-color: rgb(255, 247, 232);
 }
@@ -92,11 +88,6 @@
     margin-bottom: 8px;
 }
 
-.inline-error {
-    color: rgb(199, 82, 77);
-    font-size: 22px;
-}
-
 .panel-close-button {
     width: 224px;
     min-height: 112px;
@@ -115,62 +106,6 @@
 .panel-scroll .unity-scroll-view__vertical-scroller,
 .panel-scroll .unity-scroll-view__horizontal-scroller {
     display: none;
-}
-
-.tab-bar {
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: stretch;
-    min-height: 148px;
-}
-
-.tab-button {
-    flex-grow: 1;
-    min-height: 112px;
-}
-
-.tab-button--with-gap {
-    margin-right: 16px;
-}
-
-.tab-button--actions {
-    -unity-background-image-tint-color: rgb(234, 213, 224);
-    color: rgb(81, 97, 115);
-}
-
-.tab-button--actions.is-active {
-    -unity-background-image-tint-color: rgb(255, 159, 200);
-    color: rgb(24, 49, 74);
-}
-
-.tab-button--points {
-    -unity-background-image-tint-color: rgb(211, 232, 243);
-    color: rgb(81, 97, 115);
-}
-
-.tab-button--points.is-active {
-    -unity-background-image-tint-color: rgb(141, 216, 255);
-    color: rgb(24, 49, 74);
-}
-
-.tab-button--quests {
-    -unity-background-image-tint-color: rgb(217, 232, 205);
-    color: rgb(81, 97, 115);
-}
-
-.tab-button--quests.is-active {
-    -unity-background-image-tint-color: rgb(134, 224, 108);
-    color: rgb(24, 49, 74);
-}
-
-.tab-button--tickets {
-    -unity-background-image-tint-color: rgb(226, 221, 243);
-    color: rgb(81, 97, 115);
-}
-
-.tab-button--tickets.is-active {
-    -unity-background-image-tint-color: rgb(197, 173, 255);
-    color: rgb(24, 49, 74);
 }
 
 .section-heading {
