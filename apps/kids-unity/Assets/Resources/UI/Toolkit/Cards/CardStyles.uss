@@ -5,11 +5,7 @@
 }
 
 .card {
-    background-color: rgb(224, 210, 178);
-    border-top-left-radius: 28px;
-    border-top-right-radius: 28px;
-    border-bottom-left-radius: 28px;
-    border-bottom-right-radius: 28px;
+    -unity-background-image-tint-color: rgb(224, 210, 178);
     margin-right: 40px;
     margin-bottom: 40px;
 }
@@ -136,25 +132,25 @@
 }
 
 .standard-card--scene-active {
-    background-color: rgb(224, 210, 178);
+    -unity-background-image-tint-color: rgb(224, 210, 178);
 }
 
 .standard-card--ticket-0 {
-    background-color: rgb(249, 115, 22);
+    -unity-background-image-tint-color: rgb(249, 115, 22);
     color: rgb(255, 255, 255);
 }
 
 .standard-card--ticket-1 {
-    background-color: rgb(139, 92, 246);
+    -unity-background-image-tint-color: rgb(139, 92, 246);
     color: rgb(255, 255, 255);
 }
 
 .standard-card--ticket-2 {
-    background-color: rgb(59, 130, 246);
+    -unity-background-image-tint-color: rgb(59, 130, 246);
     color: rgb(255, 255, 255);
 }
 
 .standard-card--ticket-3 {
-    background-color: rgb(236, 72, 153);
+    -unity-background-image-tint-color: rgb(236, 72, 153);
     color: rgb(255, 255, 255);
 }

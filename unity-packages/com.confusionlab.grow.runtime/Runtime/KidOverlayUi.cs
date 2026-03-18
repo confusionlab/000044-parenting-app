@@ -167,7 +167,6 @@ namespace ConfusionLab.Grow.Runtime
             "tone--calm",
             "tone--cozy",
         };
-        private static readonly Color ClearColor = new Color(0f, 0f, 0f, 0f);
 
         private void Reset()
         {
@@ -1254,7 +1253,6 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             element.style.backgroundImage = new StyleBackground(artTexture);
-            element.style.unityBackgroundImageTintColor = ResolveSurfaceTint(element);
         }
 
         private void ApplyPaperTexture(VisualElement element)
@@ -1266,17 +1264,6 @@ namespace ConfusionLab.Grow.Runtime
 
             element.style.backgroundImage = new StyleBackground(paperTexture);
             element.pickingMode = PickingMode.Ignore;
-        }
-
-        private static Color ResolveSurfaceTint(VisualElement element)
-        {
-            if (element == null)
-            {
-                return Color.white;
-            }
-
-            var backgroundColor = element.resolvedStyle.backgroundColor;
-            return Mathf.Approximately(backgroundColor.a, ClearColor.a) ? Color.white : backgroundColor;
         }
 
         private static void ApplyFonts(VisualElement scope)
