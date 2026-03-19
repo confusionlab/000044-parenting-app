@@ -301,12 +301,7 @@ export function GrowKidsMenuApp({
                         {childSnapshot.pointTypes.map((pointType) => (
                           <View
                             key={pointType.id}
-                            style={[
-                              styles.pointsBalanceColumn,
-                              childSnapshot.pointTypes.length === 1
-                                ? styles.pointsBalanceColumnSingle
-                                : null,
-                            ]}
+                            style={styles.pointsBalanceColumn}
                           >
                             <Text style={styles.pointsBalanceName}>
                               {pointType.name}
@@ -424,7 +419,7 @@ export function GrowKidsMenuApp({
           >
             <View style={styles.modalBackdrop}>
               <PaperPanel
-                backgroundColor={colors.paper}
+                backgroundColor={colors.sandLight}
                 radius={radii.lg}
                 style={styles.modalCard}
                 textureOpacity={0.22}
@@ -657,31 +652,24 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pointsBalanceBoard: {
-    minHeight: 280,
     alignItems: "center",
     justifyContent: "center",
+    paddingVertical: spacing.lg,
   },
   pointsBalanceGrid: {
-    width: "100%",
     flexDirection: "row",
     flexWrap: "wrap",
-    alignItems: "stretch",
+    alignItems: "center",
     justifyContent: "center",
     columnGap: spacing.xl,
     rowGap: spacing.lg,
   },
   pointsBalanceColumn: {
-    minWidth: 220,
-    flexGrow: 1,
-    flexBasis: 220,
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.lg,
-  },
-  pointsBalanceColumnSingle: {
-    flexBasis: "100%",
-    flexGrow: 0,
   },
   pointsBalanceName: {
     color: colors.inkSoft,

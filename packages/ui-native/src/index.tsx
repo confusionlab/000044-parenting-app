@@ -115,7 +115,7 @@ export function Surface({
   tone = "paper",
 }: PropsWithChildren<{ tone?: "paper" | "sky" | "sand" | "grass" }>) {
   const background = {
-    paper: colors.paper,
+    paper: colors.sandLight,
     sky: colors.sky,
     sand: colors.sand,
     grass: colors.grass,
@@ -171,7 +171,7 @@ export function PaperBackdrop({
 
 export function PaperPanel({
   children,
-  backgroundColor = colors.paper,
+  backgroundColor = colors.sandLight,
   radius = radii.lg,
   textureOpacity = 0.18,
   textureSource,
