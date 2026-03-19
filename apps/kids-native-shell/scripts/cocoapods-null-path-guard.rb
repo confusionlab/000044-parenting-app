@@ -1,20 +1,24 @@
 require "cocoapods"
 require "pathname"
 
-module GrowKidsCocoaPodsNullPathGuard
+module GrowKidsCocoaPodsNullPathGuardHelpers
   def sanitize_path(value)
     return value if value.nil?
 
-    path_string = value.is_a?(Pathname) ? value.to_s : value.to_s
+    path_string = value.to_s
     cleaned_string = path_string.delete("\0")
     Pathname(cleaned_string)
   end
+end
+
+module GrowKidsCocoaPodsNullPathGuard
+  include GrowKidsCocoaPodsNullPathGuardHelpers
 
   def allowable_project_paths(paths)
     sanitized_paths = paths.map { |path| sanitize_path(path) }
-    rejected_paths = sanitized_paths.select { |path| path.to_s.include?("\0") }
-    if rejected_paths.any?
-      Pod::UI.warn("Skipping #{rejected_paths.count} CocoaPods path entries containing null bytes.")
+    rejected_count = paths.count { |path| path.to_s.include?("\0") }
+    if rejected_count.positive?
+      Pod::UI.warn("Skipping #{rejected_count} CocoaPods path entries containing null bytes.")
     end
 
     super(sanitized_paths.reject { |path| path.to_s.include?("\0") })
@@ -91,6 +95,54 @@ module GrowKidsCocoaPodsNullPathGuard
   end
 end
 
+module GrowKidsCocoaPodsProjectNullPathGuard
+  include GrowKidsCocoaPodsNullPathGuardHelpers
+
+  def reference_for_path(absolute_path)
+    super(sanitize_path(absolute_path))
+  end
+
+  def add_file_reference(absolute_path, group, reflect_file_system_structure = false, base_path = nil)
+    super(
+      sanitize_path(absolute_path),
+      group,
+      reflect_file_system_structure,
+      sanitize_path(base_path)
+    )
+  rescue ArgumentError => error
+    raise unless error.message.include?("null byte")
+
+    if reflect_file_system_structure
+      Pod::UI.warn("Retrying Pod::Project#add_file_reference without reflected file-system groups for #{absolute_path.inspect}.")
+      return super(sanitize_path(absolute_path), group, false, nil)
+    end
+
+    raise
+  end
+
+  def group_for_path_in_group(absolute_pathname, group, reflect_file_system_structure, base_path = nil)
+    super(
+      sanitize_path(absolute_pathname),
+      group,
+      reflect_file_system_structure,
+      sanitize_path(base_path)
+    )
+  rescue ArgumentError => error
+    raise unless error.message.include?("null byte")
+
+    if reflect_file_system_structure
+      Pod::UI.warn("Retrying Pod::Project#group_for_path_in_group without reflected file-system groups for #{absolute_pathname.inspect}.")
+      return super(sanitize_path(absolute_pathname), group, false, nil)
+    end
+
+    raise
+  end
+end
+
 Pod::Installer::Xcode::PodsProjectGenerator::FileReferencesInstaller.prepend(
   GrowKidsCocoaPodsNullPathGuard
+)
+
+Pod::Project.prepend(
+  GrowKidsCocoaPodsProjectNullPathGuard
 )

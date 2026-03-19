@@ -33,6 +33,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import paperTextureSource from "../assets/paper.png";
 
 import {
   colors,
@@ -118,7 +119,6 @@ const unlockDefinitions = getUnlockDefinitions();
 const unlockNameById = new Map(
   unlockDefinitions.map((unlock) => [unlock.id, unlock.name] as const),
 );
-const paperTextureSource = require("../assets/paper.png");
 type ImagePickerModule = typeof import("expo-image-picker");
 
 let imagePickerModulePromise: Promise<ImagePickerModule> | null = null;

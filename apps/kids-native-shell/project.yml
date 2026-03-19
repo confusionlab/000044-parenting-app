@@ -127,6 +127,9 @@ targets:
           set -eu
           export PROJECT_ROOT="$SRCROOT"
           export ENTRY_FILE=index.js
+          export PODS_ROOT="${PODS_ROOT:-$SRCROOT/Pods}"
+          export HERMES_ENGINE_PATH="${HERMES_ENGINE_PATH:-$PODS_ROOT/hermes-engine}"
+          export HERMES_CLI_PATH="${HERMES_CLI_PATH:-$HERMES_ENGINE_PATH/destroot/bin/hermesc}"
           export WITH_ENVIRONMENT="$SRCROOT/node_modules/react-native/scripts/xcode/with-environment.sh"
           export REACT_NATIVE_XCODE="$SRCROOT/node_modules/react-native/scripts/react-native-xcode.sh"
           /bin/sh -c "$WITH_ENVIRONMENT $REACT_NATIVE_XCODE"

@@ -7,6 +7,11 @@ const workspaceRoot = path.resolve(__dirname, "../..");
 const projectRoot = __dirname;
 
 const config = getDefaultConfig(projectRoot);
+const escapeForRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ignoredGeneratedPaths = [
+  path.resolve(projectRoot, "ios", "Pods"),
+  path.resolve(projectRoot, "ios", "build"),
+].map((absolutePath) => new RegExp(`^${escapeForRegex(absolutePath)}\\/.*$`));
 
 // 1. Watch all files within the monorepo
 config.watchFolders = [workspaceRoot];
@@ -14,6 +19,10 @@ config.watchFolders = [workspaceRoot];
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, "node_modules"),
   path.resolve(workspaceRoot, "node_modules"),
+];
+config.resolver.blockList = [
+  ...(config.resolver.blockList ?? []),
+  ...ignoredGeneratedPaths,
 ];
 
 module.exports = config;
