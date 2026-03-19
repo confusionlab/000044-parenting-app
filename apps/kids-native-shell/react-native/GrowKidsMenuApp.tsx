@@ -11,7 +11,7 @@ import {
 } from "react-native";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
-import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
+import { AppButton, PaperTabButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import {
   growKidsMenuBridge,
@@ -139,15 +139,16 @@ export function GrowKidsMenuApp({
         {panelOrder.map((panel) => {
           const active = panel === activePanel;
           return (
-            <Pressable
+            <PaperTabButton
               key={panel}
+              active={active}
               onPress={() => setActivePanel(panel)}
-              style={[styles.tabButton, active ? styles.tabButtonActive : null]}
+              stretch
             >
               <Text style={[styles.tabLabel, active ? styles.tabLabelActive : null]}>
                 {panel[0]!.toUpperCase() + panel.slice(1)}
               </Text>
-            </Pressable>
+            </PaperTabButton>
           );
         })}
       </View>
@@ -477,28 +478,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
   },
-  tabButton: {
-    flex: 1,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: colors.paperStrong,
-  },
-  tabButtonActive: {
-    backgroundColor: colors.ink,
-    borderColor: colors.ink,
-  },
   tabLabel: {
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
-    fontWeight: "700",
+    fontWeight: "800",
   },
   tabLabelActive: {
-    color: colors.paper,
+    color: colors.paperStrong,
   },
   scrollContent: {
     paddingHorizontal: spacing.lg,

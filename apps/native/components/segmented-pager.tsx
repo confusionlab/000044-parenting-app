@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Animated,
   LayoutAnimation,
-  Pressable,
   Platform,
   ScrollView,
   StyleSheet,
@@ -19,7 +18,8 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { colors, radii, shadows, spacing } from "@repo/design-tokens";
+import { colors, spacing } from "@repo/design-tokens";
+import { PaperTabButton } from "@repo/ui-native";
 
 export type SegmentedPagerTab<T extends string> = {
   key: T;
@@ -143,8 +143,9 @@ export function SegmentedPager<T extends string>({
           {tabs.map((tab) => {
             const active = tab.key === displayedKey;
             return (
-              <Pressable
+              <PaperTabButton
                 key={tab.key}
+                active={active}
                 disabled={!scrollEnabled}
                 onPress={() => {
                   interactionModeRef.current = "tap";
@@ -187,7 +188,7 @@ export function SegmentedPager<T extends string>({
                     </Animated.Text>
                   ) : null}
                 </View>
-              </Pressable>
+              </PaperTabButton>
             );
           })}
         </View>
@@ -229,20 +230,10 @@ export function SegmentedPager<T extends string>({
 
 const styles = StyleSheet.create({
   tab: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.paperStrong,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: 1,
-    borderColor: colors.line,
-    minHeight: 42,
-    justifyContent: "center",
+    minWidth: 0,
   },
   activeTab: {
     flex: 1.5,
-    backgroundColor: colors.coral,
-    borderColor: colors.coral,
-    ...shadows.card,
   },
   inactiveTab: {
     flex: 0.75,
