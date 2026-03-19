@@ -28,6 +28,39 @@ const sharedPaperTextureSource: ImageSourcePropType = require("./assets/paper.pn
 const maxPaperTabDepth = 6;
 const PaperTextureContext = createContext<ImageSourcePropType | null>(null);
 
+function adjustHexColor(hex: string, amount: number) {
+  const normalized = hex.replace("#", "");
+  const expanded =
+    normalized.length === 3
+      ? normalized
+          .split("")
+          .map((part) => `${part}${part}`)
+          .join("")
+      : normalized;
+
+  if (!/^[\da-fA-F]{6}$/.test(expanded)) {
+    return hex;
+  }
+
+  const channels = expanded.match(/.{2}/g);
+  if (!channels) {
+    return hex;
+  }
+
+  const adjusted = channels
+    .map((channel) => {
+      const value = Number.parseInt(channel, 16);
+      const nextValue = Math.max(
+        0,
+        Math.min(255, Math.round(value + 255 * amount)),
+      );
+      return nextValue.toString(16).padStart(2, "0");
+    })
+    .join("");
+
+  return `#${adjusted}`;
+}
+
 function usePaperTextureSource(textureSource?: ImageSourcePropType) {
   const providedTextureSource = useContext(PaperTextureContext);
   return textureSource ?? providedTextureSource ?? sharedPaperTextureSource;
@@ -123,35 +156,27 @@ export function AppButton({
   const palette = {
     primary: {
       face: colors.ink,
-      edge: "#162231",
-      border: "#31465F",
       color: colors.paperStrong,
     },
     secondary: {
       face: colors.sun,
-      edge: "#9C7422",
-      border: "#CC9A1A",
       color: colors.ink,
     },
     ghost: {
       face: colors.paperStrong,
-      edge: "#C9B89D",
-      border: colors.line,
       color: colors.ink,
     },
     danger: {
       face: colors.danger,
-      edge: "#9A5563",
-      border: "#D98A9A",
       color: colors.paperStrong,
     },
     accent: {
       face: "#F0AF00",
-      edge: "#8E6923",
-      border: "#F0AF00",
       color: colors.paperStrong,
     },
   }[tone];
+  const edgeColor = adjustHexColor(palette.face, -0.28);
+  const borderColor = adjustHexColor(palette.face, -0.12);
   const sizeStyle = {
     sm: styles.buttonBackgroundSm,
     md: styles.buttonBackgroundMd,
@@ -198,7 +223,7 @@ export function AppButton({
           pointerEvents="none"
           style={[
             styles.buttonEdge,
-            { backgroundColor: palette.edge, top: maxPaperTabDepth },
+            { backgroundColor: edgeColor, top: maxPaperTabDepth },
           ]}
         >
           {textureSource ? (
@@ -215,7 +240,7 @@ export function AppButton({
             sizeStyle,
             {
               backgroundColor: palette.face,
-              borderColor: palette.border,
+              borderColor,
               transform: [{ translateY: faceOffset }],
             },
           ]}
@@ -421,7 +446,7 @@ const styles = StyleSheet.create({
   },
   buttonEdgeTexture: {
     ...StyleSheet.absoluteFillObject,
-    mixBlendMode: "color",
+    mixBlendMode: "overlay",
   },
   buttonFace: {
     position: "relative",
