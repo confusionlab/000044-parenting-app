@@ -188,9 +188,19 @@ export function PaperPanel({
   width?: ViewStyle["width"];
 }>) {
   const resolvedTextureSource = usePaperTextureSource(textureSource);
+  const [panelSize, setPanelSize] = useState({ width: 0, height: 0 });
+
+  function handleLayout(event: LayoutChangeEvent) {
+    const { width, height } = event.nativeEvent.layout;
+    if (width === panelSize.width && height === panelSize.height) {
+      return;
+    }
+    setPanelSize({ width, height });
+  }
 
   return (
     <View
+      onLayout={handleLayout}
       style={[
         styles.paperPanel,
         {
@@ -211,6 +221,8 @@ export function PaperPanel({
             {
               borderRadius: radius,
               opacity: textureOpacity,
+              width: panelSize.width || undefined,
+              height: panelSize.height || undefined,
             },
           ]}
         />
