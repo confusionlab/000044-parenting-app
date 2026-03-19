@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PropsWithChildren } from "react";
+import { useEffect, useRef, useState, type PropsWithChildren } from "react";
 import {
   Animated,
   Easing,
@@ -30,6 +30,66 @@ export function Surface({
   return <View style={[styles.surface, { backgroundColor: background }]}>{children}</View>;
 }
 
+export function PaperBackdrop({
+  children,
+  opacity = 1,
+  textureSource = sharedPaperTextureSource,
+}: PropsWithChildren<{ opacity?: number; textureSource?: ImageSourcePropType }>) {
+  const [debugStatus, setDebugStatus] = useState<
+    "idle" | "loading" | "loaded" | "ended" | "failed"
+  >("idle");
+  const resolvedPaperSource = Image.resolveAssetSource(textureSource);
+
+  return (
+    <View style={styles.paperBackdropRoot}>
+      <Image
+        resizeMode="cover"
+        source={textureSource}
+        style={[styles.paperBackdropTexture, { opacity }]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          styles.paperDebugBadge,
+          debugStatus === "loaded"
+            ? styles.paperDebugBadgeLoaded
+            : debugStatus === "failed"
+              ? styles.paperDebugBadgeFailed
+              : null,
+        ]}
+      >
+        <Text style={styles.paperDebugBadgeText}>
+          paper: {resolvedPaperSource?.uri ? "resolved" : "missing"} / {debugStatus}
+        </Text>
+      </View>
+      <View pointerEvents="none" style={styles.paperDebugPreviewFrame}>
+        <Image
+          resizeMode="cover"
+          source={textureSource}
+          onLoadStart={() => {
+            console.log("PaperBackdrop preview load start");
+            setDebugStatus("loading");
+          }}
+          onLoad={() => {
+            console.log("PaperBackdrop preview loaded");
+            setDebugStatus("loaded");
+          }}
+          onLoadEnd={() => {
+            console.log("PaperBackdrop preview load end");
+            setDebugStatus((current) => (current === "failed" ? current : "ended"));
+          }}
+          onError={(event) => {
+            console.log("PaperBackdrop preview failed", event.nativeEvent);
+            setDebugStatus("failed");
+          }}
+          style={styles.paperDebugPreviewImage}
+        />
+      </View>
+      <View style={styles.paperBackdropContent}>{children}</View>
+    </View>
+  );
+}
+
 export function AppButton({
   label,
   onPress,
@@ -59,7 +119,7 @@ export function PaperTabButton({
   onPress,
   stretch = false,
   style,
-  textureOpacity = 0.12,
+  textureOpacity = 1,
   textureSource = sharedPaperTextureSource,
 }: PropsWithChildren<{
   active: boolean;
@@ -131,6 +191,8 @@ export function PaperTabButton({
             <Image
               resizeMode="cover"
               source={textureSource}
+              onLoad={() => console.log("PaperTabButton texture loaded")}
+              onError={(event) => console.log("PaperTabButton texture failed", event.nativeEvent)}
               style={[styles.paperTexture, { opacity: textureOpacity }]}
             />
           ) : null}
@@ -171,6 +233,54 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
     gap: spacing.md,
+  },
+  paperBackdropRoot: {
+    flex: 1,
+    position: "relative",
+  },
+  paperBackdropTexture: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  paperBackdropContent: {
+    flex: 1,
+  },
+  paperDebugBadge: {
+    position: "absolute",
+    top: spacing.sm,
+    right: spacing.sm,
+    zIndex: 50,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    backgroundColor: "rgba(32, 48, 66, 0.72)",
+  },
+  paperDebugBadgeLoaded: {
+    backgroundColor: "rgba(46, 139, 87, 0.88)",
+  },
+  paperDebugBadgeFailed: {
+    backgroundColor: "rgba(200, 85, 85, 0.92)",
+  },
+  paperDebugBadgeText: {
+    color: colors.paperStrong,
+    fontSize: typography.small.fontSize,
+    fontWeight: "800",
+  },
+  paperDebugPreviewFrame: {
+    position: "absolute",
+    top: spacing.xl + spacing.md,
+    right: spacing.sm,
+    zIndex: 49,
+    width: 88,
+    height: 88,
+    borderRadius: radii.md,
+    overflow: "hidden",
+    borderWidth: 2,
+    borderColor: colors.coral,
+    backgroundColor: colors.paperStrong,
+  },
+  paperDebugPreviewImage: {
+    width: "100%",
+    height: "100%",
   },
   button: {
     borderRadius: radii.pill,

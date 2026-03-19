@@ -43,7 +43,7 @@ import {
   getUnlockDefinitions,
 } from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
-import { AppButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
+import { AppButton, PaperBackdrop, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import { ParentAddScreen } from "./parent-add-screen";
 import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
@@ -2390,78 +2390,80 @@ function ParentShell({
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <StatusBar style="dark" />
-      <View style={styles.screenBody}>
-        <View
-          pointerEvents={parentView === "add" ? "auto" : "none"}
-          style={[styles.parentViewPane, parentView === "add" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
-        >
-          <ParentAddScreen
-            familyId={familyId}
-            selectedChildId={selectedChildId}
-            onSelectChildId={setSelectedChildId}
-            bottomNavOffset={bottomNavHeight}
-          />
-        </View>
-
-        <View
-          pointerEvents={parentView === "configure" ? "auto" : "none"}
-          style={[
-            styles.parentViewPane,
-            parentView === "configure" ? styles.parentViewPaneActive : styles.parentViewPaneHidden,
-          ]}
-        >
-          <View style={styles.configurePane}>
-            <ParentScreenHeader title="Configure" />
-            <ConfigSection
+      <PaperBackdrop opacity={0.18}>
+        <StatusBar style="dark" />
+        <View style={styles.screenBody}>
+          <View
+            pointerEvents={parentView === "add" ? "auto" : "none"}
+            style={[styles.parentViewPane, parentView === "add" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
+          >
+            <ParentAddScreen
               familyId={familyId}
-              setHasPendingChanges={setHasConfigPendingChanges}
-              bottomNavHeight={bottomNavHeight}
-              showApplyChanges={hasConfigPendingChanges}
-              applyingConfigChanges={applyingConfigChanges}
-              onApplyChanges={async () => {
-                setApplyingConfigChanges(true);
-                try {
-                  await publishDraft({ familyId });
-                } finally {
-                  setApplyingConfigChanges(false);
-                }
-              }}
+              selectedChildId={selectedChildId}
+              onSelectChildId={setSelectedChildId}
+              bottomNavOffset={bottomNavHeight}
             />
           </View>
-        </View>
 
-        <View
-          pointerEvents={parentView === "more" ? "auto" : "none"}
-          style={[styles.parentViewPane, parentView === "more" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
-        >
-          <MoreSection
-            familyId={familyId}
-            bottomNavHeight={bottomNavHeight}
-            onSignOut={signOut}
-          />
-        </View>
+          <View
+            pointerEvents={parentView === "configure" ? "auto" : "none"}
+            style={[
+              styles.parentViewPane,
+              parentView === "configure" ? styles.parentViewPaneActive : styles.parentViewPaneHidden,
+            ]}
+          >
+            <View style={styles.configurePane}>
+              <ParentScreenHeader title="Configure" />
+              <ConfigSection
+                familyId={familyId}
+                setHasPendingChanges={setHasConfigPendingChanges}
+                bottomNavHeight={bottomNavHeight}
+                showApplyChanges={hasConfigPendingChanges}
+                applyingConfigChanges={applyingConfigChanges}
+                onApplyChanges={async () => {
+                  setApplyingConfigChanges(true);
+                  try {
+                    await publishDraft({ familyId });
+                  } finally {
+                    setApplyingConfigChanges(false);
+                  }
+                }}
+              />
+            </View>
+          </View>
 
-        <View style={[styles.bottomNav, { paddingBottom: insets.bottom + spacing.sm }]}>
-          {[
-            { key: "add" as const, icon: "+", label: "Add" },
-            { key: "configure" as const, icon: "#", label: "Configure" },
-            { key: "more" as const, icon: "=", label: "More" },
-          ].map((item) => {
-            const active = item.key === parentView;
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => setParentView(item.key)}
-                style={[styles.bottomNavItem, active ? styles.bottomNavItemActive : null]}
-              >
-                <Text style={styles.bottomNavIcon}>{item.icon}</Text>
-                <Text style={[styles.bottomNavLabel, active ? styles.bottomNavLabelActive : null]}>{item.label}</Text>
-              </Pressable>
-            );
-          })}
+          <View
+            pointerEvents={parentView === "more" ? "auto" : "none"}
+            style={[styles.parentViewPane, parentView === "more" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
+          >
+            <MoreSection
+              familyId={familyId}
+              bottomNavHeight={bottomNavHeight}
+              onSignOut={signOut}
+            />
+          </View>
+
+          <View style={[styles.bottomNav, { paddingBottom: insets.bottom + spacing.sm }]}>
+            {[
+              { key: "add" as const, icon: "+", label: "Add" },
+              { key: "configure" as const, icon: "#", label: "Configure" },
+              { key: "more" as const, icon: "=", label: "More" },
+            ].map((item) => {
+              const active = item.key === parentView;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => setParentView(item.key)}
+                  style={[styles.bottomNavItem, active ? styles.bottomNavItemActive : null]}
+                >
+                  <Text style={styles.bottomNavIcon}>{item.icon}</Text>
+                  <Text style={[styles.bottomNavLabel, active ? styles.bottomNavLabelActive : null]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
-      </View>
+      </PaperBackdrop>
     </SafeAreaView>
   );
 }

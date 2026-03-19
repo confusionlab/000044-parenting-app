@@ -11,7 +11,7 @@ import {
 } from "react-native";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
-import { AppButton, PaperTabButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
+import { AppButton, PaperBackdrop, PaperTabButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 import {
   growKidsMenuBridge,
@@ -34,6 +34,7 @@ type MenuProps = {
 };
 
 const panelOrder: PanelKey[] = ["actions", "points", "quests", "tickets"];
+const localPaperTexture = require("./assets/paper.png");
 
 export function GrowKidsMenuApp({
   bootstrap: initialBootstrap = null,
@@ -116,49 +117,51 @@ export function GrowKidsMenuApp({
 
   return (
     <SafeAreaView style={styles.appShell}>
-      <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>
-            {child ? `${child.avatarEmoji} ${child.name}` : "Child menu"}
-          </Text>
-          <Text style={styles.title}>Menu</Text>
-          <Text style={styles.subtitle}>
-            Requests and progress live here. The world stays in Unity.
-          </Text>
+      <PaperBackdrop opacity={0.22} textureSource={localPaperTexture}>
+        <View style={styles.header}>
+          <View style={styles.headerCopy}>
+            <Text style={styles.eyebrow}>
+              {child ? `${child.avatarEmoji} ${child.name}` : "Child menu"}
+            </Text>
+            <Text style={styles.title}>Menu</Text>
+            <Text style={styles.subtitle}>
+              Requests and progress live here. The world stays in Unity.
+            </Text>
+          </View>
+          <AppButton label="Back" onPress={() => growKidsMenuBridge.closeMenu()} tone="ghost" />
         </View>
-        <AppButton label="Back" onPress={() => growKidsMenuBridge.closeMenu()} tone="ghost" />
-      </View>
 
-      {runtimeErrorMessage ? (
-        <Surface tone="sand">
-          <Text style={styles.errorLabel}>{runtimeErrorMessage}</Text>
-        </Surface>
-      ) : null}
-
-      <View style={styles.tabRow}>
-        {panelOrder.map((panel) => {
-          const active = panel === activePanel;
-          return (
-            <PaperTabButton
-              key={panel}
-              active={active}
-              onPress={() => setActivePanel(panel)}
-              stretch
-            >
-              <Text style={[styles.tabLabel, active ? styles.tabLabelActive : null]}>
-                {panel[0]!.toUpperCase() + panel.slice(1)}
-              </Text>
-            </PaperTabButton>
-          );
-        })}
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {!childSnapshot ? (
-          <Surface tone="paper">
-            <Text style={styles.emptyLabel}>Loading the latest child snapshot...</Text>
+        {runtimeErrorMessage ? (
+          <Surface tone="sand">
+            <Text style={styles.errorLabel}>{runtimeErrorMessage}</Text>
           </Surface>
         ) : null}
+
+        <View style={styles.tabRow}>
+          {panelOrder.map((panel) => {
+            const active = panel === activePanel;
+            return (
+              <PaperTabButton
+                key={panel}
+                active={active}
+                onPress={() => setActivePanel(panel)}
+                stretch
+                textureSource={localPaperTexture}
+              >
+                <Text style={[styles.tabLabel, active ? styles.tabLabelActive : null]}>
+                  {panel[0]!.toUpperCase() + panel.slice(1)}
+                </Text>
+              </PaperTabButton>
+            );
+          })}
+        </View>
+
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          {!childSnapshot ? (
+            <Surface tone="paper">
+              <Text style={styles.emptyLabel}>Loading the latest child snapshot...</Text>
+            </Surface>
+          ) : null}
 
         {childSnapshot && activePanel === "actions" ? (
           <View style={styles.sectionStack}>
@@ -338,53 +341,54 @@ export function GrowKidsMenuApp({
             </Surface>
           </View>
         ) : null}
-      </ScrollView>
+        </ScrollView>
 
-      <Modal
-        animationType="fade"
-        transparent
-        visible={pendingRequest !== null}
-        onRequestClose={() => {
-          if (!isSubmitting) {
-            setPendingRequest(null);
-          }
-        }}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {pendingRequest?.kind === "action" ? "Request action?" : "Request ticket?"}
-            </Text>
-            <Text style={styles.modalBody}>{pendingRequest?.title ?? ""}</Text>
-            {pendingRequest?.kind === "action" ? (
-              <TextInput
-                placeholder="Optional note"
-                placeholderTextColor={colors.inkSoft}
-                value={pendingNoteText}
-                onChangeText={setPendingNoteText}
-                style={styles.noteInput}
-              />
-            ) : null}
-            {requestFeedback ? <Text style={styles.requestFeedback}>{requestFeedback}</Text> : null}
-            <View style={styles.modalActions}>
-              <AppButton
-                label="Cancel"
-                onPress={() => {
-                  if (!isSubmitting) {
-                    setPendingRequest(null);
-                  }
-                }}
-                tone="ghost"
-              />
-              <AppButton
-                label={isSubmitting ? "Sending..." : "Confirm"}
-                onPress={submitPendingRequest}
-                tone="primary"
-              />
+        <Modal
+          animationType="fade"
+          transparent
+          visible={pendingRequest !== null}
+          onRequestClose={() => {
+            if (!isSubmitting) {
+              setPendingRequest(null);
+            }
+          }}
+        >
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>
+                {pendingRequest?.kind === "action" ? "Request action?" : "Request ticket?"}
+              </Text>
+              <Text style={styles.modalBody}>{pendingRequest?.title ?? ""}</Text>
+              {pendingRequest?.kind === "action" ? (
+                <TextInput
+                  placeholder="Optional note"
+                  placeholderTextColor={colors.inkSoft}
+                  value={pendingNoteText}
+                  onChangeText={setPendingNoteText}
+                  style={styles.noteInput}
+                />
+              ) : null}
+              {requestFeedback ? <Text style={styles.requestFeedback}>{requestFeedback}</Text> : null}
+              <View style={styles.modalActions}>
+                <AppButton
+                  label="Cancel"
+                  onPress={() => {
+                    if (!isSubmitting) {
+                      setPendingRequest(null);
+                    }
+                  }}
+                  tone="ghost"
+                />
+                <AppButton
+                  label={isSubmitting ? "Sending..." : "Confirm"}
+                  onPress={submitPendingRequest}
+                  tone="primary"
+                />
+              </View>
             </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      </PaperBackdrop>
     </SafeAreaView>
   );
 }
