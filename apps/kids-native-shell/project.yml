@@ -1,6 +1,8 @@
 name: GrowKids
 options:
   createIntermediateGroups: true
+  disabledValidations:
+    - missingConfigFiles
 settings:
   base:
     PRODUCT_NAME: GrowKids
@@ -45,6 +47,9 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
+    configFiles:
+      Debug: Pods/Target Support Files/Pods-GrowKids/Pods-GrowKids.debug.xcconfig
+      Release: Pods/Target Support Files/Pods-GrowKids/Pods-GrowKids.release.xcconfig
     sources:
       - path: Sources
       - path: react-native/assets/fonts
