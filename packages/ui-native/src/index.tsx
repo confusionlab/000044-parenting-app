@@ -84,7 +84,6 @@ export function PaperBackdrop({
     <View style={[styles.paperBackdropRoot, style]} onLayout={handleLayout}>
       {resolvedTextureSource ? (
         <Image
-          pointerEvents="none"
           resizeMode="repeat"
           source={resolvedTextureSource}
           style={[

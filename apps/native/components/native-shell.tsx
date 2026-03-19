@@ -2740,8 +2740,12 @@ function ParentShell({ familyId }: { familyId: string }) {
 
   return (
     <PaperTextureProvider textureSource={paperTextureSource}>
-      <SafeAreaView style={styles.safeArea} edges={["top"]}>
-        <PaperBackdrop opacity={0.18}>
+      <View style={styles.shellRoot}>
+        <PaperBackdrop opacity={0.18} style={StyleSheet.absoluteFill} />
+        <SafeAreaView
+          style={[styles.safeArea, styles.safeAreaTransparent]}
+          edges={["top"]}
+        >
           <StatusBar style="dark" />
           <View style={styles.screenBody}>
             <View
@@ -2841,8 +2845,8 @@ function ParentShell({ familyId }: { familyId: string }) {
               })}
             </View>
           </View>
-        </PaperBackdrop>
-      </SafeAreaView>
+        </SafeAreaView>
+      </View>
     </PaperTextureProvider>
   );
 }
@@ -3411,9 +3415,16 @@ export function NativeShell({
 }
 
 const styles = StyleSheet.create({
+  shellRoot: {
+    flex: 1,
+    backgroundColor: "#f4efe4",
+  },
   safeArea: {
     flex: 1,
     backgroundColor: "#f4efe4",
+  },
+  safeAreaTransparent: {
+    backgroundColor: "transparent",
   },
   content: {
     flexGrow: 1,
