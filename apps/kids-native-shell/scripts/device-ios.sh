@@ -29,15 +29,6 @@ ensure_required_tool() {
   fi
 }
 
-ensure_project_generated() {
-  if [ ! -d "$APP_DIR/GrowKids.xcworkspace" ] || [ "${GROW_IOS_REGENERATE_PROJECT:-0}" = "1" ]; then
-    echo "Generating Xcode project..."
-    pnpm project:generate
-  else
-    echo "Reusing existing Xcode project and signing settings."
-  fi
-}
-
 ensure_metro() {
   local metro_log_dir="$APP_DIR/build/logs"
   local metro_log_path="$metro_log_dir/metro.log"
@@ -138,14 +129,14 @@ SOURCE_PACKAGES_PATH="${GROW_IOS_SOURCE_PACKAGES_PATH:-$DERIVED_DATA_PATH/Source
 APP_BUNDLE_PATH="$DERIVED_DATA_PATH/Build/Products/Debug-iphoneos/GrowKids.app"
 
 echo "Using device: $DEVICE_ID"
-if [ "${GROW_IOS_FORCE_DEVELOPMENT_TEAM:-0}" = "1" ] && [ -n "${GROW_IOS_DEVELOPMENT_TEAM:-}" ]; then
+if [ -n "${GROW_IOS_DEVELOPMENT_TEAM:-}" ]; then
   echo "Using development team: $GROW_IOS_DEVELOPMENT_TEAM"
 fi
 
 echo "Exporting Unity iOS library..."
 pnpm --dir "$UNITY_DIR" export:ios
 
-ensure_project_generated
+bash "$SCRIPT_DIR/ensure-project.sh"
 
 echo "Resolving Xcode packages..."
 pnpm project:resolve
@@ -174,7 +165,7 @@ if [ -n "${GROW_IOS_BUNDLE_ID:-}" ]; then
   XCODEBUILD_ARGS+=(PRODUCT_BUNDLE_IDENTIFIER="$GROW_IOS_BUNDLE_ID")
 fi
 
-if [ "${GROW_IOS_FORCE_DEVELOPMENT_TEAM:-0}" = "1" ] && [ -n "${GROW_IOS_DEVELOPMENT_TEAM:-}" ]; then
+if [ -n "${GROW_IOS_DEVELOPMENT_TEAM:-}" ]; then
   XCODEBUILD_ARGS+=(DEVELOPMENT_TEAM="$GROW_IOS_DEVELOPMENT_TEAM")
 fi
 

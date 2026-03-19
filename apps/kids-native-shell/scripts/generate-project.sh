@@ -29,7 +29,7 @@ run_pod_install() {
   local attempt=1
 
   while [ "$attempt" -le "$max_attempts" ]; do
-    if pod install; then
+    if bash "$SCRIPT_DIR/pod-install-safe.sh"; then
       return 0
     fi
 
@@ -48,6 +48,8 @@ cd "$APP_DIR"
 xcodegen generate
 python3 "$SCRIPT_DIR/apply_local_settings.py" "$APP_DIR/GrowKids.xcodeproj/project.pbxproj"
 
-if [ -f "$APP_DIR/Podfile" ]; then
+if [ "${GROW_IOS_SKIP_POD_INSTALL:-0}" = "1" ]; then
+  echo "Skipping pod install."
+elif [ -f "$APP_DIR/Podfile" ]; then
   run_pod_install
 fi

@@ -33,6 +33,10 @@ def main() -> int:
         "PRODUCT_BUNDLE_IDENTIFIER": os.environ.get("GROW_IOS_BUNDLE_ID", "com.confusionlab.grow.kids"),
     }
 
+    development_team = os.environ.get("GROW_IOS_DEVELOPMENT_TEAM", "")
+    if development_team:
+        settings["DEVELOPMENT_TEAM"] = development_team
+
     for key, value in settings.items():
         text = replace_setting(text, key, value)
 

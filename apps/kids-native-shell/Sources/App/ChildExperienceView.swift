@@ -1,5 +1,6 @@
 import SwiftUI
 
+@MainActor
 struct ChildExperienceView: View {
   let bootstrap: ChildBootstrapEnvelope
   @ObservedObject var sessionStore: AppSessionStore

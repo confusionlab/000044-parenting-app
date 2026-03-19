@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 final class ChildPresentationStore: ObservableObject {
-  enum Mode {
+  enum Mode: Equatable {
     case world
     case menu
   }
