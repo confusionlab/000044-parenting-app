@@ -169,6 +169,57 @@ export function PaperBackdrop({
   );
 }
 
+export function PaperPanel({
+  children,
+  backgroundColor = colors.paper,
+  radius = radii.lg,
+  textureOpacity = 0.18,
+  textureSource,
+  height,
+  style,
+  width,
+}: PropsWithChildren<{
+  backgroundColor?: string;
+  radius?: number;
+  textureOpacity?: number;
+  textureSource?: ImageSourcePropType;
+  height?: ViewStyle["height"];
+  style?: StyleProp<ViewStyle>;
+  width?: ViewStyle["width"];
+}>) {
+  const resolvedTextureSource = usePaperTextureSource(textureSource);
+
+  return (
+    <View
+      style={[
+        styles.paperPanel,
+        {
+          backgroundColor,
+          borderRadius: radius,
+          width,
+          height,
+        },
+        style,
+      ]}
+    >
+      {resolvedTextureSource ? (
+        <Image
+          resizeMode="repeat"
+          source={resolvedTextureSource}
+          style={[
+            styles.paperPanelTexture,
+            {
+              borderRadius: radius,
+              opacity: textureOpacity,
+            },
+          ]}
+        />
+      ) : null}
+      {children ? <View style={styles.paperPanelContent}>{children}</View> : null}
+    </View>
+  );
+}
+
 export function AppButton({
   label,
   accessibilityLabel,
@@ -524,6 +575,16 @@ const styles = StyleSheet.create({
   },
   paperBackdropContent: {
     flex: 1,
+  },
+  paperPanel: {
+    position: "relative",
+    overflow: "hidden",
+  },
+  paperPanelTexture: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  paperPanelContent: {
+    position: "relative",
   },
   button: {
     borderRadius: radii.pill,

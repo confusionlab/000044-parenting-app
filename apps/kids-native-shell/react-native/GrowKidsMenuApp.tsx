@@ -21,6 +21,7 @@ import {
   AppText as Text,
   AppButton,
   PaperBackdrop,
+  PaperPanel,
   PaperTextureProvider,
   SectionHeading,
   Surface,
@@ -418,12 +419,12 @@ export function GrowKidsMenuApp({
             }}
           >
             <View style={styles.modalBackdrop}>
-              <View style={styles.modalCard}>
-                <Image
-                  source={paperTextureSource}
-                  resizeMode="repeat"
-                  style={styles.modalCardTexture}
-                />
+              <PaperPanel
+                backgroundColor={colors.paper}
+                radius={radii.lg}
+                style={styles.modalCard}
+                textureOpacity={0.22}
+              >
                 <View style={styles.modalContent}>
                   <Text style={styles.modalTitle}>
                     {pendingRequest?.kind === "action"
@@ -455,9 +456,9 @@ export function GrowKidsMenuApp({
                       tone="primary"
                       size="md"
                     />
+                    </View>
                   </View>
-                </View>
-              </View>
+              </PaperPanel>
             </View>
           </Modal>
         </SafeAreaView>
@@ -730,18 +731,9 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 520,
     alignSelf: "center",
-    borderRadius: radii.lg,
-    backgroundColor: colors.paper,
-    overflow: "hidden",
     ...shadows.card,
   },
-  modalCardTexture: {
-    ...StyleSheet.absoluteFillObject,
-    opacity: 0.22,
-    mixBlendMode: "overlay",
-  },
   modalContent: {
-    position: "relative",
     padding: spacing.lg,
     gap: spacing.md,
   },
