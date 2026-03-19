@@ -19,7 +19,6 @@ import {
 } from "@repo/design-tokens";
 import {
   AppText as Text,
-  AppTextInput as TextInput,
   AppButton,
   PaperBackdrop,
   PaperTextureProvider,
@@ -51,6 +50,7 @@ const panelOrder: PanelKey[] = ["actions", "points", "tickets", "quests"];
 const paperTextureSource = require("./assets/paper.png");
 const avocadoIllustrationSource = require("./assets/figma/avocado.png");
 const figmaCheckIconXml = `<svg preserveAspectRatio="none" viewBox="0 0 16.1678 13.3145" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.90227 6.3202C2.65617 7.46923 4.08084 9.41281 5.34785 11.4125C7.9478 7.70083 10.3987 4.71867 14.2656 1.90219" stroke="white" stroke-width="3.80411" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const backArrowIconXml = `<svg preserveAspectRatio="xMidYMid meet" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 5.5L8 12L14.5 18.5" stroke="#2E2518" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const panelThemes: Record<
   PanelKey,
   {
@@ -91,7 +91,6 @@ export function GrowKidsMenuApp({
   );
   const [activePanel, setActivePanel] = useState<PanelKey>("actions");
   const [pendingRequest, setPendingRequest] = useState<RequestDraft>(null);
-  const [pendingNoteText, setPendingNoteText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState<string | null>(null);
 
@@ -109,7 +108,6 @@ export function GrowKidsMenuApp({
         setIsSubmitting(false);
         if (payload.success) {
           setPendingRequest(null);
-          setPendingNoteText("");
           setRequestFeedback(
             payload.requestKind === "action"
               ? "Request sent."
@@ -152,10 +150,7 @@ export function GrowKidsMenuApp({
     setIsSubmitting(true);
     setRequestFeedback(null);
     if (pendingRequest.kind === "action") {
-      growKidsMenuBridge.requestActionCredit(
-        pendingRequest.id,
-        pendingNoteText.trim().length > 0 ? pendingNoteText.trim() : null,
-      );
+      growKidsMenuBridge.requestActionCredit(pendingRequest.id, null);
       return;
     }
 
@@ -164,7 +159,6 @@ export function GrowKidsMenuApp({
 
   function openRequestDraft(nextDraft: RequestDraft) {
     setPendingRequest(nextDraft);
-    setPendingNoteText("");
     setRequestFeedback(null);
   }
 
@@ -213,15 +207,6 @@ export function GrowKidsMenuApp({
       <View style={styles.screenRoot}>
         <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={[styles.appShell, styles.appShellTransparent]}>
-          <View style={styles.header}>
-            <AppButton
-              label="Back"
-              onPress={() => growKidsMenuBridge.closeMenu()}
-              tone="ghost"
-              size="md"
-            />
-          </View>
-
           {runtimeErrorMessage ? (
             <Surface tone="sand">
               <Text style={styles.errorLabel}>{runtimeErrorMessage}</Text>
@@ -234,6 +219,15 @@ export function GrowKidsMenuApp({
               { paddingHorizontal: horizontalPadding, columnGap: tabGap },
             ]}
           >
+            <AppButton
+              accessibilityLabel="Back"
+              onPress={() => growKidsMenuBridge.closeMenu()}
+              tone="ghost"
+              size="lg"
+              shape="circle"
+              leading={<SvgXml xml={backArrowIconXml} width={28} height={28} />}
+              style={styles.backSectionButton}
+            />
             {panelOrder.map((panel) => {
               const active = panel === activePanel;
               return (
@@ -425,44 +419,41 @@ export function GrowKidsMenuApp({
           >
             <View style={styles.modalBackdrop}>
               <View style={styles.modalCard}>
-                <Text style={styles.modalTitle}>
-                  {pendingRequest?.kind === "action"
-                    ? "Request action?"
-                    : "Request ticket?"}
-                </Text>
-                <Text style={styles.modalBody}>
-                  {pendingRequest?.title ?? ""}
-                </Text>
-                {pendingRequest?.kind === "action" ? (
-                  <TextInput
-                    placeholder="Optional note"
-                    placeholderTextColor={colors.inkSoft}
-                    value={pendingNoteText}
-                    onChangeText={setPendingNoteText}
-                    style={styles.noteInput}
-                  />
-                ) : null}
-                {requestFeedback ? (
-                  <Text style={styles.requestFeedback}>{requestFeedback}</Text>
-                ) : null}
-                <View style={styles.modalActions}>
-                  <AppButton
-                    label="Cancel"
-                    onPress={() => {
-                      if (!isSubmitting) {
-                        setPendingRequest(null);
-                      }
-                    }}
-                    tone="ghost"
-                    size="md"
-                  />
-                  <AppButton
-                    label={isSubmitting ? "Sending..." : "Confirm"}
-                    onPress={submitPendingRequest}
-                    tone="primary"
-                    size="md"
-                  />
-                </View>
+                <PaperBackdrop opacity={0.22} style={styles.modalPaper}>
+                  <View style={styles.modalContent}>
+                    <Text style={styles.modalTitle}>
+                      {pendingRequest?.kind === "action"
+                        ? `Have you done ${pendingRequest.title}?`
+                        : "Request ticket?"}
+                    </Text>
+                    {pendingRequest?.kind === "ticket" ? (
+                      <Text style={styles.modalBody}>
+                        {pendingRequest.title}
+                      </Text>
+                    ) : null}
+                    {requestFeedback ? (
+                      <Text style={styles.requestFeedback}>{requestFeedback}</Text>
+                    ) : null}
+                    <View style={styles.modalActions}>
+                      <AppButton
+                        label="Cancel"
+                        onPress={() => {
+                          if (!isSubmitting) {
+                            setPendingRequest(null);
+                          }
+                        }}
+                        tone="ghost"
+                        size="md"
+                      />
+                      <AppButton
+                        label={isSubmitting ? "Sending..." : "Confirm"}
+                        onPress={submitPendingRequest}
+                        tone="primary"
+                        size="md"
+                      />
+                    </View>
+                  </View>
+                </PaperBackdrop>
               </View>
             </View>
           </Modal>
@@ -570,24 +561,19 @@ const styles = StyleSheet.create({
   appShellTransparent: {
     backgroundColor: "transparent",
   },
-  header: {
-    paddingHorizontal: 60,
-    paddingTop: 20,
-    paddingBottom: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: spacing.md,
-  },
   errorLabel: {
     color: colors.danger,
     fontSize: typography.body.fontSize,
     fontWeight: "700",
   },
   tabRow: {
+    paddingTop: 20,
     paddingBottom: 24,
     flexDirection: "row",
-    justifyContent: "space-between",
+    alignItems: "stretch",
+  },
+  backSectionButton: {
+    alignSelf: "center",
   },
   sectionTabButton: {
     flex: 1,
@@ -738,11 +724,20 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   modalCard: {
+    width: "100%",
+    maxWidth: 520,
+    alignSelf: "center",
     borderRadius: radii.lg,
     backgroundColor: colors.paper,
+    overflow: "hidden",
+    ...shadows.card,
+  },
+  modalPaper: {
+    backgroundColor: colors.paper,
+  },
+  modalContent: {
     padding: spacing.lg,
     gap: spacing.md,
-    ...shadows.card,
   },
   modalTitle: {
     color: colors.ink,
@@ -752,15 +747,6 @@ const styles = StyleSheet.create({
   modalBody: {
     color: colors.inkSoft,
     fontSize: typography.body.fontSize,
-  },
-  noteInput: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    color: colors.ink,
-    backgroundColor: colors.paperStrong,
   },
   requestFeedback: {
     color: colors.danger,

@@ -171,10 +171,12 @@ export function PaperBackdrop({
 
 export function AppButton({
   label,
+  accessibilityLabel,
   onPress,
   tone = "primary",
   size = "md",
   fill = false,
+  shape = "pill",
   disabled = false,
   leading,
   style,
@@ -184,11 +186,13 @@ export function AppButton({
   textColor,
   labelStyle,
 }: {
-  label: string;
+  label?: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   tone?: "primary" | "secondary" | "ghost" | "danger" | "accent";
   size?: "sm" | "md" | "lg";
   fill?: boolean;
+  shape?: "pill" | "circle";
   disabled?: boolean;
   leading?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -208,7 +212,7 @@ export function AppButton({
       color: colors.ink,
     },
     ghost: {
-      face: colors.paperStrong,
+      face: colors.sandLight,
       color: colors.ink,
     },
     danger: {
@@ -229,19 +233,22 @@ export function AppButton({
     md: styles.buttonBackgroundMd,
     lg: styles.buttonBackgroundLg,
   }[size];
-  const contentSizeStyle = {
-    sm: styles.buttonContentSm,
-    md: styles.buttonContentMd,
-    lg: styles.buttonContentLg,
-  }[size];
   const labelSizeStyle = {
     sm: styles.buttonLabelSm,
     md: styles.buttonLabelMd,
     lg: styles.buttonLabelLg,
   }[size];
+  const circleSizeStyle = {
+    sm: styles.buttonCircleSm,
+    md: styles.buttonCircleMd,
+    lg: styles.buttonCircleLg,
+  }[size];
   const textureSource = usePaperTextureSource();
   const restingOffset = 0;
   const faceOffset = useRef(new Animated.Value(restingOffset)).current;
+  const isCircle = shape === "circle";
+  const circleShapeStyle = isCircle ? styles.buttonFaceCircle : null;
+  const resolvedAccessibilityLabel = accessibilityLabel ?? label;
 
   useEffect(() => {
     faceOffset.stopAnimation();
@@ -265,6 +272,7 @@ export function AppButton({
 
   return (
     <Pressable
+      accessibilityLabel={resolvedAccessibilityLabel}
       disabled={disabled}
       onPress={onPress}
       onPressIn={() => {
@@ -296,6 +304,7 @@ export function AppButton({
           style={[
             styles.buttonEdge,
             fill ? styles.buttonEdgeFill : null,
+            isCircle ? styles.buttonEdgeCircle : null,
             { backgroundColor: edgeColor, top: maxPaperTabDepth },
           ]}
         >
@@ -311,6 +320,8 @@ export function AppButton({
           style={[
             styles.buttonFace,
             sizeStyle,
+            isCircle ? circleSizeStyle : null,
+            circleShapeStyle,
             fill ? styles.buttonFaceFill : null,
             {
               backgroundColor: resolvedFaceColor,
@@ -330,22 +341,24 @@ export function AppButton({
           <View
             style={[
               styles.buttonContent,
-              contentSizeStyle,
               fill ? styles.buttonContentFill : null,
+              isCircle ? styles.buttonContentIconOnly : null,
               contentStyle,
             ]}
           >
             {leading ? <View style={styles.buttonLeading}>{leading}</View> : null}
-            <AppText
-              style={[
-                styles.buttonLabel,
-                labelSizeStyle,
-                { color: resolvedTextColor },
-                labelStyle,
-              ]}
-            >
-              {label}
-            </AppText>
+            {label ? (
+              <AppText
+                style={[
+                  styles.buttonLabel,
+                  labelSizeStyle,
+                  { color: resolvedTextColor },
+                  labelStyle,
+                ]}
+              >
+                {label}
+              </AppText>
+            ) : null}
           </View>
         </Animated.View>
       </View>
@@ -391,7 +404,7 @@ export function PaperTabButton({
         border: "#CC9A1A",
       })
     : {
-        face: colors.paperStrong,
+        face: colors.sandLight,
         edge: "#C9B89D",
         border: colors.line,
       };
@@ -539,6 +552,9 @@ const styles = StyleSheet.create({
   buttonEdgeFill: {
     width: "100%",
   },
+  buttonEdgeCircle: {
+    borderRadius: 999,
+  },
   buttonEdgeTexture: {
     ...StyleSheet.absoluteFillObject,
     mixBlendMode: "overlay",
@@ -549,9 +565,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: "hidden",
     justifyContent: "center",
+    alignItems: "center",
   },
   buttonFaceFill: {
     width: "100%",
+    alignItems: "stretch",
+  },
+  buttonFaceCircle: {
+    borderRadius: 999,
   },
   buttonBackgroundSm: {
     minHeight: 40,
@@ -564,9 +585,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
   },
   buttonBackgroundLg: {
-    minHeight: 74,
-    paddingVertical: 18,
+    minHeight: 88,
+    paddingVertical: 20,
     paddingHorizontal: 22,
+  },
+  buttonCircleSm: {
+    width: 40,
+    height: 40,
+    minWidth: 40,
+    minHeight: 40,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+  },
+  buttonCircleMd: {
+    width: 52,
+    height: 52,
+    minWidth: 52,
+    minHeight: 52,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+  },
+  buttonCircleLg: {
+    width: 74,
+    height: 74,
+    minWidth: 74,
+    minHeight: 74,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
   },
   buttonTexture: {
     ...StyleSheet.absoluteFillObject,
@@ -581,14 +626,8 @@ const styles = StyleSheet.create({
   buttonContentFill: {
     width: "100%",
   },
-  buttonContentSm: {
-    minHeight: 20,
-  },
-  buttonContentMd: {
-    minHeight: 22,
-  },
-  buttonContentLg: {
-    minHeight: 28,
+  buttonContentIconOnly: {
+    gap: 0,
   },
   buttonLeading: {
     alignItems: "center",
@@ -598,7 +637,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     flexShrink: 1,
     textAlign: "center",
-    includeFontPadding: false,
   },
   buttonLabelSm: {
     fontSize: 16,
@@ -610,7 +648,7 @@ const styles = StyleSheet.create({
   },
   buttonLabelLg: {
     fontSize: 38,
-    lineHeight: 42,
+    lineHeight: 44,
   },
   paperTabStretch: {
     flex: 1,
