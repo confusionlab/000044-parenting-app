@@ -594,6 +594,7 @@ const styles = StyleSheet.create({
   },
   paperPanelTexture: {
     ...StyleSheet.absoluteFillObject,
+    mixBlendMode: "overlay",
   },
   paperPanelContent: {
     position: "relative",
