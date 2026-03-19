@@ -23,7 +23,6 @@ import {
   AppButton,
   PaperBackdrop,
   PaperTextureProvider,
-  Pill,
   SectionHeading,
   Surface,
 } from "@repo/ui-native";
@@ -138,14 +137,12 @@ export function GrowKidsMenuApp({
   }, [bootstrap]);
 
   const childSnapshot = bootstrap?.snapshot ?? null;
-  const todayPoints = childSnapshot?.todayPointsSummary ?? null;
   const { width: windowWidth } = useWindowDimensions();
   const horizontalPadding = windowWidth >= 1024 ? 60 : spacing.lg;
   const gridGap = 24;
   const tabGap = 24;
   const sectionWidth = Math.max(0, windowWidth - horizontalPadding * 2);
   const cardWidth = Math.max(180, Math.floor((sectionWidth - gridGap * 3) / 4));
-  const tabWidth = Math.max(160, Math.floor((sectionWidth - tabGap * 3) / 4));
 
   function submitPendingRequest() {
     if (!pendingRequest || isSubmitting) {
@@ -221,6 +218,7 @@ export function GrowKidsMenuApp({
               label="Back"
               onPress={() => growKidsMenuBridge.closeMenu()}
               tone="ghost"
+              size="md"
             />
           </View>
 
@@ -245,11 +243,10 @@ export function GrowKidsMenuApp({
                   onPress={() => setActivePanel(panel)}
                   tone="ghost"
                   size="lg"
+                  fill
                   faceColor={active ? panelThemes[panel].fill : colors.sandLight}
                   textColor={active ? panelThemes[panel].text : colors.inkSoft}
-                  style={{ width: tabWidth }}
-                  faceStyle={styles.topTabFace}
-                  labelStyle={styles.topTabLabel}
+                  style={styles.sectionTabButton}
                 />
               );
             })}
@@ -299,51 +296,34 @@ export function GrowKidsMenuApp({
             {childSnapshot && activePanel === "points" ? (
               <View style={styles.sectionStack}>
                 <Surface tone="paper">
-                  <SectionHeading
-                    title="Today"
-                    caption={
-                      todayPoints
-                        ? `${todayPoints.total} total points today.`
-                        : "No points yet."
-                    }
-                  />
-                  <View style={styles.cardList}>
-                    {todayPoints?.byPointType.length ? (
-                      todayPoints.byPointType.map((summary) => (
-                        <Surface key={summary.pointTypeId} tone="grass">
-                          <View style={styles.cardHeader}>
-                            <Text style={styles.cardTitle}>
-                              {summary.pointTypeName}
+                  {childSnapshot.pointTypes.length > 0 ? (
+                    <View style={styles.pointsBalanceBoard}>
+                      <View style={styles.pointsBalanceGrid}>
+                        {childSnapshot.pointTypes.map((pointType) => (
+                          <View
+                            key={pointType.id}
+                            style={[
+                              styles.pointsBalanceColumn,
+                              childSnapshot.pointTypes.length === 1
+                                ? styles.pointsBalanceColumnSingle
+                                : null,
+                            ]}
+                          >
+                            <Text style={styles.pointsBalanceName}>
+                              {pointType.name}
                             </Text>
-                            <Pill text={`${summary.amount}`} />
+                            <Text style={styles.pointsBalanceValue}>
+                              {childSnapshot.balances[pointType.id] ?? 0}
+                            </Text>
                           </View>
-                        </Surface>
-                      ))
-                    ) : (
-                      <Text style={styles.emptyLabel}>
-                        Nothing earned yet today.
-                      </Text>
-                    )}
-                  </View>
-                </Surface>
-
-                <Surface tone="paper">
-                  <SectionHeading
-                    title="Balances"
-                    caption="Current available balance by point type."
-                  />
-                  <View style={styles.cardList}>
-                    {childSnapshot.pointTypes.map((pointType) => (
-                      <Surface key={pointType.id} tone="sand">
-                        <View style={styles.cardHeader}>
-                          <Text style={styles.cardTitle}>{pointType.name}</Text>
-                          <Pill
-                            text={`${childSnapshot.balances[pointType.id] ?? 0}`}
-                          />
-                        </View>
-                      </Surface>
-                    ))}
-                  </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={styles.pointsBalanceBoard}>
+                      <Text style={styles.emptyLabel}>No point types yet.</Text>
+                    </View>
+                  )}
                 </Surface>
               </View>
             ) : null}
@@ -388,58 +368,47 @@ export function GrowKidsMenuApp({
 
             {childSnapshot && activePanel === "tickets" ? (
               <View style={styles.sectionStack}>
-                <Surface tone="paper">
-                  <SectionHeading
-                    title="Tickets"
-                    caption="The shell handles the real request, then the menu refreshes."
-                  />
-                  <View style={styles.cardList}>
-                    {childSnapshot.ticketCatalog.length > 0 ? (
-                      childSnapshot.ticketCatalog.map((ticket) => {
-                        const pointTypeName =
-                          pointTypeNameById.get(ticket.pointTypeId) ?? "points";
-                        const canRequest =
-                          ticket.affordable && ticket.availability.allowed;
-                        const pointsNeeded = Math.max(
-                          ticket.costPoints -
-                            (childSnapshot.balances[ticket.pointTypeId] ?? 0),
-                          0,
-                        );
-                        const statusLabel = canRequest
-                          ? "Ready now"
-                          : !ticket.affordable
-                            ? `Need ${pointsNeeded} more ${pointTypeName}`
-                            : ticket.availability.nextAvailableAt
-                              ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
-                              : "Not available yet";
-                        return (
-                          <KidTicketCard
-                            key={ticket.id}
-                            id={ticket.id}
-                            name={ticket.name}
-                            costLabel={`${ticket.costPoints} ${pointTypeName}`}
-                            statusLabel={statusLabel}
-                            canRequest={canRequest}
-                            colorIndex={ticket.sortOrder}
-                            onPress={() =>
-                              canRequest
-                                ? openRequestDraft({
-                                    kind: "ticket",
-                                    id: ticket.id,
-                                    title: ticket.name,
-                                  })
-                                : undefined
-                            }
-                          />
-                        );
-                      })
-                    ) : (
-                      <Text style={styles.emptyLabel}>
-                        No tickets are set up yet.
-                      </Text>
-                    )}
+                {childSnapshot.ticketCatalog.length > 0 ? (
+                  <View style={styles.ticketGrid}>
+                    {childSnapshot.ticketCatalog.map((ticket) => {
+                      const pointTypeName =
+                        pointTypeNameById.get(ticket.pointTypeId) ?? "points";
+                      const currentPoints =
+                        childSnapshot.balances[ticket.pointTypeId] ?? 0;
+                      const canRequest =
+                        ticket.affordable && ticket.availability.allowed;
+                      const availabilityLabel = !ticket.availability.allowed
+                        ? ticket.availability.nextAvailableAt
+                          ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
+                          : "Not available yet"
+                        : null;
+                      return (
+                        <KidTicketCard
+                          key={ticket.id}
+                          id={ticket.id}
+                          name={ticket.name}
+                          pointTypeName={pointTypeName}
+                          costPoints={ticket.costPoints}
+                          currentPoints={currentPoints}
+                          availabilityLabel={availabilityLabel}
+                          canRequest={canRequest}
+                          colorIndex={ticket.sortOrder}
+                          onPress={() =>
+                            canRequest
+                              ? openRequestDraft({
+                                  kind: "ticket",
+                                  id: ticket.id,
+                                  title: ticket.name,
+                                })
+                              : undefined
+                          }
+                        />
+                      );
+                    })}
                   </View>
-                </Surface>
+                ) : (
+                  <Text style={styles.emptyLabel}>No tickets are set up yet.</Text>
+                )}
               </View>
             ) : null}
           </ScrollView>
@@ -485,11 +454,13 @@ export function GrowKidsMenuApp({
                       }
                     }}
                     tone="ghost"
+                    size="md"
                   />
                   <AppButton
                     label={isSubmitting ? "Sending..." : "Confirm"}
                     onPress={submitPendingRequest}
                     tone="primary"
+                    size="md"
                   />
                 </View>
               </View>
@@ -531,19 +502,12 @@ function ActionMenuCard({
       </View>
       <AppButton
         label={item.actionLabel}
-        onPress={() => {
-          if (item.canPress) {
-            item.onPress();
-          }
-        }}
+        onPress={item.onPress}
         tone="accent"
         size="sm"
+        disabled={!item.canPress}
         leading={<SvgXml xml={figmaCheckIconXml} width={16} height={13} />}
-        style={[
-          styles.actionMenuCardButton,
-          !item.canPress ? styles.actionMenuCardButtonDisabled : null,
-        ]}
-        labelStyle={styles.actionMenuCardButtonLabel}
+        style={styles.actionMenuCardButton}
       />
     </View>
   );
@@ -625,15 +589,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
   },
-  topTabFace: {
-    minHeight: 74,
-    paddingVertical: 18,
-    paddingHorizontal: 20,
-  },
-  topTabLabel: {
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: "800",
+  sectionTabButton: {
+    flex: 1,
   },
   scrollContent: {
     paddingBottom: 40,
@@ -703,29 +660,62 @@ const styles = StyleSheet.create({
   actionMenuCardButton: {
     alignSelf: "flex-end",
   },
-  actionMenuCardButtonDisabled: {
-    opacity: 0.48,
-  },
-  actionMenuCardButtonLabel: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    lineHeight: 18,
-    fontWeight: "800",
-  },
   cardList: {
     gap: spacing.md,
   },
-  cardHeader: {
+  ticketGrid: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: spacing.md,
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: spacing.lg,
   },
   cardTitle: {
     color: colors.ink,
     fontSize: typography.heading.fontSize,
     fontWeight: "800",
     flex: 1,
+  },
+  pointsBalanceBoard: {
+    minHeight: 280,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pointsBalanceGrid: {
+    width: "100%",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "stretch",
+    justifyContent: "center",
+    columnGap: spacing.xl,
+    rowGap: spacing.lg,
+  },
+  pointsBalanceColumn: {
+    minWidth: 220,
+    flexGrow: 1,
+    flexBasis: 220,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.lg,
+  },
+  pointsBalanceColumnSingle: {
+    flexBasis: "100%",
+    flexGrow: 0,
+  },
+  pointsBalanceName: {
+    color: colors.inkSoft,
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: "800",
+    textAlign: "center",
+  },
+  pointsBalanceValue: {
+    color: colors.ink,
+    fontSize: 64,
+    lineHeight: 68,
+    fontWeight: "900",
+    textAlign: "center",
+    letterSpacing: -1.4,
   },
   cardMeta: {
     color: colors.inkSoft,

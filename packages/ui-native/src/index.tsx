@@ -174,6 +174,8 @@ export function AppButton({
   onPress,
   tone = "primary",
   size = "md",
+  fill = false,
+  disabled = false,
   leading,
   style,
   faceStyle,
@@ -186,6 +188,8 @@ export function AppButton({
   onPress: () => void;
   tone?: "primary" | "secondary" | "ghost" | "danger" | "accent";
   size?: "sm" | "md" | "lg";
+  fill?: boolean;
+  disabled?: boolean;
   leading?: ReactNode;
   style?: StyleProp<ViewStyle>;
   faceStyle?: StyleProp<ViewStyle>;
@@ -225,6 +229,11 @@ export function AppButton({
     md: styles.buttonBackgroundMd,
     lg: styles.buttonBackgroundLg,
   }[size];
+  const contentSizeStyle = {
+    sm: styles.buttonContentSm,
+    md: styles.buttonContentMd,
+    lg: styles.buttonContentLg,
+  }[size];
   const labelSizeStyle = {
     sm: styles.buttonLabelSm,
     md: styles.buttonLabelMd,
@@ -256,16 +265,37 @@ export function AppButton({
 
   return (
     <Pressable
+      disabled={disabled}
       onPress={onPress}
-      onPressIn={() => animateFace(maxPaperTabDepth)}
-      onPressOut={() => animateFace(restingOffset)}
-      style={[styles.button, style]}
+      onPressIn={() => {
+        if (!disabled) {
+          animateFace(maxPaperTabDepth);
+        }
+      }}
+      onPressOut={() => {
+        if (!disabled) {
+          animateFace(restingOffset);
+        }
+      }}
+      style={[
+        styles.button,
+        fill ? styles.buttonFill : null,
+        disabled ? styles.buttonDisabled : null,
+        style,
+      ]}
     >
-      <View style={[styles.buttonRoot, { paddingBottom: maxPaperTabDepth }]}>
+      <View
+        style={[
+          styles.buttonRoot,
+          fill ? styles.buttonRootFill : null,
+          { paddingBottom: maxPaperTabDepth },
+        ]}
+      >
         <View
           pointerEvents="none"
           style={[
             styles.buttonEdge,
+            fill ? styles.buttonEdgeFill : null,
             { backgroundColor: edgeColor, top: maxPaperTabDepth },
           ]}
         >
@@ -281,6 +311,7 @@ export function AppButton({
           style={[
             styles.buttonFace,
             sizeStyle,
+            fill ? styles.buttonFaceFill : null,
             {
               backgroundColor: resolvedFaceColor,
               borderColor,
@@ -296,8 +327,15 @@ export function AppButton({
               style={styles.buttonTexture}
             />
           ) : null}
-          <View style={[styles.buttonContent, contentStyle]}>
-            {leading}
+          <View
+            style={[
+              styles.buttonContent,
+              contentSizeStyle,
+              fill ? styles.buttonContentFill : null,
+              contentStyle,
+            ]}
+          >
+            {leading ? <View style={styles.buttonLeading}>{leading}</View> : null}
             <AppText
               style={[
                 styles.buttonLabel,
@@ -476,9 +514,19 @@ const styles = StyleSheet.create({
   },
   button: {
     borderRadius: radii.pill,
+    alignSelf: "flex-start",
+  },
+  buttonFill: {
+    alignSelf: "stretch",
+  },
+  buttonDisabled: {
+    opacity: 0.52,
   },
   buttonRoot: {
     position: "relative",
+  },
+  buttonRootFill: {
+    width: "100%",
   },
   buttonEdge: {
     position: "absolute",
@@ -488,30 +536,37 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     overflow: "hidden",
   },
+  buttonEdgeFill: {
+    width: "100%",
+  },
   buttonEdgeTexture: {
     ...StyleSheet.absoluteFillObject,
     mixBlendMode: "overlay",
   },
   buttonFace: {
     position: "relative",
-    minHeight: 44,
     borderRadius: radii.pill,
     borderWidth: 1,
     overflow: "hidden",
+    justifyContent: "center",
+  },
+  buttonFaceFill: {
+    width: "100%",
   },
   buttonBackgroundSm: {
-    minHeight: 34,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-  },
-  buttonBackgroundMd: {
-    paddingVertical: 12,
+    minHeight: 40,
+    paddingVertical: 8,
     paddingHorizontal: 16,
   },
+  buttonBackgroundMd: {
+    minHeight: 52,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+  },
   buttonBackgroundLg: {
-    minHeight: 62,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
+    minHeight: 74,
+    paddingVertical: 18,
+    paddingHorizontal: 22,
   },
   buttonTexture: {
     ...StyleSheet.absoluteFillObject,
@@ -523,20 +578,39 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.xs,
   },
+  buttonContentFill: {
+    width: "100%",
+  },
+  buttonContentSm: {
+    minHeight: 20,
+  },
+  buttonContentMd: {
+    minHeight: 22,
+  },
+  buttonContentLg: {
+    minHeight: 28,
+  },
+  buttonLeading: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   buttonLabel: {
     fontWeight: "700",
+    flexShrink: 1,
+    textAlign: "center",
+    includeFontPadding: false,
   },
   buttonLabelSm: {
     fontSize: 16,
-    lineHeight: 18,
-  },
-  buttonLabelMd: {
-    fontSize: typography.body.fontSize,
     lineHeight: 20,
   },
+  buttonLabelMd: {
+    fontSize: 18,
+    lineHeight: 22,
+  },
   buttonLabelLg: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 38,
+    lineHeight: 42,
   },
   paperTabStretch: {
     flex: 1,

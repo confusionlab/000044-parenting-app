@@ -1,13 +1,21 @@
 import { Fragment, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import Svg, { Circle, Defs, Mask, Rect } from "react-native-svg";
+import { StyleSheet, View } from "react-native";
+import Svg, {
+  Circle,
+  Defs,
+  Image as SvgImage,
+  Mask,
+  Pattern,
+  Rect,
+} from "react-native-svg";
 
-import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
-import { AppText as Text } from "@repo/ui-native";
+import { colors, shadows, spacing, typography } from "@repo/design-tokens";
+import { AppButton, AppText as Text } from "@repo/ui-native";
 
 const CORNER_RADIUS = 26;
 const PUNCH_RADIUS = 8;
 const MAX_PUNCHES = 7;
+const textureSource = require("./assets/paper.png");
 
 const TICKET_COLORS = [
   { background: "#F97316", text: "#FFF7ED", accent: "#7C2D12" },
@@ -21,9 +29,11 @@ const TICKET_COLORS = [
 type KidTicketCardProps = {
   id: string;
   name: string;
-  costLabel: string;
+  pointTypeName: string;
+  costPoints: number;
+  currentPoints: number;
+  availabilityLabel?: string | null;
   canRequest: boolean;
-  statusLabel: string;
   colorIndex: number;
   onPress: () => void;
 };
@@ -31,9 +41,11 @@ type KidTicketCardProps = {
 export function KidTicketCard({
   id,
   name,
-  costLabel,
+  pointTypeName,
+  costPoints,
+  currentPoints,
+  availabilityLabel = null,
   canRequest,
-  statusLabel,
   colorIndex,
   onPress,
 }: KidTicketCardProps) {
@@ -43,9 +55,14 @@ export function KidTicketCard({
   const palette = TICKET_COLORS[colorIndex % TICKET_COLORS.length]!;
   const circleGap = 10;
   const stride = 2 * PUNCH_RADIUS + circleGap;
-  const buttonLabel = canRequest ? "Request" : "Unavailable";
+  const buttonLabel = canRequest ? "Request" : "Locked";
+  const earnedPoints = Math.max(0, Math.min(currentPoints, costPoints));
+  const pointsNeeded = Math.max(costPoints - currentPoints, 0);
+  const progressRatio = costPoints > 0 ? earnedPoints / costPoints : 1;
+  const progressPercent = `${Math.max(0, Math.min(100, progressRatio * 100))}%` as `${number}%`;
 
   const maskId = `ticket-mask-${id}`;
+  const texturePatternId = `ticket-texture-${id}`;
   const punches = ticketHeight > 0 ? computePunchCenters(ticketHeight, circleGap, stride) : [];
 
   return (
@@ -77,6 +94,20 @@ export function KidTicketCard({
                 </Fragment>
               ))}
             </Mask>
+            <Pattern
+              id={texturePatternId}
+              width={72}
+              height={72}
+              patternUnits="userSpaceOnUse"
+            >
+              <SvgImage
+                href={textureSource}
+                width={72}
+                height={72}
+                preserveAspectRatio="xMidYMid slice"
+                opacity={0.18}
+              />
+            </Pattern>
           </Defs>
           <Rect
             x={0}
@@ -86,46 +117,62 @@ export function KidTicketCard({
             fill={palette.background}
             mask={`url(#${maskId})`}
           />
+          <Rect
+            x={0}
+            y={0}
+            width={ticketWidth}
+            height={ticketHeight}
+            fill={`url(#${texturePatternId})`}
+            mask={`url(#${maskId})`}
+          />
         </Svg>
       ) : null}
 
       <View style={styles.ticketContent}>
-        <View style={styles.ticketHeader}>
-          <Text style={[styles.ticketEyebrow, { color: palette.text }]}>Reward ticket</Text>
-          <View style={[styles.costBadge, { borderColor: palette.text }]}>
-            <Text style={[styles.costBadgeText, { color: palette.text }]}>{costLabel}</Text>
-          </View>
+        <View style={styles.ticketTopRow}>
+          <Text numberOfLines={2} style={styles.ticketName}>
+            {name}
+          </Text>
+          <Text style={[styles.ticketCost, { color: palette.text }]}>
+            {costPoints} {pointTypeName}
+          </Text>
         </View>
-
-        <Text style={styles.ticketName}>{name}</Text>
-        <Text style={[styles.ticketStatus, { color: palette.text }]}>{statusLabel}</Text>
-
-        <View style={styles.dividerRow}>
-          {Array.from({ length: 20 }).map((_, index) => (
+        <View style={styles.ticketProgressBlock}>
+          <View style={styles.ticketProgressTrack}>
             <View
-              key={`dash-${index}`}
-              style={[styles.dividerDash, { backgroundColor: palette.text }]}
+              style={[
+                styles.ticketProgressFill,
+                {
+                  width: progressPercent,
+                  backgroundColor: palette.text,
+                },
+              ]}
             />
-          ))}
+          </View>
+          <Text style={[styles.ticketProgressLabel, { color: palette.text }]}>
+            {pointsNeeded > 0
+              ? `${pointsNeeded} more ${pointTypeName}`
+              : `${costPoints} / ${costPoints} ${pointTypeName}`}
+          </Text>
+          {availabilityLabel ? (
+            <Text style={[styles.ticketAvailabilityLabel, { color: palette.text }]}>
+              {availabilityLabel}
+            </Text>
+          ) : null}
         </View>
 
-        <View style={styles.stubRow}>
-          <Text style={[styles.stubHint, { color: palette.text }]}>Ask a grown-up to approve it.</Text>
-          <Pressable
-            accessibilityRole="button"
-            disabled={!canRequest}
+        <View style={styles.ticketActionRow}>
+          <AppButton
+            label={buttonLabel}
             onPress={onPress}
-            style={[
-              styles.ticketButton,
-              {
-                backgroundColor: canRequest ? colors.paperStrong : "rgba(255,255,255,0.26)",
-              },
-            ]}
-          >
-            <Text style={[styles.ticketButtonLabel, { color: canRequest ? palette.accent : palette.text }]}>
-              {buttonLabel}
-            </Text>
-          </Pressable>
+            disabled={!canRequest}
+            tone="ghost"
+            size="sm"
+            faceColor={canRequest ? colors.paperStrong : "rgba(255,255,255,0.22)"}
+            textColor={canRequest ? palette.accent : palette.text}
+            style={styles.ticketButton}
+            labelStyle={styles.ticketButtonLabel}
+          />
         </View>
       </View>
     </View>
@@ -153,90 +200,81 @@ function computePunchCenters(height: number, circleGap: number, stride: number) 
 
 const styles = StyleSheet.create({
   ticketFrame: {
-    minHeight: 220,
-    width: "100%",
-    alignSelf: "stretch",
+    width: "70%",
+    minWidth: 248,
+    maxWidth: 360,
+    aspectRatio: 2,
+    alignSelf: "center",
     overflow: "hidden",
+    backgroundColor: "transparent",
     ...shadows.card,
   },
   ticketFrameMuted: {
     opacity: 0.76,
   },
   ticketContent: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
+    flex: 1,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
     gap: spacing.sm,
   },
-  ticketHeader: {
+  ticketTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
     gap: spacing.md,
   },
-  ticketEyebrow: {
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    opacity: 0.92,
-  },
-  costBadge: {
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    backgroundColor: "rgba(255,255,255,0.08)",
-  },
-  costBadgeText: {
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-  },
   ticketName: {
     color: colors.paperStrong,
-    fontSize: 34,
-    lineHeight: 38,
+    flex: 1,
+    fontSize: 26,
+    lineHeight: 28,
     fontWeight: "900",
-    letterSpacing: -0.6,
-    marginTop: spacing.sm,
+    letterSpacing: -0.5,
   },
-  ticketStatus: {
-    fontSize: typography.body.fontSize,
-    lineHeight: 21,
+  ticketCost: {
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: "800",
+    textAlign: "right",
+    maxWidth: "34%",
+  },
+  ticketProgressBlock: {
+    marginTop: "auto",
+    gap: spacing.xs,
+  },
+  ticketProgressTrack: {
+    height: 12,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.24)",
+    overflow: "hidden",
+  },
+  ticketProgressFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  ticketProgressLabel: {
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: "700",
-    maxWidth: "88%",
   },
-  dividerRow: {
+  ticketAvailabilityLabel: {
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: "700",
+    opacity: 0.88,
+  },
+  ticketActionRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  dividerDash: {
-    width: 7,
-    height: 2,
-    borderRadius: radii.pill,
-    opacity: 0.45,
-  },
-  stubRow: {
-    paddingTop: spacing.sm,
-    gap: spacing.md,
-  },
-  stubHint: {
-    fontSize: typography.small.fontSize,
-    lineHeight: typography.small.lineHeight,
-    fontWeight: "700",
-    opacity: 0.9,
+    justifyContent: "flex-end",
+    marginTop: spacing.xs,
   },
   ticketButton: {
-    minHeight: 48,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.lg,
-    alignItems: "center",
-    justifyContent: "center",
-    alignSelf: "flex-start",
+    alignSelf: "flex-end",
   },
   ticketButtonLabel: {
-    fontSize: 18,
+    fontSize: 15,
+    lineHeight: 18,
     fontWeight: "900",
     letterSpacing: 0.3,
   },
