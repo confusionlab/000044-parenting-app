@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PropsWithChildren } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  type PropsWithChildren,
+} from "react";
 import {
   Animated,
   Easing,
@@ -16,6 +22,23 @@ import { colors, radii, spacing, typography } from "@repo/design-tokens";
 
 const sharedPaperTextureSource: ImageSourcePropType = require("./assets/paper.png");
 const maxPaperTabDepth = 6;
+const PaperTextureContext = createContext<ImageSourcePropType | null>(null);
+
+function usePaperTextureSource(textureSource?: ImageSourcePropType) {
+  const providedTextureSource = useContext(PaperTextureContext);
+  return textureSource ?? providedTextureSource ?? sharedPaperTextureSource;
+}
+
+export function PaperTextureProvider({
+  children,
+  textureSource,
+}: PropsWithChildren<{ textureSource: ImageSourcePropType }>) {
+  return (
+    <PaperTextureContext.Provider value={textureSource}>
+      {children}
+    </PaperTextureContext.Provider>
+  );
+}
 
 export function Surface({
   children,
@@ -27,64 +50,32 @@ export function Surface({
     sand: colors.sand,
     grass: colors.grass,
   }[tone];
-  return <View style={[styles.surface, { backgroundColor: background }]}>{children}</View>;
+  return (
+    <View style={[styles.surface, { backgroundColor: background }]}>
+      {children}
+    </View>
+  );
 }
 
 export function PaperBackdrop({
   children,
   opacity = 1,
-  textureSource = sharedPaperTextureSource,
-}: PropsWithChildren<{ opacity?: number; textureSource?: ImageSourcePropType }>) {
-  const [debugStatus, setDebugStatus] = useState<
-    "idle" | "loading" | "loaded" | "ended" | "failed"
-  >("idle");
-  const resolvedPaperSource = Image.resolveAssetSource(textureSource);
+  textureSource,
+}: PropsWithChildren<{
+  opacity?: number;
+  textureSource?: ImageSourcePropType;
+}>) {
+  const resolvedTextureSource = usePaperTextureSource(textureSource);
 
   return (
     <View style={styles.paperBackdropRoot}>
-      <Image
-        resizeMode="cover"
-        source={textureSource}
-        style={[styles.paperBackdropTexture, { opacity }]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          styles.paperDebugBadge,
-          debugStatus === "loaded"
-            ? styles.paperDebugBadgeLoaded
-            : debugStatus === "failed"
-              ? styles.paperDebugBadgeFailed
-              : null,
-        ]}
-      >
-        <Text style={styles.paperDebugBadgeText}>
-          paper: {resolvedPaperSource?.uri ? "resolved" : "missing"} / {debugStatus}
-        </Text>
-      </View>
-      <View pointerEvents="none" style={styles.paperDebugPreviewFrame}>
+      {resolvedTextureSource ? (
         <Image
           resizeMode="cover"
-          source={textureSource}
-          onLoadStart={() => {
-            console.log("PaperBackdrop preview load start");
-            setDebugStatus("loading");
-          }}
-          onLoad={() => {
-            console.log("PaperBackdrop preview loaded");
-            setDebugStatus("loaded");
-          }}
-          onLoadEnd={() => {
-            console.log("PaperBackdrop preview load end");
-            setDebugStatus((current) => (current === "failed" ? current : "ended"));
-          }}
-          onError={(event) => {
-            console.log("PaperBackdrop preview failed", event.nativeEvent);
-            setDebugStatus("failed");
-          }}
-          style={styles.paperDebugPreviewImage}
+          source={resolvedTextureSource}
+          style={[styles.paperBackdropTexture, { opacity }]}
         />
-      </View>
+      ) : null}
       <View style={styles.paperBackdropContent}>{children}</View>
     </View>
   );
@@ -106,8 +97,13 @@ export function AppButton({
     danger: { backgroundColor: colors.danger, color: colors.paperStrong },
   }[tone];
   return (
-    <Pressable onPress={onPress} style={[styles.button, { backgroundColor: palette.backgroundColor }]}>
-      <Text style={[styles.buttonLabel, { color: palette.color }]}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      style={[styles.button, { backgroundColor: palette.backgroundColor }]}
+    >
+      <Text style={[styles.buttonLabel, { color: palette.color }]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -120,7 +116,7 @@ export function PaperTabButton({
   stretch = false,
   style,
   textureOpacity = 1,
-  textureSource = sharedPaperTextureSource,
+  textureSource,
 }: PropsWithChildren<{
   active: boolean;
   disabled?: boolean;
@@ -132,6 +128,7 @@ export function PaperTabButton({
 }>) {
   const restingOffset = 0;
   const faceOffset = useRef(new Animated.Value(restingOffset)).current;
+  const resolvedTextureSource = usePaperTextureSource(textureSource);
   const palette = active
     ? {
         face: colors.sun,
@@ -170,12 +167,19 @@ export function PaperTabButton({
       onPress={onPress}
       onPressIn={() => animateFace(maxPaperTabDepth)}
       onPressOut={() => animateFace(restingOffset)}
-      style={[stretch ? styles.paperTabStretch : null, style, disabled ? styles.paperTabDisabled : null]}
+      style={[
+        stretch ? styles.paperTabStretch : null,
+        style,
+        disabled ? styles.paperTabDisabled : null,
+      ]}
     >
       <View style={[styles.paperTabRoot, { paddingBottom: maxPaperTabDepth }]}>
         <View
           pointerEvents="none"
-          style={[styles.paperTabEdge, { backgroundColor: palette.edge, top: maxPaperTabDepth }]}
+          style={[
+            styles.paperTabEdge,
+            { backgroundColor: palette.edge, top: maxPaperTabDepth },
+          ]}
         />
         <Animated.View
           style={[
@@ -187,12 +191,10 @@ export function PaperTabButton({
             },
           ]}
         >
-          {textureSource ? (
+          {resolvedTextureSource ? (
             <Image
               resizeMode="cover"
-              source={textureSource}
-              onLoad={() => console.log("PaperTabButton texture loaded")}
-              onError={(event) => console.log("PaperTabButton texture failed", event.nativeEvent)}
+              source={resolvedTextureSource}
               style={[styles.paperTexture, { opacity: textureOpacity }]}
             />
           ) : null}
@@ -243,44 +245,6 @@ const styles = StyleSheet.create({
   },
   paperBackdropContent: {
     flex: 1,
-  },
-  paperDebugBadge: {
-    position: "absolute",
-    top: spacing.sm,
-    right: spacing.sm,
-    zIndex: 50,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    backgroundColor: "rgba(32, 48, 66, 0.72)",
-  },
-  paperDebugBadgeLoaded: {
-    backgroundColor: "rgba(46, 139, 87, 0.88)",
-  },
-  paperDebugBadgeFailed: {
-    backgroundColor: "rgba(200, 85, 85, 0.92)",
-  },
-  paperDebugBadgeText: {
-    color: colors.paperStrong,
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
-  },
-  paperDebugPreviewFrame: {
-    position: "absolute",
-    top: spacing.xl + spacing.md,
-    right: spacing.sm,
-    zIndex: 49,
-    width: 88,
-    height: 88,
-    borderRadius: radii.md,
-    overflow: "hidden",
-    borderWidth: 2,
-    borderColor: colors.coral,
-    backgroundColor: colors.paperStrong,
-  },
-  paperDebugPreviewImage: {
-    width: "100%",
-    height: "100%",
   },
   button: {
     borderRadius: radii.pill,

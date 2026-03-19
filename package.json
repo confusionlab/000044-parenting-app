@@ -22,6 +22,7 @@
     "kids:shell:resolve": "pnpm --filter @repo/kids-native-shell project:resolve",
     "kids:shell:build": "pnpm --filter @repo/kids-native-shell build",
     "kids:unity:export:ios": "pnpm --filter @repo/kids-unity export:ios",
+    "assets:sync:ui-native": "node ./scripts/sync-ui-native-assets.mjs",
     "assets:sync": "pnpm --filter @repo/game-world-content sync-assets",
     "format": "prettier --write .",
     "clean": "turbo run clean"

@@ -10,8 +10,22 @@ import {
   View,
 } from "react-native";
 
-import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
-import { AppButton, PaperBackdrop, PaperTabButton, Pill, SectionHeading, Surface } from "@repo/ui-native";
+import {
+  colors,
+  radii,
+  shadows,
+  spacing,
+  typography,
+} from "@repo/design-tokens";
+import {
+  AppButton,
+  PaperBackdrop,
+  PaperTabButton,
+  PaperTextureProvider,
+  Pill,
+  SectionHeading,
+  Surface,
+} from "@repo/ui-native";
 
 import {
   growKidsMenuBridge,
@@ -34,13 +48,15 @@ type MenuProps = {
 };
 
 const panelOrder: PanelKey[] = ["actions", "points", "quests", "tickets"];
-const localPaperTexture = require("./assets/paper.png");
+const paperTextureSource = require("./assets/paper.png");
 
 export function GrowKidsMenuApp({
   bootstrap: initialBootstrap = null,
   runtimeErrorMessage: initialRuntimeErrorMessage = null,
 }: MenuProps) {
-  const [bootstrap, setBootstrap] = useState<ChildBootstrap | null>(initialBootstrap);
+  const [bootstrap, setBootstrap] = useState<ChildBootstrap | null>(
+    initialBootstrap,
+  );
   const [runtimeErrorMessage, setRuntimeErrorMessage] = useState<string | null>(
     initialRuntimeErrorMessage,
   );
@@ -66,7 +82,9 @@ export function GrowKidsMenuApp({
           setPendingRequest(null);
           setPendingNoteText("");
           setRequestFeedback(
-            payload.requestKind === "action" ? "Request sent." : "Ticket requested.",
+            payload.requestKind === "action"
+              ? "Request sent."
+              : "Ticket requested.",
           );
           growKidsMenuBridge.refreshSnapshot();
           return;
@@ -84,7 +102,9 @@ export function GrowKidsMenuApp({
 
   const pointTypeNameById = useMemo(() => {
     const entries = bootstrap?.snapshot.pointTypes ?? [];
-    return new Map(entries.map((pointType) => [pointType.id, pointType.name] as const));
+    return new Map(
+      entries.map((pointType) => [pointType.id, pointType.name] as const),
+    );
   }, [bootstrap]);
 
   const childSnapshot = bootstrap?.snapshot ?? null;
@@ -116,280 +136,329 @@ export function GrowKidsMenuApp({
   }
 
   return (
-    <SafeAreaView style={styles.appShell}>
-      <PaperBackdrop opacity={0.22} textureSource={localPaperTexture}>
-        <View style={styles.header}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>
-              {child ? `${child.avatarEmoji} ${child.name}` : "Child menu"}
-            </Text>
-            <Text style={styles.title}>Menu</Text>
-            <Text style={styles.subtitle}>
-              Requests and progress live here. The world stays in Unity.
-            </Text>
+    <PaperTextureProvider textureSource={paperTextureSource}>
+      <SafeAreaView style={styles.appShell}>
+        <PaperBackdrop opacity={0.22}>
+          <View style={styles.header}>
+            <View style={styles.headerCopy}>
+              <Text style={styles.eyebrow}>
+                {child ? `${child.avatarEmoji} ${child.name}` : "Child menu"}
+              </Text>
+              <Text style={styles.title}>Menu</Text>
+              <Text style={styles.subtitle}>
+                Requests and progress live here. The world stays in Unity.
+              </Text>
+            </View>
+            <AppButton
+              label="Back"
+              onPress={() => growKidsMenuBridge.closeMenu()}
+              tone="ghost"
+            />
           </View>
-          <AppButton label="Back" onPress={() => growKidsMenuBridge.closeMenu()} tone="ghost" />
-        </View>
 
-        {runtimeErrorMessage ? (
-          <Surface tone="sand">
-            <Text style={styles.errorLabel}>{runtimeErrorMessage}</Text>
-          </Surface>
-        ) : null}
-
-        <View style={styles.tabRow}>
-          {panelOrder.map((panel) => {
-            const active = panel === activePanel;
-            return (
-              <PaperTabButton
-                key={panel}
-                active={active}
-                onPress={() => setActivePanel(panel)}
-                stretch
-                textureSource={localPaperTexture}
-              >
-                <Text style={[styles.tabLabel, active ? styles.tabLabelActive : null]}>
-                  {panel[0]!.toUpperCase() + panel.slice(1)}
-                </Text>
-              </PaperTabButton>
-            );
-          })}
-        </View>
-
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          {!childSnapshot ? (
-            <Surface tone="paper">
-              <Text style={styles.emptyLabel}>Loading the latest child snapshot...</Text>
+          {runtimeErrorMessage ? (
+            <Surface tone="sand">
+              <Text style={styles.errorLabel}>{runtimeErrorMessage}</Text>
             </Surface>
           ) : null}
 
-        {childSnapshot && activePanel === "actions" ? (
-          <View style={styles.sectionStack}>
-            <Surface tone="paper">
-              <SectionHeading
-                title="Ready actions"
-                caption="These are standard app-style requests now, not Unity overlays."
-              />
-              <View style={styles.cardList}>
-                {childSnapshot.availableActions.length > 0 ? (
-                  childSnapshot.availableActions.map((action) => {
-                    const pointTypeName =
-                      pointTypeNameById.get(action.pointTypeId) ?? "points";
-                    return (
-                      <Surface key={action.id} tone="sky">
-                        <View style={styles.cardHeader}>
-                          <Text style={styles.cardTitle}>{action.name}</Text>
-                          <Pill text={`+${action.pointsAwarded} ${pointTypeName}`} />
-                        </View>
-                        <Text style={styles.cardMeta}>
-                          {action.availability.allowed
-                            ? "Ready now"
-                            : action.availability.nextAvailableAt
-                              ? `Next: ${formatDate(action.availability.nextAvailableAt)}`
-                              : "Not available yet"}
-                        </Text>
-                        <AppButton
-                          label={action.availability.allowed ? "Request" : "Unavailable"}
-                          onPress={() =>
-                            action.availability.allowed
-                              ? openRequestDraft({
-                                  kind: "action",
-                                  id: action.id,
-                                  title: action.name,
-                                })
-                              : undefined
-                          }
-                          tone={action.availability.allowed ? "primary" : "ghost"}
-                        />
-                      </Surface>
-                    );
-                  })
-                ) : (
-                  <Text style={styles.emptyLabel}>No actions are ready yet.</Text>
-                )}
-              </View>
-            </Surface>
+          <View style={styles.tabRow}>
+            {panelOrder.map((panel) => {
+              const active = panel === activePanel;
+              return (
+                <PaperTabButton
+                  key={panel}
+                  active={active}
+                  onPress={() => setActivePanel(panel)}
+                  stretch
+                >
+                  <Text
+                    style={[
+                      styles.tabLabel,
+                      active ? styles.tabLabelActive : null,
+                    ]}
+                  >
+                    {panel[0]!.toUpperCase() + panel.slice(1)}
+                  </Text>
+                </PaperTabButton>
+              );
+            })}
           </View>
-        ) : null}
 
-        {childSnapshot && activePanel === "points" ? (
-          <View style={styles.sectionStack}>
-            <Surface tone="paper">
-              <SectionHeading
-                title="Today"
-                caption={todayPoints ? `${todayPoints.total} total points today.` : "No points yet."}
-              />
-              <View style={styles.cardList}>
-                {todayPoints?.byPointType.length ? (
-                  todayPoints.byPointType.map((summary) => (
-                    <Surface key={summary.pointTypeId} tone="grass">
-                      <View style={styles.cardHeader}>
-                        <Text style={styles.cardTitle}>{summary.pointTypeName}</Text>
-                        <Pill text={`${summary.amount}`} />
-                      </View>
-                    </Surface>
-                  ))
-                ) : (
-                  <Text style={styles.emptyLabel}>Nothing earned yet today.</Text>
-                )}
+          <ScrollView contentContainerStyle={styles.scrollContent}>
+            {!childSnapshot ? (
+              <Surface tone="paper">
+                <Text style={styles.emptyLabel}>
+                  Loading the latest child snapshot...
+                </Text>
+              </Surface>
+            ) : null}
+
+            {childSnapshot && activePanel === "actions" ? (
+              <View style={styles.sectionStack}>
+                <Surface tone="paper">
+                  <SectionHeading
+                    title="Ready actions"
+                    caption="These are standard app-style requests now, not Unity overlays."
+                  />
+                  <View style={styles.cardList}>
+                    {childSnapshot.availableActions.length > 0 ? (
+                      childSnapshot.availableActions.map((action) => {
+                        const pointTypeName =
+                          pointTypeNameById.get(action.pointTypeId) ?? "points";
+                        return (
+                          <Surface key={action.id} tone="sky">
+                            <View style={styles.cardHeader}>
+                              <Text style={styles.cardTitle}>
+                                {action.name}
+                              </Text>
+                              <Pill
+                                text={`+${action.pointsAwarded} ${pointTypeName}`}
+                              />
+                            </View>
+                            <Text style={styles.cardMeta}>
+                              {action.availability.allowed
+                                ? "Ready now"
+                                : action.availability.nextAvailableAt
+                                  ? `Next: ${formatDate(action.availability.nextAvailableAt)}`
+                                  : "Not available yet"}
+                            </Text>
+                            <AppButton
+                              label={
+                                action.availability.allowed
+                                  ? "Request"
+                                  : "Unavailable"
+                              }
+                              onPress={() =>
+                                action.availability.allowed
+                                  ? openRequestDraft({
+                                      kind: "action",
+                                      id: action.id,
+                                      title: action.name,
+                                    })
+                                  : undefined
+                              }
+                              tone={
+                                action.availability.allowed
+                                  ? "primary"
+                                  : "ghost"
+                              }
+                            />
+                          </Surface>
+                        );
+                      })
+                    ) : (
+                      <Text style={styles.emptyLabel}>
+                        No actions are ready yet.
+                      </Text>
+                    )}
+                  </View>
+                </Surface>
               </View>
-            </Surface>
+            ) : null}
 
-            <Surface tone="paper">
-              <SectionHeading title="Balances" caption="Current available balance by point type." />
-              <View style={styles.cardList}>
-                {childSnapshot.pointTypes.map((pointType) => (
-                  <Surface key={pointType.id} tone="sand">
-                    <View style={styles.cardHeader}>
-                      <Text style={styles.cardTitle}>{pointType.name}</Text>
-                      <Pill text={`${childSnapshot.balances[pointType.id] ?? 0}`} />
-                    </View>
-                  </Surface>
-                ))}
-              </View>
-            </Surface>
-          </View>
-        ) : null}
-
-        {childSnapshot && activePanel === "quests" ? (
-          <View style={styles.sectionStack}>
-            <QuestSection
-              title="Active"
-              tone="sky"
-              items={childSnapshot.activeQuests.map((quest) => ({
-                id: quest.questId,
-                name: quest.questName,
-                detail: quest.progressLabel,
-                trailing: quest.unlockName ?? "Reward pending",
-              }))}
-              emptyLabel="No active quests right now."
-            />
-            <QuestSection
-              title="Planned"
-              tone="sand"
-              items={childSnapshot.plannedQuests.map((quest) => ({
-                id: quest.questId,
-                name: quest.questName,
-                detail: `Queue #${quest.queuePosition + 1}  ${quest.progressLabel}`,
-                trailing: quest.unlockName ?? "Reward pending",
-              }))}
-              emptyLabel="No queued quests."
-            />
-            <QuestSection
-              title="Done"
-              tone="grass"
-              items={childSnapshot.completedQuests.map((quest) => ({
-                id: quest.questId,
-                name: quest.questName,
-                detail: quest.progressLabel,
-                trailing: quest.unlockName ?? "Reward earned",
-              }))}
-              emptyLabel="Nothing completed yet."
-            />
-          </View>
-        ) : null}
-
-        {childSnapshot && activePanel === "tickets" ? (
-          <View style={styles.sectionStack}>
-            <Surface tone="paper">
-              <SectionHeading
-                title="Tickets"
-                caption="The shell handles the real request, then the menu refreshes."
-              />
-              <View style={styles.cardList}>
-                {childSnapshot.ticketCatalog.length > 0 ? (
-                  childSnapshot.ticketCatalog.map((ticket) => {
-                    const pointTypeName =
-                      pointTypeNameById.get(ticket.pointTypeId) ?? "points";
-                    const canRequest = ticket.affordable && ticket.availability.allowed;
-                    const pointsNeeded = Math.max(
-                      ticket.costPoints - (childSnapshot.balances[ticket.pointTypeId] ?? 0),
-                      0,
-                    );
-                    const statusLabel = canRequest
-                      ? "Ready now"
-                      : !ticket.affordable
-                        ? `Need ${pointsNeeded} more ${pointTypeName}`
-                        : ticket.availability.nextAvailableAt
-                          ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
-                          : "Not available yet";
-                    return (
-                      <KidTicketCard
-                        key={ticket.id}
-                        id={ticket.id}
-                        name={ticket.name}
-                        costLabel={`${ticket.costPoints} ${pointTypeName}`}
-                        statusLabel={statusLabel}
-                        canRequest={canRequest}
-                        colorIndex={ticket.sortOrder}
-                        onPress={() =>
-                          canRequest
-                            ? openRequestDraft({
-                                kind: "ticket",
-                                id: ticket.id,
-                                title: ticket.name,
-                              })
-                            : undefined
-                        }
-                      />
-                    );
-                  })
-                ) : (
-                  <Text style={styles.emptyLabel}>No tickets are set up yet.</Text>
-                )}
-              </View>
-            </Surface>
-          </View>
-        ) : null}
-        </ScrollView>
-
-        <Modal
-          animationType="fade"
-          transparent
-          visible={pendingRequest !== null}
-          onRequestClose={() => {
-            if (!isSubmitting) {
-              setPendingRequest(null);
-            }
-          }}
-        >
-          <View style={styles.modalBackdrop}>
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>
-                {pendingRequest?.kind === "action" ? "Request action?" : "Request ticket?"}
-              </Text>
-              <Text style={styles.modalBody}>{pendingRequest?.title ?? ""}</Text>
-              {pendingRequest?.kind === "action" ? (
-                <TextInput
-                  placeholder="Optional note"
-                  placeholderTextColor={colors.inkSoft}
-                  value={pendingNoteText}
-                  onChangeText={setPendingNoteText}
-                  style={styles.noteInput}
-                />
-              ) : null}
-              {requestFeedback ? <Text style={styles.requestFeedback}>{requestFeedback}</Text> : null}
-              <View style={styles.modalActions}>
-                <AppButton
-                  label="Cancel"
-                  onPress={() => {
-                    if (!isSubmitting) {
-                      setPendingRequest(null);
+            {childSnapshot && activePanel === "points" ? (
+              <View style={styles.sectionStack}>
+                <Surface tone="paper">
+                  <SectionHeading
+                    title="Today"
+                    caption={
+                      todayPoints
+                        ? `${todayPoints.total} total points today.`
+                        : "No points yet."
                     }
-                  }}
-                  tone="ghost"
+                  />
+                  <View style={styles.cardList}>
+                    {todayPoints?.byPointType.length ? (
+                      todayPoints.byPointType.map((summary) => (
+                        <Surface key={summary.pointTypeId} tone="grass">
+                          <View style={styles.cardHeader}>
+                            <Text style={styles.cardTitle}>
+                              {summary.pointTypeName}
+                            </Text>
+                            <Pill text={`${summary.amount}`} />
+                          </View>
+                        </Surface>
+                      ))
+                    ) : (
+                      <Text style={styles.emptyLabel}>
+                        Nothing earned yet today.
+                      </Text>
+                    )}
+                  </View>
+                </Surface>
+
+                <Surface tone="paper">
+                  <SectionHeading
+                    title="Balances"
+                    caption="Current available balance by point type."
+                  />
+                  <View style={styles.cardList}>
+                    {childSnapshot.pointTypes.map((pointType) => (
+                      <Surface key={pointType.id} tone="sand">
+                        <View style={styles.cardHeader}>
+                          <Text style={styles.cardTitle}>{pointType.name}</Text>
+                          <Pill
+                            text={`${childSnapshot.balances[pointType.id] ?? 0}`}
+                          />
+                        </View>
+                      </Surface>
+                    ))}
+                  </View>
+                </Surface>
+              </View>
+            ) : null}
+
+            {childSnapshot && activePanel === "quests" ? (
+              <View style={styles.sectionStack}>
+                <QuestSection
+                  title="Active"
+                  tone="sky"
+                  items={childSnapshot.activeQuests.map((quest) => ({
+                    id: quest.questId,
+                    name: quest.questName,
+                    detail: quest.progressLabel,
+                    trailing: quest.unlockName ?? "Reward pending",
+                  }))}
+                  emptyLabel="No active quests right now."
                 />
-                <AppButton
-                  label={isSubmitting ? "Sending..." : "Confirm"}
-                  onPress={submitPendingRequest}
-                  tone="primary"
+                <QuestSection
+                  title="Planned"
+                  tone="sand"
+                  items={childSnapshot.plannedQuests.map((quest) => ({
+                    id: quest.questId,
+                    name: quest.questName,
+                    detail: `Queue #${quest.queuePosition + 1}  ${quest.progressLabel}`,
+                    trailing: quest.unlockName ?? "Reward pending",
+                  }))}
+                  emptyLabel="No queued quests."
                 />
+                <QuestSection
+                  title="Done"
+                  tone="grass"
+                  items={childSnapshot.completedQuests.map((quest) => ({
+                    id: quest.questId,
+                    name: quest.questName,
+                    detail: quest.progressLabel,
+                    trailing: quest.unlockName ?? "Reward earned",
+                  }))}
+                  emptyLabel="Nothing completed yet."
+                />
+              </View>
+            ) : null}
+
+            {childSnapshot && activePanel === "tickets" ? (
+              <View style={styles.sectionStack}>
+                <Surface tone="paper">
+                  <SectionHeading
+                    title="Tickets"
+                    caption="The shell handles the real request, then the menu refreshes."
+                  />
+                  <View style={styles.cardList}>
+                    {childSnapshot.ticketCatalog.length > 0 ? (
+                      childSnapshot.ticketCatalog.map((ticket) => {
+                        const pointTypeName =
+                          pointTypeNameById.get(ticket.pointTypeId) ?? "points";
+                        const canRequest =
+                          ticket.affordable && ticket.availability.allowed;
+                        const pointsNeeded = Math.max(
+                          ticket.costPoints -
+                            (childSnapshot.balances[ticket.pointTypeId] ?? 0),
+                          0,
+                        );
+                        const statusLabel = canRequest
+                          ? "Ready now"
+                          : !ticket.affordable
+                            ? `Need ${pointsNeeded} more ${pointTypeName}`
+                            : ticket.availability.nextAvailableAt
+                              ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
+                              : "Not available yet";
+                        return (
+                          <KidTicketCard
+                            key={ticket.id}
+                            id={ticket.id}
+                            name={ticket.name}
+                            costLabel={`${ticket.costPoints} ${pointTypeName}`}
+                            statusLabel={statusLabel}
+                            canRequest={canRequest}
+                            colorIndex={ticket.sortOrder}
+                            onPress={() =>
+                              canRequest
+                                ? openRequestDraft({
+                                    kind: "ticket",
+                                    id: ticket.id,
+                                    title: ticket.name,
+                                  })
+                                : undefined
+                            }
+                          />
+                        );
+                      })
+                    ) : (
+                      <Text style={styles.emptyLabel}>
+                        No tickets are set up yet.
+                      </Text>
+                    )}
+                  </View>
+                </Surface>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <Modal
+            animationType="fade"
+            transparent
+            visible={pendingRequest !== null}
+            onRequestClose={() => {
+              if (!isSubmitting) {
+                setPendingRequest(null);
+              }
+            }}
+          >
+            <View style={styles.modalBackdrop}>
+              <View style={styles.modalCard}>
+                <Text style={styles.modalTitle}>
+                  {pendingRequest?.kind === "action"
+                    ? "Request action?"
+                    : "Request ticket?"}
+                </Text>
+                <Text style={styles.modalBody}>
+                  {pendingRequest?.title ?? ""}
+                </Text>
+                {pendingRequest?.kind === "action" ? (
+                  <TextInput
+                    placeholder="Optional note"
+                    placeholderTextColor={colors.inkSoft}
+                    value={pendingNoteText}
+                    onChangeText={setPendingNoteText}
+                    style={styles.noteInput}
+                  />
+                ) : null}
+                {requestFeedback ? (
+                  <Text style={styles.requestFeedback}>{requestFeedback}</Text>
+                ) : null}
+                <View style={styles.modalActions}>
+                  <AppButton
+                    label="Cancel"
+                    onPress={() => {
+                      if (!isSubmitting) {
+                        setPendingRequest(null);
+                      }
+                    }}
+                    tone="ghost"
+                  />
+                  <AppButton
+                    label={isSubmitting ? "Sending..." : "Confirm"}
+                    onPress={submitPendingRequest}
+                    tone="primary"
+                  />
+                </View>
               </View>
             </View>
-          </View>
-        </Modal>
-      </PaperBackdrop>
-    </SafeAreaView>
+          </Modal>
+        </PaperBackdrop>
+      </SafeAreaView>
+    </PaperTextureProvider>
   );
 }
 

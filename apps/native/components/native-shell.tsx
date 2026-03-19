@@ -11,7 +11,13 @@ import {
 import { useMutation, useQuery } from "convex/react";
 import * as Linking from "expo-linking";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import {
   Dimensions,
   Image,
@@ -25,9 +31,18 @@ import {
 } from "react-native";
 import DragList, { type DragListRenderItemInfo } from "react-native-draglist";
 import { ScreenStack, ScreenStackItem } from "react-native-screens";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 
-import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
+import {
+  colors,
+  radii,
+  shadows,
+  spacing,
+  typography,
+} from "@repo/design-tokens";
 import { api } from "@repo/convex";
 import type {
   ActionDefinition,
@@ -43,10 +58,21 @@ import {
   getUnlockDefinitions,
 } from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
-import { AppButton, PaperBackdrop, Pill, SectionHeading, Surface } from "@repo/ui-native";
+import {
+  AppButton,
+  PaperBackdrop,
+  PaperTextureProvider,
+  Pill,
+  SectionHeading,
+  Surface,
+} from "@repo/ui-native";
 
 import { ParentAddScreen } from "./parent-add-screen";
-import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
+import {
+  ParentScreenHeader,
+  ParentScreenInset,
+  parentScreenHorizontalPadding,
+} from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 const parentBottomNavBaseHeight = 58;
 const pointIconOptions: Array<{ value: PointType["icon"]; label: string }> = [
@@ -62,7 +88,10 @@ const questScopeOptions = [
   { value: "child", label: "Child" },
   { value: "family_shared", label: "Family" },
 ] as const;
-const questTemplateOptions: Array<{ value: Quest["templateType"]; label: string }> = [
+const questTemplateOptions: Array<{
+  value: Quest["templateType"];
+  label: string;
+}> = [
   { value: "action_count", label: "Action count" },
   { value: "point_total_by_type", label: "Point total" },
   { value: "streak_by_action", label: "Action streak" },
@@ -89,6 +118,7 @@ const unlockDefinitions = getUnlockDefinitions();
 const unlockNameById = new Map(
   unlockDefinitions.map((unlock) => [unlock.id, unlock.name] as const),
 );
+const paperTextureSource = require("../assets/paper.png");
 type ImagePickerModule = typeof import("expo-image-picker");
 
 let imagePickerModulePromise: Promise<ImagePickerModule> | null = null;
@@ -102,7 +132,9 @@ function normalizeImagePickerError(error: unknown) {
       "Image uploads need a rebuilt native app. Run `pnpm ios` or `pnpm android` in `apps/native`, then reopen the dev client.",
     );
   }
-  return error instanceof Error ? error : new Error("Could not open the image picker.");
+  return error instanceof Error
+    ? error
+    : new Error("Could not open the image picker.");
 }
 
 async function loadImagePickerModule() {
@@ -132,7 +164,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function coercePositiveInt(value: unknown, fallback: number) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : fallback;
 }
 
 function coerceNullableId(value: unknown) {
@@ -154,16 +188,24 @@ function moveArrayItem<T>(items: T[], fromIndex: number, toIndex: number) {
   return next;
 }
 
-function buildCatalogRows<TItem extends { id: string; categoryId: string | null; sortOrder: number }>(
+function buildCatalogRows<
+  TItem extends { id: string; categoryId: string | null; sortOrder: number },
+>(
   categories: CatalogCategory[],
   items: TItem[],
   formatTrailingText: (item: TItem) => string,
 ): Array<CatalogListRow<TItem>> {
   const rows: Array<CatalogListRow<TItem>> = [];
-  const ungroupedItems = items.filter((item) => item.categoryId === null).sort((left, right) => left.sortOrder - right.sortOrder);
+  const ungroupedItems = items
+    .filter((item) => item.categoryId === null)
+    .sort((left, right) => left.sortOrder - right.sortOrder);
 
   if (ungroupedItems.length > 0) {
-    rows.push({ kind: "bucket", id: "bucket-uncategorized", label: "Uncategorized" });
+    rows.push({
+      kind: "bucket",
+      id: "bucket-uncategorized",
+      label: "Uncategorized",
+    });
     rows.push(
       ...ungroupedItems.map((item) => ({
         kind: "item" as const,
@@ -174,7 +216,9 @@ function buildCatalogRows<TItem extends { id: string; categoryId: string | null;
     );
   }
 
-  for (const category of categories.sort((left, right) => left.sortOrder - right.sortOrder)) {
+  for (const category of categories.sort(
+    (left, right) => left.sortOrder - right.sortOrder,
+  )) {
     rows.push({ kind: "category", id: `category-${category.id}`, category });
     const categoryItems = items
       .filter((item) => item.categoryId === category.id)
@@ -190,14 +234,21 @@ function buildCatalogRows<TItem extends { id: string; categoryId: string | null;
   }
 
   if (!rows.length) {
-    rows.push({ kind: "bucket", id: "bucket-empty", label: "No categories yet" });
+    rows.push({
+      kind: "bucket",
+      id: "bucket-empty",
+      label: "No categories yet",
+    });
   }
 
   return rows;
 }
 
-function buildReorderEntries<TItem>(rows: Array<CatalogListRow<TItem & { id: string }>>) {
-  const entries: Array<{ id: string; sortOrder: number; categoryId?: string }> = [];
+function buildReorderEntries<TItem>(
+  rows: Array<CatalogListRow<TItem & { id: string }>>,
+) {
+  const entries: Array<{ id: string; sortOrder: number; categoryId?: string }> =
+    [];
   let activeCategoryId: string | undefined;
   let ungroupedSortOrder = 0;
   const categorySortOrder = new Map<string, number>();
@@ -295,10 +346,17 @@ function SignInScreen({ signInStrategy }: { signInStrategy: string | null }) {
             caption="Use the Clerk-backed Confusion Lab account once the native auth strategy is configured."
           />
           <View style={styles.badgeRow}>
-            <Pill text={signInStrategy ? `Strategy: ${signInStrategy}` : "Missing sign-in strategy"} />
+            <Pill
+              text={
+                signInStrategy
+                  ? `Strategy: ${signInStrategy}`
+                  : "Missing sign-in strategy"
+              }
+            />
           </View>
           <Text style={styles.mutedCopy}>
-            The app opens a real Clerk SSO flow. Set `EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY` to the strategy your Clerk
+            The app opens a real Clerk SSO flow. Set
+            `EXPO_PUBLIC_CLERK_SIGN_IN_STRATEGY` to the strategy your Clerk
             instance uses, such as `oauth_google`.
           </Text>
           {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -320,7 +378,11 @@ function SignInScreen({ signInStrategy }: { signInStrategy: string | null }) {
                   await setActive?.({ session: createdSessionId });
                 }
               } catch (signInError) {
-                setError(signInError instanceof Error ? signInError.message : "Sign-in failed.");
+                setError(
+                  signInError instanceof Error
+                    ? signInError.message
+                    : "Sign-in failed.",
+                );
               } finally {
                 setPending(false);
               }
@@ -344,12 +406,36 @@ function BootstrapFamilyScreen() {
 
   return (
     <Surface tone="paper">
-      <SectionHeading title="Start a family" caption="This seeds the live backend and first draft config." />
-      <LabeledInput value={familyName} onChangeText={setFamilyName} placeholder="Family name" />
-      <LabeledInput value={ownerName} onChangeText={setOwnerName} placeholder="Your name" />
-      <LabeledInput value={timezone} onChangeText={setTimezone} placeholder="Timezone" />
-      <LabeledInput value={pin} onChangeText={setPin} placeholder="Parent PIN" secureTextEntry />
-      <LabeledInput value={children} onChangeText={setChildren} placeholder="Children, comma separated" />
+      <SectionHeading
+        title="Start a family"
+        caption="This seeds the live backend and first draft config."
+      />
+      <LabeledInput
+        value={familyName}
+        onChangeText={setFamilyName}
+        placeholder="Family name"
+      />
+      <LabeledInput
+        value={ownerName}
+        onChangeText={setOwnerName}
+        placeholder="Your name"
+      />
+      <LabeledInput
+        value={timezone}
+        onChangeText={setTimezone}
+        placeholder="Timezone"
+      />
+      <LabeledInput
+        value={pin}
+        onChangeText={setPin}
+        placeholder="Parent PIN"
+        secureTextEntry
+      />
+      <LabeledInput
+        value={children}
+        onChangeText={setChildren}
+        placeholder="Children, comma separated"
+      />
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
       <AppButton
         label={pending ? "Saving..." : "Create family"}
@@ -368,7 +454,11 @@ function BootstrapFamilyScreen() {
                 .filter(Boolean),
             });
           } catch (submitError) {
-            setError(submitError instanceof Error ? submitError.message : "Setup failed.");
+            setError(
+              submitError instanceof Error
+                ? submitError.message
+                : "Setup failed.",
+            );
           } finally {
             setPending(false);
           }
@@ -388,7 +478,10 @@ function HistorySection({ familyId }: { familyId: string }) {
 
   return (
     <Surface tone="paper">
-      <SectionHeading title="Recent history" caption="Append-only with correction flow." />
+      <SectionHeading
+        title="Recent history"
+        caption="Append-only with correction flow."
+      />
       <View style={styles.list}>
         {history.map((entry) => (
           <View key={entry.id} style={styles.listRow}>
@@ -400,7 +493,13 @@ function HistorySection({ familyId }: { familyId: string }) {
               <AppButton
                 label="Void"
                 tone="ghost"
-                onPress={() => voidAction({ familyId, eventId: entry.id, reason: "Parent correction" })}
+                onPress={() =>
+                  voidAction({
+                    familyId,
+                    eventId: entry.id,
+                    reason: "Parent correction",
+                  })
+                }
               />
             ) : (
               <Pill text={entry.kind} />
@@ -442,8 +541,15 @@ function FamilySection({ familyId }: { familyId: string }) {
       </Surface>
 
       <Surface tone="sky">
-        <SectionHeading title="Children" caption="Add profiles for the child app and quest tracking." />
-        <LabeledInput value={childName} onChangeText={setChildName} placeholder="Child name" />
+        <SectionHeading
+          title="Children"
+          caption="Add profiles for the child app and quest tracking."
+        />
+        <LabeledInput
+          value={childName}
+          onChangeText={setChildName}
+          placeholder="Child name"
+        />
         <AppButton
           label="Add child"
           onPress={async () => {
@@ -459,13 +565,23 @@ function FamilySection({ familyId }: { familyId: string }) {
       </Surface>
 
       <Surface tone="sand">
-        <SectionHeading title="Invite parent" caption="Create an email invite or share the code." />
-        <LabeledInput value={inviteEmail} onChangeText={setInviteEmail} placeholder="Email (optional)" />
+        <SectionHeading
+          title="Invite parent"
+          caption="Create an email invite or share the code."
+        />
+        <LabeledInput
+          value={inviteEmail}
+          onChangeText={setInviteEmail}
+          placeholder="Email (optional)"
+        />
         <AppButton
           label="Create invite"
           tone="secondary"
           onPress={async () => {
-            const result = await createInvite({ familyId, email: inviteEmail || undefined });
+            const result = await createInvite({
+              familyId,
+              email: inviteEmail || undefined,
+            });
             setLatestInvite(result.inviteCode);
             setInviteEmail("");
           }}
@@ -526,12 +642,21 @@ function MoreSection({
         screenId="more-root"
         headerConfig={{ hidden: true }}
       >
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottomNavHeight + spacing.lg }]}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingBottom: bottomNavHeight + spacing.lg },
+          ]}
+        >
           <ParentScreenHeader title="More" />
           <ParentScreenInset>
             <View style={styles.moreMenuGrid}>
               {menuItems.map((item) => (
-                <Pressable key={item.key} onPress={item.onPress} style={styles.moreMenuCard}>
+                <Pressable
+                  key={item.key}
+                  onPress={item.onPress}
+                  style={styles.moreMenuCard}
+                >
                   <Text style={styles.moreMenuIcon}>{item.icon}</Text>
                   <View style={styles.moreMenuText}>
                     <Text style={styles.moreMenuTitle}>{item.title}</Text>
@@ -555,7 +680,15 @@ function MoreSection({
           hideShadow: true,
         }}
       >
-        <ScrollView contentContainerStyle={[styles.content, { paddingTop: spacing.md, paddingBottom: bottomNavHeight + spacing.lg }]}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: spacing.md,
+              paddingBottom: bottomNavHeight + spacing.lg,
+            },
+          ]}
+        >
           <HistorySection familyId={familyId} />
         </ScrollView>
       </ScreenStackItem>
@@ -571,7 +704,15 @@ function MoreSection({
           hideShadow: true,
         }}
       >
-        <ScrollView contentContainerStyle={[styles.content, { paddingTop: spacing.md, paddingBottom: bottomNavHeight + spacing.lg }]}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: spacing.md,
+              paddingBottom: bottomNavHeight + spacing.lg,
+            },
+          ]}
+        >
           <FamilySection familyId={familyId} />
         </ScrollView>
       </ScreenStackItem>
@@ -595,7 +736,13 @@ function ConfigSection({
   onApplyChanges: () => Promise<void>;
 }) {
   type ConfigTab = "actions" | "points" | "tickets" | "quests" | "ai" | "world";
-  type CreateOption = "action" | "ticket" | "point" | "quest" | "action_category" | "ticket_category";
+  type CreateOption =
+    | "action"
+    | "ticket"
+    | "point"
+    | "quest"
+    | "action_category"
+    | "ticket_category";
   type EditTarget =
     | {
         kind: "category";
@@ -661,7 +808,9 @@ function ConfigSection({
   const saveAiProfile = useMutation(api.config.saveAiProfile);
   const setChildCharacter = useMutation(api.families.setChildCharacter);
   const setWorldParameterValue = useMutation(api.config.setWorldParameterValue);
-  const clearWorldParameterValue = useMutation(api.config.clearWorldParameterValue);
+  const clearWorldParameterValue = useMutation(
+    api.config.clearWorldParameterValue,
+  );
   const generateImageUploadUrl = useMutation(api.media.generateImageUploadUrl);
   const finalizeImageUpload = useMutation(api.media.finalizeImageUpload);
   const familyMedia = useQuery(api.media.listFamilyMedia, { familyId }) ?? [];
@@ -669,14 +818,26 @@ function ConfigSection({
   const [activeTab, setActiveTab] = useState<ConfigTab>("actions");
   const [questTarget] = useState("5");
   const [aiTone, setAiTone] = useState("funny, calm");
-  const [childCharacterDrafts, setChildCharacterDrafts] = useState<Record<string, string>>({});
-  const [childCharacterNameDrafts, setChildCharacterNameDrafts] = useState<Record<string, string>>({});
+  const [childCharacterDrafts, setChildCharacterDrafts] = useState<
+    Record<string, string>
+  >({});
+  const [childCharacterNameDrafts, setChildCharacterNameDrafts] = useState<
+    Record<string, string>
+  >({});
   const [aiProfilePending, setAiProfilePending] = useState(false);
   const [aiProfileError, setAiProfileError] = useState<string | null>(null);
-  const [worldParameterDrafts, setWorldParameterDrafts] = useState<Record<string, ParameterValue>>({});
-  const [savingWorldParameterKey, setSavingWorldParameterKey] = useState<string | null>(null);
-  const [uploadingWorldParameterKey, setUploadingWorldParameterKey] = useState<string | null>(null);
-  const [worldParameterError, setWorldParameterError] = useState<string | null>(null);
+  const [worldParameterDrafts, setWorldParameterDrafts] = useState<
+    Record<string, ParameterValue>
+  >({});
+  const [savingWorldParameterKey, setSavingWorldParameterKey] = useState<
+    string | null
+  >(null);
+  const [uploadingWorldParameterKey, setUploadingWorldParameterKey] = useState<
+    string | null
+  >(null);
+  const [worldParameterError, setWorldParameterError] = useState<string | null>(
+    null,
+  );
   const [showCreateChooser, setShowCreateChooser] = useState(false);
   const [createOption, setCreateOption] = useState<CreateOption | null>(null);
   const [createPending, setCreatePending] = useState(false);
@@ -686,49 +847,84 @@ function ConfigSection({
   const [editIcon, setEditIcon] = useState<PointType["icon"]>("star");
   const [editPointTypeId, setEditPointTypeId] = useState("");
   const [editValue, setEditValue] = useState(10);
-  const [editRateLimitType, setEditRateLimitType] = useState<ActionDefinition["rateLimitPolicy"]["type"]>("none");
+  const [editRateLimitType, setEditRateLimitType] =
+    useState<ActionDefinition["rateLimitPolicy"]["type"]>("none");
   const [editRateLimitMaxCount, setEditRateLimitMaxCount] = useState(1);
-  const [editRateLimitUnit, setEditRateLimitUnit] = useState<"day" | "week" | "month">("day");
-  const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">("child");
-  const [editTemplateType, setEditTemplateType] = useState<Quest["templateType"]>("action_count");
+  const [editRateLimitUnit, setEditRateLimitUnit] = useState<
+    "day" | "week" | "month"
+  >("day");
+  const [editScopeType, setEditScopeType] = useState<"child" | "family_shared">(
+    "child",
+  );
+  const [editTemplateType, setEditTemplateType] =
+    useState<Quest["templateType"]>("action_count");
   const [editQuestOwnerScopeId, setEditQuestOwnerScopeId] = useState("family");
-  const [editQuestActionDefinitionId, setEditQuestActionDefinitionId] = useState("none");
+  const [editQuestActionDefinitionId, setEditQuestActionDefinitionId] =
+    useState("none");
   const [editQuestPointTypeId, setEditQuestPointTypeId] = useState("none");
   const [editQuestTargetCount, setEditQuestTargetCount] = useState(1);
   const [editQuestDurationDays, setEditQuestDurationDays] = useState(7);
   const [editPending, setEditPending] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [isDraggingConfigItem, setIsDraggingConfigItem] = useState(false);
-  const [actionRowsOverride, setActionRowsOverride] = useState<Array<CatalogListRow<ActionDefinition>> | null>(null);
-  const [ticketRowsOverride, setTicketRowsOverride] = useState<Array<CatalogListRow<TicketDefinition>> | null>(null);
-  const [pointItemsOverride, setPointItemsOverride] = useState<PointType[] | null>(null);
-  const [questItemsOverride, setQuestItemsOverride] = useState<Quest[] | null>(null);
-  const hasPendingChanges = data ? data.editable.configVersion.id !== data.publishedConfigVersionId : false;
+  const [actionRowsOverride, setActionRowsOverride] = useState<Array<
+    CatalogListRow<ActionDefinition>
+  > | null>(null);
+  const [ticketRowsOverride, setTicketRowsOverride] = useState<Array<
+    CatalogListRow<TicketDefinition>
+  > | null>(null);
+  const [pointItemsOverride, setPointItemsOverride] = useState<
+    PointType[] | null
+  >(null);
+  const [questItemsOverride, setQuestItemsOverride] = useState<Quest[] | null>(
+    null,
+  );
+  const hasPendingChanges = data
+    ? data.editable.configVersion.id !== data.publishedConfigVersionId
+    : false;
   const editable = data?.editable;
-  const firstPointType = editable?.pointTypes.find((item) => item.status === "active");
-  const firstActionDefinition = editable?.actionDefinitions.find((item) => item.status === "active");
-  const actionCategories = editable?.categories.filter(
-    (item) => item.panelType === "actions" && item.status === "active",
-  ) ?? [];
-  const ticketCategories = editable?.categories.filter(
-    (item) => item.panelType === "tickets" && item.status === "active",
-  ) ?? [];
-  const archivedActionCategories = editable?.categories.filter(
-    (item) => item.panelType === "actions" && item.status === "archived",
-  ) ?? [];
-  const archivedTicketCategories = editable?.categories.filter(
-    (item) => item.panelType === "tickets" && item.status === "archived",
-  ) ?? [];
-  const activeActions = editable?.actionDefinitions.filter((item) => item.status === "active") ?? [];
-  const activeTickets = editable?.ticketDefinitions.filter((item) => item.status === "active") ?? [];
-  const activePointTypes = editable?.pointTypes.filter((item) => item.status === "active") ?? [];
+  const firstPointType = editable?.pointTypes.find(
+    (item) => item.status === "active",
+  );
+  const firstActionDefinition = editable?.actionDefinitions.find(
+    (item) => item.status === "active",
+  );
+  const actionCategories =
+    editable?.categories.filter(
+      (item) => item.panelType === "actions" && item.status === "active",
+    ) ?? [];
+  const ticketCategories =
+    editable?.categories.filter(
+      (item) => item.panelType === "tickets" && item.status === "active",
+    ) ?? [];
+  const archivedActionCategories =
+    editable?.categories.filter(
+      (item) => item.panelType === "actions" && item.status === "archived",
+    ) ?? [];
+  const archivedTicketCategories =
+    editable?.categories.filter(
+      (item) => item.panelType === "tickets" && item.status === "archived",
+    ) ?? [];
+  const activeActions =
+    editable?.actionDefinitions.filter((item) => item.status === "active") ??
+    [];
+  const activeTickets =
+    editable?.ticketDefinitions.filter((item) => item.status === "active") ??
+    [];
+  const activePointTypes =
+    editable?.pointTypes.filter((item) => item.status === "active") ?? [];
   const openQuests =
     editable?.quests.filter(
       (item) => item.state === "active" || item.state === "queued",
     ) ?? [];
-  const archivedActions = editable?.actionDefinitions.filter((item) => item.status === "archived") ?? [];
-  const archivedTickets = editable?.ticketDefinitions.filter((item) => item.status === "archived") ?? [];
-  const archivedPointTypes = editable?.pointTypes.filter((item) => item.status === "archived") ?? [];
+  const archivedActions =
+    editable?.actionDefinitions.filter((item) => item.status === "archived") ??
+    [];
+  const archivedTickets =
+    editable?.ticketDefinitions.filter((item) => item.status === "archived") ??
+    [];
+  const archivedPointTypes =
+    editable?.pointTypes.filter((item) => item.status === "archived") ?? [];
   const sharedWorldParameters = exposedWorldParameters.filter(
     (parameter) => parameter.ownerScopeType === "family_shared",
   );
@@ -737,19 +933,38 @@ function ConfigSection({
   );
   const actionSignature = [
     ...actionCategories.map((item) => `${item.id}:${item.sortOrder}`),
-    ...activeActions.map((item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`),
+    ...activeActions.map(
+      (item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`,
+    ),
   ].join("|");
   const ticketSignature = [
     ...ticketCategories.map((item) => `${item.id}:${item.sortOrder}`),
-    ...activeTickets.map((item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`),
+    ...activeTickets.map(
+      (item) => `${item.id}:${item.categoryId ?? "none"}:${item.sortOrder}`,
+    ),
   ].join("|");
-  const pointSignature = activePointTypes.map((item) => `${item.id}:${item.sortOrder}`).join("|");
-  const questSignature = openQuests
-    .map((item) => `${item.id}:${item.ownerScopeType}:${item.ownerScopeId}:${item.position}:${item.state}`)
+  const pointSignature = activePointTypes
+    .map((item) => `${item.id}:${item.sortOrder}`)
     .join("|");
-  const derivedActionRows = buildCatalogRows(actionCategories, activeActions, (item) => `${item.pointsAwarded} pt`);
-  const derivedTicketRows = buildCatalogRows(ticketCategories, activeTickets, (item) => `${item.costPoints} pt`);
-  const derivedPointItems = [...activePointTypes].sort((left, right) => left.sortOrder - right.sortOrder);
+  const questSignature = openQuests
+    .map(
+      (item) =>
+        `${item.id}:${item.ownerScopeType}:${item.ownerScopeId}:${item.position}:${item.state}`,
+    )
+    .join("|");
+  const derivedActionRows = buildCatalogRows(
+    actionCategories,
+    activeActions,
+    (item) => `${item.pointsAwarded} pt`,
+  );
+  const derivedTicketRows = buildCatalogRows(
+    ticketCategories,
+    activeTickets,
+    (item) => `${item.costPoints} pt`,
+  );
+  const derivedPointItems = [...activePointTypes].sort(
+    (left, right) => left.sortOrder - right.sortOrder,
+  );
   const derivedQuestItems = [...openQuests].sort(compareQuestItems);
   const actionRows = actionRowsOverride ?? derivedActionRows;
   const ticketRows = ticketRowsOverride ?? derivedTicketRows;
@@ -825,8 +1040,7 @@ function ConfigSection({
     value: child.id,
     label: child.name,
   }));
-  const defaultChildQuestOwnerId =
-    loadedEditable.children[0]?.id ?? "none";
+  const defaultChildQuestOwnerId = loadedEditable.children[0]?.id ?? "none";
 
   function describeQuestOwner(
     ownerScopeType: "child" | "family_shared",
@@ -849,7 +1063,10 @@ function ConfigSection({
     try {
       await saveAiProfile({
         familyId,
-        tonePrefs: aiTone.split(",").map((item) => item.trim()).filter(Boolean),
+        tonePrefs: aiTone
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
         communicationPrefs: ["short"],
         childContext: [],
         specialDaysJson: "[]",
@@ -881,7 +1098,9 @@ function ConfigSection({
       );
     } catch (error) {
       setAiProfileError(
-        error instanceof Error ? error.message : "Couldn't save the AI profile.",
+        error instanceof Error
+          ? error.message
+          : "Couldn't save the AI profile.",
       );
     } finally {
       setAiProfilePending(false);
@@ -913,7 +1132,11 @@ function ConfigSection({
     );
     return (
       worldParameterDrafts[fieldKey] ??
-      getSavedWorldParameterValue(ownerScopeType, ownerScopeId, parameter.key) ??
+      getSavedWorldParameterValue(
+        ownerScopeType,
+        ownerScopeId,
+        parameter.key,
+      ) ??
       parameter.defaultValue
     );
   }
@@ -1025,7 +1248,8 @@ function ConfigSection({
     setWorldParameterError(null);
     try {
       const imagePicker = await loadImagePickerModule();
-      const permission = await imagePicker.requestMediaLibraryPermissionsAsync();
+      const permission =
+        await imagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
         throw new Error("Photo library access is required to upload images.");
       }
@@ -1130,7 +1354,7 @@ function ConfigSection({
     );
     const selectedMedia =
       parameter.valueType === "image" && typeof value === "string"
-        ? ownerMedia.find((media) => media.id === value) ?? null
+        ? (ownerMedia.find((media) => media.id === value) ?? null)
         : null;
     const isUsingDefaultAsset =
       parameter.valueType === "image" &&
@@ -1267,7 +1491,9 @@ function ConfigSection({
             }
             placeholder={parameter.label}
             multiline={false}
-            keyboardType={parameter.valueType === "number" ? "number-pad" : "default"}
+            keyboardType={
+              parameter.valueType === "number" ? "number-pad" : "default"
+            }
           />
         )}
         <AppButton
@@ -1283,7 +1509,12 @@ function ConfigSection({
     );
   }
 
-  function loadRateLimitEditor(policy: ActionDefinition["rateLimitPolicy"] | TicketDefinition["rateLimitPolicy"] | unknown) {
+  function loadRateLimitEditor(
+    policy:
+      | ActionDefinition["rateLimitPolicy"]
+      | TicketDefinition["rateLimitPolicy"]
+      | unknown,
+  ) {
     if (!isRecord(policy) || typeof policy.type !== "string") {
       setEditRateLimitType("none");
       setEditRateLimitMaxCount(1);
@@ -1295,7 +1526,9 @@ function ConfigSection({
       setEditRateLimitType("rolling_window");
       setEditRateLimitMaxCount(coercePositiveInt(policy.maxCount, 1));
       const windowDays = coercePositiveInt(policy.windowDays, 1);
-      setEditRateLimitUnit(windowDays >= 30 ? "month" : windowDays >= 7 ? "week" : "day");
+      setEditRateLimitUnit(
+        windowDays >= 30 ? "month" : windowDays >= 7 ? "week" : "day",
+      );
       return;
     }
 
@@ -1331,7 +1564,8 @@ function ConfigSection({
       return { type: "once_per_week" as const };
     }
 
-    const windowDays = editRateLimitUnit === "month" ? 30 : editRateLimitUnit === "week" ? 7 : 1;
+    const windowDays =
+      editRateLimitUnit === "month" ? 30 : editRateLimitUnit === "week" ? 7 : 1;
     return {
       type: "rolling_window" as const,
       maxCount: Math.max(1, editRateLimitMaxCount),
@@ -1350,9 +1584,16 @@ function ConfigSection({
 
     setEditQuestActionDefinitionId(coerceNullableId(params.actionDefinitionId));
     setEditQuestPointTypeId(coerceNullableId(params.pointTypeId));
-    setEditQuestTargetCount(coercePositiveInt(params.targetCount, Math.max(1, Number(questTarget) || 1)));
+    setEditQuestTargetCount(
+      coercePositiveInt(
+        params.targetCount,
+        Math.max(1, Number(questTarget) || 1),
+      ),
+    );
     const durationFromParams =
-      typeof params.durationDays === "number" && Number.isFinite(params.durationDays) && params.durationDays > 0
+      typeof params.durationDays === "number" &&
+      Number.isFinite(params.durationDays) &&
+      params.durationDays > 0
         ? Math.floor(params.durationDays)
         : 7;
     setEditQuestDurationDays(durationFromParams);
@@ -1360,10 +1601,18 @@ function ConfigSection({
 
   function buildQuestTemplateParams() {
     return {
-      actionDefinitionId: editQuestActionDefinitionId === "none" ? null : editQuestActionDefinitionId,
-      pointTypeId: editQuestPointTypeId === "none" ? null : editQuestPointTypeId,
+      actionDefinitionId:
+        editQuestActionDefinitionId === "none"
+          ? null
+          : editQuestActionDefinitionId,
+      pointTypeId:
+        editQuestPointTypeId === "none" ? null : editQuestPointTypeId,
       targetCount: Math.max(1, editQuestTargetCount),
-      durationDays: editTemplateType === "timeboxed_action_count" || editTemplateType === "timeboxed_point_total" ? Math.max(1, editQuestDurationDays) : null,
+      durationDays:
+        editTemplateType === "timeboxed_action_count" ||
+        editTemplateType === "timeboxed_point_total"
+          ? Math.max(1, editQuestDurationDays)
+          : null,
       startAt: null,
       endAt: null,
       retroactive: false,
@@ -1464,7 +1713,11 @@ function ConfigSection({
           sortOrder: ticketCategories.length,
         });
       } else if (createOption === "point") {
-        await upsertPointType({ familyId, name: trimmedName, icon: editIcon.trim() || "star" });
+        await upsertPointType({
+          familyId,
+          name: trimmedName,
+          icon: editIcon.trim() || "star",
+        });
       } else if (createOption === "quest") {
         await upsertQuest({
           familyId,
@@ -1509,7 +1762,9 @@ function ConfigSection({
       setCreateOption(null);
       setShowCreateChooser(false);
     } catch (error) {
-      setCreateError(error instanceof Error ? error.message : "Couldn't create this item.");
+      setCreateError(
+        error instanceof Error ? error.message : "Couldn't create this item.",
+      );
     } finally {
       setCreatePending(false);
     }
@@ -1583,7 +1838,9 @@ function ConfigSection({
       setEditName("");
       setEditError(null);
     } catch (error) {
-      setEditError(error instanceof Error ? error.message : "Couldn't save changes.");
+      setEditError(
+        error instanceof Error ? error.message : "Couldn't save changes.",
+      );
     } finally {
       setEditPending(false);
     }
@@ -1598,10 +1855,10 @@ function ConfigSection({
       editTarget.kind === "category"
         ? "categories"
         : editTarget.kind === "action"
-        ? "actionDefinitions"
-        : editTarget.kind === "ticket"
-          ? "ticketDefinitions"
-          : "pointTypes";
+          ? "actionDefinitions"
+          : editTarget.kind === "ticket"
+            ? "ticketDefinitions"
+            : "pointTypes";
 
     if (editTarget.kind === "quest") {
       await cancelQuest({
@@ -1621,7 +1878,10 @@ function ConfigSection({
     setEditError(null);
   }
 
-  function renderEntityEditorFields(kind: CreateOption | EditTarget["kind"], mode: "create" | "edit") {
+  function renderEntityEditorFields(
+    kind: CreateOption | EditTarget["kind"],
+    mode: "create" | "edit",
+  ) {
     const error = mode === "create" ? createError : editError;
     const showsActionSelector =
       editTemplateType === "action_count" ||
@@ -1629,8 +1889,12 @@ function ConfigSection({
       editTemplateType === "timeboxed_action_count" ||
       editTemplateType === "co_action_count" ||
       editTemplateType === "co_streak_by_action";
-    const showsPointSelector = editTemplateType === "point_total_by_type" || editTemplateType === "timeboxed_point_total";
-    const showsTimeboxFields = editTemplateType === "timeboxed_action_count" || editTemplateType === "timeboxed_point_total";
+    const showsPointSelector =
+      editTemplateType === "point_total_by_type" ||
+      editTemplateType === "timeboxed_point_total";
+    const showsTimeboxFields =
+      editTemplateType === "timeboxed_action_count" ||
+      editTemplateType === "timeboxed_point_total";
     const editQuestRewardLabel =
       editTarget?.kind === "quest"
         ? getQuestRewardLabel(editTarget.assignedUnlockDefinitionId)
@@ -1640,7 +1904,11 @@ function ConfigSection({
       <>
         <View style={styles.editFieldStack}>
           <Text style={styles.editFieldLabel}>Name</Text>
-          <LabeledInput value={editName} onChangeText={setEditName} placeholder="Name" />
+          <LabeledInput
+            value={editName}
+            onChangeText={setEditName}
+            placeholder="Name"
+          />
         </View>
 
         {kind === "point" ? (
@@ -1670,7 +1938,11 @@ function ConfigSection({
                   />
                 </View>
                 <View style={styles.pointFieldValueWrap}>
-                  <StepperField value={editValue} onChange={setEditValue} min={1} />
+                  <StepperField
+                    value={editValue}
+                    onChange={setEditValue}
+                    min={1}
+                  />
                 </View>
               </View>
             </View>
@@ -1684,20 +1956,28 @@ function ConfigSection({
               <CheckboxField
                 checked={editRateLimitType !== "none"}
                 label="Limit"
-                onChange={(checked) => setEditRateLimitType(checked ? "rolling_window" : "none")}
+                onChange={(checked) =>
+                  setEditRateLimitType(checked ? "rolling_window" : "none")
+                }
               />
             </View>
             {editRateLimitType !== "none" ? (
               <View style={styles.rateLimitInlineRow}>
                 <View style={styles.rateLimitStepperWrap}>
-                  <StepperField value={editRateLimitMaxCount} onChange={setEditRateLimitMaxCount} min={1} />
+                  <StepperField
+                    value={editRateLimitMaxCount}
+                    onChange={setEditRateLimitMaxCount}
+                    min={1}
+                  />
                 </View>
                 <Text style={styles.rateLimitSlash}>/</Text>
                 <View style={styles.rateLimitUnitWrap}>
                   <SelectField
                     value={editRateLimitUnit}
                     options={[...rateLimitUnitOptions]}
-                    onChange={(value) => setEditRateLimitUnit(value as "day" | "week" | "month")}
+                    onChange={(value) =>
+                      setEditRateLimitUnit(value as "day" | "week" | "month")
+                    }
                   />
                 </View>
               </View>
@@ -1745,7 +2025,9 @@ function ConfigSection({
               <SelectField
                 value={editTemplateType}
                 options={questTemplateOptions}
-                onChange={(value) => setEditTemplateType(value as Quest["templateType"])}
+                onChange={(value) =>
+                  setEditTemplateType(value as Quest["templateType"])
+                }
               />
             </View>
 
@@ -1785,16 +2067,23 @@ function ConfigSection({
 
             <View style={styles.editFieldStack}>
               <Text style={styles.editFieldLabel}>Target</Text>
-              <StepperField value={editQuestTargetCount} onChange={setEditQuestTargetCount} min={1} />
+              <StepperField
+                value={editQuestTargetCount}
+                onChange={setEditQuestTargetCount}
+                min={1}
+              />
             </View>
 
             {showsTimeboxFields ? (
               <View style={styles.editFieldStack}>
                 <Text style={styles.editFieldLabel}>Duration (days)</Text>
-                <StepperField value={editQuestDurationDays} onChange={setEditQuestDurationDays} min={1} />
+                <StepperField
+                  value={editQuestDurationDays}
+                  onChange={setEditQuestDurationDays}
+                  min={1}
+                />
               </View>
             ) : null}
-
           </>
         ) : null}
 
@@ -1804,10 +2093,12 @@ function ConfigSection({
   }
 
   async function handlePointReorder(fromIndex: number, toIndex: number) {
-    const nextItems = moveArrayItem(pointItems, fromIndex, toIndex).map((item, index) => ({
-      ...item,
-      sortOrder: index,
-    }));
+    const nextItems = moveArrayItem(pointItems, fromIndex, toIndex).map(
+      (item, index) => ({
+        ...item,
+        sortOrder: index,
+      }),
+    );
     setPointItemsOverride(nextItems);
     await reorderConfigEntities({
       familyId,
@@ -1877,21 +2168,24 @@ function ConfigSection({
   }
 
   const showConfigureFab =
-    activeTab === "actions" || activeTab === "tickets" || activeTab === "points" || activeTab === "quests";
+    activeTab === "actions" ||
+    activeTab === "tickets" ||
+    activeTab === "points" ||
+    activeTab === "quests";
   const createChoices =
     activeTab === "points"
       ? []
       : activeTab === "quests"
         ? []
-      : activeTab === "tickets"
-      ? [
-          { key: "ticket" as const, label: "Ticket" },
-          { key: "ticket_category" as const, label: "Category" },
-        ]
-      : [
-          { key: "action" as const, label: "Action" },
-          { key: "action_category" as const, label: "Category" },
-        ];
+        : activeTab === "tickets"
+          ? [
+              { key: "ticket" as const, label: "Ticket" },
+              { key: "ticket_category" as const, label: "Category" },
+            ]
+          : [
+              { key: "action" as const, label: "Action" },
+              { key: "action_category" as const, label: "Category" },
+            ];
   const createTitle =
     createOption === "action"
       ? "New action"
@@ -1901,9 +2195,12 @@ function ConfigSection({
           ? "New point"
           : createOption === "quest"
             ? "New quest"
-        : "New category";
+            : "New category";
   const configFabBottomOffset = bottomNavHeight + spacing.lg;
-  const configViewportHeight = Math.max(360, Dimensions.get("window").height - bottomNavHeight - 240);
+  const configViewportHeight = Math.max(
+    360,
+    Dimensions.get("window").height - bottomNavHeight - 240,
+  );
 
   const configTabs: Array<SegmentedPagerTab<ConfigTab>> = [
     {
@@ -2035,7 +2332,8 @@ function ConfigSection({
           getTitle={(item) => item.name}
           getSubtitle={(item) =>
             `${describeQuestOwner(item.ownerScopeType, item.ownerScopeId)} · ${
-              getQuestRewardLabel(item.assignedUnlockDefinitionId) ?? "No reward"
+              getQuestRewardLabel(item.assignedUnlockDefinitionId) ??
+              "No reward"
             }`
           }
           getTrailingText={(item) => describeQuestStateLabel(item.state)}
@@ -2066,12 +2364,23 @@ function ConfigSection({
       content: (
         <ScrollView
           style={[styles.configTabScroll, { minHeight: configViewportHeight }]}
-          contentContainerStyle={[styles.configTabScrollContent, { paddingBottom: bottomNavHeight + spacing.lg }]}
+          contentContainerStyle={[
+            styles.configTabScrollContent,
+            { paddingBottom: bottomNavHeight + spacing.lg },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <Surface tone="sky">
-            <SectionHeading title="AI profile" caption="Short tone hints for the character runtime." />
-            <LabeledInput value={aiTone} onChangeText={setAiTone} placeholder="Tone hints" multiline />
+            <SectionHeading
+              title="AI profile"
+              caption="Short tone hints for the character runtime."
+            />
+            <LabeledInput
+              value={aiTone}
+              onChangeText={setAiTone}
+              placeholder="Tone hints"
+              multiline
+            />
             {characterOptions.length > 0 ? (
               <View style={styles.aiCharacterList}>
                 {loadedEditable.children.map((child) => {
@@ -2143,7 +2452,10 @@ function ConfigSection({
       content: (
         <ScrollView
           style={[styles.configTabScroll, { minHeight: configViewportHeight }]}
-          contentContainerStyle={[styles.configTabScrollContent, { paddingBottom: bottomNavHeight + spacing.lg }]}
+          contentContainerStyle={[
+            styles.configTabScrollContent,
+            { paddingBottom: bottomNavHeight + spacing.lg },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <Surface tone="sand">
@@ -2152,27 +2464,36 @@ function ConfigSection({
               caption="Live values that resolve at runtime in the child app."
             />
             {worldParameterError ? (
-              <Text style={styles.worldParameterError}>{worldParameterError}</Text>
+              <Text style={styles.worldParameterError}>
+                {worldParameterError}
+              </Text>
             ) : null}
             {sharedWorldParameters.length > 0 ? (
               <View style={styles.worldParameterSection}>
                 <Text style={styles.archivedSectionTitle}>Family shared</Text>
                 {sharedWorldParameters.map((parameter) =>
-                  renderWorldParameterField("family_shared", familyId, parameter),
+                  renderWorldParameterField(
+                    "family_shared",
+                    familyId,
+                    parameter,
+                  ),
                 )}
               </View>
             ) : null}
             {childWorldParameters.length > 0
               ? loadedEditable.children.map((child) => (
                   <View key={child.id} style={styles.worldParameterSection}>
-                    <Text style={styles.archivedSectionTitle}>{child.name}</Text>
+                    <Text style={styles.archivedSectionTitle}>
+                      {child.name}
+                    </Text>
                     {childWorldParameters.map((parameter) =>
                       renderWorldParameterField("child", child.id, parameter),
                     )}
                   </View>
                 ))
               : null}
-            {sharedWorldParameters.length === 0 && childWorldParameters.length === 0 ? (
+            {sharedWorldParameters.length === 0 &&
+            childWorldParameters.length === 0 ? (
               <Text style={styles.listSubtitle}>
                 No parent-facing world parameters are authored yet.
               </Text>
@@ -2200,14 +2521,21 @@ function ConfigSection({
         pageInnerStyle={styles.configPageInner}
       />
       {showConfigureFab || showApplyChanges ? (
-        <View style={[styles.configBottomControls, { bottom: configFabBottomOffset }]}>
+        <View
+          style={[
+            styles.configBottomControls,
+            { bottom: configFabBottomOffset },
+          ]}
+        >
           {showApplyChanges ? (
             <Pressable
               disabled={applyingConfigChanges}
               onPress={() => void onApplyChanges()}
               style={[
                 styles.configureApplyButton,
-                applyingConfigChanges ? styles.configureApplyButtonDisabled : null,
+                applyingConfigChanges
+                  ? styles.configureApplyButtonDisabled
+                  : null,
               ]}
             >
               <Text style={styles.configureApplyButtonLabel}>
@@ -2247,7 +2575,9 @@ function ConfigSection({
                       }}
                       style={styles.configFabMenuItem}
                     >
-                      <Text style={styles.configFabMenuLabel}>{choice.label}</Text>
+                      <Text style={styles.configFabMenuLabel}>
+                        {choice.label}
+                      </Text>
                     </Pressable>
                   ))}
                 </View>
@@ -2257,7 +2587,12 @@ function ConfigSection({
         </View>
       ) : null}
 
-      <Modal visible={createOption !== null} transparent animationType="fade" onRequestClose={() => setCreateOption(null)}>
+      <Modal
+        visible={createOption !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCreateOption(null)}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.createModalCard}>
             <Text style={styles.createModalTitle}>{createTitle}</Text>
@@ -2266,7 +2601,9 @@ function ConfigSection({
               contentContainerStyle={styles.editModalContent}
               showsVerticalScrollIndicator={false}
             >
-              {createOption ? renderEntityEditorFields(createOption, "create") : null}
+              {createOption
+                ? renderEntityEditorFields(createOption, "create")
+                : null}
             </ScrollView>
             <View style={styles.createModalActions}>
               <Pressable
@@ -2284,17 +2621,26 @@ function ConfigSection({
                 disabled={!editName.trim() || createPending}
                 style={[
                   styles.createModalPrimaryButton,
-                  !editName.trim() || createPending ? styles.createModalPrimaryButtonDisabled : null,
+                  !editName.trim() || createPending
+                    ? styles.createModalPrimaryButtonDisabled
+                    : null,
                 ]}
               >
-                <Text style={styles.createModalPrimaryLabel}>{createPending ? "Creating..." : "Create"}</Text>
+                <Text style={styles.createModalPrimaryLabel}>
+                  {createPending ? "Creating..." : "Create"}
+                </Text>
               </Pressable>
             </View>
           </View>
         </View>
       </Modal>
 
-      <Modal visible={editTarget !== null} transparent animationType="fade" onRequestClose={() => setEditTarget(null)}>
+      <Modal
+        visible={editTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditTarget(null)}
+      >
         <View style={styles.modalBackdrop}>
           <View style={styles.createModalCard}>
             <Text style={styles.createModalTitle}>
@@ -2307,7 +2653,9 @@ function ConfigSection({
               contentContainerStyle={styles.editModalContent}
               showsVerticalScrollIndicator={false}
             >
-              {editTarget ? renderEntityEditorFields(editTarget.kind, "edit") : null}
+              {editTarget
+                ? renderEntityEditorFields(editTarget.kind, "edit")
+                : null}
             </ScrollView>
 
             <View style={styles.createModalActions}>
@@ -2356,10 +2704,14 @@ function ConfigSection({
                 disabled={!editName.trim() || editPending}
                 style={[
                   styles.createModalPrimaryButton,
-                  !editName.trim() || editPending ? styles.createModalPrimaryButtonDisabled : null,
+                  !editName.trim() || editPending
+                    ? styles.createModalPrimaryButtonDisabled
+                    : null,
                 ]}
               >
-                <Text style={styles.createModalPrimaryLabel}>{editPending ? "Saving..." : "Save"}</Text>
+                <Text style={styles.createModalPrimaryLabel}>
+                  {editPending ? "Saving..." : "Save"}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -2369,16 +2721,14 @@ function ConfigSection({
   );
 }
 
-function ParentShell({
-  familyId,
-}: {
-  familyId: string;
-}) {
+function ParentShell({ familyId }: { familyId: string }) {
   const { signOut } = useClerk();
   const insets = useSafeAreaInsets();
   const publishDraft = useMutation(api.config.publishDraft);
   const viewer = useQuery(api.families.viewerState, {});
-  const [parentView, setParentView] = useState<"add" | "configure" | "more">("add");
+  const [parentView, setParentView] = useState<"add" | "configure" | "more">(
+    "add",
+  );
   const [selectedChildId, setSelectedChildId] = useState<string | null>(null);
   const [hasConfigPendingChanges, setHasConfigPendingChanges] = useState(false);
   const [applyingConfigChanges, setApplyingConfigChanges] = useState(false);
@@ -2389,82 +2739,111 @@ function ParentShell({
   }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <PaperBackdrop opacity={0.18}>
-        <StatusBar style="dark" />
-        <View style={styles.screenBody}>
-          <View
-            pointerEvents={parentView === "add" ? "auto" : "none"}
-            style={[styles.parentViewPane, parentView === "add" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
-          >
-            <ParentAddScreen
-              familyId={familyId}
-              selectedChildId={selectedChildId}
-              onSelectChildId={setSelectedChildId}
-              bottomNavOffset={bottomNavHeight}
-            />
-          </View>
-
-          <View
-            pointerEvents={parentView === "configure" ? "auto" : "none"}
-            style={[
-              styles.parentViewPane,
-              parentView === "configure" ? styles.parentViewPaneActive : styles.parentViewPaneHidden,
-            ]}
-          >
-            <View style={styles.configurePane}>
-              <ParentScreenHeader title="Configure" />
-              <ConfigSection
+    <PaperTextureProvider textureSource={paperTextureSource}>
+      <SafeAreaView style={styles.safeArea} edges={["top"]}>
+        <PaperBackdrop opacity={0.18}>
+          <StatusBar style="dark" />
+          <View style={styles.screenBody}>
+            <View
+              pointerEvents={parentView === "add" ? "auto" : "none"}
+              style={[
+                styles.parentViewPane,
+                parentView === "add"
+                  ? styles.parentViewPaneActive
+                  : styles.parentViewPaneHidden,
+              ]}
+            >
+              <ParentAddScreen
                 familyId={familyId}
-                setHasPendingChanges={setHasConfigPendingChanges}
-                bottomNavHeight={bottomNavHeight}
-                showApplyChanges={hasConfigPendingChanges}
-                applyingConfigChanges={applyingConfigChanges}
-                onApplyChanges={async () => {
-                  setApplyingConfigChanges(true);
-                  try {
-                    await publishDraft({ familyId });
-                  } finally {
-                    setApplyingConfigChanges(false);
-                  }
-                }}
+                selectedChildId={selectedChildId}
+                onSelectChildId={setSelectedChildId}
+                bottomNavOffset={bottomNavHeight}
               />
             </View>
-          </View>
 
-          <View
-            pointerEvents={parentView === "more" ? "auto" : "none"}
-            style={[styles.parentViewPane, parentView === "more" ? styles.parentViewPaneActive : styles.parentViewPaneHidden]}
-          >
-            <MoreSection
-              familyId={familyId}
-              bottomNavHeight={bottomNavHeight}
-              onSignOut={signOut}
-            />
-          </View>
+            <View
+              pointerEvents={parentView === "configure" ? "auto" : "none"}
+              style={[
+                styles.parentViewPane,
+                parentView === "configure"
+                  ? styles.parentViewPaneActive
+                  : styles.parentViewPaneHidden,
+              ]}
+            >
+              <View style={styles.configurePane}>
+                <ParentScreenHeader title="Configure" />
+                <ConfigSection
+                  familyId={familyId}
+                  setHasPendingChanges={setHasConfigPendingChanges}
+                  bottomNavHeight={bottomNavHeight}
+                  showApplyChanges={hasConfigPendingChanges}
+                  applyingConfigChanges={applyingConfigChanges}
+                  onApplyChanges={async () => {
+                    setApplyingConfigChanges(true);
+                    try {
+                      await publishDraft({ familyId });
+                    } finally {
+                      setApplyingConfigChanges(false);
+                    }
+                  }}
+                />
+              </View>
+            </View>
 
-          <View style={[styles.bottomNav, { paddingBottom: insets.bottom + spacing.sm }]}>
-            {[
-              { key: "add" as const, icon: "+", label: "Add" },
-              { key: "configure" as const, icon: "#", label: "Configure" },
-              { key: "more" as const, icon: "=", label: "More" },
-            ].map((item) => {
-              const active = item.key === parentView;
-              return (
-                <Pressable
-                  key={item.key}
-                  onPress={() => setParentView(item.key)}
-                  style={[styles.bottomNavItem, active ? styles.bottomNavItemActive : null]}
-                >
-                  <Text style={styles.bottomNavIcon}>{item.icon}</Text>
-                  <Text style={[styles.bottomNavLabel, active ? styles.bottomNavLabelActive : null]}>{item.label}</Text>
-                </Pressable>
-              );
-            })}
+            <View
+              pointerEvents={parentView === "more" ? "auto" : "none"}
+              style={[
+                styles.parentViewPane,
+                parentView === "more"
+                  ? styles.parentViewPaneActive
+                  : styles.parentViewPaneHidden,
+              ]}
+            >
+              <MoreSection
+                familyId={familyId}
+                bottomNavHeight={bottomNavHeight}
+                onSignOut={signOut}
+              />
+            </View>
+
+            <View
+              style={[
+                styles.bottomNav,
+                { paddingBottom: insets.bottom + spacing.sm },
+              ]}
+            >
+              {[
+                { key: "add" as const, icon: "+", label: "Add" },
+                { key: "configure" as const, icon: "#", label: "Configure" },
+                { key: "more" as const, icon: "=", label: "More" },
+              ].map((item) => {
+                const active = item.key === parentView;
+                return (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => setParentView(item.key)}
+                    style={[
+                      styles.bottomNavItem,
+                      active ? styles.bottomNavItemActive : null,
+                    ]}
+                  >
+                    <Text style={styles.bottomNavIcon}>{item.icon}</Text>
+                    <Text
+                      style={[
+                        styles.bottomNavLabel,
+                        active ? styles.bottomNavLabelActive : null,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-        </View>
-      </PaperBackdrop>
-    </SafeAreaView>
+        </PaperBackdrop>
+      </SafeAreaView>
+    </PaperTextureProvider>
   );
 }
 
@@ -2514,15 +2893,23 @@ function InlineArchivedSection({
               disabled={!item.onSelect}
               style={({ pressed }) => [
                 styles.configListItemPressable,
-                item.trailingText ? styles.configListItemPressableWithTrailing : null,
+                item.trailingText
+                  ? styles.configListItemPressableWithTrailing
+                  : null,
                 pressed ? styles.configListItemPressed : null,
               ]}
             >
               <View style={{ gap: 2, flex: 1 }}>
                 <Text style={styles.listTitle}>{item.title}</Text>
-                <Text style={styles.listSubtitle}>{item.subtitle ?? "Archived"}</Text>
+                <Text style={styles.listSubtitle}>
+                  {item.subtitle ?? "Archived"}
+                </Text>
               </View>
-              {item.trailingText ? <Text style={styles.configListTrailingText}>{item.trailingText}</Text> : null}
+              {item.trailingText ? (
+                <Text style={styles.configListTrailingText}>
+                  {item.trailingText}
+                </Text>
+              ) : null}
             </Pressable>
           </View>
         ))}
@@ -2573,7 +2960,9 @@ function ReorderableConfigGroup<T>({
         onDragBegin={() => onDragStateChange?.(true)}
         onDragEnd={() => onDragStateChange?.(false)}
         onReordered={onReordered}
-        ListEmptyComponent={<Text style={styles.listSubtitle}>No items yet.</Text>}
+        ListEmptyComponent={
+          <Text style={styles.listSubtitle}>No items yet.</Text>
+        }
         ListFooterComponent={
           archivedItems.length ? (
             <InlineArchivedSection
@@ -2587,7 +2976,12 @@ function ReorderableConfigGroup<T>({
             />
           ) : null
         }
-        renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<T>) => (
+        renderItem={({
+          item,
+          onDragStart,
+          onDragEnd,
+          isActive,
+        }: DragListRenderItemInfo<T>) => (
           <Pressable
             onPress={() => onSelect(item)}
             onLongPress={onDragStart}
@@ -2651,7 +3045,10 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
 
   return (
     <View style={[styles.reorderGroupSurface, { minHeight }]}>
-      <SectionHeading title={title} caption="Long press an item and drag to reorder." />
+      <SectionHeading
+        title={title}
+        caption="Long press an item and drag to reorder."
+      />
       <DragList
         data={rows}
         keyExtractor={(row) => row.id}
@@ -2683,19 +3080,31 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
             />
           ) : null
         }
-        renderItem={({ item, onDragStart, onDragEnd, isActive }: DragListRenderItemInfo<CatalogListRow<TItem>>) => {
+        renderItem={({
+          item,
+          onDragStart,
+          onDragEnd,
+          isActive,
+        }: DragListRenderItemInfo<CatalogListRow<TItem>>) => {
           if (item.kind === "bucket") {
             return (
               <View style={styles.categoryHeaderRow}>
-                <Text style={styles.categoryHeaderLabel}>{rows.length === 1 ? emptyLabel : item.label}</Text>
+                <Text style={styles.categoryHeaderLabel}>
+                  {rows.length === 1 ? emptyLabel : item.label}
+                </Text>
               </View>
             );
           }
 
           if (item.kind === "category") {
             return (
-              <Pressable onPress={() => onCategoryPress(item.category)} style={styles.categoryHeaderRow}>
-                <Text style={styles.categoryHeaderLabel}>{item.category.name}</Text>
+              <Pressable
+                onPress={() => onCategoryPress(item.category)}
+                style={styles.categoryHeaderRow}
+              >
+                <Text style={styles.categoryHeaderLabel}>
+                  {item.category.name}
+                </Text>
               </Pressable>
             );
           }
@@ -2716,7 +3125,9 @@ function ReorderableCatalogGroup<TItem extends { id: string; name: string }>({
             >
               <Text style={styles.listTitle}>{item.item.name}</Text>
               <View style={styles.configRowMeta}>
-                <Text style={styles.configListTrailingText}>{item.trailingText}</Text>
+                <Text style={styles.configListTrailingText}>
+                  {item.trailingText}
+                </Text>
               </View>
             </Pressable>
           );
@@ -2737,14 +3148,29 @@ function SelectField({
 }) {
   const fieldRef = useRef<View>(null);
   const [open, setOpen] = useState(false);
-  const [menuFrame, setMenuFrame] = useState({ x: 0, y: 0, width: 0, height: 0 });
+  const [menuFrame, setMenuFrame] = useState({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  });
   const selectedOption = options.find((option) => option.value === value);
   const window = Dimensions.get("window");
-  const estimatedMenuHeight = Math.min(window.height - spacing.lg * 2, options.length * 46 + 8);
-  const menuWidth = Math.min(Math.max(menuFrame.width, 160), window.width - spacing.lg * 2);
-  const menuLeft = Math.min(Math.max(spacing.lg, menuFrame.x), window.width - menuWidth - spacing.lg);
+  const estimatedMenuHeight = Math.min(
+    window.height - spacing.lg * 2,
+    options.length * 46 + 8,
+  );
+  const menuWidth = Math.min(
+    Math.max(menuFrame.width, 160),
+    window.width - spacing.lg * 2,
+  );
+  const menuLeft = Math.min(
+    Math.max(spacing.lg, menuFrame.x),
+    window.width - menuWidth - spacing.lg,
+  );
   const menuTop =
-    menuFrame.y + menuFrame.height + 8 + estimatedMenuHeight > window.height - spacing.lg
+    menuFrame.y + menuFrame.height + 8 + estimatedMenuHeight >
+    window.height - spacing.lg
       ? Math.max(spacing.lg, menuFrame.y - estimatedMenuHeight - 8)
       : menuFrame.y + menuFrame.height + 8;
 
@@ -2763,14 +3189,29 @@ function SelectField({
   return (
     <View ref={fieldRef} collapsable={false} style={styles.selectField}>
       <Pressable onPress={toggleMenu} style={styles.selectTrigger}>
-        <Text style={styles.selectTriggerLabel}>{selectedOption?.label ?? "Select"}</Text>
+        <Text style={styles.selectTriggerLabel}>
+          {selectedOption?.label ?? "Select"}
+        </Text>
         <Text style={styles.selectTriggerChevron}>{open ? "−" : "+"}</Text>
       </Pressable>
       {open ? (
-        <Modal transparent animationType="none" visible onRequestClose={() => setOpen(false)}>
+        <Modal
+          transparent
+          animationType="none"
+          visible
+          onRequestClose={() => setOpen(false)}
+        >
           <View style={styles.selectOverlayRoot}>
-            <Pressable style={styles.selectOverlayBackdrop} onPress={() => setOpen(false)} />
-            <View style={[styles.selectMenu, { top: menuTop, left: menuLeft, width: menuWidth }]}>
+            <Pressable
+              style={styles.selectOverlayBackdrop}
+              onPress={() => setOpen(false)}
+            />
+            <View
+              style={[
+                styles.selectMenu,
+                { top: menuTop, left: menuLeft, width: menuWidth },
+              ]}
+            >
               {options.map((option) => {
                 const active = option.value === value;
                 return (
@@ -2780,9 +3221,17 @@ function SelectField({
                       onChange(option.value);
                       setOpen(false);
                     }}
-                    style={[styles.selectMenuItem, active ? styles.selectMenuItemActive : null]}
+                    style={[
+                      styles.selectMenuItem,
+                      active ? styles.selectMenuItemActive : null,
+                    ]}
                   >
-                    <Text style={[styles.selectMenuItemLabel, active ? styles.selectMenuItemLabelActive : null]}>
+                    <Text
+                      style={[
+                        styles.selectMenuItemLabel,
+                        active ? styles.selectMenuItemLabelActive : null,
+                      ]}
+                    >
                       {option.label}
                     </Text>
                   </Pressable>
@@ -2834,7 +3283,10 @@ function StepperField({
 
   return (
     <View style={styles.stepperField}>
-      <Pressable onPress={() => onChange(Math.max(min, value - step))} style={styles.stepperButton}>
+      <Pressable
+        onPress={() => onChange(Math.max(min, value - step))}
+        style={styles.stepperButton}
+      >
         <Text style={styles.stepperButtonLabel}>−</Text>
       </Pressable>
       <TextInput
@@ -2850,7 +3302,10 @@ function StepperField({
         selectTextOnFocus
         style={styles.stepperInput}
       />
-      <Pressable onPress={() => onChange(value + step)} style={styles.stepperButton}>
+      <Pressable
+        onPress={() => onChange(value + step)}
+        style={styles.stepperButton}
+      >
         <Text style={styles.stepperButtonLabel}>+</Text>
       </Pressable>
     </View>
@@ -2869,12 +3324,24 @@ function CheckboxField({
   return (
     <Pressable
       onPress={() => onChange(!checked)}
-      style={[styles.checkboxField, !checked ? styles.checkboxFieldDimmed : null]}
+      style={[
+        styles.checkboxField,
+        !checked ? styles.checkboxFieldDimmed : null,
+      ]}
     >
-      <View style={[styles.checkboxBox, checked ? styles.checkboxBoxChecked : null]}>
+      <View
+        style={[styles.checkboxBox, checked ? styles.checkboxBoxChecked : null]}
+      >
         {checked ? <Text style={styles.checkboxCheck}>✓</Text> : null}
       </View>
-      <Text style={[styles.checkboxLabel, !checked ? styles.checkboxLabelDimmed : null]}>{label}</Text>
+      <Text
+        style={[
+          styles.checkboxLabel,
+          !checked ? styles.checkboxLabelDimmed : null,
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
