@@ -19,6 +19,7 @@ import {
   View,
   type LayoutChangeEvent,
   type ImageSourcePropType,
+  type ImageStyle,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
@@ -67,6 +68,41 @@ function adjustHexColor(hex: string, amount: number) {
     .join("");
 
   return `#${adjusted}`;
+}
+
+function resolvePaperTextureBlendMode(color: string): "multiply" | "overlay" {
+  const normalized = color.replace("#", "");
+  const expanded =
+    normalized.length === 3
+      ? normalized
+          .split("")
+          .map((part) => `${part}${part}`)
+          .join("")
+      : normalized;
+
+  if (!/^[\da-fA-F]{6}$/.test(expanded)) {
+    return "overlay";
+  }
+
+  const channels = expanded.match(/.{2}/g);
+  if (!channels) {
+    return "overlay";
+  }
+
+  const [red, green, blue] = channels.map((channel) =>
+    Number.parseInt(channel, 16) / 255,
+  );
+  const linearize = (value: number) =>
+    value <= 0.04045
+      ? value / 12.92
+      : ((value + 0.055) / 1.055) ** 2.4;
+
+  const luminance =
+    0.2126 * linearize(red!) +
+    0.7152 * linearize(green!) +
+    0.0722 * linearize(blue!);
+
+  return luminance >= 0.7 ? "multiply" : "overlay";
 }
 
 function usePaperTextureSource(textureSource?: ImageSourcePropType) {
@@ -189,6 +225,7 @@ export function PaperPanel({
 }>) {
   const resolvedTextureSource = usePaperTextureSource(textureSource);
   const [panelSize, setPanelSize] = useState({ width: 0, height: 0 });
+  const textureBlendMode = resolvePaperTextureBlendMode(backgroundColor);
 
   function handleLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
@@ -218,6 +255,9 @@ export function PaperPanel({
           source={resolvedTextureSource}
           style={[
             styles.paperPanelTexture,
+            (textureBlendMode === "multiply"
+              ? styles.paperPanelTextureMultiply
+              : styles.paperPanelTextureOverlay) as StyleProp<ImageStyle>,
             {
               borderRadius: radius,
               opacity: textureOpacity,
@@ -594,6 +634,11 @@ const styles = StyleSheet.create({
   },
   paperPanelTexture: {
     ...StyleSheet.absoluteFillObject,
+  },
+  paperPanelTextureMultiply: {
+    mixBlendMode: "multiply",
+  },
+  paperPanelTextureOverlay: {
     mixBlendMode: "overlay",
   },
   paperPanelContent: {
