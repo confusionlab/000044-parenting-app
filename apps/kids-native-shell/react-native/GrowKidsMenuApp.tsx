@@ -251,161 +251,227 @@ export function GrowKidsMenuApp({
             })}
           </View>
 
-          <ScrollView
-            contentContainerStyle={[
-              styles.scrollContent,
-              { paddingHorizontal: horizontalPadding },
-            ]}
-          >
-            {!childSnapshot ? (
+          {!childSnapshot ? (
+            <ScrollView
+              contentContainerStyle={[
+                styles.scrollContent,
+                { paddingHorizontal: horizontalPadding },
+              ]}
+            >
               <Surface tone="paper">
                 <Text style={styles.emptyLabel}>
                   Loading the latest child snapshot...
                 </Text>
               </Surface>
-            ) : null}
-
-            {childSnapshot && activePanel === "actions" ? (
-              <View style={styles.sectionStack}>
-                {actionSections.length > 0 ? (
-                  actionSections.map((section) => (
-                    <View key={section.key} style={styles.menuSection}>
-                      <Text style={styles.menuSectionTitle}>{section.title}</Text>
-                      <View style={[styles.menuGrid, { gap: gridGap }]}>
-                        {section.items.map((item) => (
-                          <ActionMenuCard
-                            key={item.id}
-                            item={item}
-                            width={cardWidth}
-                          />
-                        ))}
-                      </View>
-                    </View>
-                  ))
-                ) : (
-                  <Surface tone="paper">
-                    <Text style={styles.emptyLabel}>
-                      No actions are ready yet.
-                    </Text>
-                  </Surface>
-                )}
-              </View>
-            ) : null}
-
-            {childSnapshot && activePanel === "points" ? (
-              <View style={styles.sectionStack}>
-                <Surface tone="paper">
-                  {childSnapshot.pointTypes.length > 0 ? (
-                    <View style={styles.pointsBalanceBoard}>
-                      <View style={styles.pointsBalanceGrid}>
-                        {childSnapshot.pointTypes.map((pointType) => (
-                          <View
-                            key={pointType.id}
-                            style={styles.pointsBalanceColumn}
-                          >
-                            <Text style={styles.pointsBalanceName}>
-                              {pointType.name}
-                            </Text>
-                            <Text style={styles.pointsBalanceValue}>
-                              {childSnapshot.balances[pointType.id] ?? 0}
-                            </Text>
+            </ScrollView>
+          ) : (
+            <View style={styles.contentViewport}>
+              <View
+                pointerEvents={activePanel === "actions" ? "auto" : "none"}
+                style={[
+                  styles.panelPane,
+                  activePanel === "actions"
+                    ? styles.panelPaneVisible
+                    : styles.panelPaneHidden,
+                ]}
+              >
+                <ScrollView
+                  style={styles.panelScroll}
+                  contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingHorizontal: horizontalPadding },
+                  ]}
+                >
+                  <View style={styles.sectionStack}>
+                    {actionSections.length > 0 ? (
+                      actionSections.map((section) => (
+                        <View key={section.key} style={styles.menuSection}>
+                          <Text style={styles.menuSectionTitle}>{section.title}</Text>
+                          <View style={[styles.menuGrid, { gap: gridGap }]}>
+                            {section.items.map((item) => (
+                              <ActionMenuCard
+                                key={item.id}
+                                item={item}
+                                width={cardWidth}
+                              />
+                            ))}
                           </View>
-                        ))}
-                      </View>
-                    </View>
-                  ) : (
-                    <View style={styles.pointsBalanceBoard}>
-                      <Text style={styles.emptyLabel}>No point types yet.</Text>
-                    </View>
-                  )}
-                </Surface>
-              </View>
-            ) : null}
-
-            {childSnapshot && activePanel === "quests" ? (
-              <View style={styles.sectionStack}>
-                <QuestSection
-                  title="Active"
-                  tone="sky"
-                  items={childSnapshot.activeQuests.map((quest) => ({
-                    id: quest.questId,
-                    name: quest.questName,
-                    detail: quest.progressLabel,
-                    trailing: quest.unlockName ?? "Reward pending",
-                  }))}
-                  emptyLabel="No active quests right now."
-                />
-                <QuestSection
-                  title="Planned"
-                  tone="sand"
-                  items={childSnapshot.plannedQuests.map((quest) => ({
-                    id: quest.questId,
-                    name: quest.questName,
-                    detail: `Queue #${quest.queuePosition + 1}  ${quest.progressLabel}`,
-                    trailing: quest.unlockName ?? "Reward pending",
-                  }))}
-                  emptyLabel="No queued quests."
-                />
-                <QuestSection
-                  title="Done"
-                  tone="grass"
-                  items={childSnapshot.completedQuests.map((quest) => ({
-                    id: quest.questId,
-                    name: quest.questName,
-                    detail: quest.progressLabel,
-                    trailing: quest.unlockName ?? "Reward earned",
-                  }))}
-                  emptyLabel="Nothing completed yet."
-                />
-              </View>
-            ) : null}
-
-            {childSnapshot && activePanel === "tickets" ? (
-              <View style={styles.sectionStack}>
-                {childSnapshot.ticketCatalog.length > 0 ? (
-                  <View style={styles.ticketGrid}>
-                    {childSnapshot.ticketCatalog.map((ticket) => {
-                      const pointTypeName =
-                        pointTypeNameById.get(ticket.pointTypeId) ?? "points";
-                      const currentPoints =
-                        childSnapshot.balances[ticket.pointTypeId] ?? 0;
-                      const canRequest =
-                        ticket.affordable && ticket.availability.allowed;
-                      const availabilityLabel = !ticket.availability.allowed
-                        ? ticket.availability.nextAvailableAt
-                          ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
-                          : "Not available yet"
-                        : null;
-                      return (
-                        <KidTicketCard
-                          key={ticket.id}
-                          id={ticket.id}
-                          name={ticket.name}
-                          pointTypeName={pointTypeName}
-                          costPoints={ticket.costPoints}
-                          currentPoints={currentPoints}
-                          availabilityLabel={availabilityLabel}
-                          canRequest={canRequest}
-                          colorIndex={ticket.sortOrder}
-                          onPress={() =>
-                            canRequest
-                              ? openRequestDraft({
-                                  kind: "ticket",
-                                  id: ticket.id,
-                                  title: ticket.name,
-                                })
-                              : undefined
-                          }
-                        />
-                      );
-                    })}
+                        </View>
+                      ))
+                    ) : (
+                      <Surface tone="paper">
+                        <Text style={styles.emptyLabel}>
+                          No actions are ready yet.
+                        </Text>
+                      </Surface>
+                    )}
                   </View>
-                ) : (
-                  <Text style={styles.emptyLabel}>No tickets are set up yet.</Text>
-                )}
+                </ScrollView>
               </View>
-            ) : null}
-          </ScrollView>
+
+              <View
+                pointerEvents={activePanel === "points" ? "auto" : "none"}
+                style={[
+                  styles.panelPane,
+                  activePanel === "points"
+                    ? styles.panelPaneVisible
+                    : styles.panelPaneHidden,
+                ]}
+              >
+                <ScrollView
+                  style={styles.panelScroll}
+                  contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingHorizontal: horizontalPadding },
+                  ]}
+                >
+                  <View style={styles.sectionStack}>
+                    <Surface tone="paper">
+                      {childSnapshot.pointTypes.length > 0 ? (
+                        <View style={styles.pointsBalanceBoard}>
+                          <View style={styles.pointsBalanceGrid}>
+                            {childSnapshot.pointTypes.map((pointType) => (
+                              <View
+                                key={pointType.id}
+                                style={styles.pointsBalanceColumn}
+                              >
+                                <Text style={styles.pointsBalanceName}>
+                                  {pointType.name}
+                                </Text>
+                                <Text style={styles.pointsBalanceValue}>
+                                  {childSnapshot.balances[pointType.id] ?? 0}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        </View>
+                      ) : (
+                        <View style={styles.pointsBalanceBoard}>
+                          <Text style={styles.emptyLabel}>No point types yet.</Text>
+                        </View>
+                      )}
+                    </Surface>
+                  </View>
+                </ScrollView>
+              </View>
+
+              <View
+                pointerEvents={activePanel === "quests" ? "auto" : "none"}
+                style={[
+                  styles.panelPane,
+                  activePanel === "quests"
+                    ? styles.panelPaneVisible
+                    : styles.panelPaneHidden,
+                ]}
+              >
+                <ScrollView
+                  style={styles.panelScroll}
+                  contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingHorizontal: horizontalPadding },
+                  ]}
+                >
+                  <View style={styles.sectionStack}>
+                    <QuestSection
+                      title="Active"
+                      tone="sky"
+                      items={childSnapshot.activeQuests.map((quest) => ({
+                        id: quest.questId,
+                        name: quest.questName,
+                        detail: quest.progressLabel,
+                        trailing: quest.unlockName ?? "Reward pending",
+                      }))}
+                      emptyLabel="No active quests right now."
+                    />
+                    <QuestSection
+                      title="Planned"
+                      tone="sand"
+                      items={childSnapshot.plannedQuests.map((quest) => ({
+                        id: quest.questId,
+                        name: quest.questName,
+                        detail: `Queue #${quest.queuePosition + 1}  ${quest.progressLabel}`,
+                        trailing: quest.unlockName ?? "Reward pending",
+                      }))}
+                      emptyLabel="No queued quests."
+                    />
+                    <QuestSection
+                      title="Done"
+                      tone="grass"
+                      items={childSnapshot.completedQuests.map((quest) => ({
+                        id: quest.questId,
+                        name: quest.questName,
+                        detail: quest.progressLabel,
+                        trailing: quest.unlockName ?? "Reward earned",
+                      }))}
+                      emptyLabel="Nothing completed yet."
+                    />
+                  </View>
+                </ScrollView>
+              </View>
+
+              <View
+                pointerEvents={activePanel === "tickets" ? "auto" : "none"}
+                style={[
+                  styles.panelPane,
+                  activePanel === "tickets"
+                    ? styles.panelPaneVisible
+                    : styles.panelPaneHidden,
+                ]}
+              >
+                <ScrollView
+                  style={styles.panelScroll}
+                  contentContainerStyle={[
+                    styles.scrollContent,
+                    { paddingHorizontal: horizontalPadding },
+                  ]}
+                >
+                  <View style={styles.sectionStack}>
+                    {childSnapshot.ticketCatalog.length > 0 ? (
+                      <View style={styles.ticketGrid}>
+                        {childSnapshot.ticketCatalog.map((ticket) => {
+                          const pointTypeName =
+                            pointTypeNameById.get(ticket.pointTypeId) ?? "points";
+                          const currentPoints =
+                            childSnapshot.balances[ticket.pointTypeId] ?? 0;
+                          const canRequest =
+                            ticket.affordable && ticket.availability.allowed;
+                          const availabilityLabel = !ticket.availability.allowed
+                            ? ticket.availability.nextAvailableAt
+                              ? `Next: ${formatDate(ticket.availability.nextAvailableAt)}`
+                              : "Not available yet"
+                            : null;
+                          return (
+                            <KidTicketCard
+                              key={ticket.id}
+                              id={ticket.id}
+                              name={ticket.name}
+                              pointTypeName={pointTypeName}
+                              costPoints={ticket.costPoints}
+                              currentPoints={currentPoints}
+                              availabilityLabel={availabilityLabel}
+                              canRequest={canRequest}
+                              colorIndex={ticket.sortOrder}
+                              onPress={() =>
+                                canRequest
+                                  ? openRequestDraft({
+                                      kind: "ticket",
+                                      id: ticket.id,
+                                      title: ticket.name,
+                                    })
+                                  : undefined
+                              }
+                            />
+                          );
+                        })}
+                      </View>
+                    ) : (
+                      <Text style={styles.emptyLabel}>No tickets are set up yet.</Text>
+                    )}
+                  </View>
+                </ScrollView>
+              </View>
+            </View>
+          )}
 
           <Modal
             animationType="fade"
@@ -566,6 +632,24 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   sectionTabButton: {
+    flex: 1,
+  },
+  contentViewport: {
+    flex: 1,
+    position: "relative",
+  },
+  panelPane: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  panelPaneVisible: {
+    opacity: 1,
+    zIndex: 1,
+  },
+  panelPaneHidden: {
+    opacity: 0,
+    zIndex: 0,
+  },
+  panelScroll: {
     flex: 1,
   },
   scrollContent: {

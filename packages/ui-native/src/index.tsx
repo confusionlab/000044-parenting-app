@@ -37,7 +37,7 @@ import sharedPaperTextureSource from "./assets/paper.png";
 const maxPaperTabDepth = 6;
 const defaultPaperTextureOpacity = 1;
 const PaperTextureContext = createContext<ImageSourcePropType | null>(null);
-type PaperTextureBlendMode = "multiply" | "overlay";
+type PaperTextureBlendMode = "color-burn" | "overlay";
 
 function adjustHexColor(hex: string, amount: number) {
   const normalized = hex.replace("#", "");
@@ -104,16 +104,16 @@ function resolvePaperTextureBlendMode(color: string): PaperTextureBlendMode {
     0.7152 * linearize(green!) +
     0.0722 * linearize(blue!);
 
-  return luminance >= 0.7 ? "multiply" : "overlay";
+  return luminance >= 0.7 ? "color-burn" : "overlay";
 }
 
 function resolvePaperTextureBlendStyle(
   color: string,
-  multiplyStyle: Record<string, unknown>,
+  burnStyle: Record<string, unknown>,
   overlayStyle: Record<string, unknown>,
 ): StyleProp<ImageStyle> {
-  return (resolvePaperTextureBlendMode(color) === "multiply"
-    ? multiplyStyle
+  return (resolvePaperTextureBlendMode(color) === "color-burn"
+    ? burnStyle
     : overlayStyle) as StyleProp<ImageStyle>;
 }
 
@@ -146,7 +146,7 @@ function PaperTextureLayer({
         styles.paperTextureLayer,
         resolvePaperTextureBlendStyle(
           backgroundColor,
-          styles.paperTextureLayerMultiply,
+          styles.paperTextureLayerBurn,
           styles.paperTextureLayerOverlay,
         ),
         {
@@ -234,6 +234,9 @@ export function PaperBackdrop({
 
   function handleLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
+    if ((width === 0 || height === 0) && backdropSize.width > 0 && backdropSize.height > 0) {
+      return;
+    }
     if (width === backdropSize.width && height === backdropSize.height) {
       return;
     }
@@ -284,6 +287,9 @@ export function PaperPanel({
 
   function handleLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
+    if ((width === 0 || height === 0) && panelSize.width > 0 && panelSize.height > 0) {
+      return;
+    }
     if (width === panelSize.width && height === panelSize.height) {
       return;
     }
@@ -673,8 +679,8 @@ const styles = StyleSheet.create({
   paperTextureLayer: {
     ...StyleSheet.absoluteFillObject,
   },
-  paperTextureLayerMultiply: {
-    mixBlendMode: "multiply",
+  paperTextureLayerBurn: {
+    mixBlendMode: "color-burn",
   },
   paperTextureLayerOverlay: {
     mixBlendMode: "overlay",
