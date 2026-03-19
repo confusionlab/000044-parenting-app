@@ -1,5 +1,7 @@
-import type { PropsWithChildren } from "react";
+import { useRef, type PropsWithChildren } from "react";
 import {
+  Animated,
+  Easing,
   Image,
   Pressable,
   StyleSheet,
@@ -13,6 +15,7 @@ import {
 import { colors, radii, spacing, typography } from "@repo/design-tokens";
 
 const sharedPaperTextureSource: ImageSourcePropType = require("./assets/paper.png");
+const maxPaperTabDepth = 8;
 
 export function Surface({
   children,
@@ -67,7 +70,9 @@ export function PaperTabButton({
   textureOpacity?: number;
   textureSource?: ImageSourcePropType;
 }>) {
-  const depth = active ? 8 : 4;
+  const restingOffset = active ? 4 : 0;
+  const pressTravel = maxPaperTabDepth - restingOffset;
+  const pressOffset = useRef(new Animated.Value(0)).current;
   const palette = active
     ? {
         face: colors.sun,
@@ -80,39 +85,55 @@ export function PaperTabButton({
         border: colors.line,
       };
 
+  function animatePress(toValue: number) {
+    Animated.timing(pressOffset, {
+      toValue,
+      duration: toValue > 0 ? 90 : 140,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+  }
+
   return (
     <Pressable
       disabled={disabled}
       onPress={onPress}
+      onPressIn={() => animatePress(pressTravel)}
+      onPressOut={() => animatePress(0)}
       style={[stretch ? styles.paperTabStretch : null, style, disabled ? styles.paperTabDisabled : null]}
     >
-      {({ pressed }) => (
-        <View style={[styles.paperTabRoot, { paddingBottom: depth }]}>
-          <View
-            pointerEvents="none"
-            style={[styles.paperTabEdge, { backgroundColor: palette.edge, top: depth }]}
-          />
-          <View
-            style={[
-              styles.paperTabFace,
-              {
-                backgroundColor: palette.face,
-                borderColor: palette.border,
-                transform: [{ translateY: pressed ? depth : 0 }],
-              },
-            ]}
-          >
-            {textureSource ? (
-              <Image
-                resizeMode="cover"
-                source={textureSource}
-                style={[styles.paperTexture, { opacity: textureOpacity }]}
-              />
-            ) : null}
-            <View style={styles.paperTabContent}>{children}</View>
-          </View>
-        </View>
-      )}
+      <View style={[styles.paperTabRoot, { paddingBottom: maxPaperTabDepth }]}>
+        <View
+          pointerEvents="none"
+          style={[styles.paperTabEdge, { backgroundColor: palette.edge, top: maxPaperTabDepth }]}
+        />
+        <Animated.View
+          style={[
+            styles.paperTabFace,
+            {
+              backgroundColor: palette.face,
+              borderColor: palette.border,
+              transform: [
+                {
+                  translateY: pressOffset.interpolate({
+                    inputRange: [0, pressTravel],
+                    outputRange: [restingOffset, maxPaperTabDepth],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          {textureSource ? (
+            <Image
+              resizeMode="cover"
+              source={textureSource}
+              style={[styles.paperTexture, { opacity: textureOpacity }]}
+            />
+          ) : null}
+          <View style={styles.paperTabContent}>{children}</View>
+        </Animated.View>
+      </View>
     </Pressable>
   );
 }
