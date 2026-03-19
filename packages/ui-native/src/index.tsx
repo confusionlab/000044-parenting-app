@@ -1,4 +1,4 @@
-import { useRef, type PropsWithChildren } from "react";
+import { useEffect, useRef, type PropsWithChildren } from "react";
 import {
   Animated,
   Easing,
@@ -15,7 +15,7 @@ import {
 import { colors, radii, spacing, typography } from "@repo/design-tokens";
 
 const sharedPaperTextureSource: ImageSourcePropType = require("./assets/paper.png");
-const maxPaperTabDepth = 8;
+const maxPaperTabDepth = 6;
 
 export function Surface({
   children,
@@ -70,9 +70,8 @@ export function PaperTabButton({
   textureOpacity?: number;
   textureSource?: ImageSourcePropType;
 }>) {
-  const restingOffset = active ? 4 : 0;
-  const pressTravel = maxPaperTabDepth - restingOffset;
-  const pressOffset = useRef(new Animated.Value(0)).current;
+  const restingOffset = 0;
+  const faceOffset = useRef(new Animated.Value(restingOffset)).current;
   const palette = active
     ? {
         face: colors.sun,
@@ -85,8 +84,19 @@ export function PaperTabButton({
         border: colors.line,
       };
 
-  function animatePress(toValue: number) {
-    Animated.timing(pressOffset, {
+  useEffect(() => {
+    faceOffset.stopAnimation();
+    Animated.timing(faceOffset, {
+      toValue: restingOffset,
+      duration: 140,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+  }, [faceOffset, restingOffset]);
+
+  function animateFace(toValue: number) {
+    faceOffset.stopAnimation();
+    Animated.timing(faceOffset, {
       toValue,
       duration: toValue > 0 ? 90 : 140,
       easing: Easing.bezier(0.22, 1, 0.36, 1),
@@ -98,8 +108,8 @@ export function PaperTabButton({
     <Pressable
       disabled={disabled}
       onPress={onPress}
-      onPressIn={() => animatePress(pressTravel)}
-      onPressOut={() => animatePress(0)}
+      onPressIn={() => animateFace(maxPaperTabDepth)}
+      onPressOut={() => animateFace(restingOffset)}
       style={[stretch ? styles.paperTabStretch : null, style, disabled ? styles.paperTabDisabled : null]}
     >
       <View style={[styles.paperTabRoot, { paddingBottom: maxPaperTabDepth }]}>
@@ -113,14 +123,7 @@ export function PaperTabButton({
             {
               backgroundColor: palette.face,
               borderColor: palette.border,
-              transform: [
-                {
-                  translateY: pressOffset.interpolate({
-                    inputRange: [0, pressTravel],
-                    outputRange: [restingOffset, maxPaperTabDepth],
-                  }),
-                },
-              ],
+              transform: [{ translateY: faceOffset }],
             },
           ]}
         >
