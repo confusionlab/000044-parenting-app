@@ -12,7 +12,7 @@ import {
 
 import { colors, radii, spacing, typography } from "@repo/design-tokens";
 
-const sharedPaperTextureSource: ImageSourcePropType | undefined = undefined;
+const sharedPaperTextureSource: ImageSourcePropType = require("./assets/paper.png");
 
 export function Surface({
   children,

@@ -10,7 +10,6 @@ import {
 } from "@clerk/clerk-expo";
 import { useMutation, useQuery } from "convex/react";
 import * as Linking from "expo-linking";
-import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
@@ -90,6 +89,31 @@ const unlockDefinitions = getUnlockDefinitions();
 const unlockNameById = new Map(
   unlockDefinitions.map((unlock) => [unlock.id, unlock.name] as const),
 );
+type ImagePickerModule = typeof import("expo-image-picker");
+
+let imagePickerModulePromise: Promise<ImagePickerModule> | null = null;
+
+function normalizeImagePickerError(error: unknown) {
+  if (
+    error instanceof Error &&
+    /ExponentImagePicker|expo-image-picker|native module/i.test(error.message)
+  ) {
+    return new Error(
+      "Image uploads need a rebuilt native app. Run `pnpm ios` or `pnpm android` in `apps/native`, then reopen the dev client.",
+    );
+  }
+  return error instanceof Error ? error : new Error("Could not open the image picker.");
+}
+
+async function loadImagePickerModule() {
+  try {
+    imagePickerModulePromise ??= import("expo-image-picker");
+    return await imagePickerModulePromise;
+  } catch (error) {
+    imagePickerModulePromise = null;
+    throw normalizeImagePickerError(error);
+  }
+}
 
 function getWorldParameterFieldKey(
   ownerScopeType: "child" | "family_shared",
@@ -1000,13 +1024,14 @@ function ConfigSection({
     setUploadingWorldParameterKey(fieldKey);
     setWorldParameterError(null);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const imagePicker = await loadImagePickerModule();
+      const permission = await imagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
         throw new Error("Photo library access is required to upload images.");
       }
 
-      const pickerResult = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      const pickerResult = await imagePicker.launchImageLibraryAsync({
+        mediaTypes: imagePicker.MediaTypeOptions.Images,
         allowsEditing: false,
         quality: 0.9,
       });
@@ -1065,9 +1090,10 @@ function ConfigSection({
         mediaId,
       );
     } catch (uploadError) {
+      const normalizedError = normalizeImagePickerError(uploadError);
       setWorldParameterError(
-        uploadError instanceof Error
-          ? uploadError.message
+        normalizedError instanceof Error
+          ? normalizedError.message
           : "Could not upload image.",
       );
     } finally {
