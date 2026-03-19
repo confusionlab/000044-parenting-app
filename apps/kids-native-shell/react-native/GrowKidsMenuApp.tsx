@@ -473,12 +473,12 @@ function ActionMenuCard({
   width: number;
 }) {
   return (
-    <View style={[styles.actionMenuCard, { width }]}>
-      <Image
-        source={paperTextureSource}
-        resizeMode="repeat"
-        style={styles.actionMenuCardTexture}
-      />
+    <PaperPanel
+      backgroundColor={colors.sandLight}
+      radius={28}
+      style={[styles.actionMenuCard, { width }]}
+      textureOpacity={0.22}
+    >
       <View style={styles.actionMenuCardTextBlock}>
         <Text numberOfLines={2} style={styles.actionMenuCardTitle}>
           {item.title}
@@ -502,7 +502,7 @@ function ActionMenuCard({
         leading={<SvgXml xml={figmaCheckIconXml} width={16} height={13} />}
         style={styles.actionMenuCardButton}
       />
-    </View>
+    </PaperPanel>
   );
 }
 
@@ -602,12 +602,9 @@ const styles = StyleSheet.create({
   },
   actionMenuCard: {
     minHeight: 196,
-    borderRadius: 28,
-    backgroundColor: colors.sandLight,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 12,
-    overflow: "hidden",
     borderWidth: 1,
     borderColor: "rgba(120, 102, 63, 0.08)",
     shadowColor: "#C5B28A",
@@ -615,10 +612,6 @@ const styles = StyleSheet.create({
     shadowRadius: 0,
     shadowOffset: { width: 4, height: 6 },
     elevation: 3,
-  },
-  actionMenuCardTexture: {
-    ...StyleSheet.absoluteFillObject,
-    mixBlendMode: "overlay",
   },
   actionMenuCardTextBlock: {
     gap: 2,

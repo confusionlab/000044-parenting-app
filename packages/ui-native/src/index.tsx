@@ -121,9 +121,9 @@ export function Surface({
     grass: colors.grass,
   }[tone];
   return (
-    <View style={[styles.surface, { backgroundColor: background }]}>
+    <PaperPanel backgroundColor={background} style={styles.surface}>
       {children}
-    </View>
+    </PaperPanel>
   );
 }
 
