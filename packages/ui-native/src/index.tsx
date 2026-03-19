@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
   type PropsWithChildren,
 } from "react";
 import {
@@ -13,6 +14,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
   type ImageSourcePropType,
   type StyleProp,
   type ViewStyle,
@@ -61,22 +63,41 @@ export function PaperBackdrop({
   children,
   opacity = 1,
   textureSource,
+  style,
 }: PropsWithChildren<{
   opacity?: number;
   textureSource?: ImageSourcePropType;
+  style?: StyleProp<ViewStyle>;
 }>) {
   const resolvedTextureSource = usePaperTextureSource(textureSource);
+  const [backdropSize, setBackdropSize] = useState({ width: 0, height: 0 });
+
+  function handleLayout(event: LayoutChangeEvent) {
+    const { width, height } = event.nativeEvent.layout;
+    if (width === backdropSize.width && height === backdropSize.height) {
+      return;
+    }
+    setBackdropSize({ width, height });
+  }
 
   return (
-    <View style={styles.paperBackdropRoot}>
+    <View style={[styles.paperBackdropRoot, style]} onLayout={handleLayout}>
       {resolvedTextureSource ? (
         <Image
+          pointerEvents="none"
           resizeMode="repeat"
           source={resolvedTextureSource}
-          style={[styles.paperBackdropTexture, { opacity }]}
+          style={[
+            styles.paperBackdropTexture,
+            {
+              opacity,
+              width: backdropSize.width || undefined,
+              height: backdropSize.height || undefined,
+            },
+          ]}
         />
       ) : null}
-      <View style={styles.paperBackdropContent}>{children}</View>
+      {children ? <View style={styles.paperBackdropContent}>{children}</View> : null}
     </View>
   );
 }
@@ -200,7 +221,15 @@ export function PaperTabButton({
             styles.paperTabEdge,
             { backgroundColor: palette.edge, top: maxPaperTabDepth },
           ]}
-        />
+        >
+          {resolvedTextureSource ? (
+            <Image
+              resizeMode="repeat"
+              source={resolvedTextureSource}
+              style={styles.paperTabEdgeTexture}
+            />
+          ) : null}
+        </View>
         <Animated.View
           style={[
             styles.paperTabFace,
@@ -261,7 +290,9 @@ const styles = StyleSheet.create({
     position: "relative",
   },
   paperBackdropTexture: {
-    ...StyleSheet.absoluteFillObject,
+    position: "absolute",
+    top: 0,
+    left: 0,
   },
   paperBackdropContent: {
     flex: 1,
@@ -304,6 +335,11 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderRadius: radii.pill,
+    overflow: "hidden",
+  },
+  paperTabEdgeTexture: {
+    ...StyleSheet.absoluteFillObject,
+    mixBlendMode: "color",
   },
   paperTabFace: {
     minHeight: 48,
