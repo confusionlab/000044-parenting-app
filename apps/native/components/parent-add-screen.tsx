@@ -251,7 +251,7 @@ function RequestsPanel({
         {filteredActionRequests.map((request) => {
           const busy = busyRequestId === request.requestId;
           return (
-            <PaperPanel key={request.requestId} style={styles.requestCard}>
+            <PaperPanel key={request.requestId} radius={radii.md} style={styles.requestCard}>
               <View style={styles.requestHeader}>
                 <Text style={styles.requestTitle}>{request.actionName}</Text>
                 <Text style={styles.requestMeta}>{childNames[request.childId] ?? "Child"}</Text>
@@ -286,7 +286,7 @@ function RequestsPanel({
         {filteredTicketRequests.map((request) => {
           const busy = busyRequestId === request.requestId;
           return (
-            <PaperPanel key={request.requestId} style={styles.requestCard}>
+            <PaperPanel key={request.requestId} radius={radii.md} style={styles.requestCard}>
               <View style={styles.requestHeader}>
                 <Text style={styles.requestTitle}>{request.ticketName}</Text>
                 <Text style={styles.requestMeta}>{childNames[request.childId] ?? "Child"}</Text>
@@ -1081,8 +1081,6 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     paddingHorizontal: spacing.lg,
     paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: colors.line,
     ...shadows.card,
   },
   searchInput: {
@@ -1122,8 +1120,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: colors.line,
     ...shadows.card,
   },
   favoriteCardDisabled: {
@@ -1184,8 +1180,6 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     alignSelf: "stretch",
     backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
     borderRadius: radii.md,
     paddingLeft: spacing.md,
     paddingRight: spacing.sm,
@@ -1223,9 +1217,6 @@ const styles = StyleSheet.create({
   },
   requestCard: {
     gap: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.line,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
@@ -1279,8 +1270,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
     textAlign: "center",
-    borderWidth: 1,
-    borderColor: colors.line,
     ...shadows.card,
   },
   cartSheet: {
@@ -1292,8 +1281,6 @@ const styles = StyleSheet.create({
   cartCard: {
     maxHeight: 360,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
     padding: spacing.md,
     gap: spacing.md,
     ...shadows.card,
@@ -1324,8 +1311,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.line,
     borderRadius: radii.md,
     backgroundColor: colors.paper,
     paddingHorizontal: spacing.md,
@@ -1372,8 +1357,6 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 360,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
     padding: spacing.lg,
     gap: spacing.md,
     ...shadows.card,
@@ -1394,8 +1377,6 @@ const styles = StyleSheet.create({
   confirmSummary: {
     borderRadius: radii.md,
     backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     gap: 2,

@@ -2372,7 +2372,7 @@ function ConfigSection({
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <Surface tone="sky">
+          <View style={styles.configSectionGroup}>
             <SectionHeading
               title="AI profile"
               caption="Short tone hints for the character runtime."
@@ -2443,7 +2443,7 @@ function ConfigSection({
                 void handleSaveAiProfile();
               }}
             />
-          </Surface>
+          </View>
         </ScrollView>
       ),
     },
@@ -2460,7 +2460,7 @@ function ConfigSection({
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <Surface tone="sand">
+          <View style={styles.configSectionGroup}>
             <SectionHeading
               title="World parameters"
               caption="Live values that resolve at runtime in the child app."
@@ -2500,7 +2500,7 @@ function ConfigSection({
                 No parent-facing world parameters are authored yet.
               </Text>
             ) : null}
-          </Surface>
+          </View>
         </ScrollView>
       ),
     },
@@ -3580,8 +3580,6 @@ const styles = StyleSheet.create({
   reorderableRow: {
     minHeight: 52,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -3593,11 +3591,6 @@ const styles = StyleSheet.create({
   reorderGroupSurface: {
     flex: 1,
     minHeight: 1,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.paper,
     gap: spacing.md,
   },
   reorderList: {
@@ -3652,8 +3645,6 @@ const styles = StyleSheet.create({
     minWidth: 128,
     flexGrow: 1,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.paperStrong,
     padding: spacing.md,
     gap: 4,
@@ -3693,8 +3684,6 @@ const styles = StyleSheet.create({
   },
   questBoardCard: {
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.paperStrong,
     padding: spacing.md,
     gap: 6,
@@ -3709,8 +3698,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: 6,
     backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
   },
   questBoardStateBadge: {
     backgroundColor: colors.sky,
@@ -3780,8 +3767,6 @@ const styles = StyleSheet.create({
   selectMenu: {
     position: "absolute",
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.paperStrong,
     overflow: "hidden",
     zIndex: 41,
@@ -3920,8 +3905,6 @@ const styles = StyleSheet.create({
   },
   requestCard: {
     gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.line,
     borderRadius: radii.md,
     padding: spacing.md,
     backgroundColor: colors.paperStrong,
@@ -3933,8 +3916,6 @@ const styles = StyleSheet.create({
   },
   chip: {
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -3958,6 +3939,9 @@ const styles = StyleSheet.create({
   configureSection: {
     flex: 1,
   },
+  configSectionGroup: {
+    gap: spacing.md,
+  },
   configTabScroll: {
     flex: 1,
   },
@@ -3976,8 +3960,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.line,
     backgroundColor: colors.paperStrong,
   },
   worldParameterFieldHeader: {
@@ -4082,8 +4064,6 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     maxHeight: "88%",
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
     padding: spacing.lg,
     gap: spacing.md,
     ...shadows.card,
@@ -4151,8 +4131,6 @@ const styles = StyleSheet.create({
     minHeight: 88,
     borderRadius: radii.lg,
     backgroundColor: colors.paperStrong,
-    borderWidth: 1,
-    borderColor: colors.line,
     padding: spacing.md,
     gap: spacing.xs,
     flexDirection: "row",
