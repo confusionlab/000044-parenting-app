@@ -22,7 +22,6 @@ import {
 import {
   AppButton,
   PaperBackdrop,
-  PaperTabButton,
   PaperTextureProvider,
   Pill,
   SectionHeading,
@@ -57,14 +56,13 @@ const panelThemes: Record<
   PanelKey,
   {
     fill: string;
-    shadow: string;
     text: string;
   }
 > = {
-  actions: { fill: "#98A8FF", shadow: "#82612B", text: "#FFFFFF" },
-  points: { fill: "#F0AF00", shadow: "#8E6923", text: "#FFFFFF" },
-  tickets: { fill: "#EE9AA4", shadow: "#93604E", text: "#FFFFFF" },
-  quests: { fill: "#A8D09B", shadow: "#6E5A30", text: "#FFFFFF" },
+  actions: { fill: "#98A8FF", text: "#FFFFFF" },
+  points: { fill: "#F0AF00", text: "#FFFFFF" },
+  tickets: { fill: "#EE9AA4", text: "#FFFFFF" },
+  quests: { fill: "#A8D09B", text: "#FFFFFF" },
 };
 
 type MenuGridItem = {
@@ -241,28 +239,18 @@ export function GrowKidsMenuApp({
             {panelOrder.map((panel) => {
               const active = panel === activePanel;
               return (
-                <PaperTabButton
+                <AppButton
                   key={panel}
-                  active={active}
+                  label={panel[0]!.toUpperCase() + panel.slice(1)}
                   onPress={() => setActivePanel(panel)}
-                  activePalette={{
-                    face: panelThemes[panel].fill,
-                    edge: panelThemes[panel].shadow,
-                    border: panelThemes[panel].fill,
-                  }}
+                  tone="ghost"
+                  size="lg"
+                  faceColor={active ? panelThemes[panel].fill : colors.paperStrong}
+                  textColor={active ? panelThemes[panel].text : colors.inkSoft}
                   style={{ width: tabWidth }}
                   faceStyle={styles.topTabFace}
-                  contentStyle={styles.topTabContent}
-                >
-                  <Text
-                    style={[
-                      styles.topTabLabel,
-                      active ? styles.topTabLabelActive : styles.topTabLabelInactive,
-                    ]}
-                  >
-                    {panel[0]!.toUpperCase() + panel.slice(1)}
-                  </Text>
-                </PaperTabButton>
+                  labelStyle={styles.topTabLabel}
+                />
               );
             })}
           </View>
@@ -642,19 +630,10 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     paddingHorizontal: 20,
   },
-  topTabContent: {
-    minHeight: 30,
-  },
   topTabLabel: {
     fontSize: 22,
     lineHeight: 28,
     fontWeight: "800",
-  },
-  topTabLabelActive: {
-    color: colors.paperStrong,
-  },
-  topTabLabelInactive: {
-    color: colors.inkSoft,
   },
   scrollContent: {
     paddingBottom: 40,

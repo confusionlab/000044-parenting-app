@@ -143,6 +143,10 @@ export function AppButton({
   size = "md",
   leading,
   style,
+  faceStyle,
+  contentStyle,
+  faceColor,
+  textColor,
   labelStyle,
 }: {
   label: string;
@@ -151,6 +155,10 @@ export function AppButton({
   size?: "sm" | "md" | "lg";
   leading?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  faceStyle?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
+  faceColor?: string;
+  textColor?: string;
   labelStyle?: StyleProp<TextStyle>;
 }) {
   const palette = {
@@ -175,8 +183,10 @@ export function AppButton({
       color: colors.paperStrong,
     },
   }[tone];
-  const edgeColor = adjustHexColor(palette.face, -0.28);
-  const borderColor = adjustHexColor(palette.face, -0.12);
+  const resolvedFaceColor = faceColor ?? palette.face;
+  const resolvedTextColor = textColor ?? palette.color;
+  const edgeColor = adjustHexColor(resolvedFaceColor, -0.28);
+  const borderColor = adjustHexColor(resolvedFaceColor, -0.12);
   const sizeStyle = {
     sm: styles.buttonBackgroundSm,
     md: styles.buttonBackgroundMd,
@@ -239,10 +249,11 @@ export function AppButton({
             styles.buttonFace,
             sizeStyle,
             {
-              backgroundColor: palette.face,
+              backgroundColor: resolvedFaceColor,
               borderColor,
               transform: [{ translateY: faceOffset }],
             },
+            faceStyle,
           ]}
         >
           {textureSource ? (
@@ -252,13 +263,13 @@ export function AppButton({
               style={styles.buttonTexture}
             />
           ) : null}
-          <View style={styles.buttonContent}>
+          <View style={[styles.buttonContent, contentStyle]}>
             {leading}
             <Text
               style={[
                 styles.buttonLabel,
                 labelSizeStyle,
-                { color: palette.color },
+                { color: resolvedTextColor },
                 labelStyle,
               ]}
             >
