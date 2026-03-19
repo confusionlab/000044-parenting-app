@@ -419,41 +419,44 @@ export function GrowKidsMenuApp({
           >
             <View style={styles.modalBackdrop}>
               <View style={styles.modalCard}>
-                <PaperBackdrop opacity={0.22} style={styles.modalPaper}>
-                  <View style={styles.modalContent}>
-                    <Text style={styles.modalTitle}>
-                      {pendingRequest?.kind === "action"
-                        ? `Have you done ${pendingRequest.title}?`
-                        : "Request ticket?"}
+                <Image
+                  source={paperTextureSource}
+                  resizeMode="repeat"
+                  style={styles.modalCardTexture}
+                />
+                <View style={styles.modalContent}>
+                  <Text style={styles.modalTitle}>
+                    {pendingRequest?.kind === "action"
+                      ? `Have you done ${pendingRequest.title}?`
+                      : "Request ticket?"}
+                  </Text>
+                  {pendingRequest?.kind === "ticket" ? (
+                    <Text style={styles.modalBody}>
+                      {pendingRequest.title}
                     </Text>
-                    {pendingRequest?.kind === "ticket" ? (
-                      <Text style={styles.modalBody}>
-                        {pendingRequest.title}
-                      </Text>
-                    ) : null}
-                    {requestFeedback ? (
-                      <Text style={styles.requestFeedback}>{requestFeedback}</Text>
-                    ) : null}
-                    <View style={styles.modalActions}>
-                      <AppButton
-                        label="Cancel"
-                        onPress={() => {
-                          if (!isSubmitting) {
-                            setPendingRequest(null);
-                          }
-                        }}
-                        tone="ghost"
-                        size="md"
-                      />
-                      <AppButton
-                        label={isSubmitting ? "Sending..." : "Confirm"}
-                        onPress={submitPendingRequest}
-                        tone="primary"
-                        size="md"
-                      />
-                    </View>
+                  ) : null}
+                  {requestFeedback ? (
+                    <Text style={styles.requestFeedback}>{requestFeedback}</Text>
+                  ) : null}
+                  <View style={styles.modalActions}>
+                    <AppButton
+                      label="Cancel"
+                      onPress={() => {
+                        if (!isSubmitting) {
+                          setPendingRequest(null);
+                        }
+                      }}
+                      tone="ghost"
+                      size="md"
+                    />
+                    <AppButton
+                      label={isSubmitting ? "Sending..." : "Confirm"}
+                      onPress={submitPendingRequest}
+                      tone="primary"
+                      size="md"
+                    />
                   </View>
-                </PaperBackdrop>
+                </View>
               </View>
             </View>
           </Modal>
@@ -732,10 +735,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     ...shadows.card,
   },
-  modalPaper: {
-    backgroundColor: colors.paper,
+  modalCardTexture: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0.22,
+    mixBlendMode: "overlay",
   },
   modalContent: {
+    position: "relative",
     padding: spacing.lg,
     gap: spacing.md,
   },
