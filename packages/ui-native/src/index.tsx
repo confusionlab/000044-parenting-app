@@ -71,7 +71,7 @@ export function PaperBackdrop({
     <View style={styles.paperBackdropRoot}>
       {resolvedTextureSource ? (
         <Image
-          resizeMode="cover"
+          resizeMode="repeat"
           source={resolvedTextureSource}
           style={[styles.paperBackdropTexture, { opacity }]}
         />
@@ -114,7 +114,7 @@ export function AppButton({
     <Pressable onPress={onPress} style={styles.button}>
       <View style={[styles.buttonBackground, { backgroundColor: palette.backgroundColor }]}>
         <Image
-          resizeMode="cover"
+          resizeMode="repeat"
           source={textureSource}
           style={styles.buttonTexture}
         />
@@ -213,7 +213,7 @@ export function PaperTabButton({
         >
           {resolvedTextureSource ? (
             <Image
-              resizeMode="cover"
+              resizeMode="repeat"
               source={resolvedTextureSource}
               style={[styles.paperTexture, { opacity: textureOpacity }]}
             />
