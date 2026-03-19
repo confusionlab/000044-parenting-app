@@ -694,11 +694,11 @@ const styles = StyleSheet.create({
     height: 120,
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 6,
+    paddingTop: 4,
   },
   actionMenuCardArt: {
-    width: 88,
-    height: 100,
+    width: 148,
+    height: 112,
   },
   actionMenuCardButton: {
     alignSelf: "flex-end",
