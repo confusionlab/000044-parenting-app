@@ -6,7 +6,12 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
-import { AppText as Text, AppTextInput as TextInput } from "@repo/ui-native";
+import {
+  AppButton,
+  AppText as Text,
+  AppTextInput as TextInput,
+  PaperPanel,
+} from "@repo/ui-native";
 
 import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
@@ -149,12 +154,14 @@ function FavoriteCard({
     <Pressable
       disabled={disabled}
       onPress={onPress}
-      style={[styles.favoriteCard, !active ? styles.favoriteCardDisabled : null]}
+      style={styles.favoriteCardPressable}
     >
-      <Text numberOfLines={2} style={styles.favoriteTitle}>
-        {title}
-      </Text>
-      <Text style={styles.favoriteMeta}>{meta}</Text>
+      <PaperPanel style={[styles.favoriteCard, !active ? styles.favoriteCardDisabled : null]}>
+        <Text numberOfLines={2} style={styles.favoriteTitle}>
+          {title}
+        </Text>
+        <Text style={styles.favoriteMeta}>{meta}</Text>
+      </PaperPanel>
     </Pressable>
   );
 }
@@ -178,11 +185,20 @@ function ItemRow({
         {title}
       </Text>
       <Text style={styles.itemPoints}>{pointsLabel}</Text>
-      <Pressable disabled={disabled} onPress={onPress} style={[styles.addButton, disabled ? styles.addButtonDisabled : null]}>
-        <Text style={[styles.addButtonLabel, actionLabel === "cart" ? styles.addButtonLabelCart : null]}>
-          {actionLabel === "cart" ? "🛒" : actionLabel}
-        </Text>
-      </Pressable>
+      <AppButton
+        accessibilityLabel={actionLabel === "cart" ? `Add ${title} ticket` : `Add ${title}`}
+        disabled={disabled}
+        onPress={onPress}
+        tone="ghost"
+        size="sm"
+        shape="circle"
+        style={styles.addButton}
+        leading={
+          <Text style={[styles.addButtonIcon, actionLabel === "cart" ? styles.addButtonIconCart : null]}>
+            {actionLabel === "cart" ? "🛒" : actionLabel}
+          </Text>
+        }
+      />
     </View>
   );
 }
@@ -229,52 +245,72 @@ function RequestsPanel({
 
   return (
     <View style={styles.panelStack}>
-      <View style={styles.categoriesCard}>
+      <View style={styles.requestSection}>
         <Text style={styles.sectionLabel}>Action requests</Text>
         {filteredActionRequests.length === 0 ? <Text style={styles.emptyText}>No pending action requests.</Text> : null}
         {filteredActionRequests.map((request) => {
           const busy = busyRequestId === request.requestId;
           return (
-            <View key={request.requestId} style={styles.requestCard}>
+            <PaperPanel key={request.requestId} style={styles.requestCard}>
               <View style={styles.requestHeader}>
                 <Text style={styles.requestTitle}>{request.actionName}</Text>
                 <Text style={styles.requestMeta}>{childNames[request.childId] ?? "Child"}</Text>
               </View>
               <Text style={styles.requestNote}>{request.noteText || "No note"}</Text>
               <View style={styles.requestActions}>
-                <Pressable onPress={() => void onApproveAction(request.requestId)} style={styles.requestApproveButton}>
-                  <Text style={styles.requestApproveLabel}>{busy ? "..." : "Approve"}</Text>
-                </Pressable>
-                <Pressable onPress={() => void onRejectAction(request.requestId)} style={styles.requestRejectButton}>
-                  <Text style={styles.requestRejectLabel}>Reject</Text>
-                </Pressable>
+                <AppButton
+                  fill
+                  size="sm"
+                  tone="accent"
+                  label={busy ? "..." : "Approve"}
+                  onPress={() => void onApproveAction(request.requestId)}
+                  style={styles.requestActionButton}
+                />
+                <AppButton
+                  fill
+                  size="sm"
+                  tone="ghost"
+                  label="Reject"
+                  onPress={() => void onRejectAction(request.requestId)}
+                  style={styles.requestActionButton}
+                />
               </View>
-            </View>
+            </PaperPanel>
           );
         })}
       </View>
 
-      <View style={styles.categoriesCard}>
+      <View style={styles.requestSection}>
         <Text style={styles.sectionLabel}>Ticket requests</Text>
         {filteredTicketRequests.length === 0 ? <Text style={styles.emptyText}>No pending ticket requests.</Text> : null}
         {filteredTicketRequests.map((request) => {
           const busy = busyRequestId === request.requestId;
           return (
-            <View key={request.requestId} style={styles.requestCard}>
+            <PaperPanel key={request.requestId} style={styles.requestCard}>
               <View style={styles.requestHeader}>
                 <Text style={styles.requestTitle}>{request.ticketName}</Text>
                 <Text style={styles.requestMeta}>{childNames[request.childId] ?? "Child"}</Text>
               </View>
               <Text style={styles.requestNote}>{formatTypedPointsLabel(request.costPoints, request.pointTypeName)}</Text>
               <View style={styles.requestActions}>
-                <Pressable onPress={() => void onApproveTicket(request.requestId)} style={styles.requestApproveButton}>
-                  <Text style={styles.requestApproveLabel}>{busy ? "..." : "Approve"}</Text>
-                </Pressable>
-                <Pressable onPress={() => void onRejectTicket(request.requestId)} style={styles.requestRejectButton}>
-                  <Text style={styles.requestRejectLabel}>Reject</Text>
-                </Pressable>
+                <AppButton
+                  fill
+                  size="sm"
+                  tone="accent"
+                  label={busy ? "..." : "Approve"}
+                  onPress={() => void onApproveTicket(request.requestId)}
+                  style={styles.requestActionButton}
+                />
+                <AppButton
+                  fill
+                  size="sm"
+                  tone="ghost"
+                  label="Reject"
+                  onPress={() => void onRejectTicket(request.requestId)}
+                  style={styles.requestActionButton}
+                />
               </View>
-            </View>
+            </PaperPanel>
           );
         })}
       </View>
@@ -424,7 +460,7 @@ function CategoryPanel({
 
       <View>
         <Text style={styles.sectionLabel}>Categories</Text>
-        <View style={styles.categoriesCard}>
+        <View style={styles.categoriesSection}>
           {rootCategories.map((categoryId) => renderCategory(categoryId, 0))}
           {uncategorizedItems.length ? (
             <View style={styles.categoryGroup}>
@@ -824,14 +860,16 @@ export function ParentAddScreen({
           activeTabLabelStyle={styles.topTabLabelActive}
           betweenContent={
             <ParentScreenInset>
-              <View style={styles.searchWrap}>
-                <TextInput
-                  value={search}
-                  onChangeText={(value) => setSearchByPanel((current) => ({ ...current, [activePanel]: value }))}
-                  placeholder="Search"
-                  placeholderTextColor="rgba(15, 15, 15, 0.45)"
-                  style={styles.searchInput}
-                />
+            <View style={styles.searchWrap}>
+                <PaperPanel radius={28} style={styles.searchPanel}>
+                  <TextInput
+                    value={search}
+                    onChangeText={(value) => setSearchByPanel((current) => ({ ...current, [activePanel]: value }))}
+                    placeholder="Search"
+                    placeholderTextColor="rgba(15, 15, 15, 0.45)"
+                    style={styles.searchInput}
+                  />
+                </PaperPanel>
               </View>
             </ParentScreenInset>
           }
@@ -851,15 +889,13 @@ export function ParentAddScreen({
 
       {activePanel === "action" && cartOpen ? (
         <View style={[styles.cartSheet, { bottom: bottomNavOffset + 16 }]}>
-          <View style={styles.cartCard}>
+          <PaperPanel style={styles.cartCard}>
             <View style={styles.cartHeader}>
               <View style={{ gap: 4 }}>
                 <Text style={styles.cartTitle}>Submission list</Text>
                 <Text style={styles.cartSubtitle}>{selectedChild.name}</Text>
               </View>
-              <Pressable onPress={() => setCartOpen(false)} style={styles.cartCloseButton}>
-                <Text style={styles.cartCloseLabel}>Close</Text>
-              </Pressable>
+              <AppButton label="Close" onPress={() => setCartOpen(false)} tone="ghost" size="sm" />
             </View>
 
             <ScrollView style={styles.cartList} contentContainerStyle={styles.cartListContent}>
@@ -885,26 +921,27 @@ export function ParentAddScreen({
             {submitError ? <Text style={styles.errorText}>{submitError}</Text> : null}
 
             <View style={styles.cartActions}>
-              <Pressable
+              <AppButton
+                fill
+                size="md"
+                tone="ghost"
+                label="Clear"
                 onPress={() =>
                   setPendingEntries((current) => current.filter((entry) => entry.childId !== selectedChild.id))
                 }
-                style={styles.cartSecondaryButton}
-              >
-                <Text style={styles.cartSecondaryLabel}>Clear</Text>
-              </Pressable>
-              <Pressable
+                style={styles.cartActionButton}
+              />
+              <AppButton
+                fill
+                size="md"
+                tone="secondary"
+                label={submittingCart ? "Submitting..." : "Submit"}
                 onPress={() => void submitCart()}
-                style={[
-                  styles.cartPrimaryButton,
-                  groupedSelectedChildEntries.length === 0 ? styles.cartPrimaryButtonDisabled : null,
-                ]}
                 disabled={groupedSelectedChildEntries.length === 0 || submittingCart}
-              >
-                <Text style={styles.cartPrimaryLabel}>{submittingCart ? "Submitting..." : "Submit"}</Text>
-              </Pressable>
+                style={styles.cartActionButton}
+              />
             </View>
-          </View>
+          </PaperPanel>
         </View>
       ) : null}
 
@@ -920,7 +957,7 @@ export function ParentAddScreen({
         }}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.confirmCard}>
+          <PaperPanel style={styles.confirmCard}>
             <View style={styles.confirmHeader}>
               <Text style={styles.confirmTitle}>Buy ticket?</Text>
               <Text style={styles.confirmSubtitle}>{selectedChild.name}</Text>
@@ -938,28 +975,29 @@ export function ParentAddScreen({
             </Text>
             {ticketError ? <Text style={styles.errorText}>{ticketError}</Text> : null}
             <View style={styles.confirmActions}>
-              <Pressable
+              <AppButton
+                fill
+                size="md"
+                tone="ghost"
+                label="Cancel"
                 onPress={() => {
                   setTicketToConfirmId(null);
                   setTicketError(null);
                 }}
                 disabled={submittingTicket}
-                style={styles.confirmSecondaryButton}
-              >
-                <Text style={styles.confirmSecondaryLabel}>Cancel</Text>
-              </Pressable>
-              <Pressable
+                style={styles.confirmActionButton}
+              />
+              <AppButton
+                fill
+                size="md"
+                tone="secondary"
+                label={submittingTicket ? "Buying..." : "Confirm"}
                 onPress={() => void confirmTicketPurchase()}
                 disabled={!ticketToConfirm || submittingTicket}
-                style={[
-                  styles.confirmPrimaryButton,
-                  !ticketToConfirm || submittingTicket ? styles.confirmPrimaryButtonDisabled : null,
-                ]}
-              >
-                <Text style={styles.confirmPrimaryLabel}>{submittingTicket ? "Buying..." : "Confirm"}</Text>
-              </Pressable>
+                style={styles.confirmActionButton}
+              />
             </View>
-          </View>
+          </PaperPanel>
         </View>
       </Modal>
     </View>
@@ -1037,8 +1075,10 @@ const styles = StyleSheet.create({
   topTabLabelActive: {
   },
   searchWrap: {
+    width: "100%",
+  },
+  searchPanel: {
     borderRadius: 28,
-    backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.lg,
     paddingVertical: 4,
     borderWidth: 1,
@@ -1072,11 +1112,13 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     width: "100%",
   },
+  favoriteCardPressable: {
+    borderRadius: 28,
+  },
   favoriteCard: {
     width: 132,
     height: 112,
     borderRadius: 28,
-    backgroundColor: colors.paperStrong,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
     justifyContent: "space-between",
@@ -1097,19 +1139,15 @@ const styles = StyleSheet.create({
     fontSize: typography.small.fontSize,
     fontWeight: "600",
   },
-  categoriesCard: {
+  categoriesSection: {
     width: "100%",
     maxWidth: "100%",
     alignSelf: "stretch",
-    overflow: "hidden",
-    borderRadius: radii.lg,
-    backgroundColor: colors.paperStrong,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
     gap: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.line,
-    ...shadows.card,
+  },
+  requestSection: {
+    gap: spacing.sm,
+    width: "100%",
   },
   categoryGroup: {
     gap: spacing.sm,
@@ -1169,29 +1207,22 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   addButton: {
-    minWidth: 28,
-    paddingHorizontal: 2,
-    alignItems: "center",
-    justifyContent: "center",
+    marginLeft: 2,
   },
-  addButtonDisabled: {
-    opacity: 0.35,
-  },
-  addButtonLabel: {
+  addButtonIcon: {
     color: colors.ink,
     fontSize: 30,
     lineHeight: 30,
     fontWeight: "700",
     marginTop: -1,
   },
-  addButtonLabelCart: {
+  addButtonIconCart: {
     fontSize: 20,
     lineHeight: 22,
     marginTop: 0,
   },
   requestCard: {
     gap: spacing.sm,
-    backgroundColor: colors.paper,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.line,
@@ -1222,31 +1253,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
   },
-  requestApproveButton: {
+  requestActionButton: {
     flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.coral,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  requestApproveLabel: {
-    color: "#ffffff",
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
-  },
-  requestRejectButton: {
-    flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.paperStrong,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  requestRejectLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
   },
   emptyText: {
     color: colors.inkSoft,
@@ -1284,7 +1292,6 @@ const styles = StyleSheet.create({
   cartCard: {
     maxHeight: 360,
     borderRadius: radii.lg,
-    backgroundColor: colors.paperStrong,
     borderWidth: 1,
     borderColor: colors.line,
     padding: spacing.md,
@@ -1306,19 +1313,6 @@ const styles = StyleSheet.create({
     color: colors.inkSoft,
     fontSize: typography.small.fontSize,
     fontWeight: "600",
-  },
-  cartCloseButton: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  cartCloseLabel: {
-    color: colors.ink,
-    fontSize: typography.small.fontSize,
-    fontWeight: "700",
   },
   cartList: {
     maxHeight: 180,
@@ -1364,34 +1358,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
   },
-  cartSecondaryButton: {
+  cartActionButton: {
     flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  cartSecondaryLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
-  },
-  cartPrimaryButton: {
-    flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.sun,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  cartPrimaryButtonDisabled: {
-    opacity: 0.5,
-  },
-  cartPrimaryLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
   },
   modalOverlay: {
     flex: 1,
@@ -1404,7 +1372,6 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 360,
     borderRadius: radii.lg,
-    backgroundColor: colors.paperStrong,
     borderWidth: 1,
     borderColor: colors.line,
     padding: spacing.lg,
@@ -1451,33 +1418,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: spacing.sm,
   },
-  confirmSecondaryButton: {
+  confirmActionButton: {
     flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  confirmSecondaryLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
-  },
-  confirmPrimaryButton: {
-    flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.sun,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  confirmPrimaryButtonDisabled: {
-    opacity: 0.5,
-  },
-  confirmPrimaryLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
   },
 });

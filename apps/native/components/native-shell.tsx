@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
 } from "react";
 import {
@@ -62,6 +63,7 @@ import {
   AppTextInput as TextInput,
   AppButton,
   PaperBackdrop,
+  PaperPanel,
   PaperTextureProvider,
   Pill,
   SectionHeading,
@@ -338,7 +340,7 @@ function SignInScreen({ signInStrategy }: { signInStrategy: string | null }) {
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <TexturedScreenShell>
       <ScrollView contentContainerStyle={styles.content}>
         <Surface tone="paper">
           <SectionHeading
@@ -390,7 +392,7 @@ function SignInScreen({ signInStrategy }: { signInStrategy: string | null }) {
           />
         </Surface>
       </ScrollView>
-    </SafeAreaView>
+    </TexturedScreenShell>
   );
 }
 
@@ -2528,61 +2530,64 @@ function ConfigSection({
           ]}
         >
           {showApplyChanges ? (
-            <Pressable
+            <AppButton
               disabled={applyingConfigChanges}
               onPress={() => void onApplyChanges()}
-              style={[
-                styles.configureApplyButton,
-                applyingConfigChanges
-                  ? styles.configureApplyButtonDisabled
-                  : null,
-              ]}
-            >
-              <Text style={styles.configureApplyButtonLabel}>
-                {applyingConfigChanges ? "Applying..." : "Apply changes"}
-              </Text>
-            </Pressable>
+              tone="primary"
+              size="sm"
+              label={applyingConfigChanges ? "Applying..." : "Apply changes"}
+              style={styles.configureApplyButton}
+            />
           ) : null}
           {showConfigureFab ? (
-            <View style={styles.configFabAnchor}>
-              <Pressable
-                onPress={() => {
-                  if (activeTab === "points") {
-                    openCreateEditor("point");
-                    setShowCreateChooser(false);
-                    return;
-                  }
-                  if (activeTab === "quests") {
-                    openCreateEditor("quest");
-                    setShowCreateChooser(false);
-                    return;
-                  }
-                  setShowCreateChooser((current) => !current);
-                }}
-                style={styles.configFab}
-              >
-                <Text style={styles.configFabLabel}>+</Text>
-              </Pressable>
-
+            <>
               {showCreateChooser ? (
                 <View style={styles.configFabMenu}>
                   {createChoices.map((choice) => (
-                    <Pressable
+                    <AppButton
                       key={choice.key}
                       onPress={() => {
                         openCreateEditor(choice.key);
                         setShowCreateChooser(false);
                       }}
+                      tone="ghost"
+                      size="sm"
+                      label={choice.label}
                       style={styles.configFabMenuItem}
-                    >
-                      <Text style={styles.configFabMenuLabel}>
-                        {choice.label}
-                      </Text>
-                    </Pressable>
+                    />
                   ))}
                 </View>
               ) : null}
-            </View>
+              <View style={styles.configFabAnchor}>
+                <AppButton
+                  accessibilityLabel={
+                    activeTab === "points"
+                      ? "Create point"
+                      : activeTab === "quests"
+                        ? "Create quest"
+                        : "Open create menu"
+                  }
+                  onPress={() => {
+                    if (activeTab === "points") {
+                      openCreateEditor("point");
+                      setShowCreateChooser(false);
+                      return;
+                    }
+                    if (activeTab === "quests") {
+                      openCreateEditor("quest");
+                      setShowCreateChooser(false);
+                      return;
+                    }
+                    setShowCreateChooser((current) => !current);
+                  }}
+                  tone="secondary"
+                  size="md"
+                  shape="circle"
+                  style={styles.configFab}
+                  leading={<Text style={styles.configFabIcon}>+</Text>}
+                />
+              </View>
+            </>
           ) : null}
         </View>
       ) : null}
@@ -2594,7 +2599,7 @@ function ConfigSection({
         onRequestClose={() => setCreateOption(null)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.createModalCard}>
+          <PaperPanel style={styles.createModalCard}>
             <Text style={styles.createModalTitle}>{createTitle}</Text>
             <ScrollView
               style={styles.editModalScroll}
@@ -2606,32 +2611,29 @@ function ConfigSection({
                 : null}
             </ScrollView>
             <View style={styles.createModalActions}>
-              <Pressable
+              <AppButton
+                fill
+                size="md"
+                tone="ghost"
+                label="Cancel"
                 onPress={() => {
                   setCreateOption(null);
                   setCreateError(null);
                   resetEditorFields();
                 }}
                 style={styles.createModalSecondaryButton}
-              >
-                <Text style={styles.createModalSecondaryLabel}>Cancel</Text>
-              </Pressable>
-              <Pressable
+              />
+              <AppButton
+                fill
+                size="md"
+                tone="secondary"
+                label={createPending ? "Creating..." : "Create"}
                 onPress={() => void handleCreateSubmit()}
                 disabled={!editName.trim() || createPending}
-                style={[
-                  styles.createModalPrimaryButton,
-                  !editName.trim() || createPending
-                    ? styles.createModalPrimaryButtonDisabled
-                    : null,
-                ]}
-              >
-                <Text style={styles.createModalPrimaryLabel}>
-                  {createPending ? "Creating..." : "Create"}
-                </Text>
-              </Pressable>
+                style={styles.createModalPrimaryButton}
+              />
             </View>
-          </View>
+          </PaperPanel>
         </View>
       </Modal>
 
@@ -2642,7 +2644,7 @@ function ConfigSection({
         onRequestClose={() => setEditTarget(null)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={styles.createModalCard}>
+          <PaperPanel style={styles.createModalCard}>
             <Text style={styles.createModalTitle}>
               {editTarget
                 ? `Edit ${editTarget.kind === "point" ? "point" : editTarget.kind}`
@@ -2660,7 +2662,17 @@ function ConfigSection({
 
             <View style={styles.createModalActions}>
               {editTarget ? (
-                <Pressable
+                <AppButton
+                  fill
+                  size="md"
+                  tone="ghost"
+                  label={
+                    editTarget.kind === "quest"
+                      ? "Cancel quest"
+                      : editTarget.status === "archived"
+                        ? "Restore"
+                        : "Archive"
+                  }
                   onPress={() => void handleEditStatusToggle()}
                   style={[
                     styles.editStatusButton,
@@ -2670,51 +2682,39 @@ function ConfigSection({
                         ? styles.editRestoreButton
                         : styles.editArchiveButton,
                   ]}
-                >
-                  <Text
-                    style={[
-                      styles.editStatusButtonLabel,
-                      editTarget.kind === "quest"
-                        ? styles.editArchiveButtonLabel
-                        : editTarget.status === "archived"
-                          ? styles.editRestoreButtonLabel
-                          : styles.editArchiveButtonLabel,
-                    ]}
-                  >
-                    {editTarget.kind === "quest"
-                      ? "Cancel quest"
+                  labelStyle={[
+                    styles.editStatusButtonLabel,
+                    editTarget.kind === "quest"
+                      ? styles.editArchiveButtonLabel
                       : editTarget.status === "archived"
-                        ? "Restore"
-                        : "Archive"}
-                  </Text>
-                </Pressable>
+                        ? styles.editRestoreButtonLabel
+                        : styles.editArchiveButtonLabel,
+                  ]}
+                />
               ) : null}
-              <Pressable
+              <AppButton
+                fill
+                size="md"
+                tone="ghost"
+                label="Cancel"
                 onPress={() => {
                   setEditTarget(null);
                   setEditName("");
                   setEditError(null);
                 }}
                 style={styles.createModalSecondaryButton}
-              >
-                <Text style={styles.createModalSecondaryLabel}>Cancel</Text>
-              </Pressable>
-              <Pressable
+              />
+              <AppButton
+                fill
+                size="md"
+                tone="secondary"
+                label={editPending ? "Saving..." : "Save"}
                 onPress={() => void handleEditSubmit()}
                 disabled={!editName.trim() || editPending}
-                style={[
-                  styles.createModalPrimaryButton,
-                  !editName.trim() || editPending
-                    ? styles.createModalPrimaryButtonDisabled
-                    : null,
-                ]}
-              >
-                <Text style={styles.createModalPrimaryLabel}>
-                  {editPending ? "Saving..." : "Save"}
-                </Text>
-              </Pressable>
+                style={styles.createModalPrimaryButton}
+              />
             </View>
-          </View>
+          </PaperPanel>
         </View>
       </Modal>
     </View>
@@ -2741,7 +2741,7 @@ function ParentShell({ familyId }: { familyId: string }) {
   return (
     <PaperTextureProvider textureSource={paperTextureSource}>
       <View style={styles.shellRoot}>
-        <PaperBackdrop opacity={0.18} style={StyleSheet.absoluteFill} />
+        <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
         <SafeAreaView
           style={[styles.safeArea, styles.safeAreaTransparent]}
           edges={["top"]}
@@ -2817,34 +2817,38 @@ function ParentShell({ familyId }: { familyId: string }) {
               ]}
             >
               {[
-                { key: "add" as const, icon: "+", label: "Add" },
-                { key: "configure" as const, icon: "#", label: "Configure" },
-                { key: "more" as const, icon: "=", label: "More" },
+                { key: "add" as const, label: "Add" },
+                { key: "configure" as const, label: "Config" },
+                { key: "more" as const, label: "More" },
               ].map((item) => {
                 const active = item.key === parentView;
                 return (
-                  <Pressable
+                  <AppButton
                     key={item.key}
                     onPress={() => setParentView(item.key)}
-                    style={[
-                      styles.bottomNavItem,
-                      active ? styles.bottomNavItemActive : null,
-                    ]}
-                  >
-                    <Text style={styles.bottomNavIcon}>{item.icon}</Text>
-                    <Text
-                      style={[
-                        styles.bottomNavLabel,
-                        active ? styles.bottomNavLabelActive : null,
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </Pressable>
+                    label={item.label}
+                    tone={active ? "secondary" : "ghost"}
+                    size="md"
+                    fill
+                    style={styles.bottomNavItem}
+                  />
                 );
               })}
             </View>
           </View>
+        </SafeAreaView>
+      </View>
+    </PaperTextureProvider>
+  );
+}
+
+function TexturedScreenShell({ children }: { children: ReactNode }) {
+  return (
+    <PaperTextureProvider textureSource={paperTextureSource}>
+      <View style={styles.shellRoot}>
+        <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
+        <SafeAreaView style={[styles.safeArea, styles.safeAreaTransparent]}>
+          {children}
         </SafeAreaView>
       </View>
     </PaperTextureProvider>
@@ -2861,11 +2865,11 @@ function LoadingSurface({ label }: { label: string }) {
 
 function LoadingScreen({ label }: { label: string }) {
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <TexturedScreenShell>
       <ScrollView contentContainerStyle={styles.content}>
         <LoadingSurface label={label} />
       </ScrollView>
-    </SafeAreaView>
+    </TexturedScreenShell>
   );
 }
 
@@ -3402,11 +3406,11 @@ export function NativeShell({
           ) : viewer.membership ? (
             <ParentShell familyId={viewer.membership.familyId} />
           ) : (
-            <SafeAreaView style={styles.safeArea}>
+            <TexturedScreenShell>
               <ScrollView contentContainerStyle={styles.content}>
                 <BootstrapFamilyScreen />
               </ScrollView>
-            </SafeAreaView>
+            </TexturedScreenShell>
           )}
         </SignedIn>
       </ClerkLoaded>
@@ -3417,11 +3421,11 @@ export function NativeShell({
 const styles = StyleSheet.create({
   shellRoot: {
     flex: 1,
-    backgroundColor: "#f4efe4",
+    backgroundColor: "#D9CFBA",
   },
   safeArea: {
     flex: 1,
-    backgroundColor: "#f4efe4",
+    backgroundColor: "#D9CFBA",
   },
   safeAreaTransparent: {
     backgroundColor: "transparent",
@@ -3451,20 +3455,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   configureApplyButton: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.ink,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  configureApplyButtonDisabled: {
-    opacity: 0.65,
-  },
-  configureApplyButtonLabel: {
-    color: colors.paperStrong,
-    fontSize: typography.small.fontSize,
-    fontWeight: "800",
   },
   sectionStack: {
     gap: spacing.md,
@@ -4058,19 +4048,12 @@ const styles = StyleSheet.create({
     zIndex: 12,
   },
   configFab: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: colors.sun,
-    alignItems: "center",
-    justifyContent: "center",
     ...shadows.card,
   },
   configFabAnchor: {
-    position: "relative",
     alignItems: "flex-end",
   },
-  configFabLabel: {
+  configFabIcon: {
     color: colors.ink,
     fontSize: 34,
     lineHeight: 34,
@@ -4085,18 +4068,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   configFabMenuItem: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.paperStrong,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     ...shadows.card,
-  },
-  configFabMenuLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
   },
   modalBackdrop: {
     flex: 1,
@@ -4110,7 +4082,6 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     maxHeight: "88%",
     borderRadius: radii.lg,
-    backgroundColor: colors.paperStrong,
     borderWidth: 1,
     borderColor: colors.line,
     padding: spacing.lg,
@@ -4141,12 +4112,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   editStatusButton: {
-    borderRadius: radii.pill,
-    backgroundColor: colors.paper,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    alignItems: "center",
-    justifyContent: "center",
+    flex: 1.2,
   },
   editStatusButtonLabel: {
     fontSize: typography.body.fontSize,
@@ -4169,32 +4135,9 @@ const styles = StyleSheet.create({
   },
   createModalSecondaryButton: {
     flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.paper,
-    borderWidth: 1,
-    borderColor: colors.line,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  createModalSecondaryLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
   },
   createModalPrimaryButton: {
     flex: 1,
-    borderRadius: radii.pill,
-    backgroundColor: colors.sun,
-    paddingVertical: 12,
-    alignItems: "center",
-  },
-  createModalPrimaryButtonDisabled: {
-    opacity: 0.5,
-  },
-  createModalPrimaryLabel: {
-    color: colors.ink,
-    fontSize: typography.body.fontSize,
-    fontWeight: "700",
   },
   moreStack: {
     flex: 1,
@@ -4253,30 +4196,9 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#c3c3c3",
     elevation: 20,
+    gap: spacing.sm,
   },
   bottomNavItem: {
-    minWidth: 78,
-    alignItems: "center",
-    gap: 2,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.lg,
-  },
-  bottomNavItemActive: {
-    backgroundColor: "#f7ad2f",
-  },
-  bottomNavIcon: {
-    color: "#111111",
-    fontSize: 28,
-    fontWeight: "700",
-    lineHeight: 28,
-  },
-  bottomNavLabel: {
-    color: "#111111",
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  bottomNavLabelActive: {
-    fontWeight: "700",
+    flex: 1,
   },
 });

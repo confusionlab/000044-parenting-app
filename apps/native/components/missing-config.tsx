@@ -38,7 +38,7 @@ export function MissingConfigScreen({
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: "#f4efe4",
+    backgroundColor: "#D9CFBA",
   },
   content: {
     flexGrow: 1,
