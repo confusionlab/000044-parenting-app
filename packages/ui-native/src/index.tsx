@@ -31,8 +31,8 @@ import {
   spacing,
   typography,
 } from "@repo/design-tokens";
+import sharedPaperTextureSource from "./assets/paper.png";
 
-const sharedPaperTextureSource: ImageSourcePropType = require("./assets/paper.png");
 const maxPaperTabDepth = 6;
 const PaperTextureContext = createContext<ImageSourcePropType | null>(null);
 
@@ -77,22 +77,26 @@ function usePaperTextureSource(textureSource?: ImageSourcePropType) {
 type AppTextProps = ComponentProps<typeof RNText>;
 type AppTextInputProps = ComponentProps<typeof RNTextInput>;
 
-export function AppText({ style, ...props }: AppTextProps) {
+function resolveAppTextStyle(style: StyleProp<TextStyle>) {
   const flattenedStyle = StyleSheet.flatten(style);
-  const fontFamily =
-    flattenedStyle?.fontFamily ??
-    resolveNativeFontFamily(flattenedStyle?.fontWeight);
 
-  return <RNText {...props} style={[style, { fontFamily }]} />;
+  if (flattenedStyle?.fontFamily) {
+    return flattenedStyle;
+  }
+
+  const { fontWeight, ...restStyle } = flattenedStyle ?? {};
+  return {
+    ...restStyle,
+    fontFamily: resolveNativeFontFamily(fontWeight),
+  };
+}
+
+export function AppText({ style, ...props }: AppTextProps) {
+  return <RNText {...props} style={resolveAppTextStyle(style)} />;
 }
 
 export function AppTextInput({ style, ...props }: AppTextInputProps) {
-  const flattenedStyle = StyleSheet.flatten(style);
-  const fontFamily =
-    flattenedStyle?.fontFamily ??
-    resolveNativeFontFamily(flattenedStyle?.fontWeight);
-
-  return <RNTextInput {...props} style={[style, { fontFamily }]} />;
+  return <RNTextInput {...props} style={resolveAppTextStyle(style)} />;
 }
 
 export function PaperTextureProvider({

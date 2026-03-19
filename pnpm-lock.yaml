@@ -171,6 +171,9 @@ importers:
       expo-dev-client:
         specifier: ~55.0.16
         version: 55.0.16(expo@55.0.5)(typescript@5.9.2)
+      expo-font:
+        specifier: ~55.0.4
+        version: 55.0.4(expo@55.0.5)(react-native@0.83.2(@babel/core@7.29.0)(@react-native-community/cli@20.0.2(bufferutil@4.1.0)(typescript@5.9.2)(utf-8-validate@6.0.6))(@react-native/metro-config@0.83.2(@babel/core@7.29.0)(bufferutil@4.1.0)(utf-8-validate@6.0.6))(@types/react@19.2.14)(bufferutil@4.1.0)(react@19.2.0)(utf-8-validate@6.0.6))(react@19.2.0)
       expo-image-picker:
         specifier: ~55.0.12
         version: 55.0.12(expo@55.0.5)

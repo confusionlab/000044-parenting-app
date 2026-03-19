@@ -20,6 +20,8 @@ import {
 import { colors, spacing } from "@repo/design-tokens";
 import { AppText as Text, PaperTabButton } from "@repo/ui-native";
 
+const AnimatedText = Animated.createAnimatedComponent(Text);
+
 export type SegmentedPagerTab<T extends string> = {
   key: T;
   label: string;
@@ -163,7 +165,7 @@ export function SegmentedPager<T extends string>({
                     <Text style={[styles.tabIcon, active ? styles.activeTabIcon : null]}>{tab.icon}</Text>
                   </View>
                   {active ? (
-                    <Animated.Text
+                    <AnimatedText
                       numberOfLines={1}
                       style={[
                         styles.tabLabel,
@@ -184,7 +186,7 @@ export function SegmentedPager<T extends string>({
                       ]}
                     >
                       {tab.label}
-                    </Animated.Text>
+                    </AnimatedText>
                   ) : null}
                 </View>
               </PaperTabButton>
