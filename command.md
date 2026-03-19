@@ -26,6 +26,7 @@ Folder: `/Users/kihaahn/code/0044-parenting-app`
 | `pnpm kids:shell:generate`   | Generate the child shell Xcode project.                              |
 | `pnpm kids:shell:resolve`    | Resolve child shell Swift packages.                                  |
 | `pnpm kids:shell:build`      | Build the child shell for generic iOS.                               |
+| `pnpm assets:sync:ui-native` | Sync shared UI assets and fonts into the native, shell, web, and Unity targets. |
 | `pnpm game-world:compile`    | Compile authored game-world content and validate local image assets. |
 
 ## Parent Native App
