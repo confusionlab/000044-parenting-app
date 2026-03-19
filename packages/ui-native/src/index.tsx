@@ -91,19 +91,39 @@ export function AppButton({
   tone?: "primary" | "secondary" | "ghost" | "danger";
 }) {
   const palette = {
-    primary: { backgroundColor: colors.ink, color: colors.paperStrong },
-    secondary: { backgroundColor: colors.sun, color: colors.ink },
-    ghost: { backgroundColor: colors.paperStrong, color: colors.ink },
-    danger: { backgroundColor: colors.danger, color: colors.paperStrong },
+    primary: {
+      backgroundColor: colors.ink,
+      color: colors.paperStrong,
+    },
+    secondary: {
+      backgroundColor: colors.sun,
+      color: colors.ink,
+    },
+    ghost: {
+      backgroundColor: colors.paperStrong,
+      color: colors.ink,
+    },
+    danger: {
+      backgroundColor: colors.danger,
+      color: colors.paperStrong,
+    },
   }[tone];
+  const textureSource = usePaperTextureSource();
+
   return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.button, { backgroundColor: palette.backgroundColor }]}
-    >
-      <Text style={[styles.buttonLabel, { color: palette.color }]}>
-        {label}
-      </Text>
+    <Pressable onPress={onPress} style={styles.button}>
+      <View style={[styles.buttonBackground, { backgroundColor: palette.backgroundColor }]}>
+        <Image
+          resizeMode="cover"
+          source={textureSource}
+          style={styles.buttonTexture}
+        />
+        <View style={styles.buttonContent}>
+          <Text style={[styles.buttonLabel, { color: palette.color }]}>
+            {label}
+          </Text>
+        </View>
+      </View>
     </Pressable>
   );
 }
@@ -248,9 +268,22 @@ const styles = StyleSheet.create({
   },
   button: {
     borderRadius: radii.pill,
+    overflow: "hidden",
+  },
+  buttonBackground: {
+    position: "relative",
+    borderRadius: radii.pill,
     paddingVertical: 12,
     paddingHorizontal: 16,
+    overflow: "hidden",
+  },
+  buttonTexture: {
+    ...StyleSheet.absoluteFillObject,
+    mixBlendMode: "overlay",
+  },
+  buttonContent: {
     alignItems: "center",
+    justifyContent: "center",
   },
   buttonLabel: {
     fontWeight: "700",
@@ -283,6 +316,7 @@ const styles = StyleSheet.create({
   },
   paperTexture: {
     ...StyleSheet.absoluteFillObject,
+    mixBlendMode: "overlay",
   },
   paperTabContent: {
     minHeight: 24,
