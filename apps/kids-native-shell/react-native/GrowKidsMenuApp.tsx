@@ -109,11 +109,7 @@ export function GrowKidsMenuApp({
         setIsSubmitting(false);
         if (payload.success) {
           setPendingRequest(null);
-          setRequestFeedback(
-            payload.requestKind === "action"
-              ? "Request sent."
-              : "Ticket requested.",
-          );
+          setRequestFeedback(null);
           growKidsMenuBridge.refreshSnapshot();
           return;
         }
@@ -142,6 +138,14 @@ export function GrowKidsMenuApp({
   const tabGap = 24;
   const sectionWidth = Math.max(0, windowWidth - horizontalPadding * 2);
   const cardWidth = Math.max(180, Math.floor((sectionWidth - gridGap * 3) / 4));
+  const modalTitle =
+    pendingRequest?.kind === "action"
+      ? `Have you done ${pendingRequest.title}?`
+      : pendingRequest?.kind === "ticket"
+        ? "Request ticket?"
+        : "";
+  const modalBody =
+    pendingRequest?.kind === "ticket" ? pendingRequest.title : null;
 
   function submitPendingRequest() {
     if (!pendingRequest || isSubmitting) {
@@ -426,15 +430,9 @@ export function GrowKidsMenuApp({
                 textureOpacity={0.22}
               >
                 <View style={styles.modalContent}>
-                  <Text style={styles.modalTitle}>
-                    {pendingRequest?.kind === "action"
-                      ? `Have you done ${pendingRequest.title}?`
-                      : "Request ticket?"}
-                  </Text>
-                  {pendingRequest?.kind === "ticket" ? (
-                    <Text style={styles.modalBody}>
-                      {pendingRequest.title}
-                    </Text>
+                  <Text style={styles.modalTitle}>{modalTitle}</Text>
+                  {modalBody ? (
+                    <Text style={styles.modalBody}>{modalBody}</Text>
                   ) : null}
                   {requestFeedback ? (
                     <Text style={styles.requestFeedback}>{requestFeedback}</Text>
