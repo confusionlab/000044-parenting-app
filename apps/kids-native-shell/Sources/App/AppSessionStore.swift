@@ -551,7 +551,7 @@ final class AppSessionStore: ObservableObject {
         success: true,
         message: nil
       )
-      subscribeToBootstrapIfPossible(force: true)
+      subscribeToBootstrapIfPossible(force: true, preserveVisibleState: true)
     } catch {
       let errorDescription = describeError(error)
       log("ticket request error: \(errorDescription)")
