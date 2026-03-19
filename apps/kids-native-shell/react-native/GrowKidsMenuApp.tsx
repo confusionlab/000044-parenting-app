@@ -697,8 +697,8 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   actionMenuCardArt: {
-    width: 148,
-    height: 112,
+    width: "100%",
+    height: "100%",
   },
   actionMenuCardButton: {
     alignSelf: "flex-end",
