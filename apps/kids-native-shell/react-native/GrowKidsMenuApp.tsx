@@ -48,7 +48,8 @@ type MenuProps = {
 };
 
 const panelOrder: PanelKey[] = ["actions", "points", "tickets", "quests"];
-const paperTextureSource = require("./assets/paper.png");
+const paperTextureLightSource = require("./assets/paper-light.png");
+const paperTextureDarkSource = require("./assets/paper-dark.png");
 const avocadoIllustrationSource = require("./assets/figma/avocado.png");
 const figmaCheckIconXml = `<svg preserveAspectRatio="none" viewBox="0 0 16.1678 13.3145" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.90227 6.3202C2.65617 7.46923 4.08084 9.41281 5.34785 11.4125C7.9478 7.70083 10.3987 4.71867 14.2656 1.90219" stroke="white" stroke-width="3.80411" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const backArrowIconXml = `<svg preserveAspectRatio="xMidYMid meet" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14.5 5.5L8 12L14.5 18.5" stroke="#2E2518" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -208,7 +209,10 @@ export function GrowKidsMenuApp({
   }, [childSnapshot]);
 
   return (
-    <PaperTextureProvider textureSource={paperTextureSource}>
+    <PaperTextureProvider
+      lightTextureSource={paperTextureLightSource}
+      darkTextureSource={paperTextureDarkSource}
+    >
       <View style={styles.screenRoot}>
         <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={[styles.appShell, styles.appShellTransparent]}>

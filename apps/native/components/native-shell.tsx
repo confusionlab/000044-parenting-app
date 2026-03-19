@@ -34,8 +34,6 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import paperTextureSource from "../assets/paper.png";
-
 import {
   colors,
   radii,
@@ -78,6 +76,8 @@ import {
 } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 const parentBottomNavBaseHeight = 58;
+const paperTextureLightSource = require("../assets/paper-light.png");
+const paperTextureDarkSource = require("../assets/paper-dark.png");
 const pointIconOptions: Array<{ value: PointType["icon"]; label: string }> = [
   { value: "star", label: "Star" },
   { value: "leaf", label: "Leaf" },
@@ -2739,7 +2739,10 @@ function ParentShell({ familyId }: { familyId: string }) {
   }
 
   return (
-    <PaperTextureProvider textureSource={paperTextureSource}>
+    <PaperTextureProvider
+      lightTextureSource={paperTextureLightSource}
+      darkTextureSource={paperTextureDarkSource}
+    >
       <View style={styles.shellRoot}>
         <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
         <SafeAreaView
@@ -2844,7 +2847,10 @@ function ParentShell({ familyId }: { familyId: string }) {
 
 function TexturedScreenShell({ children }: { children: ReactNode }) {
   return (
-    <PaperTextureProvider textureSource={paperTextureSource}>
+    <PaperTextureProvider
+      lightTextureSource={paperTextureLightSource}
+      darkTextureSource={paperTextureDarkSource}
+    >
       <View style={styles.shellRoot}>
         <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={[styles.safeArea, styles.safeAreaTransparent]}>

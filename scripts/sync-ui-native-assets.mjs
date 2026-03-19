@@ -7,13 +7,23 @@ const repoRoot = path.resolve(scriptDir, "..");
 
 const assetCopies = [
   {
-    source: path.join(repoRoot, "packages/ui-native/src/assets/paper.png"),
+    source: path.join(repoRoot, "packages/ui-native/src/assets/paper-light.png"),
     targets: [
       path.join(
         repoRoot,
-        "apps/kids-native-shell/react-native/assets/paper.png",
+        "apps/kids-native-shell/react-native/assets/paper-light.png",
       ),
-      path.join(repoRoot, "apps/native/assets/paper.png"),
+      path.join(repoRoot, "apps/native/assets/paper-light.png"),
+    ],
+  },
+  {
+    source: path.join(repoRoot, "packages/ui-native/src/assets/paper-dark.png"),
+    targets: [
+      path.join(
+        repoRoot,
+        "apps/kids-native-shell/react-native/assets/paper-dark.png",
+      ),
+      path.join(repoRoot, "apps/native/assets/paper-dark.png"),
     ],
   },
   {
