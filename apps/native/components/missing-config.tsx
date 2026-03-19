@@ -1,7 +1,7 @@
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 
 import { colors, spacing, typography } from "@repo/design-tokens";
-import { Pill, SectionHeading, Surface } from "@repo/ui-native";
+import { AppText as Text, Pill, SectionHeading, Surface } from "@repo/ui-native";
 
 export function MissingConfigScreen({
   hasClerk,

@@ -49,7 +49,7 @@ private struct LoadingStateView: View {
       ProgressView()
         .controlSize(.large)
       Text(label)
-        .font(.headline)
+        .font(AppFont.extraBold(17))
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
@@ -62,14 +62,14 @@ private struct ChildPickerView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       Text("Choose a child")
-        .font(.largeTitle.weight(.bold))
+        .font(AppFont.extraBold(34))
       if let family = selector.family {
         Text(family.name)
-          .font(.title3.weight(.semibold))
+          .font(AppFont.regular(20))
           .foregroundStyle(.secondary)
       }
       Text("Pick the child profile for this iPad.")
-        .font(.headline)
+        .font(AppFont.extraBold(17))
         .foregroundStyle(.secondary)
 
       VStack(spacing: 14) {
@@ -82,10 +82,10 @@ private struct ChildPickerView: View {
                 .font(.system(size: 32))
               VStack(alignment: .leading, spacing: 4) {
                 Text(child.name)
-                  .font(.headline)
+                  .font(AppFont.extraBold(17))
                   .foregroundStyle(.primary)
                 Text(child.characterDisplayName)
-                  .font(.subheadline)
+                  .font(AppFont.regular(15))
                   .foregroundStyle(.secondary)
               }
               Spacer()
@@ -114,10 +114,11 @@ private struct FailureStateView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Text("Setup Needed")
-        .font(.largeTitle.weight(.bold))
+        .font(AppFont.extraBold(34))
       Text(message)
-        .font(.body)
+        .font(AppFont.regular(17))
       Text("Finish setup, then reopen Grow Kids.")
+        .font(AppFont.regular(17))
         .foregroundStyle(.secondary)
     }
     .padding(28)

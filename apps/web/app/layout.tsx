@@ -1,17 +1,23 @@
 import type { Metadata } from "next";
-import { Atkinson_Hyperlegible_Next, Baloo_2 } from "next/font/google";
+import localFont from "next/font/local";
 
 import "@repo/design-tokens/web.css";
 import "./globals.css";
 
-const bodyFont = Atkinson_Hyperlegible_Next({
-  subsets: ["latin"],
-  variable: "--font-body",
-});
-
-const displayFont = Baloo_2({
-  subsets: ["latin"],
-  variable: "--font-display",
+const appFont = localFont({
+  src: [
+    {
+      path: "./fonts/Nunito-Regular.ttf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/Nunito-ExtraBold.ttf",
+      weight: "800",
+      style: "normal",
+    },
+  ],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -22,7 +28,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${bodyFont.variable} ${displayFont.variable}`}>{children}</body>
+      <body className={appFont.className}>{children}</body>
     </html>
   );
 }

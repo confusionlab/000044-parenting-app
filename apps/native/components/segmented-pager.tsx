@@ -7,7 +7,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   UIManager,
   View,
   type LayoutChangeEvent,
@@ -19,7 +18,7 @@ import {
 } from "react-native";
 
 import { colors, spacing } from "@repo/design-tokens";
-import { PaperTabButton } from "@repo/ui-native";
+import { AppText as Text, PaperTabButton } from "@repo/ui-native";
 
 export type SegmentedPagerTab<T extends string> = {
   key: T;

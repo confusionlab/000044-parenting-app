@@ -1,9 +1,10 @@
 "use client";
 
 import { type PropsWithChildren, type ReactNode } from "react";
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { colors, spacing, typography } from "@repo/design-tokens";
+import { AppText as Text } from "@repo/ui-native";
 
 export const parentScreenHorizontalPadding = spacing.lg;
 

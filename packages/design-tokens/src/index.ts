@@ -17,6 +17,39 @@ export const colors = {
   shadow: "rgba(32, 48, 66, 0.12)",
 } as const;
 
+export const fonts = {
+  base: "Nunito",
+  native: {
+    regular: "Nunito-Regular",
+    extraBold: "Nunito-ExtraBold",
+  },
+} as const;
+
+export function resolveNativeFontFamily(fontWeight?: string | number) {
+  if (fontWeight === undefined || fontWeight === null) {
+    return fonts.native.regular;
+  }
+
+  if (fontWeight === "bold") {
+    return fonts.native.extraBold;
+  }
+
+  if (fontWeight === "normal") {
+    return fonts.native.regular;
+  }
+
+  const parsedWeight =
+    typeof fontWeight === "number"
+      ? fontWeight
+      : Number.parseInt(String(fontWeight), 10);
+
+  if (!Number.isNaN(parsedWeight) && parsedWeight >= 700) {
+    return fonts.native.extraBold;
+  }
+
+  return fonts.native.regular;
+}
+
 export const spacing = {
   xs: 6,
   sm: 10,

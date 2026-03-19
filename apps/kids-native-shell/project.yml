@@ -47,6 +47,8 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources
+    resources:
+      - path: react-native/assets/fonts
     dependencies:
       - package: Clerk
         product: ClerkKit
@@ -77,6 +79,9 @@ targets:
         GROW_CONVEX_URL: $(GROW_CONVEX_URL)
         GROW_RELEASE_CHANNEL: $(GROW_RELEASE_CHANNEL)
         GROW_APP_SCHEME: $(GROW_APP_SCHEME)
+        UIAppFonts:
+          - Nunito-Regular.ttf
+          - Nunito-ExtraBold.ttf
         UIViewControllerBasedStatusBarAppearance: false
     preBuildScripts:
       - name: Embed Unity Runtime If Present

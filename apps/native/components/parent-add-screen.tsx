@@ -2,10 +2,11 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useState, type ReactElement } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
 import { api } from "@repo/convex";
+import { AppText as Text, AppTextInput as TextInput } from "@repo/ui-native";
 
 import { ParentScreenHeader, ParentScreenInset, parentScreenHorizontalPadding } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";

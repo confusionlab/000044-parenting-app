@@ -16,6 +16,36 @@ const assetCopies = [
       path.join(repoRoot, "apps/native/assets/paper.png"),
     ],
   },
+  {
+    source: path.join(
+      repoRoot,
+      "packages/design-tokens/src/assets/fonts/Nunito-Regular.ttf",
+    ),
+    targets: [
+      path.join(repoRoot, "apps/native/assets/fonts/Nunito-Regular.ttf"),
+      path.join(
+        repoRoot,
+        "apps/kids-native-shell/react-native/assets/fonts/Nunito-Regular.ttf",
+      ),
+      path.join(repoRoot, "apps/web/app/fonts/Nunito-Regular.ttf"),
+      path.join(repoRoot, "apps/kids-unity/Assets/Fonts/Nunito-Regular.ttf"),
+    ],
+  },
+  {
+    source: path.join(
+      repoRoot,
+      "packages/design-tokens/src/assets/fonts/Nunito-ExtraBold.ttf",
+    ),
+    targets: [
+      path.join(repoRoot, "apps/native/assets/fonts/Nunito-ExtraBold.ttf"),
+      path.join(
+        repoRoot,
+        "apps/kids-native-shell/react-native/assets/fonts/Nunito-ExtraBold.ttf",
+      ),
+      path.join(repoRoot, "apps/web/app/fonts/Nunito-ExtraBold.ttf"),
+      path.join(repoRoot, "apps/kids-unity/Assets/Fonts/Nunito-ExtraBold.ttf"),
+    ],
+  },
 ];
 
 async function syncFile(sourcePath, targetPath) {

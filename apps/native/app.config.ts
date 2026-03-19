@@ -50,6 +50,15 @@ const config: ExpoConfig = {
     "expo-router",
     "expo-web-browser",
     [
+      "expo-font",
+      {
+        fonts: [
+          "./assets/fonts/Nunito-Regular.ttf",
+          "./assets/fonts/Nunito-ExtraBold.ttf",
+        ],
+      },
+    ],
+    [
       "expo-image-picker",
       {
         photosPermission:

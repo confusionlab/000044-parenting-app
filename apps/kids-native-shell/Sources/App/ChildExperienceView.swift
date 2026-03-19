@@ -13,23 +13,25 @@ struct ChildExperienceView: View {
     ZStack {
       VStack(alignment: .leading, spacing: 20) {
         Text("Launching \(bootstrap.snapshot.child.name)")
-          .font(.system(size: 44, weight: .bold, design: .rounded))
+          .font(AppFont.extraBold(44))
 
         if unityRuntimeLoader.isEmbeddedRuntimeAvailable {
           Text("Opening the child world...")
-            .font(.title3.weight(.medium))
+            .font(AppFont.regular(20))
             .foregroundStyle(.secondary)
           ProgressView()
             .controlSize(.large)
         }
         else {
           Text("Unity runtime export not embedded yet. Copy the iOS export into `Vendor/Unity` before play can start.")
+            .font(AppFont.regular(17))
             .foregroundStyle(.secondary)
         }
 
         if let message = launchError ?? sessionStore.runtimeErrorMessage {
           VStack(alignment: .leading, spacing: 10) {
             Text(message)
+              .font(AppFont.regular(17))
               .foregroundStyle(.red)
             HStack(spacing: 12) {
               Button("Retry") {

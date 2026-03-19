@@ -68,23 +68,23 @@ Folder: `/Users/kihaahn/code/0044-parenting-app/apps/web`
 Folder: `/Users/kihaahn/code/0044-parenting-app/apps/kids-native-shell`
 
 
-| Command                 | Use                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Command                 | Use                                                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm rn:dev`           | Start Metro only, or reuse the existing Metro server if one is already running. Best loop for React Native menu JS/TS work. |
-| `pnpm rn:status`        | Check whether Metro is running on port `8081`.                                                                             |
-| `pnpm rn:stop`          | Stop the Metro process on port `8081`.                                                                                     |
-| `pnpm ios:device`       | Export Unity, reuse the current Xcode project/signing, build for a connected iPad/iPhone, install, and launch.            |
-| `pnpm ios:device:full`  | Same as `ios:device`, but force a fresh Xcode project regeneration first. Use this only when you want a clean regenerate. |
-| `pnpm ios:launch`       | Launch the already-installed child shell app on the connected physical device.                                             |
-| `pnpm ios:dev`          | Export Unity, reuse the current Xcode project/signing, build for the iOS Simulator, install, and launch.                  |
-| `pnpm ios:dev:full`     | Same as `ios:dev`, but force a fresh Xcode project regeneration first.                                                    |
-| `pnpm project:generate` | Generate the Xcode project and run CocoaPods.                                                                             |
-| `pnpm project:resolve`  | Resolve Swift packages for the Xcode workspace.                                                                           |
-| `pnpm project:pods`     | Run `pod install` directly.                                                                                               |
-| `pnpm build`            | Generic iOS build without device install/launch.                                                                          |
-| `pnpm metro`            | Start Metro directly.                                                                                                     |
-| `pnpm typecheck`        | Typecheck the shell TypeScript.                                                                                           |
-| `pnpm clean`            | Remove `GrowKids.xcodeproj` and shell derived data.                                                                       |
+| `pnpm rn:status`        | Check whether Metro is running on port `8081`.                                                                              |
+| `pnpm rn:stop`          | Stop the Metro process on port `8081`.                                                                                      |
+| `pnpm ios:device`       | Export Unity, reuse the current Xcode project/signing, build for a connected iPad/iPhone, install, and launch.              |
+| `pnpm ios:device:full`  | Same as `ios:device`, but force a fresh Xcode project regeneration first. Use this only when you want a clean regenerate.   |
+| `pnpm ios:launch`       | Launch the already-installed child shell app on the connected physical device.                                              |
+| `pnpm ios:dev`          | Export Unity, reuse the current Xcode project/signing, build for the iOS Simulator, install, and launch.                    |
+| `pnpm ios:dev:full`     | Same as `ios:dev`, but force a fresh Xcode project regeneration first.                                                      |
+| `pnpm project:generate` | Generate the Xcode project and run CocoaPods.                                                                               |
+| `pnpm project:resolve`  | Resolve Swift packages for the Xcode workspace.                                                                             |
+| `pnpm project:pods`     | Run `pod install` directly.                                                                                                 |
+| `pnpm build`            | Generic iOS build without device install/launch.                                                                            |
+| `pnpm metro`            | Start Metro directly.                                                                                                       |
+| `pnpm typecheck`        | Typecheck the shell TypeScript.                                                                                             |
+| `pnpm clean`            | Remove `GrowKids.xcodeproj` and shell derived data.                                                                         |
 
 
 Notes:
@@ -111,3 +111,4 @@ Notes:
 
 - Real device testing usually means: set signing in Xcode once, then use `pnpm ios:device` from `apps/kids-native-shell`.
 - Simulator export can fail independently of device export; real-device builds can still work even if simulator framework generation is unavailable.
+

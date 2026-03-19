@@ -1,8 +1,9 @@
 import { Fragment, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, Mask, Rect } from "react-native-svg";
 
 import { colors, radii, shadows, spacing, typography } from "@repo/design-tokens";
+import { AppText as Text } from "@repo/ui-native";
 
 const CORNER_RADIUS = 26;
 const PUNCH_RADIUS = 8;

@@ -5,8 +5,6 @@ import {
   SafeAreaView,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -20,6 +18,8 @@ import {
   typography,
 } from "@repo/design-tokens";
 import {
+  AppText as Text,
+  AppTextInput as TextInput,
   AppButton,
   PaperBackdrop,
   PaperTextureProvider,

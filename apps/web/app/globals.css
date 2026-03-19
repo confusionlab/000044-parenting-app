@@ -2,7 +2,6 @@ html,
 body {
   margin: 0;
   padding: 0;
-  font-family: var(--font-body), sans-serif;
   color: var(--color-ink);
 }
 
@@ -12,14 +11,6 @@ body {
 
 body {
   background: var(--color-paper);
-}
-
-h1,
-h2,
-h3,
-strong,
-button {
-  font-family: var(--font-display), sans-serif;
 }
 
 a {

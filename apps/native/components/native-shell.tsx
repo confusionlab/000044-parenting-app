@@ -25,8 +25,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import DragList, { type DragListRenderItemInfo } from "react-native-draglist";
@@ -59,6 +57,8 @@ import {
 } from "@repo/game-world-content";
 import type { ParameterValue } from "@repo/game-world-schema";
 import {
+  AppText as Text,
+  AppTextInput as TextInput,
   AppButton,
   PaperBackdrop,
   PaperTextureProvider,

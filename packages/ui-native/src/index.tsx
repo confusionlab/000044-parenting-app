@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
   type PropsWithChildren,
 } from "react";
@@ -13,7 +14,8 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
+  Text as RNText,
+  TextInput as RNTextInput,
   View,
   type LayoutChangeEvent,
   type ImageSourcePropType,
@@ -22,7 +24,13 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { colors, radii, spacing, typography } from "@repo/design-tokens";
+import {
+  colors,
+  radii,
+  resolveNativeFontFamily,
+  spacing,
+  typography,
+} from "@repo/design-tokens";
 
 const sharedPaperTextureSource: ImageSourcePropType = require("./assets/paper.png");
 const maxPaperTabDepth = 6;
@@ -64,6 +72,27 @@ function adjustHexColor(hex: string, amount: number) {
 function usePaperTextureSource(textureSource?: ImageSourcePropType) {
   const providedTextureSource = useContext(PaperTextureContext);
   return textureSource ?? providedTextureSource ?? sharedPaperTextureSource;
+}
+
+type AppTextProps = ComponentProps<typeof RNText>;
+type AppTextInputProps = ComponentProps<typeof RNTextInput>;
+
+export function AppText({ style, ...props }: AppTextProps) {
+  const flattenedStyle = StyleSheet.flatten(style);
+  const fontFamily =
+    flattenedStyle?.fontFamily ??
+    resolveNativeFontFamily(flattenedStyle?.fontWeight);
+
+  return <RNText {...props} style={[style, { fontFamily }]} />;
+}
+
+export function AppTextInput({ style, ...props }: AppTextInputProps) {
+  const flattenedStyle = StyleSheet.flatten(style);
+  const fontFamily =
+    flattenedStyle?.fontFamily ??
+    resolveNativeFontFamily(flattenedStyle?.fontWeight);
+
+  return <RNTextInput {...props} style={[style, { fontFamily }]} />;
 }
 
 export function PaperTextureProvider({
@@ -265,7 +294,7 @@ export function AppButton({
           ) : null}
           <View style={[styles.buttonContent, contentStyle]}>
             {leading}
-            <Text
+            <AppText
               style={[
                 styles.buttonLabel,
                 labelSizeStyle,
@@ -274,7 +303,7 @@ export function AppButton({
               ]}
             >
               {label}
-            </Text>
+            </AppText>
           </View>
         </Animated.View>
       </View>
@@ -407,8 +436,8 @@ export function SectionHeading({
 }) {
   return (
     <View style={{ gap: 4 }}>
-      <Text style={styles.heading}>{title}</Text>
-      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+      <AppText style={styles.heading}>{title}</AppText>
+      {caption ? <AppText style={styles.caption}>{caption}</AppText> : null}
     </View>
   );
 }
@@ -416,7 +445,7 @@ export function SectionHeading({
 export function Pill({ text }: { text: string }) {
   return (
     <View style={styles.pill}>
-      <Text style={styles.pillText}>{text}</Text>
+      <AppText style={styles.pillText}>{text}</AppText>
     </View>
   );
 }
