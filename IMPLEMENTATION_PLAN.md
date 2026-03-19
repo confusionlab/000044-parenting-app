@@ -4,6 +4,8 @@
 
 The child-side architecture in this repository has changed.
 
+Current asset-storage note: older references in this document to Cloudflare R2 or CDN-hosted game-world assets are obsolete. The current repo uses Unity-authored assets for the child world, local `packages/game-world-content/assets-source` image files for authored-content validation during compile, and Convex storage for user-uploaded images.
+
 Use [unity-migration.md](./unity-migration.md) and [UNITY_IMPLEMENTATION_PLAN.md](./UNITY_IMPLEMENTATION_PLAN.md) as the source of truth for:
 
 - the separate child app

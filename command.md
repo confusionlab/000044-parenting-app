@@ -6,34 +6,31 @@ Main commands to use in this repo, grouped by the folder you should run them fro
 
 Folder: `/Users/kihaahn/code/0044-parenting-app`
 
-
-| Command                      | Use                                                              |
-| ---------------------------- | ---------------------------------------------------------------- |
-| `pnpm install`               | Install all workspace dependencies.                              |
-| `pnpm dev`                   | Run the repo-wide dev pipelines in parallel.                     |
-| `pnpm build`                 | Run builds across the workspace.                                 |
-| `pnpm typecheck`             | Run typecheck across the workspace.                              |
-| `pnpm lint`                  | Run lint across the workspace.                                   |
-| `pnpm test`                  | Run tests across the workspace.                                  |
-| `pnpm test:e2e`              | Run Playwright end-to-end tests.                                 |
-| `pnpm format`                | Format the repo with Prettier.                                   |
-| `pnpm clean`                 | Run workspace clean tasks.                                       |
-| `pnpm convex:dev`            | Start Convex against the configured remote project.              |
-| `pnpm convex:local`          | Start Convex in local mode.                                      |
-| `pnpm convex:codegen`        | Regenerate Convex types.                                         |
-| `pnpm convex:deploy`         | Deploy Convex.                                                   |
-| `pnpm convex:push`           | Alias for `pnpm convex:deploy`.                                  |
-| `pnpm kids:unity:export:ios` | Export the Unity iOS runtime into the child shell vendor folder. |
-| `pnpm kids:shell:generate`   | Generate the child shell Xcode project.                          |
-| `pnpm kids:shell:resolve`    | Resolve child shell Swift packages.                              |
-| `pnpm kids:shell:build`      | Build the child shell for generic iOS.                           |
-| `pnpm assets:sync`           | Sync `game-world-content` assets to R2.                          |
-
+| Command                      | Use                                                                  |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `pnpm install`               | Install all workspace dependencies.                                  |
+| `pnpm dev`                   | Run the repo-wide dev pipelines in parallel.                         |
+| `pnpm build`                 | Run builds across the workspace.                                     |
+| `pnpm typecheck`             | Run typecheck across the workspace.                                  |
+| `pnpm lint`                  | Run lint across the workspace.                                       |
+| `pnpm test`                  | Run tests across the workspace.                                      |
+| `pnpm test:e2e`              | Run Playwright end-to-end tests.                                     |
+| `pnpm format`                | Format the repo with Prettier.                                       |
+| `pnpm clean`                 | Run workspace clean tasks.                                           |
+| `pnpm convex:dev`            | Start Convex against the configured remote project.                  |
+| `pnpm convex:local`          | Start Convex in local mode.                                          |
+| `pnpm convex:codegen`        | Regenerate Convex types.                                             |
+| `pnpm convex:deploy`         | Deploy Convex.                                                       |
+| `pnpm convex:push`           | Alias for `pnpm convex:deploy`.                                      |
+| `pnpm kids:unity:export:ios` | Export the Unity iOS runtime into the child shell vendor folder.     |
+| `pnpm kids:shell:generate`   | Generate the child shell Xcode project.                              |
+| `pnpm kids:shell:resolve`    | Resolve child shell Swift packages.                                  |
+| `pnpm kids:shell:build`      | Build the child shell for generic iOS.                               |
+| `pnpm game-world:compile`    | Compile authored game-world content and validate local image assets. |
 
 ## Parent Native App
 
 Folder: `/Users/kihaahn/code/0044-parenting-app/apps/native`
-
 
 | Command           | Use                                                 |
 | ----------------- | --------------------------------------------------- |
@@ -47,11 +44,9 @@ Folder: `/Users/kihaahn/code/0044-parenting-app/apps/native`
 | `pnpm typecheck`  | Typecheck the parent native app.                    |
 | `pnpm lint`       | Lint the parent native app.                         |
 
-
 ## Parent Web App
 
 Folder: `/Users/kihaahn/code/0044-parenting-app/apps/web`
-
 
 | Command          | Use                               |
 | ---------------- | --------------------------------- |
@@ -62,11 +57,9 @@ Folder: `/Users/kihaahn/code/0044-parenting-app/apps/web`
 | `pnpm lint`      | Lint the web app.                 |
 | `pnpm test`      | Run web tests.                    |
 
-
 ## Kids Native Shell
 
 Folder: `/Users/kihaahn/code/0044-parenting-app/apps/kids-native-shell`
-
 
 | Command                 | Use                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
@@ -86,7 +79,6 @@ Folder: `/Users/kihaahn/code/0044-parenting-app/apps/kids-native-shell`
 | `pnpm typecheck`        | Typecheck the shell TypeScript.                                                                                             |
 | `pnpm clean`            | Remove `GrowKids.xcodeproj` and shell derived data.                                                                         |
 
-
 Notes:
 
 - `pnpm ios:device` is the normal real-iPad command.
@@ -98,7 +90,6 @@ Notes:
 
 Folder: `/Users/kihaahn/code/0044-parenting-app/apps/kids-unity`
 
-
 | Command           | Use                                                       |
 | ----------------- | --------------------------------------------------------- |
 | `pnpm export:ios` | Export the Unity iOS runtime/library for the child shell. |
@@ -106,9 +97,7 @@ Folder: `/Users/kihaahn/code/0044-parenting-app/apps/kids-unity`
 | `pnpm lint`       | Sanity check that the Unity package manifest exists.      |
 | `pnpm clean`      | Remove Unity `Builds`.                                    |
 
-
 Notes:
 
 - Real device testing usually means: set signing in Xcode once, then use `pnpm ios:device` from `apps/kids-native-shell`.
 - Simulator export can fail independently of device export; real-device builds can still work even if simulator framework generation is unavailable.
-

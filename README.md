@@ -42,13 +42,6 @@ Optional values:
 
 - `OPENROUTER_API_KEY`
 - `OPENROUTER_MODEL`
-- `R2_ACCOUNT_ID`
-- `R2_ACCESS_KEY_ID`
-- `R2_SECRET_ACCESS_KEY`
-- `R2_BUCKET`
-- `R2_ASSET_PREFIX`
-- `GAME_WORLD_ASSET_BASE_URL`
-- `EXPO_PUBLIC_GAME_WORLD_ASSET_BASE_URL`
 
 Set either `CLERK_JWT_ISSUER_DOMAIN` or `CLERK_FRONTEND_API_URL` to your Clerk Frontend API URL. That value must exist both locally and in the Convex deployment environment before `convex deploy` can succeed.
 
@@ -73,7 +66,8 @@ If Convex reports `No auth provider found matching the given token`, the backend
 - The repo root is the canonical Convex CLI entrypoint via [convex.json](/Users/kihaahn/code/0044-parenting-app/convex.json).
 - Convex functions live in `packages/convex/convex`.
 - The backend will fail fast if `CLERK_JWT_ISSUER_DOMAIN` is missing instead of using a fake auth domain.
-- File-backed CDN assets live in [packages/game-world-content/assets-source](/Users/kihaahn/code/0044-parenting-app/packages/game-world-content/assets-source) and sync to R2 with `pnpm assets:sync`.
+- Authored narrative/world metadata compiles from `packages/game-world-content` with `pnpm game-world:compile`.
+- Local authored image files live in [packages/game-world-content/assets-source](/Users/kihaahn/code/0044-parenting-app/packages/game-world-content/assets-source) and are validated during compile instead of syncing to a CDN.
 - The old standalone `world-editor` app is retired. Any remaining non-Unity content, export, or release tooling should live in `packages/tooling`, `packages/game-world-content`, or the Unity project/package workflow instead.
 - The child app architecture is `native iOS shell + Unity runtime + Convex backend`.
 - Generate and build the child shell with `pnpm kids:shell:generate`, `pnpm kids:shell:resolve`, and `pnpm kids:shell:build`.

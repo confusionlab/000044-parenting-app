@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   applyParameterOverrides,
+  assetManifestEntrySchema,
   assetRefSchema,
   assetManifestSchema,
   buildParameterDefaults,
@@ -51,6 +52,7 @@ const sourceDirs = {
   unlocks: path.join(packageRoot, "unlocks"),
   characters: path.join(packageRoot, "characters"),
   scripts: path.join(packageRoot, "scripts"),
+  assets: path.join(packageRoot, "assets-source"),
   manifests: path.join(packageRoot, "manifests"),
   compiled: path.join(packageRoot, "compiled"),
   generated: path.join(packageRoot, "src", "generated.ts"),
@@ -83,12 +85,19 @@ async function readJsoncFiles<T>(
 }
 
 async function readAssetManifest(): Promise<AssetManifestEntry[]> {
-  const source = await fs.readFile(
-    path.join(sourceDirs.manifests, "assets.manifest.json"),
-    "utf8",
-  );
-  const parsed = JSON.parse(source) as unknown;
-  return assetManifestSchema.parse(parsed);
+  try {
+    const source = await fs.readFile(
+      path.join(sourceDirs.manifests, "assets.manifest.json"),
+      "utf8",
+    );
+    const parsed = JSON.parse(source) as unknown;
+    return assetManifestSchema.parse(parsed);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
 }
 
 async function readUnlockDefinitions(): Promise<UnlockDefinition[]> {
@@ -114,6 +123,110 @@ function createAssetLookup(entries: AssetManifestEntry[]) {
   return lookup;
 }
 
+function normalizeAssetPath(value: string) {
+  return value.split(path.sep).join("/");
+}
+
+function toAssetKey(relativePath: string) {
+  const normalizedPath = normalizeAssetPath(relativePath);
+  const extension = path.posix.extname(normalizedPath);
+  return extension
+    ? normalizedPath.slice(0, -extension.length)
+    : normalizedPath;
+}
+
+function inferAuthoredImageKind(filePath: string) {
+  switch (path.extname(filePath).toLowerCase()) {
+    case ".png":
+    case ".jpg":
+    case ".jpeg":
+    case ".webp":
+    case ".gif":
+    case ".svg":
+      return "image" as const;
+    default:
+      return null;
+  }
+}
+
+async function collectLocalImageAssets(
+  directory: string,
+  relativeDirectory = "",
+): Promise<AssetManifestEntry[]> {
+  let entries: Array<{
+    name: string;
+    isDirectory: () => boolean;
+    isFile: () => boolean;
+  }>;
+  try {
+    entries = await fs.readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+
+  const assets: AssetManifestEntry[] = [];
+  for (const entry of entries.sort((left, right) =>
+    left.name.localeCompare(right.name),
+  )) {
+    if (entry.name.startsWith(".")) {
+      continue;
+    }
+
+    const nextRelativePath = relativeDirectory
+      ? path.join(relativeDirectory, entry.name)
+      : entry.name;
+    const nextAbsolutePath = path.join(directory, entry.name);
+
+    if (entry.isDirectory()) {
+      assets.push(
+        ...(await collectLocalImageAssets(nextAbsolutePath, nextRelativePath)),
+      );
+      continue;
+    }
+
+    if (!entry.isFile()) {
+      continue;
+    }
+
+    const assetKind = inferAuthoredImageKind(nextRelativePath);
+    if (!assetKind) {
+      throw new Error(
+        `Unsupported authored asset file "${normalizeAssetPath(nextRelativePath)}". Only image files belong in assets-source.`,
+      );
+    }
+
+    assets.push(
+      assetManifestEntrySchema.parse({
+        assetKey: toAssetKey(nextRelativePath),
+        kind: assetKind,
+        color: null,
+      }),
+    );
+  }
+
+  return assets;
+}
+
+async function readResolvedAssetManifest(): Promise<AssetManifestEntry[]> {
+  const [authoredEntries, localImageEntries] = await Promise.all([
+    readAssetManifest(),
+    collectLocalImageAssets(sourceDirs.assets),
+  ]);
+
+  for (const entry of authoredEntries) {
+    if (entry.kind === "image") {
+      throw new Error(
+        `Image asset "${entry.assetKey}" should live under assets-source, not assets.manifest.json.`,
+      );
+    }
+  }
+
+  return [...authoredEntries, ...localImageEntries];
+}
+
 function validateMainCharacterScripts(
   scripts: readonly MainCharacterScriptDefinition[],
 ) {
@@ -132,6 +245,19 @@ function validateMainCharacterScripts(
       );
     }
     seenOccasions.add(script.occasion);
+  }
+}
+
+function assertKnownImageAsset(
+  assetLookup: Map<string, AssetManifestEntry>,
+  assetKey: string,
+  label: string,
+) {
+  const manifestEntry = assetLookup.get(assetKey) ?? null;
+  if (!manifestEntry || manifestEntry.kind !== "image") {
+    throw new Error(
+      `${label} references missing local image asset "${assetKey}". Add the file under assets-source.`,
+    );
   }
 }
 
@@ -160,10 +286,10 @@ function hydrateAssetRef(
   if (
     hydrated.kind === "image" &&
     typeof hydrated.assetKey === "string" &&
-    !manifestEntry?.storageKey
+    !manifestEntry
   ) {
     throw new Error(
-      `Image asset "${hydrated.assetKey}" is missing a storageKey. Add it under assets-source and run the asset sync.`,
+      `Image asset "${hydrated.assetKey}" is missing from assets-source.`,
     );
   }
 
@@ -175,6 +301,12 @@ function hydratePrefab(
   assetLookup: Map<string, AssetManifestEntry>,
 ): PrefabDefinition {
   validatePrefabParameters(prefab);
+  validateResolvedImageParameterValues(
+    buildParameterDefaults(prefab.parameters),
+    prefab.parameters,
+    assetLookup,
+    `Prefab "${prefab.id}"`,
+  );
 
   const hydratedPrefab = {
     ...prefab,
@@ -197,18 +329,12 @@ function hydratePrefab(
       continue;
     }
     const assetKey = component.asset.assetKey;
-    const manifestEntry =
-      typeof assetKey === "string" ? (assetLookup.get(assetKey) ?? null) : null;
-    if (!assetKey || !manifestEntry?.storageKey) {
+    if (!assetKey) {
       throw new Error(
-        `Image asset "${String(assetKey)}" is missing a synced storageKey. Add it under assets-source and run the asset sync.`,
+        `Prefab "${prefab.id}" resolved an image sprite without an asset key.`,
       );
     }
-    if (manifestEntry.kind !== "image") {
-      throw new Error(
-        `Asset "${assetKey}" is authored as image but assets.manifest.json marks it as "${manifestEntry.kind}".`,
-      );
-    }
+    assertKnownImageAsset(assetLookup, assetKey, `Prefab "${prefab.id}"`);
   }
 
   return hydratedPrefab;
@@ -270,6 +396,61 @@ function validateExposedParameterCatalog(prefabs: readonly PrefabDefinition[]) {
           `Exposed parameter "${parameter.key}" is authored differently across prefabs. Parent-facing parameter keys must stay unique or share the exact same definition.`,
         );
       }
+    }
+  }
+}
+
+function validateResolvedImageParameterValues(
+  parameterValues: Record<string, string | number | boolean>,
+  parameterDefinitions: readonly ParameterDefinition[],
+  assetLookup: Map<string, AssetManifestEntry>,
+  label: string,
+) {
+  const imageParameterKeys = new Set(
+    parameterDefinitions
+      .filter((parameter) => parameter.valueType === "image")
+      .map((parameter) => parameter.key),
+  );
+
+  for (const [parameterKey, value] of Object.entries(parameterValues)) {
+    if (!imageParameterKeys.has(parameterKey)) {
+      continue;
+    }
+    if (typeof value !== "string" || value.trim().length === 0) {
+      throw new Error(
+        `${label} image parameter "${parameterKey}" must resolve to a non-empty asset key.`,
+      );
+    }
+
+    assertKnownImageAsset(
+      assetLookup,
+      value,
+      `${label} image parameter "${parameterKey}"`,
+    );
+  }
+}
+
+function validateCharacterDefinitions(
+  characters: readonly CharacterDefinition[],
+  assetLookup: Map<string, AssetManifestEntry>,
+) {
+  for (const character of characters) {
+    const visualAssetEntries = [
+      ["worldAssetKey", character.visuals.worldAssetKey],
+      ["portraitAssetKey", character.visuals.portraitAssetKey],
+      ["mapIconAssetKey", character.visuals.mapIconAssetKey],
+    ] as const;
+
+    for (const [fieldName, assetKey] of visualAssetEntries) {
+      if (!assetKey) {
+        continue;
+      }
+
+      assertKnownImageAsset(
+        assetLookup,
+        assetKey,
+        `Character "${character.id}" ${fieldName}`,
+      );
     }
   }
 }
@@ -475,7 +656,16 @@ function validateMovementTargets(world: CompiledWorldManifest) {
 function compileWorld(
   world: WorldDefinition,
   prefabs: Map<string, PrefabDefinition>,
+  assetLookup: Map<string, AssetManifestEntry>,
 ): CompiledWorldManifest {
+  if (world.background.textureAssetKey) {
+    assertKnownImageAsset(
+      assetLookup,
+      world.background.textureAssetKey,
+      `World "${world.id}" background texture`,
+    );
+  }
+
   const objects = world.placements.map((placement) => {
     const prefab = prefabs.get(placement.prefabId);
     if (!prefab) {
@@ -497,6 +687,12 @@ function compileWorld(
     const parameterValues = applyParameterOverrides(
       buildParameterDefaults(prefab.parameters),
       placement.parameterValues,
+    );
+    validateResolvedImageParameterValues(
+      parameterValues,
+      prefab.parameters,
+      assetLookup,
+      `World "${world.id}" placement "${placement.id}"`,
     );
 
     return {
@@ -762,10 +958,7 @@ export function validateUnlockTargets(
   }
 }
 
-async function writeCompiledBundle(
-  bundle: CompiledContentBundle,
-  assets: readonly AssetManifestEntry[],
-) {
+async function writeCompiledBundle(bundle: CompiledContentBundle) {
   await fs.mkdir(sourceDirs.compiled, { recursive: true });
   await fs.writeFile(
     path.join(sourceDirs.compiled, "index.json"),
@@ -775,7 +968,6 @@ async function writeCompiledBundle(
 
   const generated = `/* This file is generated by compile-content.ts. */
 export const compiledContent = ${JSON.stringify(bundle, null, 2)} as const;
-export const compiledAssets = ${JSON.stringify(assets, null, 2)} as const;
 `;
 
   await fs.writeFile(sourceDirs.generated, generated, "utf8");
@@ -799,19 +991,22 @@ export async function compileAuthoringGraph() {
         sourceDirs.scripts,
         mainCharacterScriptDefinitionSchema,
       ),
-      readAssetManifest(),
+      readResolvedAssetManifest(),
     ]);
 
   const assetLookup = createAssetLookup(assets);
   const hydratedPrefabs = prefabs.map((prefab) =>
     hydratePrefab(prefab, assetLookup),
   );
+  validateCharacterDefinitions(characters, assetLookup);
   validateExposedParameterCatalog(hydratedPrefabs);
   validateMainCharacterScripts(scripts);
   const prefabMap = new Map(
     hydratedPrefabs.map((prefab) => [prefab.id, prefab]),
   );
-  const compiledWorlds = worlds.map((world) => compileWorld(world, prefabMap));
+  const compiledWorlds = worlds.map((world) =>
+    compileWorld(world, prefabMap, assetLookup),
+  );
 
   const bundle: CompiledContentBundle = {
     maps,
@@ -824,7 +1019,7 @@ export async function compileAuthoringGraph() {
 
   validateNavigationTargets(bundle);
   validateUnlockTargets(bundle, unlocks);
-  await writeCompiledBundle(bundle, assets);
+  await writeCompiledBundle(bundle);
 
   return bundle;
 }

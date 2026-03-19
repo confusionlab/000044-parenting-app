@@ -2,6 +2,8 @@
 
 Status: Accepted Direction, foundation implemented
 
+Current asset-storage note: older references in this proposal to Cloudflare R2 or remote Unity content are obsolete for the current repo. The implemented path is Unity-authored world assets, local `packages/game-world-content/assets-source` validation during compile, and Convex storage for user-uploaded images.
+
 Detailed delivery plan: [UNITY_IMPLEMENTATION_PLAN.md](./UNITY_IMPLEMENTATION_PLAN.md)
 
 This document proposes a strategic pivot for the child experience from the current React Native renderer path to a Unity-first architecture.

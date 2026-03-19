@@ -9,10 +9,6 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
-    "./assets": {
-      "types": "./src/assets.ts",
-      "default": "./src/assets.ts"
-    },
     "./compile-content": {
       "types": "./src/compile-content.ts",
       "default": "./src/compile-content.ts"
@@ -21,14 +17,12 @@
   "scripts": {
     "build": "pnpm run compile-content && tsup src/index.ts --format esm,cjs --dts",
     "compile-content": "tsx src/compile-content.ts",
-    "sync-assets": "tsx src/sync-assets.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts",
     "test": "vitest run",
     "clean": "rm -rf dist compiled"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1008.0",
     "@repo/domain": "workspace:*",
     "@repo/game-world-schema": "workspace:*"
   },

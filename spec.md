@@ -1,5 +1,7 @@
 # Kids Reward & Adventure System - Architecture Spec
 
+Current asset-storage note: older references in this document to Cloudflare R2 or CDN-hosted game-world assets are obsolete for the current repo. The implemented path is Unity-authored world assets, local `packages/game-world-content/assets-source` validation during compile, and Convex storage for user-uploaded images.
+
 ## 1. Purpose
 
 This document translates the product concept in `concept.md` into a system architecture spec.

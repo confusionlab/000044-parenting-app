@@ -1,5 +1,4 @@
 import type {
-  AssetManifestEntry,
   CharacterDefinition,
   CompiledWorldManifest,
   MainCharacterScriptDefinition,
@@ -11,7 +10,7 @@ import type {
 } from "@repo/game-world-schema";
 import type { UnlockDefinition } from "@repo/domain";
 
-import { compiledAssets, compiledContent } from "./generated";
+import { compiledContent } from "./generated";
 
 export function getCompiledMaps(): readonly MapDefinition[] {
   return compiledContent.maps as unknown as readonly MapDefinition[];
@@ -23,10 +22,6 @@ export function getPrimaryWorldMap(): MapDefinition | null {
 
 export function getCompiledPrefabs(): readonly PrefabDefinition[] {
   return compiledContent.prefabs as unknown as readonly PrefabDefinition[];
-}
-
-export function getCompiledAssets(): readonly AssetManifestEntry[] {
-  return compiledAssets as unknown as readonly AssetManifestEntry[];
 }
 
 export type ExposedWorldParameter = ParameterDefinition & {
@@ -67,10 +62,11 @@ export function getCompiledWorlds(): readonly CompiledWorldManifest[] {
 }
 
 export function getCharacterDefinitions(): readonly CharacterDefinition[] {
-  return ((compiledContent as unknown as {
-    characters?: readonly CharacterDefinition[];
-  })
-    .characters ?? []) as readonly CharacterDefinition[];
+  return ((
+    compiledContent as unknown as {
+      characters?: readonly CharacterDefinition[];
+    }
+  ).characters ?? []) as readonly CharacterDefinition[];
 }
 
 export function getCharacterDefinition(
@@ -85,7 +81,9 @@ export function getPrimaryCharacterDefinition(): CharacterDefinition | null {
   return getCharacterDefinitions()[0] ?? null;
 }
 
-export function getCompiledWorld(worldId: string): CompiledWorldManifest | null {
+export function getCompiledWorld(
+  worldId: string,
+): CompiledWorldManifest | null {
   return (compiledContent.worlds.find((world) => world.id === worldId) ??
     null) as CompiledWorldManifest | null;
 }
@@ -117,16 +115,19 @@ export function getInitialWorldForScope(
 }
 
 export function getScripts(): readonly MainCharacterScriptDefinition[] {
-  return ((compiledContent as unknown as {
-    scripts?: readonly MainCharacterScriptDefinition[];
-  })
-    .scripts ?? []) as readonly MainCharacterScriptDefinition[];
+  return ((
+    compiledContent as unknown as {
+      scripts?: readonly MainCharacterScriptDefinition[];
+    }
+  ).scripts ?? []) as readonly MainCharacterScriptDefinition[];
 }
 
 export function getUnlockDefinitions(): readonly UnlockDefinition[] {
-  return ((compiledContent as unknown as {
-    unlocks?: readonly UnlockDefinition[];
-  }).unlocks ?? []) as readonly UnlockDefinition[];
+  return ((
+    compiledContent as unknown as {
+      unlocks?: readonly UnlockDefinition[];
+    }
+  ).unlocks ?? []) as readonly UnlockDefinition[];
 }
 
 export function getMainCharacterScriptForOccasion(
@@ -148,13 +149,16 @@ export function getPrefabInteractionScriptForWorld(
     return null;
   }
 
-  const prefab = getCompiledPrefabs().find((candidate) => candidate.id === prefabId);
-  return (prefab?.interactionScript ?? null) as PrefabInteractionScriptDefinition | null;
+  const prefab = getCompiledPrefabs().find(
+    (candidate) => candidate.id === prefabId,
+  );
+  return (prefab?.interactionScript ??
+    null) as PrefabInteractionScriptDefinition | null;
 }
 
 export const unlockDefinitions = getUnlockDefinitions();
 
-export { compiledAssets, compiledContent };
+export { compiledContent };
 export {
   unlockCatalogSchema,
   type UnlockCatalog,

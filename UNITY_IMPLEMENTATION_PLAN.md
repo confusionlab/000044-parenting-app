@@ -2,6 +2,8 @@
 
 Status: In Progress, foundation scaffold implemented
 
+Current asset-storage note: older references in this document to Cloudflare R2 or remote Unity content are obsolete for the current repo. The implemented path is Unity-authored world assets, local `packages/game-world-content/assets-source` validation during compile, and Convex storage for user-uploaded images.
+
 This document is the execution plan for the Unity child-app direction described in [unity-migration.md](./unity-migration.md).
 
 It assumes the following architectural decision has been made:
