@@ -40,4 +40,25 @@ export default [
     },
     rules: {},
   },
+  {
+    files: [
+      "apps/native/**/*.{ts,tsx,mts,cts}",
+      "apps/kids-native-shell/react-native/**/*.{ts,tsx,mts,cts}",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "react-native",
+              importNames: ["Text", "TextInput"],
+              message:
+                "Use AppText and AppTextInput from @repo/ui-native so the shared project font is applied consistently.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

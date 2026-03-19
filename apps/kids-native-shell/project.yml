@@ -47,7 +47,6 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources
-    resources:
       - path: react-native/assets/fonts
     dependencies:
       - package: Clerk
