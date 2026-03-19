@@ -35,7 +35,9 @@ import {
 import sharedPaperTextureSource from "./assets/paper.png";
 
 const maxPaperTabDepth = 6;
+const defaultPaperTextureOpacity = 1;
 const PaperTextureContext = createContext<ImageSourcePropType | null>(null);
+type PaperTextureBlendMode = "multiply" | "overlay";
 
 function adjustHexColor(hex: string, amount: number) {
   const normalized = hex.replace("#", "");
@@ -70,7 +72,7 @@ function adjustHexColor(hex: string, amount: number) {
   return `#${adjusted}`;
 }
 
-function resolvePaperTextureBlendMode(color: string): "multiply" | "overlay" {
+function resolvePaperTextureBlendMode(color: string): PaperTextureBlendMode {
   const normalized = color.replace("#", "");
   const expanded =
     normalized.length === 3
@@ -103,6 +105,60 @@ function resolvePaperTextureBlendMode(color: string): "multiply" | "overlay" {
     0.0722 * linearize(blue!);
 
   return luminance >= 0.7 ? "multiply" : "overlay";
+}
+
+function resolvePaperTextureBlendStyle(
+  color: string,
+  multiplyStyle: Record<string, unknown>,
+  overlayStyle: Record<string, unknown>,
+): StyleProp<ImageStyle> {
+  return (resolvePaperTextureBlendMode(color) === "multiply"
+    ? multiplyStyle
+    : overlayStyle) as StyleProp<ImageStyle>;
+}
+
+function PaperTextureLayer({
+  backgroundColor,
+  textureSource,
+  opacity = defaultPaperTextureOpacity,
+  radius,
+  style,
+  width,
+  height,
+}: {
+  backgroundColor: string;
+  textureSource: ImageSourcePropType | null;
+  opacity?: number;
+  radius?: number;
+  style?: StyleProp<ImageStyle>;
+  width?: number;
+  height?: number;
+}) {
+  if (!textureSource) {
+    return null;
+  }
+
+  return (
+    <Image
+      resizeMode="repeat"
+      source={textureSource}
+      style={[
+        styles.paperTextureLayer,
+        resolvePaperTextureBlendStyle(
+          backgroundColor,
+          styles.paperTextureLayerMultiply,
+          styles.paperTextureLayerOverlay,
+        ),
+        {
+          opacity,
+          borderRadius: radius,
+          width,
+          height,
+        },
+        style,
+      ]}
+    />
+  );
 }
 
 function usePaperTextureSource(textureSource?: ImageSourcePropType) {
@@ -209,7 +265,7 @@ export function PaperPanel({
   children,
   backgroundColor = colors.sandLight,
   radius = radii.lg,
-  textureOpacity = 0.18,
+  textureOpacity = defaultPaperTextureOpacity,
   textureSource,
   height,
   style,
@@ -225,7 +281,6 @@ export function PaperPanel({
 }>) {
   const resolvedTextureSource = usePaperTextureSource(textureSource);
   const [panelSize, setPanelSize] = useState({ width: 0, height: 0 });
-  const textureBlendMode = resolvePaperTextureBlendMode(backgroundColor);
 
   function handleLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
@@ -249,24 +304,14 @@ export function PaperPanel({
         style,
       ]}
     >
-      {resolvedTextureSource ? (
-        <Image
-          resizeMode="repeat"
-          source={resolvedTextureSource}
-          style={[
-            styles.paperPanelTexture,
-            (textureBlendMode === "multiply"
-              ? styles.paperPanelTextureMultiply
-              : styles.paperPanelTextureOverlay) as StyleProp<ImageStyle>,
-            {
-              borderRadius: radius,
-              opacity: textureOpacity,
-              width: panelSize.width || undefined,
-              height: panelSize.height || undefined,
-            },
-          ]}
-        />
-      ) : null}
+      <PaperTextureLayer
+        backgroundColor={backgroundColor}
+        textureSource={resolvedTextureSource}
+        opacity={textureOpacity}
+        radius={radius}
+        width={panelSize.width || undefined}
+        height={panelSize.height || undefined}
+      />
       {children ? <View style={styles.paperPanelContent}>{children}</View> : null}
     </View>
   );
@@ -411,13 +456,11 @@ export function AppButton({
             { backgroundColor: edgeColor, top: maxPaperTabDepth },
           ]}
         >
-          {textureSource ? (
-            <Image
-              resizeMode="repeat"
-              source={textureSource}
-              style={styles.buttonEdgeTexture}
-            />
-          ) : null}
+          <PaperTextureLayer
+            backgroundColor={edgeColor}
+            textureSource={textureSource}
+            style={styles.buttonEdgeTexture}
+          />
         </View>
         <Animated.View
           style={[
@@ -434,13 +477,11 @@ export function AppButton({
             faceStyle,
           ]}
         >
-          {textureSource ? (
-            <Image
-              resizeMode="repeat"
-              source={textureSource}
-              style={styles.buttonTexture}
-            />
-          ) : null}
+          <PaperTextureLayer
+            backgroundColor={resolvedFaceColor}
+            textureSource={textureSource}
+            style={styles.buttonTexture}
+          />
           <View
             style={[
               styles.buttonContent,
@@ -552,13 +593,11 @@ export function PaperTabButton({
             { backgroundColor: palette.edge, top: maxPaperTabDepth },
           ]}
         >
-          {resolvedTextureSource ? (
-            <Image
-              resizeMode="repeat"
-              source={resolvedTextureSource}
-              style={styles.paperTabEdgeTexture}
-            />
-          ) : null}
+          <PaperTextureLayer
+            backgroundColor={palette.edge}
+            textureSource={resolvedTextureSource}
+            style={styles.paperTabEdgeTexture}
+          />
         </View>
         <Animated.View
           style={[
@@ -571,13 +610,12 @@ export function PaperTabButton({
             faceStyle,
           ]}
         >
-          {resolvedTextureSource ? (
-            <Image
-              resizeMode="repeat"
-              source={resolvedTextureSource}
-              style={[styles.paperTexture, { opacity: textureOpacity }]}
-            />
-          ) : null}
+          <PaperTextureLayer
+            backgroundColor={palette.face}
+            textureSource={resolvedTextureSource}
+            opacity={textureOpacity}
+            style={styles.paperTexture}
+          />
           <View style={[styles.paperTabContent, contentStyle]}>{children}</View>
         </Animated.View>
       </View>
@@ -632,13 +670,13 @@ const styles = StyleSheet.create({
     position: "relative",
     overflow: "hidden",
   },
-  paperPanelTexture: {
+  paperTextureLayer: {
     ...StyleSheet.absoluteFillObject,
   },
-  paperPanelTextureMultiply: {
+  paperTextureLayerMultiply: {
     mixBlendMode: "multiply",
   },
-  paperPanelTextureOverlay: {
+  paperTextureLayerOverlay: {
     mixBlendMode: "overlay",
   },
   paperPanelContent: {
@@ -676,7 +714,6 @@ const styles = StyleSheet.create({
   },
   buttonEdgeTexture: {
     ...StyleSheet.absoluteFillObject,
-    mixBlendMode: "overlay",
   },
   buttonFace: {
     position: "relative",
@@ -734,7 +771,6 @@ const styles = StyleSheet.create({
   },
   buttonTexture: {
     ...StyleSheet.absoluteFillObject,
-    mixBlendMode: "overlay",
   },
   buttonContent: {
     alignItems: "center",
@@ -788,7 +824,6 @@ const styles = StyleSheet.create({
   },
   paperTabEdgeTexture: {
     ...StyleSheet.absoluteFillObject,
-    mixBlendMode: "color",
   },
   paperTabFace: {
     minHeight: 48,
@@ -801,7 +836,6 @@ const styles = StyleSheet.create({
   },
   paperTexture: {
     ...StyleSheet.absoluteFillObject,
-    mixBlendMode: "overlay",
   },
   paperTabContent: {
     minHeight: 24,

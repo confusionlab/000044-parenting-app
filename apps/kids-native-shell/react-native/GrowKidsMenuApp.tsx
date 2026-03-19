@@ -418,12 +418,7 @@ export function GrowKidsMenuApp({
             }}
           >
             <View style={styles.modalBackdrop}>
-              <PaperPanel
-                backgroundColor={colors.sandLight}
-                radius={radii.lg}
-                style={styles.modalCard}
-                textureOpacity={0.22}
-              >
+              <PaperPanel style={styles.modalCard}>
                 <View style={styles.modalContent}>
                   <Text style={styles.modalTitle}>{modalTitle}</Text>
                   {modalBody ? (
@@ -469,10 +464,8 @@ function ActionMenuCard({
 }) {
   return (
     <PaperPanel
-      backgroundColor={colors.sandLight}
       radius={28}
       style={[styles.actionMenuCard, { width }]}
-      textureOpacity={0.22}
     >
       <View style={styles.actionMenuCardTextBlock}>
         <Text numberOfLines={2} style={styles.actionMenuCardTitle}>
@@ -600,13 +593,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 12,
-    borderWidth: 1,
-    borderColor: "rgba(120, 102, 63, 0.08)",
-    shadowColor: "#C5B28A",
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    shadowOffset: { width: 4, height: 6 },
-    elevation: 3,
+    ...shadows.card,
   },
   actionMenuCardTextBlock: {
     gap: 2,
