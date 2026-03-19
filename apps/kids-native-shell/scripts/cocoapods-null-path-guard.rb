@@ -1,13 +1,59 @@
 require "cocoapods"
+require "pathname"
 
 module GrowKidsCocoaPodsNullPathGuard
+  def sanitize_path(value)
+    return value if value.nil?
+
+    path_string = value.is_a?(Pathname) ? value.to_s : value.to_s
+    cleaned_string = path_string.delete("\0")
+    Pathname(cleaned_string)
+  end
+
   def allowable_project_paths(paths)
-    rejected_paths = paths.select { |path| path.to_s.include?("\0") }
+    sanitized_paths = paths.map { |path| sanitize_path(path) }
+    rejected_paths = sanitized_paths.select { |path| path.to_s.include?("\0") }
     if rejected_paths.any?
       Pod::UI.warn("Skipping #{rejected_paths.count} CocoaPods path entries containing null bytes.")
     end
 
-    super(paths.reject { |path| path.to_s.include?("\0") })
+    super(sanitized_paths.reject { |path| path.to_s.include?("\0") })
+  end
+
+  def group_for_path_in_group(absolute_pathname, group, reflect_file_system_structure, base_path = nil)
+    super(
+      sanitize_path(absolute_pathname),
+      group,
+      reflect_file_system_structure,
+      sanitize_path(base_path)
+    )
+  rescue ArgumentError => error
+    raise unless error.message.include?("null byte")
+
+    if reflect_file_system_structure
+      Pod::UI.warn("Retrying CocoaPods file reference without reflected file-system groups for #{absolute_pathname.inspect}.")
+      return super(sanitize_path(absolute_pathname), group, false, nil)
+    end
+
+    raise
+  end
+
+  def add_file_reference(absolute_path, group, reflect_file_system_structure = false, base_path = nil)
+    super(
+      sanitize_path(absolute_path),
+      group,
+      reflect_file_system_structure,
+      sanitize_path(base_path)
+    )
+  rescue ArgumentError => error
+    raise unless error.message.include?("null byte")
+
+    if reflect_file_system_structure
+      Pod::UI.warn("Retrying CocoaPods add_file_reference without reflected file-system groups for #{absolute_path.inspect}.")
+      return super(sanitize_path(absolute_path), group, false, nil)
+    end
+
+    raise
   end
 
   def add_file_accessors_paths_to_pods_group(file_accessor_key, group_key = nil, reflect_file_system_structure = false)
@@ -18,13 +64,18 @@ module GrowKidsCocoaPodsNullPathGuard
 
       pod_name = file_accessor.spec.name
       preserve_pod_file_structure_flag = (sandbox.local?(pod_name) || preserve_pod_file_structure) && reflect_file_system_structure
-      base_path = preserve_pod_file_structure_flag ? common_path(paths) : nil
+      base_path = preserve_pod_file_structure_flag ? sanitize_path(common_path(paths)) : nil
       actual_group_key = preserve_pod_file_structure_flag ? nil : group_key
       group = pods_project.group_for_spec(pod_name, actual_group_key)
 
       begin
         paths.map do |path|
-          pods_project.add_file_reference(path, group, preserve_pod_file_structure_flag, base_path)
+          pods_project.add_file_reference(
+            sanitize_path(path),
+            group,
+            preserve_pod_file_structure_flag,
+            base_path
+          )
         end
       rescue ArgumentError => error
         raise unless error.message.include?("null byte")
