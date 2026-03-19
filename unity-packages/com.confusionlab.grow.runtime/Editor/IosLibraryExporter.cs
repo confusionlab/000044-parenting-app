@@ -46,14 +46,23 @@ namespace ConfusionLab.Grow.Editor
 
             try
             {
+                var shouldExportSimulatorFramework = ShouldExportSimulatorFramework();
                 var deviceFrameworkSource = ExportUnityFramework(
                     deviceExportPath,
                     sdkVersion: iOSSdkVersion.DeviceSDK,
                     destination: "generic/platform=iOS",
                     buildProductsFolderName: "BuildProducts-iphoneos"
                 );
-                var simulatorFrameworkSource = TryExportSimulatorFramework(simulatorExportPath);
-                SyncVendorRuntime(deviceExportPath, deviceFrameworkSource, simulatorFrameworkSource, vendorPath);
+                var simulatorFrameworkSource = shouldExportSimulatorFramework
+                    ? TryExportSimulatorFramework(simulatorExportPath)
+                    : null;
+                SyncVendorRuntime(
+                    deviceExportPath,
+                    deviceFrameworkSource,
+                    simulatorFrameworkSource,
+                    vendorPath,
+                    shouldExportSimulatorFramework
+                );
                 AssetDatabase.Refresh();
             }
             finally
@@ -199,7 +208,8 @@ namespace ConfusionLab.Grow.Editor
             string exportPath,
             string deviceFrameworkSource,
             string simulatorFrameworkSource,
-            string vendorPath
+            string vendorPath,
+            bool shouldExportSimulatorFramework
         )
         {
             var dataSource = Path.Combine(exportPath, "Data");
@@ -223,6 +233,11 @@ namespace ConfusionLab.Grow.Editor
             }
 
             var vendorSimulatorFrameworkPath = Path.Combine(vendorPath, "iphonesimulator", "UnityFramework.framework");
+            if (!shouldExportSimulatorFramework)
+            {
+                return;
+            }
+
             if (string.IsNullOrWhiteSpace(simulatorFrameworkSource))
             {
                 if (Directory.Exists(vendorSimulatorFrameworkPath))
@@ -259,6 +274,19 @@ namespace ConfusionLab.Grow.Editor
         private static string ResolveSimulatorArchitecture()
         {
             return RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x86_64";
+        }
+
+        private static bool ShouldExportSimulatorFramework()
+        {
+            var rawValue = Environment.GetEnvironmentVariable("GROW_IOS_SKIP_SIMULATOR_EXPORT");
+            if (string.IsNullOrWhiteSpace(rawValue))
+            {
+                return true;
+            }
+
+            return !string.Equals(rawValue, "1", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(rawValue, "true", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(rawValue, "yes", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void NormalizeSimulatorProjectArchitecture(string exportPath)

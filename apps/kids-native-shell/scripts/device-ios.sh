@@ -248,7 +248,7 @@ if [ -n "$RESOLVED_DEVELOPMENT_TEAM" ]; then
 fi
 
 echo "Exporting Unity iOS library..."
-pnpm --dir "$UNITY_DIR" export:ios
+GROW_IOS_SKIP_SIMULATOR_EXPORT=1 pnpm --dir "$UNITY_DIR" export:ios
 
 bash "$SCRIPT_DIR/ensure-project.sh"
 
