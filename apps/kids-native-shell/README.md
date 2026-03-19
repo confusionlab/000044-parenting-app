@@ -87,6 +87,7 @@ Real-device notes:
 - Xcode signing must be set up on this Mac
 - normal `pnpm ios:device` will not overwrite your Xcode-selected development team
 - if you want a fresh regenerated project, use `pnpm ios:device:full`
+- regenerated projects preserve the current `DEVELOPMENT_TEAM` from the existing `.xcodeproj`
 - only force `DEVELOPMENT_TEAM` from env when you explicitly set `GROW_IOS_FORCE_DEVELOPMENT_TEAM=1`
 - if automatic signing cannot create a profile for the default bundle id, override `GROW_IOS_BUNDLE_ID` with a unique personal dev id such as `com.<yourname>.growkids.dev`
 

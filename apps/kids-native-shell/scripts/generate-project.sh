@@ -5,6 +5,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$APP_DIR/../.." && pwd)"
+PROJECT_FILE="$APP_DIR/GrowKids.xcodeproj/project.pbxproj"
 
 set -a
 if [ -f "$REPO_ROOT/.env.local" ]; then
@@ -23,6 +24,20 @@ export GROW_CONVEX_URL="${GROW_CONVEX_URL:-${EXPO_PUBLIC_CONVEX_URL:-${CONVEX_UR
 export GROW_RELEASE_CHANNEL="${GROW_RELEASE_CHANNEL:-development}"
 export GROW_APP_SCHEME="${GROW_APP_SCHEME:-grow-kids}"
 export GROW_IOS_BUNDLE_ID="${GROW_IOS_BUNDLE_ID:-com.confusionlab.grow.kids}"
+
+PREVIOUS_PROJECT_FILE=""
+if [ -f "$PROJECT_FILE" ]; then
+  PREVIOUS_PROJECT_FILE="$(mktemp)"
+  cp "$PROJECT_FILE" "$PREVIOUS_PROJECT_FILE"
+fi
+
+cleanup() {
+  if [ -n "$PREVIOUS_PROJECT_FILE" ] && [ -f "$PREVIOUS_PROJECT_FILE" ]; then
+    rm -f "$PREVIOUS_PROJECT_FILE"
+  fi
+}
+
+trap cleanup EXIT
 
 run_pod_install() {
   local max_attempts=2
@@ -46,7 +61,11 @@ run_pod_install() {
 
 cd "$APP_DIR"
 xcodegen generate
-python3 "$SCRIPT_DIR/apply_local_settings.py" "$APP_DIR/GrowKids.xcodeproj/project.pbxproj"
+if [ -n "$PREVIOUS_PROJECT_FILE" ]; then
+  python3 "$SCRIPT_DIR/apply_local_settings.py" "$PROJECT_FILE" "$PREVIOUS_PROJECT_FILE"
+else
+  python3 "$SCRIPT_DIR/apply_local_settings.py" "$PROJECT_FILE"
+fi
 
 if [ "${GROW_IOS_SKIP_POD_INSTALL:-0}" = "1" ]; then
   echo "Skipping pod install."

@@ -38,18 +38,21 @@ struct ChildExperienceView: View {
               Button("Retry") {
                 attemptLaunch()
               }
+              .font(AppFont.extraBold(17))
               .buttonStyle(.borderedProminent)
 
               if sessionStore.runtimeErrorMessage != nil {
                 Button("Dismiss") {
                   sessionStore.clearRuntimeError()
                 }
+                .font(AppFont.extraBold(17))
                 .buttonStyle(.bordered)
               }
             }
           }
         }
       }
+      .font(AppFont.regular(17))
       .padding(28)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 

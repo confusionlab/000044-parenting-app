@@ -9,6 +9,7 @@ struct RootView: View {
 
   var body: some View {
     content
+      .font(AppFont.regular(17))
       .background(Color(red: 0.96, green: 0.93, blue: 0.88).ignoresSafeArea())
       .background(WindowCaptureView())
   }
@@ -99,6 +100,7 @@ private struct ChildPickerView: View {
             )
           }
           .buttonStyle(.plain)
+          .font(AppFont.regular(17))
         }
       }
       Spacer(minLength: 0)
