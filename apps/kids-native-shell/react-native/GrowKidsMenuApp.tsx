@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Image,
   Modal,
-  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
+import { SvgXml } from "react-native-svg";
 
 import {
   colors,
@@ -47,8 +49,38 @@ type MenuProps = {
   runtimeErrorMessage?: string | null;
 };
 
-const panelOrder: PanelKey[] = ["actions", "points", "quests", "tickets"];
+const panelOrder: PanelKey[] = ["actions", "points", "tickets", "quests"];
 const paperTextureSource = require("./assets/paper.png");
+const avocadoIllustrationSource = require("./assets/figma/avocado.png");
+const figmaCheckIconXml = `<svg preserveAspectRatio="none" viewBox="0 0 16.1678 13.3145" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.90227 6.3202C2.65617 7.46923 4.08084 9.41281 5.34785 11.4125C7.9478 7.70083 10.3987 4.71867 14.2656 1.90219" stroke="white" stroke-width="3.80411" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const panelThemes: Record<
+  PanelKey,
+  {
+    fill: string;
+    shadow: string;
+    text: string;
+  }
+> = {
+  actions: { fill: "#98A8FF", shadow: "#82612B", text: "#FFFFFF" },
+  points: { fill: "#F0AF00", shadow: "#8E6923", text: "#FFFFFF" },
+  tickets: { fill: "#EE9AA4", shadow: "#93604E", text: "#FFFFFF" },
+  quests: { fill: "#A8D09B", shadow: "#6E5A30", text: "#FFFFFF" },
+};
+
+type MenuGridItem = {
+  id: string;
+  title: string;
+  subtitle: string;
+  actionLabel: string;
+  canPress: boolean;
+  onPress: () => void;
+};
+
+type MenuGridSection = {
+  key: string;
+  title: string;
+  items: MenuGridItem[];
+};
 
 export function GrowKidsMenuApp({
   bootstrap: initialBootstrap = null,
@@ -108,8 +140,14 @@ export function GrowKidsMenuApp({
   }, [bootstrap]);
 
   const childSnapshot = bootstrap?.snapshot ?? null;
-  const child = childSnapshot?.child ?? null;
   const todayPoints = childSnapshot?.todayPointsSummary ?? null;
+  const { width: windowWidth } = useWindowDimensions();
+  const horizontalPadding = windowWidth >= 1024 ? 60 : spacing.lg;
+  const gridGap = 24;
+  const tabGap = 24;
+  const sectionWidth = Math.max(0, windowWidth - horizontalPadding * 2);
+  const cardWidth = Math.max(180, Math.floor((sectionWidth - gridGap * 3) / 4));
+  const tabWidth = Math.max(160, Math.floor((sectionWidth - tabGap * 3) / 4));
 
   function submitPendingRequest() {
     if (!pendingRequest || isSubmitting) {
@@ -135,20 +173,52 @@ export function GrowKidsMenuApp({
     setRequestFeedback(null);
   }
 
+  const actionSections = useMemo<MenuGridSection[]>(() => {
+    if (!childSnapshot) {
+      return [];
+    }
+
+    const sortedPointTypes = [...childSnapshot.pointTypes].sort(
+      (left, right) => left.sortOrder - right.sortOrder,
+    );
+    const sections = sortedPointTypes
+      .map((pointType) => {
+        const items = childSnapshot.availableActions
+          .filter((action) => action.pointTypeId === pointType.id)
+          .sort((left, right) => left.sortOrder - right.sortOrder)
+          .map((action) => ({
+            id: action.id,
+            title: action.name,
+            subtitle: `+${action.pointsAwarded} ${pointType.name} Points`,
+            actionLabel: action.availability.allowed ? "Done" : "Wait",
+            canPress: action.availability.allowed,
+            onPress: () =>
+              openRequestDraft({
+                kind: "action",
+                id: action.id,
+                title: action.name,
+              }),
+          }));
+
+        return items.length > 0
+          ? {
+              key: pointType.id,
+              title: pointType.name,
+              items,
+            }
+          : null;
+      })
+      .filter((section): section is MenuGridSection => section !== null);
+
+    return sections;
+  }, [childSnapshot]);
+
   return (
     <PaperTextureProvider textureSource={paperTextureSource}>
-      <SafeAreaView style={styles.appShell}>
-        <PaperBackdrop opacity={0.22}>
+      <View style={styles.screenRoot}>
+        <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
+        <SafeAreaView style={[styles.appShell, styles.appShellTransparent]}>
           <View style={styles.header}>
-            <View style={styles.headerCopy}>
-              <Text style={styles.eyebrow}>
-                {child ? `${child.avatarEmoji} ${child.name}` : "Child menu"}
-              </Text>
-              <Text style={styles.title}>Menu</Text>
-              <Text style={styles.subtitle}>
-                Requests and progress live here. The world stays in Unity.
-              </Text>
-            </View>
             <AppButton
               label="Back"
               onPress={() => growKidsMenuBridge.closeMenu()}
@@ -162,7 +232,12 @@ export function GrowKidsMenuApp({
             </Surface>
           ) : null}
 
-          <View style={styles.tabRow}>
+          <View
+            style={[
+              styles.tabRow,
+              { paddingHorizontal: horizontalPadding, columnGap: tabGap },
+            ]}
+          >
             {panelOrder.map((panel) => {
               const active = panel === activePanel;
               return (
@@ -170,12 +245,19 @@ export function GrowKidsMenuApp({
                   key={panel}
                   active={active}
                   onPress={() => setActivePanel(panel)}
-                  stretch
+                  activePalette={{
+                    face: panelThemes[panel].fill,
+                    edge: panelThemes[panel].shadow,
+                    border: panelThemes[panel].fill,
+                  }}
+                  style={{ width: tabWidth }}
+                  faceStyle={styles.topTabFace}
+                  contentStyle={styles.topTabContent}
                 >
                   <Text
                     style={[
-                      styles.tabLabel,
-                      active ? styles.tabLabelActive : null,
+                      styles.topTabLabel,
+                      active ? styles.topTabLabelActive : styles.topTabLabelInactive,
                     ]}
                   >
                     {panel[0]!.toUpperCase() + panel.slice(1)}
@@ -185,7 +267,12 @@ export function GrowKidsMenuApp({
             })}
           </View>
 
-          <ScrollView contentContainerStyle={styles.scrollContent}>
+          <ScrollView
+            contentContainerStyle={[
+              styles.scrollContent,
+              { paddingHorizontal: horizontalPadding },
+            ]}
+          >
             {!childSnapshot ? (
               <Surface tone="paper">
                 <Text style={styles.emptyLabel}>
@@ -196,64 +283,28 @@ export function GrowKidsMenuApp({
 
             {childSnapshot && activePanel === "actions" ? (
               <View style={styles.sectionStack}>
-                <Surface tone="paper">
-                  <SectionHeading
-                    title="Ready actions"
-                    caption="These are standard app-style requests now, not Unity overlays."
-                  />
-                  <View style={styles.cardList}>
-                    {childSnapshot.availableActions.length > 0 ? (
-                      childSnapshot.availableActions.map((action) => {
-                        const pointTypeName =
-                          pointTypeNameById.get(action.pointTypeId) ?? "points";
-                        return (
-                          <Surface key={action.id} tone="sky">
-                            <View style={styles.cardHeader}>
-                              <Text style={styles.cardTitle}>
-                                {action.name}
-                              </Text>
-                              <Pill
-                                text={`+${action.pointsAwarded} ${pointTypeName}`}
-                              />
-                            </View>
-                            <Text style={styles.cardMeta}>
-                              {action.availability.allowed
-                                ? "Ready now"
-                                : action.availability.nextAvailableAt
-                                  ? `Next: ${formatDate(action.availability.nextAvailableAt)}`
-                                  : "Not available yet"}
-                            </Text>
-                            <AppButton
-                              label={
-                                action.availability.allowed
-                                  ? "Request"
-                                  : "Unavailable"
-                              }
-                              onPress={() =>
-                                action.availability.allowed
-                                  ? openRequestDraft({
-                                      kind: "action",
-                                      id: action.id,
-                                      title: action.name,
-                                    })
-                                  : undefined
-                              }
-                              tone={
-                                action.availability.allowed
-                                  ? "primary"
-                                  : "ghost"
-                              }
-                            />
-                          </Surface>
-                        );
-                      })
-                    ) : (
-                      <Text style={styles.emptyLabel}>
-                        No actions are ready yet.
-                      </Text>
-                    )}
-                  </View>
-                </Surface>
+                {actionSections.length > 0 ? (
+                  actionSections.map((section) => (
+                    <View key={section.key} style={styles.menuSection}>
+                      <Text style={styles.menuSectionTitle}>{section.title}</Text>
+                      <View style={[styles.menuGrid, { gap: gridGap }]}>
+                        {section.items.map((item) => (
+                          <ActionMenuCard
+                            key={item.id}
+                            item={item}
+                            width={cardWidth}
+                          />
+                        ))}
+                      </View>
+                    </View>
+                  ))
+                ) : (
+                  <Surface tone="paper">
+                    <Text style={styles.emptyLabel}>
+                      No actions are ready yet.
+                    </Text>
+                  </Surface>
+                )}
               </View>
             ) : null}
 
@@ -456,9 +507,57 @@ export function GrowKidsMenuApp({
               </View>
             </View>
           </Modal>
-        </PaperBackdrop>
-      </SafeAreaView>
+        </SafeAreaView>
+      </View>
     </PaperTextureProvider>
+  );
+}
+
+function ActionMenuCard({
+  item,
+  width,
+}: {
+  item: MenuGridItem;
+  width: number;
+}) {
+  return (
+    <View style={[styles.actionMenuCard, { width }]}>
+      <Image
+        source={paperTextureSource}
+        resizeMode="repeat"
+        style={styles.actionMenuCardTexture}
+      />
+      <View style={styles.actionMenuCardTextBlock}>
+        <Text numberOfLines={2} style={styles.actionMenuCardTitle}>
+          {item.title}
+        </Text>
+        <Text style={styles.actionMenuCardSubtitle}>{item.subtitle}</Text>
+      </View>
+
+      <View style={styles.actionMenuCardArtWrap}>
+        <Image
+          source={avocadoIllustrationSource}
+          resizeMode="contain"
+          style={styles.actionMenuCardArt}
+        />
+      </View>
+      <AppButton
+        label={item.actionLabel}
+        onPress={() => {
+          if (item.canPress) {
+            item.onPress();
+          }
+        }}
+        tone="accent"
+        size="sm"
+        leading={<SvgXml xml={figmaCheckIconXml} width={16} height={13} />}
+        style={[
+          styles.actionMenuCardButton,
+          !item.canPress ? styles.actionMenuCardButtonDisabled : null,
+        ]}
+        labelStyle={styles.actionMenuCardButtonLabel}
+      />
+    </View>
   );
 }
 
@@ -508,37 +607,25 @@ function formatDate(value: string) {
 }
 
 const styles = StyleSheet.create({
+  screenRoot: {
+    flex: 1,
+    backgroundColor: "#D9CFBA",
+  },
   appShell: {
     flex: 1,
-    backgroundColor: colors.paper,
+    backgroundColor: "#D9CFBA",
+  },
+  appShellTransparent: {
+    backgroundColor: "transparent",
   },
   header: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    paddingHorizontal: 60,
+    paddingTop: 20,
+    paddingBottom: 12,
     flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
+    alignItems: "center",
+    justifyContent: "flex-end",
     gap: spacing.md,
-  },
-  headerCopy: {
-    flex: 1,
-    gap: 4,
-  },
-  eyebrow: {
-    color: colors.inkSoft,
-    fontSize: typography.small.fontSize,
-    fontWeight: "700",
-  },
-  title: {
-    color: colors.ink,
-    fontSize: 36,
-    fontWeight: "800",
-  },
-  subtitle: {
-    color: colors.inkSoft,
-    fontSize: typography.body.fontSize,
-    lineHeight: 20,
   },
   errorLabel: {
     color: colors.danger,
@@ -546,26 +633,105 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   tabRow: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: 24,
     flexDirection: "row",
-    gap: spacing.sm,
+    justifyContent: "space-between",
   },
-  tabLabel: {
-    color: colors.inkSoft,
-    fontSize: typography.small.fontSize,
+  topTabFace: {
+    minHeight: 74,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+  },
+  topTabContent: {
+    minHeight: 30,
+  },
+  topTabLabel: {
+    fontSize: 22,
+    lineHeight: 28,
     fontWeight: "800",
   },
-  tabLabelActive: {
+  topTabLabelActive: {
     color: colors.paperStrong,
   },
+  topTabLabelInactive: {
+    color: colors.inkSoft,
+  },
   scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xl,
-    gap: spacing.lg,
+    paddingBottom: 40,
+    gap: 28,
   },
   sectionStack: {
-    gap: spacing.lg,
+    gap: 28,
+  },
+  menuSection: {
+    gap: 18,
+  },
+  menuSectionTitle: {
+    color: "#4A4330",
+    fontSize: 42,
+    lineHeight: 46,
+    fontWeight: "800",
+  },
+  menuGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  actionMenuCard: {
+    minHeight: 196,
+    borderRadius: 28,
+    backgroundColor: "#F6ECD8",
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 12,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "rgba(120, 102, 63, 0.08)",
+    shadowColor: "#C5B28A",
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    shadowOffset: { width: 4, height: 6 },
+    elevation: 3,
+  },
+  actionMenuCardTexture: {
+    ...StyleSheet.absoluteFillObject,
+    mixBlendMode: "overlay",
+  },
+  actionMenuCardTextBlock: {
+    gap: 2,
+  },
+  actionMenuCardTitle: {
+    color: "#4B4024",
+    fontSize: 22,
+    lineHeight: 24,
+    fontWeight: "700",
+  },
+  actionMenuCardSubtitle: {
+    color: "#655430",
+    fontSize: 14,
+    lineHeight: 16,
+    fontWeight: "500",
+  },
+  actionMenuCardArtWrap: {
+    height: 120,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 6,
+  },
+  actionMenuCardArt: {
+    width: 88,
+    height: 100,
+  },
+  actionMenuCardButton: {
+    alignSelf: "flex-end",
+  },
+  actionMenuCardButtonDisabled: {
+    opacity: 0.48,
+  },
+  actionMenuCardButtonLabel: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    lineHeight: 18,
+    fontWeight: "800",
   },
   cardList: {
     gap: spacing.md,

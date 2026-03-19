@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactNode,
   type PropsWithChildren,
 } from "react";
 import {
@@ -17,6 +18,7 @@ import {
   type LayoutChangeEvent,
   type ImageSourcePropType,
   type StyleProp,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 
@@ -105,44 +107,140 @@ export function AppButton({
   label,
   onPress,
   tone = "primary",
+  size = "md",
+  leading,
+  style,
+  labelStyle,
 }: {
   label: string;
   onPress: () => void;
-  tone?: "primary" | "secondary" | "ghost" | "danger";
+  tone?: "primary" | "secondary" | "ghost" | "danger" | "accent";
+  size?: "sm" | "md" | "lg";
+  leading?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 }) {
   const palette = {
     primary: {
-      backgroundColor: colors.ink,
+      face: colors.ink,
+      edge: "#162231",
+      border: "#31465F",
       color: colors.paperStrong,
     },
     secondary: {
-      backgroundColor: colors.sun,
+      face: colors.sun,
+      edge: "#9C7422",
+      border: "#CC9A1A",
       color: colors.ink,
     },
     ghost: {
-      backgroundColor: colors.paperStrong,
+      face: colors.paperStrong,
+      edge: "#C9B89D",
+      border: colors.line,
       color: colors.ink,
     },
     danger: {
-      backgroundColor: colors.danger,
+      face: colors.danger,
+      edge: "#9A5563",
+      border: "#D98A9A",
+      color: colors.paperStrong,
+    },
+    accent: {
+      face: "#F0AF00",
+      edge: "#8E6923",
+      border: "#F0AF00",
       color: colors.paperStrong,
     },
   }[tone];
+  const sizeStyle = {
+    sm: styles.buttonBackgroundSm,
+    md: styles.buttonBackgroundMd,
+    lg: styles.buttonBackgroundLg,
+  }[size];
+  const labelSizeStyle = {
+    sm: styles.buttonLabelSm,
+    md: styles.buttonLabelMd,
+    lg: styles.buttonLabelLg,
+  }[size];
   const textureSource = usePaperTextureSource();
+  const restingOffset = 0;
+  const faceOffset = useRef(new Animated.Value(restingOffset)).current;
+
+  useEffect(() => {
+    faceOffset.stopAnimation();
+    Animated.timing(faceOffset, {
+      toValue: restingOffset,
+      duration: 140,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+  }, [faceOffset, restingOffset]);
+
+  function animateFace(toValue: number) {
+    faceOffset.stopAnimation();
+    Animated.timing(faceOffset, {
+      toValue,
+      duration: toValue > 0 ? 90 : 140,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+  }
 
   return (
-    <Pressable onPress={onPress} style={styles.button}>
-      <View style={[styles.buttonBackground, { backgroundColor: palette.backgroundColor }]}>
-        <Image
-          resizeMode="repeat"
-          source={textureSource}
-          style={styles.buttonTexture}
-        />
-        <View style={styles.buttonContent}>
-          <Text style={[styles.buttonLabel, { color: palette.color }]}>
-            {label}
-          </Text>
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => animateFace(maxPaperTabDepth)}
+      onPressOut={() => animateFace(restingOffset)}
+      style={[styles.button, style]}
+    >
+      <View style={[styles.buttonRoot, { paddingBottom: maxPaperTabDepth }]}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.buttonEdge,
+            { backgroundColor: palette.edge, top: maxPaperTabDepth },
+          ]}
+        >
+          {textureSource ? (
+            <Image
+              resizeMode="repeat"
+              source={textureSource}
+              style={styles.buttonEdgeTexture}
+            />
+          ) : null}
         </View>
+        <Animated.View
+          style={[
+            styles.buttonFace,
+            sizeStyle,
+            {
+              backgroundColor: palette.face,
+              borderColor: palette.border,
+              transform: [{ translateY: faceOffset }],
+            },
+          ]}
+        >
+          {textureSource ? (
+            <Image
+              resizeMode="repeat"
+              source={textureSource}
+              style={styles.buttonTexture}
+            />
+          ) : null}
+          <View style={styles.buttonContent}>
+            {leading}
+            <Text
+              style={[
+                styles.buttonLabel,
+                labelSizeStyle,
+                { color: palette.color },
+                labelStyle,
+              ]}
+            >
+              {label}
+            </Text>
+          </View>
+        </Animated.View>
       </View>
     </Pressable>
   );
@@ -157,6 +255,9 @@ export function PaperTabButton({
   style,
   textureOpacity = 1,
   textureSource,
+  activePalette,
+  faceStyle,
+  contentStyle,
 }: PropsWithChildren<{
   active: boolean;
   disabled?: boolean;
@@ -165,16 +266,23 @@ export function PaperTabButton({
   style?: StyleProp<ViewStyle>;
   textureOpacity?: number;
   textureSource?: ImageSourcePropType;
+  activePalette?: {
+    face: string;
+    edge: string;
+    border: string;
+  };
+  faceStyle?: StyleProp<ViewStyle>;
+  contentStyle?: StyleProp<ViewStyle>;
 }>) {
   const restingOffset = 0;
   const faceOffset = useRef(new Animated.Value(restingOffset)).current;
   const resolvedTextureSource = usePaperTextureSource(textureSource);
   const palette = active
-    ? {
+    ? (activePalette ?? {
         face: colors.sun,
         edge: "#9C7422",
         border: "#CC9A1A",
-      }
+      })
     : {
         face: colors.paperStrong,
         edge: "#C9B89D",
@@ -237,6 +345,7 @@ export function PaperTabButton({
               borderColor: palette.border,
               transform: [{ translateY: faceOffset }],
             },
+            faceStyle,
           ]}
         >
           {resolvedTextureSource ? (
@@ -246,7 +355,7 @@ export function PaperTabButton({
               style={[styles.paperTexture, { opacity: textureOpacity }]}
             />
           ) : null}
-          <View style={styles.paperTabContent}>{children}</View>
+          <View style={[styles.paperTabContent, contentStyle]}>{children}</View>
         </Animated.View>
       </View>
     </Pressable>
@@ -298,14 +407,42 @@ const styles = StyleSheet.create({
   },
   button: {
     borderRadius: radii.pill,
+  },
+  buttonRoot: {
+    position: "relative",
+  },
+  buttonEdge: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: radii.pill,
     overflow: "hidden",
   },
-  buttonBackground: {
+  buttonEdgeTexture: {
+    ...StyleSheet.absoluteFillObject,
+    mixBlendMode: "color",
+  },
+  buttonFace: {
     position: "relative",
+    minHeight: 44,
     borderRadius: radii.pill,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  buttonBackgroundSm: {
+    minHeight: 34,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+  },
+  buttonBackgroundMd: {
     paddingVertical: 12,
     paddingHorizontal: 16,
-    overflow: "hidden",
+  },
+  buttonBackgroundLg: {
+    minHeight: 62,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
   },
   buttonTexture: {
     ...StyleSheet.absoluteFillObject,
@@ -314,10 +451,23 @@ const styles = StyleSheet.create({
   buttonContent: {
     alignItems: "center",
     justifyContent: "center",
+    flexDirection: "row",
+    gap: spacing.xs,
   },
   buttonLabel: {
     fontWeight: "700",
+  },
+  buttonLabelSm: {
+    fontSize: 16,
+    lineHeight: 18,
+  },
+  buttonLabelMd: {
     fontSize: typography.body.fontSize,
+    lineHeight: 20,
+  },
+  buttonLabelLg: {
+    fontSize: 24,
+    lineHeight: 28,
   },
   paperTabStretch: {
     flex: 1,
