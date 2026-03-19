@@ -245,7 +245,7 @@ export function GrowKidsMenuApp({
                   onPress={() => setActivePanel(panel)}
                   tone="ghost"
                   size="lg"
-                  faceColor={active ? panelThemes[panel].fill : colors.paperStrong}
+                  faceColor={active ? panelThemes[panel].fill : colors.sandLight}
                   textColor={active ? panelThemes[panel].text : colors.inkSoft}
                   style={{ width: tabWidth }}
                   faceStyle={styles.topTabFace}
@@ -658,7 +658,7 @@ const styles = StyleSheet.create({
   actionMenuCard: {
     minHeight: 196,
     borderRadius: 28,
-    backgroundColor: "#F6ECD8",
+    backgroundColor: colors.sandLight,
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 12,

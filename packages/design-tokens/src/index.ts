@@ -5,6 +5,7 @@ export const colors = {
   paperStrong: "#FFFFFF",
   line: "#D9E1E8",
   sand: "#F7E9C6",
+  sandLight: "#F6ECD8",
   grass: "#D6EFC7",
   sky: "#D8F0FF",
   sun: "#FFC857",
