@@ -8,6 +8,7 @@ namespace ConfusionLab.Grow.Runtime
     {
         [SerializeField] private SnapshotStore snapshotStore;
         [SerializeField] private bool hideCharacterWhenSceneHasNoSpawnPoint = true;
+        [SerializeField] private int targetFrameRate = 60;
 
         private GameObject currentCharacter;
 
@@ -15,6 +16,7 @@ namespace ConfusionLab.Grow.Runtime
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
             SceneManager.sceneLoaded += HandleSceneLoaded;
+            ApplyFrameRateSettings();
             AttachSnapshotStore();
             AttachSceneCharacter();
             EnsureCharacterForActiveScene();
@@ -22,6 +24,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private void Start()
         {
+            ApplyFrameRateSettings();
             AttachSnapshotStore();
             AttachSceneCharacter();
             EnsureCharacterForActiveScene();
@@ -38,6 +41,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            ApplyFrameRateSettings();
             EnsureCharacterForActiveScene();
         }
 
@@ -157,6 +161,12 @@ namespace ConfusionLab.Grow.Runtime
 
             persistedPosition?.ApplySavedPosition();
             mover?.SnapToTransform();
+        }
+
+        private void ApplyFrameRateSettings()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = Mathf.Max(1, targetFrameRate);
         }
     }
 }

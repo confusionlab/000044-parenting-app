@@ -221,6 +221,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.PersistentMainCharacterBootstrap
   snapshotStore: {fileID: 892323007}
   hideCharacterWhenSceneHasNoSpawnPoint: 1
+  targetFrameRate: 60
 --- !u!1 &1994434200
 GameObject:
   m_ObjectHideFlags: 0
