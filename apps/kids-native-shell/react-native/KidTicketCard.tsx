@@ -3,6 +3,9 @@ import { StyleSheet, View } from "react-native";
 import Svg, {
   Circle,
   Defs,
+  FeBlend,
+  FeFlood,
+  Filter,
   Image as SvgImage,
   Mask,
   Pattern,
@@ -63,6 +66,7 @@ export function KidTicketCard({
 
   const maskId = `ticket-mask-${id}`;
   const texturePatternId = `ticket-texture-${id}`;
+  const textureMultiplyFilterId = `ticket-texture-multiply-${id}`;
   const punches = ticketHeight > 0 ? computePunchCenters(ticketHeight, circleGap, stride) : [];
 
   return (
@@ -105,9 +109,13 @@ export function KidTicketCard({
                 width={72}
                 height={72}
                 preserveAspectRatio="xMidYMid slice"
-                opacity={0.18}
+                opacity={1}
               />
             </Pattern>
+            <Filter id={textureMultiplyFilterId}>
+              <FeFlood floodColor={palette.background} result="ticketColor" />
+              <FeBlend in="SourceGraphic" in2="ticketColor" mode="multiply" />
+            </Filter>
           </Defs>
           <Rect
             x={0}
@@ -123,6 +131,7 @@ export function KidTicketCard({
             width={ticketWidth}
             height={ticketHeight}
             fill={`url(#${texturePatternId})`}
+            filter={`url(#${textureMultiplyFilterId})`}
             mask={`url(#${maskId})`}
           />
         </Svg>

@@ -6,6 +6,7 @@ export const colors = {
   line: "#D9E1E8",
   sand: "#F7E9C6",
   sandLight: "#F6ECD8",
+  sandDark: "#D9CFBA",
   grass: "#D6EFC7",
   sky: "#D8F0FF",
   sun: "#FFC857",

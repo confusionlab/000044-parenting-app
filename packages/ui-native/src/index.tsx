@@ -215,6 +215,7 @@ export function PaperBackdrop({
           source={resolvedTextureSource}
           style={[
             styles.paperBackdropTexture,
+            styles.paperTextureLayerMultiply as StyleProp<ImageStyle>,
             {
               opacity,
               width: backdropSize.width || undefined,

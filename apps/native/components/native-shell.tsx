@@ -2740,7 +2740,7 @@ function ParentShell({ familyId }: { familyId: string }) {
   return (
     <PaperTextureProvider textureSource={paperTextureSource}>
       <View style={styles.shellRoot}>
-        <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
+        <PaperBackdrop opacity={1} style={StyleSheet.absoluteFill} />
         <SafeAreaView
           style={[styles.safeArea, styles.safeAreaTransparent]}
           edges={["top"]}
@@ -2845,7 +2845,7 @@ function TexturedScreenShell({ children }: { children: ReactNode }) {
   return (
     <PaperTextureProvider textureSource={paperTextureSource}>
       <View style={styles.shellRoot}>
-        <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
+        <PaperBackdrop opacity={1} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={[styles.safeArea, styles.safeAreaTransparent]}>
           {children}
         </SafeAreaView>
@@ -3420,11 +3420,11 @@ export function NativeShell({
 const styles = StyleSheet.create({
   shellRoot: {
     flex: 1,
-    backgroundColor: "#D9CFBA",
+    backgroundColor: colors.sandDark,
   },
   safeArea: {
     flex: 1,
-    backgroundColor: "#D9CFBA",
+    backgroundColor: colors.sandDark,
   },
   safeAreaTransparent: {
     backgroundColor: "transparent",

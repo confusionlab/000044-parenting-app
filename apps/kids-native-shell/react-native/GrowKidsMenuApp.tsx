@@ -210,7 +210,7 @@ export function GrowKidsMenuApp({
   return (
     <PaperTextureProvider textureSource={paperTextureSource}>
       <View style={styles.screenRoot}>
-        <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
+        <PaperBackdrop opacity={1} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={[styles.appShell, styles.appShellTransparent]}>
           {runtimeErrorMessage ? (
             <Surface tone="sand">
@@ -608,11 +608,11 @@ function formatDate(value: string) {
 const styles = StyleSheet.create({
   screenRoot: {
     flex: 1,
-    backgroundColor: "#D9CFBA",
+    backgroundColor: colors.sandDark,
   },
   appShell: {
     flex: 1,
-    backgroundColor: "#D9CFBA",
+    backgroundColor: colors.sandDark,
   },
   appShellTransparent: {
     backgroundColor: "transparent",
