@@ -39,6 +39,7 @@ namespace ConfusionLab.Grow.Runtime
             var pointer = new Vector3(eventData.position.x, eventData.position.y, 0f);
             pointer.z = distanceFromCamera;
             var worldPoint = cameraToUse.ScreenToWorldPoint(pointer);
+            mover.ShowTapIndicator(worldPoint);
             mover.MoveTo(worldPoint);
         }
 

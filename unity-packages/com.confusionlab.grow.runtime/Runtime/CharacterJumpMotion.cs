@@ -133,10 +133,7 @@ namespace ConfusionLab.Grow.Runtime
                 return null;
             }
 
-            var maxJumpDistanceUnits = config.MaxJumpDistanceUnits;
-            var travelDistanceUnits = distanceUnits <= (maxJumpDistanceUnits * 2f)
-                ? distanceUnits
-                : maxJumpDistanceUnits;
+            var travelDistanceUnits = ResolveEvenTravelDistance(distanceUnits, config.MaxJumpDistanceUnits);
             var travelProgress = travelDistanceUnits / distanceUnits;
             var heading = distanceUnits <= 0.0001f
                 ? Vector2.zero
@@ -163,6 +160,53 @@ namespace ConfusionLab.Grow.Runtime
                 durationMs,
                 jumpHeightUnits
             );
+        }
+
+        private static float ResolveEvenTravelDistance(float distanceUnits, float baseJumpDistanceUnits)
+        {
+            if (distanceUnits <= baseJumpDistanceUnits)
+            {
+                return distanceUnits;
+            }
+
+            var lowerCount = Mathf.Max(1, Mathf.FloorToInt(distanceUnits / baseJumpDistanceUnits));
+            var upperCount = Mathf.Max(lowerCount, Mathf.CeilToInt(distanceUnits / baseJumpDistanceUnits));
+            var chosenCount = ChooseCloserJumpCount(distanceUnits, baseJumpDistanceUnits, lowerCount, upperCount);
+            return distanceUnits / Mathf.Max(1, chosenCount);
+        }
+
+        private static int ChooseCloserJumpCount(
+            float distanceUnits,
+            float baseJumpDistanceUnits,
+            int lowerCount,
+            int upperCount)
+        {
+            if (lowerCount == upperCount)
+            {
+                return lowerCount;
+            }
+
+            var lowerJumpDistance = distanceUnits / lowerCount;
+            var upperJumpDistance = distanceUnits / upperCount;
+            var lowerDifference = Mathf.Abs(lowerJumpDistance - baseJumpDistanceUnits);
+            var upperDifference = Mathf.Abs(upperJumpDistance - baseJumpDistanceUnits);
+
+            if (lowerDifference < upperDifference)
+            {
+                return lowerCount;
+            }
+
+            if (upperDifference < lowerDifference)
+            {
+                return upperCount;
+            }
+
+            if (upperJumpDistance <= baseJumpDistanceUnits && lowerJumpDistance > baseJumpDistanceUnits)
+            {
+                return upperCount;
+            }
+
+            return lowerCount;
         }
 
         public static CharacterPose GetJumpPose(

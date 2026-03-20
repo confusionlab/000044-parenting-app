@@ -396,6 +396,22 @@ MonoBehaviour:
     leanDegrees: 7
     shadowScaleDrop: 0.3
     shadowOpacityDrop: 0.11
+  tapIndicatorSprite: {fileID: 0}
+  tapIndicatorDurationSeconds: 0.28
+  tapIndicatorSizeUnits: {x: 0.7, y: 0.7}
+  tapIndicatorOffset: {x: 0, y: 0.04, z: 0}
+  destinationIndicatorSprite: {fileID: 0}
+  destinationIndicatorSizeUnits: {x: 0.8, y: 0.8}
+  destinationIndicatorOffset: {x: 0, y: 0.04, z: 0}
+  indicatorSortingOrder: 20
+  tapPulseDurationSeconds: 0.22
+  tapPulseWidthScale: 0.06
+  tapPulseHeightScale: 0.08
+  talkPulseDurationSeconds: 0.22
+  talkPulseWidthScale: 0.06
+  talkPulseHeightScale: 0.08
+  talkPulseRotationDegrees: 5
+  emoteGroundingFactor: 0.12
   onMoveSettled:
     m_PersistentCalls:
       m_Calls: []

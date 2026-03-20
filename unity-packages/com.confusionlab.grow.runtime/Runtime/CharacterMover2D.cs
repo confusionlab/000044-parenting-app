@@ -25,6 +25,14 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private Vector2 yRange = new Vector2(-2.5f, 2.5f);
         [SerializeField] private bool savePositionOnSettle = true;
         [SerializeField] private CharacterJumpMotionSettings motion = new CharacterJumpMotionSettings();
+        [SerializeField] private Sprite tapIndicatorSprite;
+        [SerializeField] private float tapIndicatorDurationSeconds = 0.28f;
+        [SerializeField] private Vector2 tapIndicatorSizeUnits = new Vector2(0.7f, 0.7f);
+        [SerializeField] private Vector3 tapIndicatorOffset = new Vector3(0f, 0.04f, 0f);
+        [SerializeField] private Sprite destinationIndicatorSprite;
+        [SerializeField] private Vector2 destinationIndicatorSizeUnits = new Vector2(0.8f, 0.8f);
+        [SerializeField] private Vector3 destinationIndicatorOffset = new Vector3(0f, 0.04f, 0f);
+        [SerializeField] private int indicatorSortingOrder = 20;
         [SerializeField] private float tapPulseDurationSeconds = 0.22f;
         [SerializeField] private float tapPulseWidthScale = 0.06f;
         [SerializeField] private float tapPulseHeightScale = 0.08f;
@@ -49,6 +57,8 @@ namespace ConfusionLab.Grow.Runtime
         private PulseState talkPulse;
         private bool talkPulseLoopRequested;
         private Color[] shadowBaseColors = Array.Empty<Color>();
+        private IndicatorState tapIndicator;
+        private IndicatorState destinationIndicator;
 
         public Vector3 GroundPosition => transform.position;
 
@@ -128,6 +138,8 @@ namespace ConfusionLab.Grow.Runtime
             tapPulse = default;
             talkPulse = default;
             talkPulseLoopRequested = false;
+            HideIndicator(ref tapIndicator);
+            HideIndicator(ref destinationIndicator);
         }
 
         private void OnDestroy()
@@ -145,6 +157,7 @@ namespace ConfusionLab.Grow.Runtime
             targetGroundPosition = currentPosition;
             activeJump = null;
             hasPendingJump = false;
+            HideIndicator(ref destinationIndicator);
             ApplyPose(CharacterJumpMotion.CreateGroundedPose(currentPosition));
         }
 
@@ -158,11 +171,19 @@ namespace ConfusionLab.Grow.Runtime
                 currentGroundPosition = nextTarget;
                 activeJump = null;
                 hasPendingJump = false;
+                HideIndicator(ref destinationIndicator);
                 ApplyPose(CharacterJumpMotion.CreateGroundedPose(nextTarget));
                 PersistSettledPosition();
                 return;
             }
 
+            if (!activeJump.HasValue && Vector2.Distance(currentGroundPosition, nextTarget) <= motion.SettleDistanceUnits)
+            {
+                FinishMovementAt(nextTarget);
+                return;
+            }
+
+            ShowDestinationIndicator(nextTarget);
             hasPendingJump = true;
             nextJumpStartTime = Time.unscaledTime + motion.FollowDelayMs / 1000f;
         }
@@ -178,6 +199,20 @@ namespace ConfusionLab.Grow.Runtime
         public void TriggerTapPulse()
         {
             QueuePulse(ref tapPulse, tapPulseDurationSeconds);
+        }
+
+        public void ShowTapIndicator(Vector3 worldPosition)
+        {
+            if (tapIndicatorSprite == null || tapIndicatorDurationSeconds <= 0f)
+            {
+                HideIndicator(ref tapIndicator);
+                return;
+            }
+
+            tapIndicator.IsVisible = true;
+            tapIndicator.HideAtTime = Time.unscaledTime + tapIndicatorDurationSeconds;
+            tapIndicator.WorldPosition = new Vector3(worldPosition.x, worldPosition.y, transform.position.z);
+            RefreshIndicator(ref tapIndicator, tapIndicatorSprite, tapIndicatorSizeUnits, tapIndicatorOffset, "TapIndicator");
         }
 
         public void QueueTalkPulse(int count = 1)
@@ -257,6 +292,7 @@ namespace ConfusionLab.Grow.Runtime
             hasPendingJump = false;
             targetGroundPosition = settledPosition;
             currentGroundPosition = settledPosition;
+            HideIndicator(ref destinationIndicator);
             ApplyPose(CharacterJumpMotion.CreateGroundedPose(settledPosition));
             PersistSettledPosition();
             onMoveSettled?.Invoke(new Vector3(settledPosition.x, settledPosition.y, transform.position.z));
@@ -319,6 +355,8 @@ namespace ConfusionLab.Grow.Runtime
                 nextColor.a = pose.ShadowOpacity;
                 ApplyRendererColor(renderer, nextColor);
             }
+
+            UpdateIndicators();
         }
 
         private Vector2 ClampToBounds(Vector2 candidate)
@@ -518,6 +556,132 @@ namespace ConfusionLab.Grow.Runtime
             return Mathf.Sin(progress * Mathf.PI * 2f) * talkPulseRotationDegrees;
         }
 
+        private void ShowDestinationIndicator(Vector2 groundPosition)
+        {
+            if (destinationIndicatorSprite == null)
+            {
+                HideIndicator(ref destinationIndicator);
+                return;
+            }
+
+            destinationIndicator.IsVisible = true;
+            destinationIndicator.HideAtTime = float.PositiveInfinity;
+            destinationIndicator.WorldPosition = new Vector3(groundPosition.x, groundPosition.y, transform.position.z);
+            RefreshIndicator(
+                ref destinationIndicator,
+                destinationIndicatorSprite,
+                destinationIndicatorSizeUnits,
+                destinationIndicatorOffset,
+                "DestinationIndicator"
+            );
+        }
+
+        private void UpdateIndicators()
+        {
+            UpdateIndicatorLifetime(ref tapIndicator);
+            UpdateIndicatorVisual(ref tapIndicator, tapIndicatorSprite, tapIndicatorSizeUnits, tapIndicatorOffset, "TapIndicator");
+            UpdateIndicatorVisual(
+                ref destinationIndicator,
+                destinationIndicatorSprite,
+                destinationIndicatorSizeUnits,
+                destinationIndicatorOffset,
+                "DestinationIndicator"
+            );
+        }
+
+        private void UpdateIndicatorLifetime(ref IndicatorState indicator)
+        {
+            if (!indicator.IsVisible || float.IsInfinity(indicator.HideAtTime))
+            {
+                return;
+            }
+
+            if (Time.unscaledTime >= indicator.HideAtTime)
+            {
+                HideIndicator(ref indicator);
+            }
+        }
+
+        private void UpdateIndicatorVisual(
+            ref IndicatorState indicator,
+            Sprite sprite,
+            Vector2 sizeUnits,
+            Vector3 offset,
+            string childName)
+        {
+            if (!indicator.IsVisible || sprite == null)
+            {
+                HideIndicator(ref indicator);
+                return;
+            }
+
+            RefreshIndicator(ref indicator, sprite, sizeUnits, offset, childName);
+        }
+
+        private void RefreshIndicator(
+            ref IndicatorState indicator,
+            Sprite sprite,
+            Vector2 sizeUnits,
+            Vector3 offset,
+            string childName)
+        {
+            var renderer = EnsureIndicatorRenderer(ref indicator, childName);
+            if (renderer == null)
+            {
+                return;
+            }
+
+            renderer.enabled = indicator.IsVisible;
+            renderer.sprite = sprite;
+            renderer.color = Color.white;
+            renderer.sortingOrder = indicatorSortingOrder;
+            renderer.transform.position = indicator.WorldPosition + offset;
+            renderer.transform.rotation = Quaternion.identity;
+            renderer.transform.localScale = ComputeSpriteScale(sprite, sizeUnits);
+        }
+
+        private SpriteRenderer EnsureIndicatorRenderer(ref IndicatorState indicator, string childName)
+        {
+            if (indicator.Renderer != null)
+            {
+                return indicator.Renderer;
+            }
+
+            var child = new GameObject(childName);
+            child.layer = gameObject.layer;
+            child.transform.SetParent(transform, false);
+
+            var renderer = child.AddComponent<SpriteRenderer>();
+            renderer.enabled = false;
+            renderer.sortingOrder = indicatorSortingOrder;
+            indicator.Renderer = renderer;
+            return renderer;
+        }
+
+        private static Vector3 ComputeSpriteScale(Sprite sprite, Vector2 sizeUnits)
+        {
+            if (sprite == null)
+            {
+                return Vector3.one;
+            }
+
+            var spriteSize = sprite.bounds.size;
+            var width = spriteSize.x > 0f ? sizeUnits.x / spriteSize.x : 1f;
+            var height = spriteSize.y > 0f ? sizeUnits.y / spriteSize.y : 1f;
+            return new Vector3(width, height, 1f);
+        }
+
+        private static void HideIndicator(ref IndicatorState indicator)
+        {
+            indicator.IsVisible = false;
+            indicator.HideAtTime = 0f;
+
+            if (indicator.Renderer != null)
+            {
+                indicator.Renderer.enabled = false;
+            }
+        }
+
         private struct ActiveJump
         {
             public CharacterJumpSpec Spec;
@@ -529,6 +693,14 @@ namespace ConfusionLab.Grow.Runtime
             public bool IsActive;
             public float ElapsedSeconds;
             public int QueuedCount;
+        }
+
+        private struct IndicatorState
+        {
+            public SpriteRenderer Renderer;
+            public bool IsVisible;
+            public float HideAtTime;
+            public Vector3 WorldPosition;
         }
     }
 }
