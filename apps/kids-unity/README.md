@@ -89,6 +89,20 @@ The local UPM runtime package now includes the first reusable world-building com
   - scene marker that defines where the reusable main character should appear and which world-state keys and bounds it should use
 - `PersistentMainCharacterBootstrap`
   - bootstrap-owned loader that instantiates the selected character prefab once and repositions it per scene
+- `MiniGameSessionManager`
+  - lightweight scene-to-scene mini-game session and result boundary
+- `MiniGameScenePortal`
+  - tap/click portal that launches an isolated mini-game scene
+- `MiniGameReturnButton`
+  - reusable UI button that returns to the scene that launched the mini game
+- `MiniGameStateStore`
+  - generic per-mini-game local persistence wrapper on top of `LocalWorldStateStore`
+- `BirdFlightLevelDefinition`
+  - scene-authored level root for hand-built obstacle layouts
+- `BirdFlightGameController`
+  - reusable controller for the demo flying game with multiple authored levels
+- `SandCastleBuilderController`
+  - persistent builder-toy controller that saves custom layouts locally
 
 `TapInteractable` and `Draggable2D` expect the object to have a collider so Unity can hit-test touches.
 
@@ -97,6 +111,9 @@ Recommended usage:
 - put static art, prefabs, scenes, and authored object behavior in Unity
 - use `UnlockGate` to gate authored objects with backend unlock ids
 - use `WorldStateBool`, `PersistedPosition2D`, collectibles, and inventory for lightweight device-local toy-world state
+- use `MiniGameScenePortal`, `MiniGameSessionManager`, and `MiniGameStateStore` as the base pattern for isolated mini games
+- author level-based mini games directly in scene roots with `BirdFlightLevelDefinition`-style scene structure
+- author builder toys around reusable prefabs plus `MiniGameStateStore` instead of bespoke JSON files
 - use `SnapshotStore.Instance` directly from custom scripts when a prefab needs richer data than the stock components expose
 - use `LocalWorldStateStore.Instance` when the state is nice to keep on this iPad but okay to lose on reinstall/device change
 
@@ -160,4 +177,18 @@ Right now the demo ships with `cat`, backed by:
 
 To add another character later, create another character prefab under `Assets/Characters/<Name>/`, then add its `characterId -> prefab` mapping on `PersistentMainCharacterBootstrap` in `Assets/Scenes/Bootstrap.unity`.
 
-Use `Assets/Scenes/ToyBoxDemo.unity` when you want to edit the world itself. Use `Assets/Scenes/Bootstrap.unity` when you want the full data-backed runtime path.
+Use `Assets/Scenes/Bootstrap.unity` when you want the full data-backed runtime path. That scene now boots into `Assets/Scenes/Beach.unity`, which is the current mini-game hub demo.
+
+Current demo scenes:
+
+- `Assets/Scenes/Beach.unity`
+  - main mini-game hub scene
+  - contains two tappable objects that launch the demo mini games
+- `Assets/Scenes/BirdFlight.unity`
+  - flying mini game
+  - contains multiple hand-authored level roots using `BirdFlightLevelDefinition`
+- `Assets/Scenes/SandCastleBuilder.unity`
+  - builder-toy mini game
+  - saves custom layouts locally through `MiniGameStateStore`
+- `Assets/Scenes/ToyBoxDemo.unity`
+  - older toy-world sandbox scene, still available from the build settings map
