@@ -28,9 +28,9 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private float tapPulseDurationSeconds = 0.22f;
         [SerializeField] private float tapPulseWidthScale = 0.06f;
         [SerializeField] private float tapPulseHeightScale = 0.08f;
-        [SerializeField] private float talkPulseDurationSeconds = 0.18f;
-        [SerializeField] private float talkPulseWidthScale = 0.035f;
-        [SerializeField] private float talkPulseHeightScale = 0.05f;
+        [SerializeField] private float talkPulseDurationSeconds = 0.22f;
+        [SerializeField] private float talkPulseWidthScale = 0.06f;
+        [SerializeField] private float talkPulseHeightScale = 0.08f;
         [SerializeField] private float emoteGroundingFactor = 0.12f;
         [SerializeField] private Vector3Event onMoveSettled = new Vector3Event();
 
@@ -439,18 +439,26 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             talkPulse.ElapsedSeconds += Time.unscaledDeltaTime;
+            if (talkPulseDurationSeconds <= 0f)
+            {
+                talkPulse.IsActive = false;
+                talkPulse.ElapsedSeconds = 0f;
+                return;
+            }
+
             if (talkPulse.ElapsedSeconds < talkPulseDurationSeconds)
             {
                 return;
             }
 
-            talkPulse.IsActive = false;
-            talkPulse.ElapsedSeconds = talkPulseDurationSeconds;
-
             if (talkPulseLoopRequested)
             {
-                StartNextPulse(ref talkPulse, talkPulseDurationSeconds);
+                talkPulse.ElapsedSeconds = Mathf.Repeat(talkPulse.ElapsedSeconds, talkPulseDurationSeconds);
+                return;
             }
+
+            talkPulse.IsActive = false;
+            talkPulse.ElapsedSeconds = talkPulseDurationSeconds;
         }
 
         private static void StartNextPulse(ref PulseState pulse, float durationSeconds)

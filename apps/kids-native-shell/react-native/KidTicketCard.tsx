@@ -100,10 +100,7 @@ export function KidTicketCard({
             </Filter>
           </Defs>
           <Path d={ticketShapePath} fill={palette.background} fillRule="evenodd" />
-          <G
-            clipPath={`url(#${clipPathId})`}
-            filter={`url(#${textureMultiplyFilterId})`}
-          >
+          <G clipPath={`url(#${clipPathId})`}>
             {Array.from({ length: textureRows }, (_, row) =>
               Array.from({ length: textureColumns }, (_, column) => (
                 <SvgImage
@@ -114,6 +111,7 @@ export function KidTicketCard({
                   width={textureTileSize}
                   height={textureTileSize}
                   preserveAspectRatio="xMidYMid slice"
+                  filter={`url(#${textureMultiplyFilterId})`}
                   opacity={1}
                 />
               )),
