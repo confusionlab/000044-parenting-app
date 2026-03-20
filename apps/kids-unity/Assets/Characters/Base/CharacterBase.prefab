@@ -107,7 +107,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2539338950525442301
 Transform:
   m_ObjectHideFlags: 0
@@ -197,7 +197,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &8308638446718081137
 Transform:
   m_ObjectHideFlags: 0
@@ -412,9 +412,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.CharacterActor
   snapshotStore: {fileID: 0}
-  tintRenderers:
-  - {fileID: 701682338989255240}
-  labelText: {fileID: 3534770252326182977}
+  tintRenderers: []
+  labelText: {fileID: 0}
 --- !u!1 &6749524295853242052
 GameObject:
   m_ObjectHideFlags: 0
@@ -432,7 +431,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &679079336099968703
 Transform:
   m_ObjectHideFlags: 0
