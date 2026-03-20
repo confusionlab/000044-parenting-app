@@ -1,14 +1,14 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, {
-  Circle,
+  ClipPath,
   Defs,
   FeBlend,
   FeFlood,
   Filter,
+  G,
   Image as SvgImage,
-  Mask,
-  Pattern,
+  Path,
   Rect,
 } from "react-native-svg";
 
@@ -64,10 +64,16 @@ export function KidTicketCard({
   const progressRatio = costPoints > 0 ? earnedPoints / costPoints : 1;
   const progressPercent = `${Math.max(0, Math.min(100, progressRatio * 100))}%` as `${number}%`;
 
-  const maskId = `ticket-mask-${id}`;
-  const texturePatternId = `ticket-texture-${id}`;
+  const clipPathId = `ticket-clip-${id}`;
   const textureMultiplyFilterId = `ticket-texture-multiply-${id}`;
   const punches = ticketHeight > 0 ? computePunchCenters(ticketHeight, circleGap, stride) : [];
+  const ticketShapePath =
+    ticketWidth > 0 && ticketHeight > 0
+      ? buildTicketShapePath(ticketWidth, ticketHeight, punches)
+      : "";
+  const textureTileSize = 72;
+  const textureColumns = Math.ceil(ticketWidth / textureTileSize) + 1;
+  const textureRows = Math.ceil(ticketHeight / textureTileSize) + 1;
 
   return (
     <View
@@ -85,34 +91,9 @@ export function KidTicketCard({
       {ticketWidth > 0 && ticketHeight > 0 ? (
         <Svg style={StyleSheet.absoluteFill} width={ticketWidth} height={ticketHeight}>
           <Defs>
-            <Mask id={maskId}>
-              <Rect x={0} y={0} width={ticketWidth} height={ticketHeight} fill="white" />
-              <Circle cx={0} cy={0} r={CORNER_RADIUS} fill="black" />
-              <Circle cx={ticketWidth} cy={0} r={CORNER_RADIUS} fill="black" />
-              <Circle cx={0} cy={ticketHeight} r={CORNER_RADIUS} fill="black" />
-              <Circle cx={ticketWidth} cy={ticketHeight} r={CORNER_RADIUS} fill="black" />
-              {punches.map((y, index) => (
-                <Fragment key={`punch-${index}`}>
-                  <Circle cx={0} cy={y} r={PUNCH_RADIUS} fill="black" />
-                  <Circle cx={ticketWidth} cy={y} r={PUNCH_RADIUS} fill="black" />
-                </Fragment>
-              ))}
-            </Mask>
-            <Pattern
-              id={texturePatternId}
-              width={72}
-              height={72}
-              patternUnits="userSpaceOnUse"
-            >
-              <SvgImage
-                href={textureSource}
-                width={72}
-                height={72}
-                preserveAspectRatio="xMidYMid slice"
-                filter={`url(#${textureMultiplyFilterId})`}
-                opacity={1}
-              />
-            </Pattern>
+            <ClipPath id={clipPathId}>
+              <Path d={ticketShapePath} fillRule="evenodd" />
+            </ClipPath>
             <Filter id={textureMultiplyFilterId}>
               <FeFlood floodColor={palette.background} result="ticketColor" />
               <FeBlend in="SourceGraphic" in2="ticketColor" mode="multiply" />
@@ -124,16 +105,27 @@ export function KidTicketCard({
             width={ticketWidth}
             height={ticketHeight}
             fill={palette.background}
-            mask={`url(#${maskId})`}
+            clipPath={`url(#${clipPathId})`}
           />
-          <Rect
-            x={0}
-            y={0}
-            width={ticketWidth}
-            height={ticketHeight}
-            fill={`url(#${texturePatternId})`}
-            mask={`url(#${maskId})`}
-          />
+          <G
+            clipPath={`url(#${clipPathId})`}
+            filter={`url(#${textureMultiplyFilterId})`}
+          >
+            {Array.from({ length: textureRows }, (_, row) =>
+              Array.from({ length: textureColumns }, (_, column) => (
+                <SvgImage
+                  key={`texture-${row}-${column}`}
+                  href={textureSource}
+                  x={column * textureTileSize}
+                  y={row * textureTileSize}
+                  width={textureTileSize}
+                  height={textureTileSize}
+                  preserveAspectRatio="xMidYMid slice"
+                  opacity={1}
+                />
+              )),
+            )}
+          </G>
         </Svg>
       ) : null}
 
@@ -205,6 +197,38 @@ function computePunchCenters(height: number, circleGap: number, stride: number) 
   const outerGap = (available - groupHeight) / 2;
   const firstCenter = CORNER_RADIUS + outerGap + PUNCH_RADIUS;
   return Array.from({ length: count }, (_, index) => firstCenter + index * stride);
+}
+
+function buildTicketShapePath(width: number, height: number, punches: number[]) {
+  const ticketBodyPath = [
+    "M 0 0",
+    `H ${width}`,
+    `V ${height}`,
+    "H 0",
+    "Z",
+  ].join(" ");
+
+  const cutoutPaths = [
+    buildCirclePath(0, 0, CORNER_RADIUS),
+    buildCirclePath(width, 0, CORNER_RADIUS),
+    buildCirclePath(0, height, CORNER_RADIUS),
+    buildCirclePath(width, height, CORNER_RADIUS),
+    ...punches.flatMap((y) => [
+      buildCirclePath(0, y, PUNCH_RADIUS),
+      buildCirclePath(width, y, PUNCH_RADIUS),
+    ]),
+  ].join(" ");
+
+  return `${ticketBodyPath} ${cutoutPaths}`.trim();
+}
+
+function buildCirclePath(cx: number, cy: number, radius: number) {
+  return [
+    `M ${cx - radius} ${cy}`,
+    `A ${radius} ${radius} 0 1 0 ${cx + radius} ${cy}`,
+    `A ${radius} ${radius} 0 1 0 ${cx - radius} ${cy}`,
+    "Z",
+  ].join(" ");
 }
 
 const styles = StyleSheet.create({

@@ -14,22 +14,20 @@ namespace ConfusionLab.Grow.Runtime
     {
         private const string TopButtonsPrefabResourcePath = "Grow/WorldHudTopButtons";
         private const bool ShowDialogSpeakerName = false;
-        private const int DialogWrapCharactersPerLine = 28;
+        private const int DialogWrapCharactersPerLine = 42;
         private const int HudButtonFontSize = 64;
         private const int HudTitleFontSize = 64;
         private const int HudDialogSpeakerFontSize = 68;
         private const int HudDialogBodyFontSize = 40;
-        private const int HudDialogHintFontSize = 28;
-        private const float DialogPanelViewportY = 0.2f;
-        private const float DialogPanelWidthFactor = 0.78f;
-        private const float DialogPanelHeightFactor = 0.24f;
+        private const float DialogPanelViewportY = 0.16f;
+        private const float DialogPanelWidthFactor = 0.92f;
+        private const float DialogPanelHeightFactor = 0.18f;
         private const float DialogWordRevealStaggerSeconds = 0.1f;
         private const float DialogWordFadeDurationSeconds = 0.16f;
         private const float HudButtonCharacterSizeFactor = 0.16f;
         private const float HudMapTitleCharacterSizeFactor = 0.085f;
         private const float HudDialogSpeakerCharacterSizeFactor = 0.055f;
         private const float HudDialogBodyCharacterSizeFactor = 0.03f;
-        private const float HudDialogHintCharacterSizeFactor = 0.02f;
         private static readonly Regex DialogTokenRegex = new Regex(@"\S+|\s+", RegexOptions.Compiled);
 
         private sealed class HudQuad
@@ -69,13 +67,13 @@ namespace ConfusionLab.Grow.Runtime
         private HudQuad dialogPanel;
         private TextMesh dialogSpeakerText;
         private TextMesh dialogBodyText;
-        private TextMesh dialogHintText;
         private TaskCompletionSource<bool> activeDialogCompletion;
         private int currentDialogLineIndex;
         private bool isMapVisible;
         private bool isDialogVisible;
         private bool isDialogLineAnimating;
         private int dialogWordCount;
+        private int queuedTalkWordCount;
         private float dialogAnimationStartedAt;
         private string currentDialogWrappedLine = string.Empty;
 
@@ -162,7 +160,7 @@ namespace ConfusionLab.Grow.Runtime
         public Task ShowDialogAsync(IReadOnlyList<string> lines, string speakerName, string tone)
         {
             EnsureVisuals();
-            if (dialogBackdrop == null || dialogPanel == null || dialogSpeakerText == null || dialogBodyText == null || dialogHintText == null)
+            if (dialogBackdrop == null || dialogPanel == null || dialogSpeakerText == null || dialogBodyText == null)
             {
                 Debug.LogWarning("WorldHudController could not show dialog because the world HUD is not ready.");
                 return Task.CompletedTask;
@@ -305,10 +303,19 @@ namespace ConfusionLab.Grow.Runtime
             mapTitle = CreateLabel("MapTitle", "Worlds", HudTitleFontSize, new Color(0.15f, 0.28f, 0.4f), visualsRoot);
 
             dialogBackdrop = CreatePanel("DialogBackdrop", new Color(0.11f, 0.18f, 0.27f, 0f), "dialog_next");
-            dialogPanel = CreatePanel("DialogPanel", new Color(1f, 0.98f, 0.92f, 0.98f), "dialog_next");
+            dialogPanel = CreatePanel("DialogAnchor", new Color(1f, 1f, 1f, 0f));
+            if (dialogPanel.Renderer != null)
+            {
+                dialogPanel.Renderer.enabled = false;
+            }
+
+            if (dialogPanel.Collider != null)
+            {
+                dialogPanel.Collider.enabled = false;
+            }
+
             dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.UpperLeft);
-            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.LowerLeft);
-            dialogHintText = CreateText("DialogHint", visualsRoot, HudDialogHintFontSize, new Color(0.42f, 0.48f, 0.56f), TextAnchor.LowerCenter);
+            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.LowerCenter);
 
             RebuildMapButtons();
             RefreshVisibility();
@@ -416,21 +423,15 @@ namespace ConfusionLab.Grow.Runtime
 
             LayoutText(
                 dialogSpeakerText,
-                panelPosition + (right * (-panelScale.x * 0.38f)) + (up * (panelScale.y * 0.28f)) - (forward * 0.08f),
+                panelPosition + (right * (-panelScale.x * 0.38f)) + (up * (panelScale.y * 0.2f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogSpeakerCharacterSizeFactor
             );
             LayoutText(
                 dialogBodyText,
-                panelPosition + (right * (-panelScale.x * 0.39f)) + (up * (-panelScale.y * 0.18f)) - (forward * 0.08f),
+                panelPosition + (up * (-panelScale.y * 0.08f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogBodyCharacterSizeFactor
-            );
-            LayoutText(
-                dialogHintText,
-                panelPosition + (up * (-panelScale.y * 0.38f)) - (forward * 0.08f),
-                rotation,
-                panelScale.y * HudDialogHintCharacterSizeFactor
             );
         }
 
@@ -510,12 +511,11 @@ namespace ConfusionLab.Grow.Runtime
             SetHudQuadActive(dialogPanel, isDialogVisible);
             SetTextActive(dialogSpeakerText, isDialogVisible && ShowDialogSpeakerName);
             SetTextActive(dialogBodyText, isDialogVisible);
-            SetTextActive(dialogHintText, isDialogVisible);
         }
 
         private void RefreshDialogLine()
         {
-            if (dialogBodyText == null || dialogHintText == null)
+            if (dialogBodyText == null)
             {
                 return;
             }
@@ -552,6 +552,8 @@ namespace ConfusionLab.Grow.Runtime
             dialogTokens.Clear();
             currentDialogWrappedLine = string.Empty;
             isDialogLineAnimating = false;
+            queuedTalkWordCount = 0;
+            CharacterMover2D.Instance?.ClearQueuedTalkPulses();
             RefreshVisibility();
             activeDialogCompletion?.TrySetResult(true);
             activeDialogCompletion = null;
@@ -559,7 +561,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private void ApplyDialogTone(string tone)
         {
-            if (dialogPanel?.Renderer == null)
+            if (dialogPanel?.Renderer == null || !dialogPanel.Renderer.enabled)
             {
                 return;
             }
@@ -665,13 +667,13 @@ namespace ConfusionLab.Grow.Runtime
         {
             dialogTokens.Clear();
             dialogWordCount = 0;
+            queuedTalkWordCount = 0;
             dialogAnimationStartedAt = Time.unscaledTime;
             isDialogLineAnimating = !string.IsNullOrWhiteSpace(wrappedLine);
 
             if (!isDialogLineAnimating)
             {
                 dialogBodyText.text = string.Empty;
-                UpdateDialogHintText();
                 return;
             }
 
@@ -696,12 +698,11 @@ namespace ConfusionLab.Grow.Runtime
             {
                 dialogBodyText.text = wrappedLine;
                 isDialogLineAnimating = false;
-                UpdateDialogHintText();
                 return;
             }
 
             dialogBodyText.text = BuildAnimatedDialogLine(0, 0f);
-            UpdateDialogHintText();
+            QueueTalkPulsesForElapsed(0f);
         }
 
         private void UpdateDialogLineAnimation()
@@ -725,6 +726,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             dialogBodyText.text = BuildAnimatedDialogLine(fullyVisibleWordCount, activeWordAlpha);
+            QueueTalkPulsesForElapsed(elapsed);
 
             if (fullyVisibleWordCount >= dialogWordCount && activeWordAlpha >= 1f)
             {
@@ -740,26 +742,8 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             isDialogLineAnimating = false;
+            queuedTalkWordCount = dialogWordCount;
             dialogBodyText.text = currentDialogWrappedLine;
-            UpdateDialogHintText();
-        }
-
-        private void UpdateDialogHintText()
-        {
-            if (dialogHintText == null)
-            {
-                return;
-            }
-
-            if (isDialogLineAnimating)
-            {
-                dialogHintText.text = "Tap to reveal";
-                return;
-            }
-
-            dialogHintText.text = currentDialogLineIndex < dialogLines.Count - 1
-                ? "Tap to continue"
-                : "Tap to close";
         }
 
         private string BuildAnimatedDialogLine(int fullyVisibleWordCount, float activeWordAlpha)
@@ -799,6 +783,28 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             return builder.ToString();
+        }
+
+        private void QueueTalkPulsesForElapsed(float elapsedSeconds)
+        {
+            if (dialogWordCount <= 0)
+            {
+                return;
+            }
+
+            var startedWordCount = Mathf.Clamp(
+                Mathf.FloorToInt(elapsedSeconds / DialogWordRevealStaggerSeconds) + 1,
+                0,
+                dialogWordCount);
+
+            if (startedWordCount <= queuedTalkWordCount)
+            {
+                return;
+            }
+
+            var pulseCount = startedWordCount - queuedTalkWordCount;
+            queuedTalkWordCount = startedWordCount;
+            CharacterMover2D.Instance?.QueueTalkPulse(pulseCount);
         }
 
         private static void AppendColoredToken(StringBuilder builder, string value, Color32 color, float opacity)

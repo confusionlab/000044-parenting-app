@@ -78,6 +78,7 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
+            CharacterMover2D.Instance?.TriggerTapPulse();
             NarrativeRuntime.RunMainCharacterOccasion("character_tap");
         }
 

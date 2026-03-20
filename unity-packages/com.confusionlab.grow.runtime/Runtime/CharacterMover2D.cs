@@ -25,6 +25,13 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private Vector2 yRange = new Vector2(-2.5f, 2.5f);
         [SerializeField] private bool savePositionOnSettle = true;
         [SerializeField] private CharacterJumpMotionSettings motion = new CharacterJumpMotionSettings();
+        [SerializeField] private float tapPulseDurationSeconds = 0.22f;
+        [SerializeField] private float tapPulseWidthScale = 0.06f;
+        [SerializeField] private float tapPulseHeightScale = 0.08f;
+        [SerializeField] private float talkPulseDurationSeconds = 0.18f;
+        [SerializeField] private float talkPulseWidthScale = 0.035f;
+        [SerializeField] private float talkPulseHeightScale = 0.05f;
+        [SerializeField] private float emoteGroundingFactor = 0.12f;
         [SerializeField] private Vector3Event onMoveSettled = new Vector3Event();
 
         private Vector2 currentGroundPosition;
@@ -37,6 +44,9 @@ namespace ConfusionLab.Grow.Runtime
         private float nextJumpStartTime;
         private bool hasPendingJump;
         private ActiveJump? activeJump;
+        private PulseState tapPulse;
+        private PulseState talkPulse;
+        private bool talkPulseLoopRequested;
         private Color[] shadowBaseColors = Array.Empty<Color>();
 
         public Vector3 GroundPosition => transform.position;
@@ -85,6 +95,9 @@ namespace ConfusionLab.Grow.Runtime
 
         private void Update()
         {
+            UpdatePulse(ref tapPulse, tapPulseDurationSeconds);
+            UpdateTalkPulse();
+
             if (activeJump.HasValue)
             {
                 UpdateActiveJump();
@@ -94,11 +107,13 @@ namespace ConfusionLab.Grow.Runtime
             var remainingDistance = Vector2.Distance(currentGroundPosition, targetGroundPosition);
             if (!hasPendingJump || remainingDistance <= motion.SettleDistanceUnits)
             {
+                ApplyPose(CharacterJumpMotion.CreateGroundedPose(currentGroundPosition));
                 return;
             }
 
             if (Time.unscaledTime < nextJumpStartTime)
             {
+                ApplyPose(CharacterJumpMotion.CreateGroundedPose(currentGroundPosition));
                 return;
             }
 
@@ -109,6 +124,9 @@ namespace ConfusionLab.Grow.Runtime
         {
             activeJump = null;
             hasPendingJump = false;
+            tapPulse = default;
+            talkPulse = default;
+            talkPulseLoopRequested = false;
         }
 
         private void OnDestroy()
@@ -154,6 +172,30 @@ namespace ConfusionLab.Grow.Runtime
             xRange = nextXRange;
             clampY = nextClampY;
             yRange = nextYRange;
+        }
+
+        public void TriggerTapPulse()
+        {
+            QueuePulse(ref tapPulse, tapPulseDurationSeconds);
+        }
+
+        public void QueueTalkPulse(int count = 1)
+        {
+            SetTalkPulseLoopRequested(count > 0);
+        }
+
+        public void ClearQueuedTalkPulses()
+        {
+            SetTalkPulseLoopRequested(false);
+        }
+
+        public void SetTalkPulseLoopRequested(bool isRequested)
+        {
+            talkPulseLoopRequested = isRequested;
+            if (talkPulseLoopRequested && !talkPulse.IsActive)
+            {
+                StartNextPulse(ref talkPulse, talkPulseDurationSeconds);
+            }
         }
 
         private void StartNextJump()
@@ -239,11 +281,13 @@ namespace ConfusionLab.Grow.Runtime
 
             if (visualRoot != null)
             {
-                visualRoot.localPosition = visualBaseLocalPosition + new Vector3(0f, pose.LiftUnits, 0f);
+                var emoteScale = EvaluateCombinedEmoteScale();
+                var emoteGroundingOffset = EvaluateCombinedEmoteGroundingOffset(emoteScale.y);
+                visualRoot.localPosition = visualBaseLocalPosition + new Vector3(0f, pose.LiftUnits + emoteGroundingOffset, 0f);
                 visualRoot.localRotation = Quaternion.Euler(0f, 0f, pose.RotationDeg);
                 visualRoot.localScale = new Vector3(
-                    visualBaseScale.x * pose.ScaleX * (Mathf.Abs(facingSign) < 0.001f ? 1f : facingSign),
-                    visualBaseScale.y * pose.ScaleY,
+                    visualBaseScale.x * pose.ScaleX * emoteScale.x * (Mathf.Abs(facingSign) < 0.001f ? 1f : facingSign),
+                    visualBaseScale.y * pose.ScaleY * emoteScale.y,
                     visualBaseScale.z
                 );
             }
@@ -351,10 +395,119 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
+        private void QueuePulse(ref PulseState pulse, float durationSeconds)
+        {
+            pulse.QueuedCount += 1;
+            if (!pulse.IsActive)
+            {
+                StartNextPulse(ref pulse, durationSeconds);
+            }
+        }
+
+        private void UpdatePulse(ref PulseState pulse, float durationSeconds)
+        {
+            if (!pulse.IsActive)
+            {
+                return;
+            }
+
+            pulse.ElapsedSeconds += Time.unscaledDeltaTime;
+            if (pulse.ElapsedSeconds < durationSeconds)
+            {
+                return;
+            }
+
+            pulse.IsActive = false;
+            pulse.ElapsedSeconds = durationSeconds;
+
+            if (pulse.QueuedCount > 0)
+            {
+                StartNextPulse(ref pulse, durationSeconds);
+            }
+        }
+
+        private void UpdateTalkPulse()
+        {
+            if (!talkPulse.IsActive)
+            {
+                if (talkPulseLoopRequested)
+                {
+                    StartNextPulse(ref talkPulse, talkPulseDurationSeconds);
+                }
+
+                return;
+            }
+
+            talkPulse.ElapsedSeconds += Time.unscaledDeltaTime;
+            if (talkPulse.ElapsedSeconds < talkPulseDurationSeconds)
+            {
+                return;
+            }
+
+            talkPulse.IsActive = false;
+            talkPulse.ElapsedSeconds = talkPulseDurationSeconds;
+
+            if (talkPulseLoopRequested)
+            {
+                StartNextPulse(ref talkPulse, talkPulseDurationSeconds);
+            }
+        }
+
+        private static void StartNextPulse(ref PulseState pulse, float durationSeconds)
+        {
+            pulse.IsActive = true;
+            pulse.ElapsedSeconds = 0f;
+            pulse.QueuedCount = Mathf.Max(0, pulse.QueuedCount - 1);
+
+            if (durationSeconds <= 0f)
+            {
+                pulse.IsActive = false;
+                pulse.ElapsedSeconds = 0f;
+            }
+        }
+
+        private Vector2 EvaluateCombinedEmoteScale()
+        {
+            var tapScale = EvaluatePulseScale(tapPulse, tapPulseDurationSeconds, tapPulseWidthScale, tapPulseHeightScale);
+            var talkScale = EvaluatePulseScale(talkPulse, talkPulseDurationSeconds, talkPulseWidthScale, talkPulseHeightScale);
+            return new Vector2(tapScale.x * talkScale.x, tapScale.y * talkScale.y);
+        }
+
+        private float EvaluateCombinedEmoteGroundingOffset(float combinedScaleY)
+        {
+            return (1f - combinedScaleY) * visualBaseScale.y * emoteGroundingFactor;
+        }
+
+        private static Vector2 EvaluatePulseScale(PulseState pulse, float durationSeconds, float widthAmount, float heightAmount)
+        {
+            if (!pulse.IsActive || durationSeconds <= 0f)
+            {
+                return Vector2.one;
+            }
+
+            var progress = Mathf.Clamp01(pulse.ElapsedSeconds / durationSeconds);
+            var squashPhase = Mathf.Clamp01(progress / 0.42f);
+            var releasePhase = Mathf.Clamp01((progress - 0.24f) / 0.76f);
+
+            var squashWeight = Mathf.Sin(squashPhase * Mathf.PI * 0.5f);
+            var releaseWeight = Mathf.Sin(releasePhase * Mathf.PI);
+
+            var scaleX = 1f + (squashWeight * widthAmount) - (releaseWeight * widthAmount * 0.28f);
+            var scaleY = 1f - (squashWeight * heightAmount) + (releaseWeight * heightAmount * 0.18f);
+            return new Vector2(scaleX, scaleY);
+        }
+
         private struct ActiveJump
         {
             public CharacterJumpSpec Spec;
             public float StartTime;
+        }
+
+        private struct PulseState
+        {
+            public bool IsActive;
+            public float ElapsedSeconds;
+            public int QueuedCount;
         }
     }
 }
