@@ -109,6 +109,7 @@ export function KidTicketCard({
                 width={72}
                 height={72}
                 preserveAspectRatio="xMidYMid slice"
+                filter={`url(#${textureMultiplyFilterId})`}
                 opacity={1}
               />
             </Pattern>
@@ -131,7 +132,6 @@ export function KidTicketCard({
             width={ticketWidth}
             height={ticketHeight}
             fill={`url(#${texturePatternId})`}
-            filter={`url(#${textureMultiplyFilterId})`}
             mask={`url(#${maskId})`}
           />
         </Svg>
