@@ -314,7 +314,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.UpperLeft);
-            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.LowerCenter);
+            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.UpperCenter);
 
             RebuildMapButtons();
             RefreshVisibility();
@@ -428,7 +428,7 @@ namespace ConfusionLab.Grow.Runtime
             );
             LayoutText(
                 dialogBodyText,
-                panelPosition + (up * (-panelScale.y * 0.08f)) - (forward * 0.08f),
+                panelPosition + (up * (panelScale.y * 0.18f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogBodyCharacterSizeFactor
             );
