@@ -78,6 +78,7 @@ namespace ConfusionLab.Grow.Runtime
         private bool isDialogVisible;
         private bool isDialogLineAnimating;
         private int dialogWordCount;
+        private int dialogTalkSoundWordIndex = -1;
         private float dialogAnimationStartedAt;
         private string currentDialogWrappedLine = string.Empty;
 
@@ -562,6 +563,7 @@ namespace ConfusionLab.Grow.Runtime
             dialogTokens.Clear();
             currentDialogWrappedLine = string.Empty;
             isDialogLineAnimating = false;
+            dialogTalkSoundWordIndex = -1;
             CharacterMover2D.Instance?.ClearQueuedTalkPulses();
             RefreshVisibility();
             activeDialogCompletion?.TrySetResult(true);
@@ -714,6 +716,7 @@ namespace ConfusionLab.Grow.Runtime
         {
             dialogTokens.Clear();
             dialogWordCount = 0;
+            dialogTalkSoundWordIndex = -1;
             dialogAnimationStartedAt = Time.unscaledTime;
             isDialogLineAnimating = !string.IsNullOrWhiteSpace(wrappedLine);
             CharacterMover2D.Instance?.SetTalkPulseLoopRequested(isDialogLineAnimating);
@@ -750,6 +753,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             dialogBodyText.text = BuildAnimatedDialogLine(0, 0f);
+            TryPlayDialogTalkSound(0);
         }
 
         private void UpdateDialogLineAnimation()
@@ -773,6 +777,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             dialogBodyText.text = BuildAnimatedDialogLine(fullyVisibleWordCount, activeWordAlpha);
+            TryPlayDialogTalkSound(Mathf.Min(fullyVisibleWordCount, dialogWordCount - 1));
 
             if (fullyVisibleWordCount >= dialogWordCount && activeWordAlpha >= 1f)
             {
@@ -788,8 +793,20 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             isDialogLineAnimating = false;
+            dialogTalkSoundWordIndex = -1;
             CharacterMover2D.Instance?.SetTalkPulseLoopRequested(false);
             dialogBodyText.text = currentDialogWrappedLine;
+        }
+
+        private void TryPlayDialogTalkSound(int wordIndex)
+        {
+            if (wordIndex < 0 || wordIndex == dialogTalkSoundWordIndex)
+            {
+                return;
+            }
+
+            dialogTalkSoundWordIndex = wordIndex;
+            CharacterActor.Instance?.PlayRandomTalkSound();
         }
 
         private string BuildAnimatedDialogLine(int fullyVisibleWordCount, float activeWordAlpha)

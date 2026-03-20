@@ -7,12 +7,26 @@ namespace ConfusionLab.Grow.Runtime
     [DisallowMultipleComponent]
     public sealed class CharacterActor : MonoBehaviour, IPointerClickHandler
     {
+        public static CharacterActor Instance { get; private set; }
+
         [SerializeField] private SnapshotStore snapshotStore;
         [SerializeField] private Renderer[] tintRenderers;
         [SerializeField] private TextMesh labelText;
+        [SerializeField] private AudioSource talkAudioSource;
+        [SerializeField] private AudioClip[] talkAudioClips = Array.Empty<AudioClip>();
+        [SerializeField] private float talkAudioVolume = 1f;
+        [SerializeField] private Vector2 talkAudioPitchRange = new Vector2(0.96f, 1.04f);
+
+        private int lastTalkAudioClipIndex = -1;
 
         private void OnEnable()
         {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning("Multiple CharacterActor instances detected. Using the latest one.");
+            }
+
+            Instance = this;
             InputSystemSupport.EnsurePointerInputReady();
             InputSystemSupport.WarnIfMissingRaycastCollider(this);
             AttachSnapshotStore();
@@ -27,6 +41,11 @@ namespace ConfusionLab.Grow.Runtime
 
         private void OnDisable()
         {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+
             if (snapshotStore != null)
             {
                 snapshotStore.SnapshotChanged -= HandleSnapshotChanged;
@@ -82,6 +101,21 @@ namespace ConfusionLab.Grow.Runtime
             NarrativeRuntime.RunMainCharacterOccasion("character_tap");
         }
 
+        public void PlayRandomTalkSound()
+        {
+            var audioSource = ResolveTalkAudioSource();
+            var clip = ChooseRandomTalkClip();
+            if (audioSource == null || clip == null)
+            {
+                return;
+            }
+
+            audioSource.pitch = Random.Range(
+                Mathf.Min(talkAudioPitchRange.x, talkAudioPitchRange.y),
+                Mathf.Max(talkAudioPitchRange.x, talkAudioPitchRange.y));
+            audioSource.PlayOneShot(clip, Mathf.Clamp01(talkAudioVolume));
+        }
+
         private void AttachSnapshotStore()
         {
             var nextStore = snapshotStore != null
@@ -108,6 +142,88 @@ namespace ConfusionLab.Grow.Runtime
         private void HandleSnapshotChanged(ChildBootstrapEnvelope bootstrap)
         {
             ApplyCurrentChildProfile();
+        }
+
+        private AudioSource ResolveTalkAudioSource()
+        {
+            if (talkAudioSource != null)
+            {
+                return talkAudioSource;
+            }
+
+            talkAudioSource = GetComponent<AudioSource>();
+            if (talkAudioSource == null)
+            {
+                talkAudioSource = gameObject.AddComponent<AudioSource>();
+            }
+
+            talkAudioSource.playOnAwake = false;
+            talkAudioSource.loop = false;
+            talkAudioSource.spatialBlend = 0f;
+            return talkAudioSource;
+        }
+
+        private AudioClip ChooseRandomTalkClip()
+        {
+            if (talkAudioClips == null || talkAudioClips.Length == 0)
+            {
+                return null;
+            }
+
+            var validClipCount = 0;
+            for (var index = 0; index < talkAudioClips.Length; index += 1)
+            {
+                if (talkAudioClips[index] != null)
+                {
+                    validClipCount += 1;
+                }
+            }
+
+            if (validClipCount == 0)
+            {
+                return null;
+            }
+
+            var clipIndex = lastTalkAudioClipIndex;
+            for (var attempt = 0; attempt < 8; attempt += 1)
+            {
+                var candidateIndex = Random.Range(0, talkAudioClips.Length);
+                var candidateClip = talkAudioClips[candidateIndex];
+                if (candidateClip == null)
+                {
+                    continue;
+                }
+
+                if (validClipCount > 1 && candidateIndex == lastTalkAudioClipIndex)
+                {
+                    continue;
+                }
+
+                clipIndex = candidateIndex;
+                break;
+            }
+
+            if (clipIndex < 0 || clipIndex >= talkAudioClips.Length || talkAudioClips[clipIndex] == null)
+            {
+                for (var index = 0; index < talkAudioClips.Length; index += 1)
+                {
+                    if (talkAudioClips[index] == null)
+                    {
+                        continue;
+                    }
+
+                    clipIndex = index;
+                    break;
+                }
+            }
+
+            if (clipIndex < 0 || clipIndex >= talkAudioClips.Length)
+            {
+                return null;
+            }
+
+            lastTalkAudioClipIndex = clipIndex;
+            return talkAudioClips[clipIndex];
         }
     }
 }

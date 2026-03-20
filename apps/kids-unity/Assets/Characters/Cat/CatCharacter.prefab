@@ -430,6 +430,10 @@ MonoBehaviour:
   snapshotStore: {fileID: 0}
   tintRenderers: []
   labelText: {fileID: 0}
+  talkAudioSource: {fileID: 0}
+  talkAudioClips: []
+  talkAudioVolume: 1
+  talkAudioPitchRange: {x: 0.96, y: 1.04}
 --- !u!1 &6749524295853242052
 GameObject:
   m_ObjectHideFlags: 0
