@@ -342,10 +342,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.PersistedPosition2D
   snapshotStore: {fileID: 0}
+  localWorldStateStore: {fileID: 0}
   ownerScopeType: 0
-  ownerScopeIdOverride:
+  ownerScopeIdOverride: 
   worldId: toy_box_demo
-  contentRevision: toy_box_demo_v1
   stateKey: characterPosition
   useLocalPosition: 0
   saveOnDisable: 1
@@ -363,7 +363,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cb155b1a5d494202b3fd089dbc3c4248, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.CharacterMover2D
   visualRoot: {fileID: 8988749803937350343}
   shadowRoot: {fileID: 2539338950525442301}
@@ -400,7 +400,7 @@ MonoBehaviour:
   tapIndicatorDurationSeconds: 0.28
   tapIndicatorSizeUnits: {x: 0.7, y: 0.7}
   tapIndicatorOffset: {x: 0, y: 0.04, z: 0}
-  destinationIndicatorSprite: {fileID: 0}
+  destinationIndicatorSprite: {fileID: 21300000, guid: cefc5b326dbe74285a3dd36efb6faad7, type: 3}
   destinationIndicatorSizeUnits: {x: 0.8, y: 0.8}
   destinationIndicatorOffset: {x: 0, y: 0.04, z: 0}
   indicatorSortingOrder: 20
@@ -425,7 +425,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c5f410a5c96474d4586264f91eafc727, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: ConfusionLab.Grow.Runtime::ConfusionLab.Grow.Runtime.CharacterActor
   snapshotStore: {fileID: 0}
   tintRenderers: []
@@ -524,7 +524,7 @@ TextMesh:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6749524295853242052}
-  m_Text:
+  m_Text: 
   m_OffsetZ: 0
   m_CharacterSize: 0.05
   m_LineSpacing: 1

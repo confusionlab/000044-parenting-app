@@ -110,7 +110,7 @@ namespace ConfusionLab.Grow.Runtime
                 return;
             }
 
-            audioSource.pitch = Random.Range(
+            audioSource.pitch = UnityEngine.Random.Range(
                 Mathf.Min(talkAudioPitchRange.x, talkAudioPitchRange.y),
                 Mathf.Max(talkAudioPitchRange.x, talkAudioPitchRange.y));
             audioSource.PlayOneShot(clip, Mathf.Clamp01(talkAudioVolume));
@@ -187,7 +187,7 @@ namespace ConfusionLab.Grow.Runtime
             var clipIndex = lastTalkAudioClipIndex;
             for (var attempt = 0; attempt < 8; attempt += 1)
             {
-                var candidateIndex = Random.Range(0, talkAudioClips.Length);
+                var candidateIndex = UnityEngine.Random.Range(0, talkAudioClips.Length);
                 var candidateClip = talkAudioClips[candidateIndex];
                 if (candidateClip == null)
                 {
