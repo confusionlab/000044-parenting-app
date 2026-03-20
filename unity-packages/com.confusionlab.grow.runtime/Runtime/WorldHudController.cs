@@ -73,7 +73,6 @@ namespace ConfusionLab.Grow.Runtime
         private bool isDialogVisible;
         private bool isDialogLineAnimating;
         private int dialogWordCount;
-        private int queuedTalkWordCount;
         private float dialogAnimationStartedAt;
         private string currentDialogWrappedLine = string.Empty;
 
@@ -552,7 +551,6 @@ namespace ConfusionLab.Grow.Runtime
             dialogTokens.Clear();
             currentDialogWrappedLine = string.Empty;
             isDialogLineAnimating = false;
-            queuedTalkWordCount = 0;
             CharacterMover2D.Instance?.ClearQueuedTalkPulses();
             RefreshVisibility();
             activeDialogCompletion?.TrySetResult(true);
@@ -667,9 +665,9 @@ namespace ConfusionLab.Grow.Runtime
         {
             dialogTokens.Clear();
             dialogWordCount = 0;
-            queuedTalkWordCount = 0;
             dialogAnimationStartedAt = Time.unscaledTime;
             isDialogLineAnimating = !string.IsNullOrWhiteSpace(wrappedLine);
+            CharacterMover2D.Instance?.SetTalkPulseLoopRequested(isDialogLineAnimating);
 
             if (!isDialogLineAnimating)
             {
@@ -698,11 +696,11 @@ namespace ConfusionLab.Grow.Runtime
             {
                 dialogBodyText.text = wrappedLine;
                 isDialogLineAnimating = false;
+                CharacterMover2D.Instance?.SetTalkPulseLoopRequested(false);
                 return;
             }
 
             dialogBodyText.text = BuildAnimatedDialogLine(0, 0f);
-            QueueTalkPulsesForElapsed(0f);
         }
 
         private void UpdateDialogLineAnimation()
@@ -726,7 +724,6 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             dialogBodyText.text = BuildAnimatedDialogLine(fullyVisibleWordCount, activeWordAlpha);
-            QueueTalkPulsesForElapsed(elapsed);
 
             if (fullyVisibleWordCount >= dialogWordCount && activeWordAlpha >= 1f)
             {
@@ -742,7 +739,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             isDialogLineAnimating = false;
-            queuedTalkWordCount = dialogWordCount;
+            CharacterMover2D.Instance?.SetTalkPulseLoopRequested(false);
             dialogBodyText.text = currentDialogWrappedLine;
         }
 
@@ -783,28 +780,6 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             return builder.ToString();
-        }
-
-        private void QueueTalkPulsesForElapsed(float elapsedSeconds)
-        {
-            if (dialogWordCount <= 0)
-            {
-                return;
-            }
-
-            var startedWordCount = Mathf.Clamp(
-                Mathf.FloorToInt(elapsedSeconds / DialogWordRevealStaggerSeconds) + 1,
-                0,
-                dialogWordCount);
-
-            if (startedWordCount <= queuedTalkWordCount)
-            {
-                return;
-            }
-
-            var pulseCount = startedWordCount - queuedTalkWordCount;
-            queuedTalkWordCount = startedWordCount;
-            CharacterMover2D.Instance?.QueueTalkPulse(pulseCount);
         }
 
         private static void AppendColoredToken(StringBuilder builder, string value, Color32 color, float opacity)

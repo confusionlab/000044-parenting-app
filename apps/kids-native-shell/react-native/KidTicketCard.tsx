@@ -99,14 +99,7 @@ export function KidTicketCard({
               <FeBlend in="SourceGraphic" in2="ticketColor" mode="multiply" />
             </Filter>
           </Defs>
-          <Rect
-            x={0}
-            y={0}
-            width={ticketWidth}
-            height={ticketHeight}
-            fill={palette.background}
-            clipPath={`url(#${clipPathId})`}
-          />
+          <Path d={ticketShapePath} fill={palette.background} fillRule="evenodd" />
           <G
             clipPath={`url(#${clipPathId})`}
             filter={`url(#${textureMultiplyFilterId})`}
