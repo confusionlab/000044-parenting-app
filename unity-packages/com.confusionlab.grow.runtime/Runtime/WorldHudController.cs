@@ -980,17 +980,10 @@ namespace ConfusionLab.Grow.Runtime
             var position = textMesh.transform.position;
             var minX = left.x + extents.x;
             var maxX = right.x - extents.x;
-            var minY = bottom.y + extents.y;
-            var maxY = top.y - extents.y;
 
             if (minX <= maxX)
             {
                 position.x = Mathf.Clamp(position.x, minX, maxX);
-            }
-
-            if (minY <= maxY)
-            {
-                position.y = Mathf.Clamp(position.y, minY, maxY);
             }
 
             textMesh.transform.position = position;
