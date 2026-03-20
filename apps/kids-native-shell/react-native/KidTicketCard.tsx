@@ -101,21 +101,22 @@ export function KidTicketCard({
           </Defs>
           <Path d={ticketShapePath} fill={palette.background} fillRule="evenodd" />
           <G clipPath={`url(#${clipPathId})`}>
-            {Array.from({ length: textureRows }, (_, row) =>
-              Array.from({ length: textureColumns }, (_, column) => (
-                <SvgImage
-                  key={`texture-${row}-${column}`}
-                  href={textureSource}
-                  x={column * textureTileSize}
-                  y={row * textureTileSize}
-                  width={textureTileSize}
-                  height={textureTileSize}
-                  preserveAspectRatio="xMidYMid slice"
-                  filter={`url(#${textureMultiplyFilterId})`}
-                  opacity={1}
-                />
-              )),
-            )}
+            <G filter={`url(#${textureMultiplyFilterId})`}>
+              {Array.from({ length: textureRows }, (_, row) =>
+                Array.from({ length: textureColumns }, (_, column) => (
+                  <SvgImage
+                    key={`texture-${row}-${column}`}
+                    href={textureSource}
+                    x={column * textureTileSize}
+                    y={row * textureTileSize}
+                    width={textureTileSize}
+                    height={textureTileSize}
+                    preserveAspectRatio="xMidYMid slice"
+                    opacity={1}
+                  />
+                )),
+              )}
+            </G>
           </G>
         </Svg>
       ) : null}

@@ -31,6 +31,7 @@ namespace ConfusionLab.Grow.Runtime
         [SerializeField] private float talkPulseDurationSeconds = 0.22f;
         [SerializeField] private float talkPulseWidthScale = 0.06f;
         [SerializeField] private float talkPulseHeightScale = 0.08f;
+        [SerializeField] private float talkPulseRotationDegrees = 5f;
         [SerializeField] private float emoteGroundingFactor = 0.12f;
         [SerializeField] private Vector3Event onMoveSettled = new Vector3Event();
 
@@ -283,8 +284,9 @@ namespace ConfusionLab.Grow.Runtime
             {
                 var emoteScale = EvaluateCombinedEmoteScale();
                 var emoteGroundingOffset = EvaluateCombinedEmoteGroundingOffset(emoteScale.y);
+                var talkRotationOffset = EvaluateTalkPulseRotation();
                 visualRoot.localPosition = visualBaseLocalPosition + new Vector3(0f, pose.LiftUnits + emoteGroundingOffset, 0f);
-                visualRoot.localRotation = Quaternion.Euler(0f, 0f, pose.RotationDeg);
+                visualRoot.localRotation = Quaternion.Euler(0f, 0f, pose.RotationDeg + talkRotationOffset);
                 visualRoot.localScale = new Vector3(
                     visualBaseScale.x * pose.ScaleX * emoteScale.x * (Mathf.Abs(facingSign) < 0.001f ? 1f : facingSign),
                     visualBaseScale.y * pose.ScaleY * emoteScale.y,
@@ -503,6 +505,17 @@ namespace ConfusionLab.Grow.Runtime
             var scaleX = 1f + (squashWeight * widthAmount) - (releaseWeight * widthAmount * 0.28f);
             var scaleY = 1f - (squashWeight * heightAmount) + (releaseWeight * heightAmount * 0.18f);
             return new Vector2(scaleX, scaleY);
+        }
+
+        private float EvaluateTalkPulseRotation()
+        {
+            if (!talkPulse.IsActive || talkPulseDurationSeconds <= 0f || Mathf.Abs(talkPulseRotationDegrees) <= Mathf.Epsilon)
+            {
+                return 0f;
+            }
+
+            var progress = Mathf.Clamp01(talkPulse.ElapsedSeconds / talkPulseDurationSeconds);
+            return Mathf.Sin(progress * Mathf.PI * 2f) * talkPulseRotationDegrees;
         }
 
         private struct ActiveJump
