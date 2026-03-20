@@ -32,21 +32,15 @@ import {
   spacing,
   typography,
 } from "@repo/design-tokens";
-import sharedPaperTextureDarkSource from "./assets/paper-dark.png";
-import sharedPaperTextureLightSource from "./assets/paper-light.png";
+import sharedPaperTextureSource from "./assets/paper.png";
 
 const maxPaperTabDepth = 6;
 const defaultPaperTextureOpacity = 1;
-type PaperTextureBlendMode = "hard-light" | "overlay";
 type PaperTextureSet = {
-  backdrop: ImageSourcePropType;
-  light: ImageSourcePropType;
-  dark: ImageSourcePropType;
+  texture: ImageSourcePropType;
 };
 const defaultPaperTextures: PaperTextureSet = {
-  backdrop: sharedPaperTextureLightSource,
-  light: sharedPaperTextureLightSource,
-  dark: sharedPaperTextureDarkSource,
+  texture: sharedPaperTextureSource,
 };
 const PaperTextureContext = createContext<PaperTextureSet>(defaultPaperTextures);
 
@@ -83,73 +77,24 @@ function adjustHexColor(hex: string, amount: number) {
   return `#${adjusted}`;
 }
 
-function resolvePaperTextureBlendMode(color: string): PaperTextureBlendMode {
-  const normalized = color.replace("#", "");
-  const expanded =
-    normalized.length === 3
-      ? normalized
-          .split("")
-          .map((part) => `${part}${part}`)
-          .join("")
-      : normalized;
-
-  if (!/^[\da-fA-F]{6}$/.test(expanded)) {
-    return "overlay";
-  }
-
-  const channels = expanded.match(/.{2}/g);
-  if (!channels) {
-    return "overlay";
-  }
-
-  const [red, green, blue] = channels.map((channel) =>
-    Number.parseInt(channel, 16) / 255,
-  );
-  const linearize = (value: number) =>
-    value <= 0.04045
-      ? value / 12.92
-      : ((value + 0.055) / 1.055) ** 2.4;
-
-  const luminance =
-    0.2126 * linearize(red!) +
-    0.7152 * linearize(green!) +
-    0.0722 * linearize(blue!);
-
-  return luminance >= 0.7 ? "overlay" : "hard-light";
-}
-
-function resolvePaperTextureLayerBlendStyle(
-  blendMode: PaperTextureBlendMode,
-): StyleProp<ImageStyle> {
-  return (blendMode === "hard-light"
-    ? styles.paperTextureLayerBurn
-    : styles.paperTextureLayerOverlay) as StyleProp<ImageStyle>;
-}
-
 function PaperTextureLayer({
-  backgroundColor,
   textureSource,
-  lightTextureSource,
-  darkTextureSource,
+  fallbackTextureSource,
   opacity = defaultPaperTextureOpacity,
   radius,
   style,
   width,
   height,
 }: {
-  backgroundColor: string;
   textureSource: ImageSourcePropType | null;
-  lightTextureSource: ImageSourcePropType;
-  darkTextureSource: ImageSourcePropType;
+  fallbackTextureSource: ImageSourcePropType;
   opacity?: number;
   radius?: number;
   style?: StyleProp<ImageStyle>;
   width?: number;
   height?: number;
 }) {
-  const blendMode = resolvePaperTextureBlendMode(backgroundColor);
-  const resolvedTextureSource =
-    textureSource ?? (blendMode === "overlay" ? lightTextureSource : darkTextureSource);
+  const resolvedTextureSource = textureSource ?? fallbackTextureSource;
 
   if (!resolvedTextureSource) {
     return null;
@@ -161,7 +106,7 @@ function PaperTextureLayer({
       source={resolvedTextureSource}
       style={[
         styles.paperTextureLayer,
-        resolvePaperTextureLayerBlendStyle(blendMode),
+        styles.paperTextureLayerMultiply as StyleProp<ImageStyle>,
         {
           opacity,
           borderRadius: radius,
@@ -206,30 +151,11 @@ export function AppTextInput({ style, ...props }: AppTextInputProps) {
 export function PaperTextureProvider({
   children,
   textureSource,
-  lightTextureSource,
-  darkTextureSource,
 }: PropsWithChildren<{
   textureSource?: ImageSourcePropType;
-  lightTextureSource?: ImageSourcePropType;
-  darkTextureSource?: ImageSourcePropType;
 }>) {
-  const sharedTextureSource = textureSource ?? null;
   const value = {
-    backdrop:
-      sharedTextureSource ??
-      lightTextureSource ??
-      darkTextureSource ??
-      defaultPaperTextures.backdrop,
-    light:
-      lightTextureSource ??
-      sharedTextureSource ??
-      darkTextureSource ??
-      defaultPaperTextures.light,
-    dark:
-      darkTextureSource ??
-      sharedTextureSource ??
-      lightTextureSource ??
-      defaultPaperTextures.dark,
+    texture: textureSource ?? defaultPaperTextures.texture,
   };
 
   return (
@@ -267,7 +193,7 @@ export function PaperBackdrop({
   style?: StyleProp<ViewStyle>;
 }>) {
   const textures = usePaperTextures();
-  const resolvedTextureSource = textureSource ?? textures.backdrop;
+  const resolvedTextureSource = textureSource ?? textures.texture;
   const [backdropSize, setBackdropSize] = useState({ width: 0, height: 0 });
 
   function handleLayout(event: LayoutChangeEvent) {
@@ -349,10 +275,8 @@ export function PaperPanel({
       ]}
     >
       <PaperTextureLayer
-        backgroundColor={backgroundColor}
         textureSource={textureSource ?? null}
-        lightTextureSource={textures.light}
-        darkTextureSource={textures.dark}
+        fallbackTextureSource={textures.texture}
         opacity={textureOpacity}
         radius={radius}
         width={panelSize.width || undefined}
@@ -503,10 +427,8 @@ export function AppButton({
           ]}
         >
           <PaperTextureLayer
-            backgroundColor={edgeColor}
             textureSource={null}
-            lightTextureSource={textures.light}
-            darkTextureSource={textures.dark}
+            fallbackTextureSource={textures.texture}
             style={styles.buttonEdgeTexture}
           />
         </View>
@@ -526,10 +448,8 @@ export function AppButton({
           ]}
         >
           <PaperTextureLayer
-            backgroundColor={resolvedFaceColor}
             textureSource={null}
-            lightTextureSource={textures.light}
-            darkTextureSource={textures.dark}
+            fallbackTextureSource={textures.texture}
             style={styles.buttonTexture}
           />
           <View
@@ -644,10 +564,8 @@ export function PaperTabButton({
           ]}
         >
           <PaperTextureLayer
-            backgroundColor={palette.edge}
             textureSource={textureSource ?? null}
-            lightTextureSource={textures.light}
-            darkTextureSource={textures.dark}
+            fallbackTextureSource={textures.texture}
             style={styles.paperTabEdgeTexture}
           />
         </View>
@@ -663,10 +581,8 @@ export function PaperTabButton({
           ]}
         >
           <PaperTextureLayer
-            backgroundColor={palette.face}
             textureSource={textureSource ?? null}
-            lightTextureSource={textures.light}
-            darkTextureSource={textures.dark}
+            fallbackTextureSource={textures.texture}
             opacity={textureOpacity}
             style={styles.paperTexture}
           />
@@ -727,11 +643,8 @@ const styles = StyleSheet.create({
   paperTextureLayer: {
     ...StyleSheet.absoluteFillObject,
   },
-  paperTextureLayerBurn: {
-    mixBlendMode: "hard-light",
-  },
-  paperTextureLayerOverlay: {
-    mixBlendMode: "overlay",
+  paperTextureLayerMultiply: {
+    mixBlendMode: "multiply",
   },
   paperPanelContent: {
     position: "relative",

@@ -76,8 +76,7 @@ import {
 } from "./parent-screen-layout";
 import { SegmentedPager, type SegmentedPagerTab } from "./segmented-pager";
 const parentBottomNavBaseHeight = 58;
-const paperTextureLightSource = require("../assets/paper-light.png");
-const paperTextureDarkSource = require("../assets/paper-dark.png");
+const paperTextureSource = require("../assets/paper.png");
 const pointIconOptions: Array<{ value: PointType["icon"]; label: string }> = [
   { value: "star", label: "Star" },
   { value: "leaf", label: "Leaf" },
@@ -2739,10 +2738,7 @@ function ParentShell({ familyId }: { familyId: string }) {
   }
 
   return (
-    <PaperTextureProvider
-      lightTextureSource={paperTextureLightSource}
-      darkTextureSource={paperTextureDarkSource}
-    >
+    <PaperTextureProvider textureSource={paperTextureSource}>
       <View style={styles.shellRoot}>
         <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
         <SafeAreaView
@@ -2847,10 +2843,7 @@ function ParentShell({ familyId }: { familyId: string }) {
 
 function TexturedScreenShell({ children }: { children: ReactNode }) {
   return (
-    <PaperTextureProvider
-      lightTextureSource={paperTextureLightSource}
-      darkTextureSource={paperTextureDarkSource}
-    >
+    <PaperTextureProvider textureSource={paperTextureSource}>
       <View style={styles.shellRoot}>
         <PaperBackdrop opacity={0.22} style={StyleSheet.absoluteFill} />
         <SafeAreaView style={[styles.safeArea, styles.safeAreaTransparent]}>

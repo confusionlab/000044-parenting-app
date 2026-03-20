@@ -15,7 +15,7 @@ import { AppButton, AppText as Text } from "@repo/ui-native";
 const CORNER_RADIUS = 26;
 const PUNCH_RADIUS = 8;
 const MAX_PUNCHES = 7;
-const textureSource = require("./assets/paper-light.png");
+const textureSource = require("./assets/paper.png");
 
 const TICKET_COLORS = [
   { background: "#F97316", text: "#FFF7ED", accent: "#7C2D12" },
