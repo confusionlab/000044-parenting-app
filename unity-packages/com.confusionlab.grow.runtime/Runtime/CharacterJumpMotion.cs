@@ -133,7 +133,10 @@ namespace ConfusionLab.Grow.Runtime
                 return null;
             }
 
-            var travelDistanceUnits = Mathf.Min(distanceUnits, config.MaxJumpDistanceUnits);
+            var maxJumpDistanceUnits = config.MaxJumpDistanceUnits;
+            var travelDistanceUnits = distanceUnits <= (maxJumpDistanceUnits * 2f)
+                ? distanceUnits
+                : maxJumpDistanceUnits;
             var travelProgress = travelDistanceUnits / distanceUnits;
             var heading = distanceUnits <= 0.0001f
                 ? Vector2.zero

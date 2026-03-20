@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -8,26 +7,23 @@ namespace ConfusionLab.Grow.Runtime
     public sealed class PersistentMainCharacterBootstrap : MonoBehaviour
     {
         [SerializeField] private SnapshotStore snapshotStore;
-        [SerializeField] private string defaultCharacterId = "cat";
-        [SerializeField] private GameObject defaultPrefab;
-        [SerializeField] private CharacterPrefabEntry[] characterPrefabs = Array.Empty<CharacterPrefabEntry>();
         [SerializeField] private bool hideCharacterWhenSceneHasNoSpawnPoint = true;
 
         private GameObject currentCharacter;
-        private GameObject currentPrefab;
-        private string currentCharacterId = string.Empty;
 
         private void OnEnable()
         {
             SceneManager.sceneLoaded -= HandleSceneLoaded;
             SceneManager.sceneLoaded += HandleSceneLoaded;
             AttachSnapshotStore();
+            AttachSceneCharacter();
             EnsureCharacterForActiveScene();
         }
 
         private void Start()
         {
             AttachSnapshotStore();
+            AttachSceneCharacter();
             EnsureCharacterForActiveScene();
         }
 
@@ -75,35 +71,20 @@ namespace ConfusionLab.Grow.Runtime
 
         private void EnsureCharacterForActiveScene()
         {
+            AttachSceneCharacter();
+            if (currentCharacter == null)
+            {
+                return;
+            }
+
             var spawnPoint = FindSpawnPointInActiveScene();
             if (spawnPoint == null)
             {
-                if (hideCharacterWhenSceneHasNoSpawnPoint && currentCharacter != null)
+                if (hideCharacterWhenSceneHasNoSpawnPoint)
                 {
                     currentCharacter.SetActive(false);
                 }
 
-                return;
-            }
-
-            var selectedCharacterId = ResolveSelectedCharacterId();
-            var nextPrefab = ResolvePrefab(selectedCharacterId, out var resolvedCharacterId);
-            if (nextPrefab == null)
-            {
-                return;
-            }
-
-            var needsSwap = currentCharacter == null
-                || currentPrefab != nextPrefab
-                || !string.Equals(currentCharacterId, resolvedCharacterId, StringComparison.OrdinalIgnoreCase);
-
-            if (needsSwap)
-            {
-                SwapCharacter(nextPrefab, resolvedCharacterId);
-            }
-
-            if (currentCharacter == null)
-            {
                 return;
             }
 
@@ -116,6 +97,23 @@ namespace ConfusionLab.Grow.Runtime
 
             var actor = currentCharacter.GetComponent<CharacterActor>();
             actor?.ApplyCurrentChildProfile();
+        }
+
+        private void AttachSceneCharacter()
+        {
+            if (currentCharacter != null)
+            {
+                return;
+            }
+
+            var actor = GetComponentInChildren<CharacterActor>(true);
+            if (actor == null)
+            {
+                Debug.LogWarning("PersistentMainCharacterBootstrap could not find a CharacterActor child in the Bootstrap scene.");
+                return;
+            }
+
+            currentCharacter = actor.gameObject;
         }
 
         private CharacterSpawnPoint FindSpawnPointInActiveScene()
@@ -139,62 +137,6 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             return null;
-        }
-
-        private string ResolveSelectedCharacterId()
-        {
-            var selected = snapshotStore?.Child?.SelectedCharacterId ?? string.Empty;
-            if (!string.IsNullOrWhiteSpace(selected))
-            {
-                return selected;
-            }
-
-            return defaultCharacterId;
-        }
-
-        private GameObject ResolvePrefab(string selectedCharacterId, out string resolvedCharacterId)
-        {
-            if (!string.IsNullOrWhiteSpace(selectedCharacterId))
-            {
-                for (var index = 0; index < characterPrefabs.Length; index += 1)
-                {
-                    var entry = characterPrefabs[index];
-                    if (entry == null || entry.Prefab == null || string.IsNullOrWhiteSpace(entry.CharacterId))
-                    {
-                        continue;
-                    }
-
-                    if (string.Equals(entry.CharacterId, selectedCharacterId, StringComparison.OrdinalIgnoreCase))
-                    {
-                        resolvedCharacterId = entry.CharacterId;
-                        return entry.Prefab;
-                    }
-                }
-            }
-
-            if (defaultPrefab != null)
-            {
-                resolvedCharacterId = string.IsNullOrWhiteSpace(defaultCharacterId)
-                    ? selectedCharacterId
-                    : defaultCharacterId;
-                return defaultPrefab;
-            }
-
-            resolvedCharacterId = string.Empty;
-            return null;
-        }
-
-        private void SwapCharacter(GameObject prefab, string resolvedCharacterId)
-        {
-            if (currentCharacter != null)
-            {
-                Destroy(currentCharacter);
-            }
-
-            currentCharacter = Instantiate(prefab, transform);
-            currentCharacter.name = "MainCharacterRuntime";
-            currentPrefab = prefab;
-            currentCharacterId = resolvedCharacterId;
         }
 
         private void ApplySceneConfiguration(CharacterSpawnPoint spawnPoint)
