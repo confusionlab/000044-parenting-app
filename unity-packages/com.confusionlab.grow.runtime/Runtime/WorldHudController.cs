@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace ConfusionLab.Grow.Runtime
 {
@@ -18,16 +19,19 @@ namespace ConfusionLab.Grow.Runtime
         private const int HudButtonFontSize = 64;
         private const int HudTitleFontSize = 64;
         private const int HudDialogSpeakerFontSize = 68;
-        private const int HudDialogBodyFontSize = 40;
+        private const int HudDialogBodyFontSize = 56;
         private const float DialogPanelViewportY = 0.16f;
         private const float DialogPanelWidthFactor = 0.92f;
         private const float DialogPanelHeightFactor = 0.18f;
+        private const float DialogTextDistanceFromCamera = 0.9f;
+        private const float DialogBodyViewportPaddingX = 0.04f;
+        private const float DialogBodyViewportPaddingY = 0.06f;
         private const float DialogWordRevealStaggerSeconds = 0.1f;
         private const float DialogWordFadeDurationSeconds = 0.16f;
         private const float HudButtonCharacterSizeFactor = 0.16f;
         private const float HudMapTitleCharacterSizeFactor = 0.085f;
         private const float HudDialogSpeakerCharacterSizeFactor = 0.055f;
-        private const float HudDialogBodyCharacterSizeFactor = 0.03f;
+        private const float HudDialogBodyCharacterSizeFactor = 0.042f;
         private static readonly Regex DialogTokenRegex = new Regex(@"\S+|\s+", RegexOptions.Compiled);
 
         private sealed class HudQuad
@@ -58,6 +62,7 @@ namespace ConfusionLab.Grow.Runtime
         private Camera activeCamera;
         private Transform visualsRoot;
         private GameObject topButtonsRoot;
+        private Font hudFont;
         private HudQuad mapButton;
         private HudQuad menuButton;
         private HudQuad mapBackdrop;
@@ -314,7 +319,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.UpperLeft);
-            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.UpperCenter);
+            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.LowerCenter);
 
             RebuildMapButtons();
             RefreshVisibility();
@@ -373,7 +378,7 @@ namespace ConfusionLab.Grow.Runtime
                 new Vector2(0.5f, DialogPanelViewportY),
                 new Vector2(viewportWidth * DialogPanelWidthFactor, viewportHeight * DialogPanelHeightFactor),
                 0.98f);
-            LayoutDialogTexts();
+            LayoutDialogTexts(worldCamera);
         }
 
         private void LayoutMapButtons()
@@ -406,9 +411,9 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
-        private void LayoutDialogTexts()
+        private void LayoutDialogTexts(Camera worldCamera)
         {
-            if (dialogPanel == null)
+            if (dialogPanel == null || worldCamera == null)
             {
                 return;
             }
@@ -428,10 +433,16 @@ namespace ConfusionLab.Grow.Runtime
             );
             LayoutText(
                 dialogBodyText,
-                panelPosition + (up * (panelScale.y * 0.18f)) - (forward * 0.08f),
+                worldCamera.ViewportToWorldPoint(new Vector3(0.5f, DialogBodyViewportPaddingY, DialogTextDistanceFromCamera)),
                 rotation,
                 panelScale.y * HudDialogBodyCharacterSizeFactor
             );
+            FitAndClampTextToViewport(
+                dialogBodyText,
+                worldCamera,
+                DialogTextDistanceFromCamera,
+                DialogBodyViewportPaddingX,
+                DialogBodyViewportPaddingY);
         }
 
         private void RebuildAvailableScenes()
@@ -614,10 +625,12 @@ namespace ConfusionLab.Grow.Runtime
             labelObject.transform.SetParent(parent, false);
             var textMesh = labelObject.AddComponent<TextMesh>();
             textMesh.text = text ?? string.Empty;
+            textMesh.font = ResolveHudFont();
             textMesh.fontSize = fontSize;
             textMesh.color = color;
             textMesh.anchor = TextAnchor.MiddleCenter;
             textMesh.alignment = TextAlignment.Center;
+            ApplyFontMaterial(textMesh);
 
             return new HudQuad
             {
@@ -635,6 +648,7 @@ namespace ConfusionLab.Grow.Runtime
 
             var textMesh = textObject.AddComponent<TextMesh>();
             textMesh.text = string.Empty;
+            textMesh.font = ResolveHudFont();
             textMesh.fontSize = fontSize;
             textMesh.color = color;
             textMesh.anchor = anchor;
@@ -650,6 +664,7 @@ namespace ConfusionLab.Grow.Runtime
             };
             textMesh.characterSize = 0.08f;
             textMesh.richText = true;
+            ApplyFontMaterial(textMesh);
 
             var renderer = textObject.GetComponent<Renderer>();
             if (renderer != null)
@@ -659,6 +674,40 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             return textMesh;
+        }
+
+        private static void ApplyFontMaterial(TextMesh textMesh)
+        {
+            if (textMesh == null || textMesh.font == null)
+            {
+                return;
+            }
+
+            var renderer = textMesh.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                renderer.sharedMaterial = textMesh.font.material;
+            }
+        }
+
+        private Font ResolveHudFont()
+        {
+            if (hudFont != null)
+            {
+                return hudFont;
+            }
+
+            if (topButtonsRoot != null)
+            {
+                var uiText = topButtonsRoot.GetComponentInChildren<Text>(true);
+                if (uiText != null && uiText.font != null)
+                {
+                    hudFont = uiText.font;
+                    return hudFont;
+                }
+            }
+
+            return null;
         }
 
         private void BeginDialogLineAnimation(string wrappedLine)
@@ -881,6 +930,70 @@ namespace ConfusionLab.Grow.Runtime
             textMesh.transform.position = worldPosition;
             textMesh.transform.rotation = rotation;
             textMesh.characterSize = Mathf.Max(0.01f, characterSize);
+        }
+
+        private static void FitAndClampTextToViewport(
+            TextMesh textMesh,
+            Camera worldCamera,
+            float distanceFromCamera,
+            float viewportPaddingX,
+            float viewportPaddingY)
+        {
+            if (textMesh == null || worldCamera == null)
+            {
+                return;
+            }
+
+            var renderer = textMesh.GetComponent<Renderer>();
+            if (renderer == null)
+            {
+                return;
+            }
+
+            var left = worldCamera.ViewportToWorldPoint(new Vector3(viewportPaddingX, 0.5f, distanceFromCamera));
+            var right = worldCamera.ViewportToWorldPoint(new Vector3(1f - viewportPaddingX, 0.5f, distanceFromCamera));
+            var bottom = worldCamera.ViewportToWorldPoint(new Vector3(0.5f, viewportPaddingY, distanceFromCamera));
+            var top = worldCamera.ViewportToWorldPoint(new Vector3(0.5f, 1f - viewportPaddingY, distanceFromCamera));
+            var maxWidth = Mathf.Abs(right.x - left.x);
+            var maxHeight = Mathf.Abs(top.y - bottom.y);
+
+            var bounds = renderer.bounds;
+            var scaleFactor = 1f;
+
+            if (bounds.size.x > maxWidth && bounds.size.x > Mathf.Epsilon)
+            {
+                scaleFactor = Mathf.Min(scaleFactor, maxWidth / bounds.size.x);
+            }
+
+            if (bounds.size.y > maxHeight && bounds.size.y > Mathf.Epsilon)
+            {
+                scaleFactor = Mathf.Min(scaleFactor, maxHeight / bounds.size.y);
+            }
+
+            if (scaleFactor < 1f)
+            {
+                textMesh.characterSize = Mathf.Max(0.01f, textMesh.characterSize * scaleFactor);
+                bounds = renderer.bounds;
+            }
+
+            var extents = bounds.extents;
+            var position = textMesh.transform.position;
+            var minX = left.x + extents.x;
+            var maxX = right.x - extents.x;
+            var minY = bottom.y + extents.y;
+            var maxY = top.y - extents.y;
+
+            if (minX <= maxX)
+            {
+                position.x = Mathf.Clamp(position.x, minX, maxX);
+            }
+
+            if (minY <= maxY)
+            {
+                position.y = Mathf.Clamp(position.y, minY, maxY);
+            }
+
+            textMesh.transform.position = position;
         }
 
         private static float GetViewportWorldWidth(Camera worldCamera, float distanceFromCamera)
