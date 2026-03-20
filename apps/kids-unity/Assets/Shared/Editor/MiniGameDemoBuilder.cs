@@ -76,31 +76,53 @@ namespace ConfusionLab.Grow.Editor
         private static void BuildBeachScene(Font titleFont, MaterialSet materials)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            CreateOrthographicCamera("Main Camera", new Vector3(0f, 0f, -10f), 6.5f, new Color(0.68f, 0.88f, 0.96f));
-            CreateDirectionalLight();
+            var mainCamera = CreateOrthographicCamera("Main Camera", new Vector3(0f, -0.4f, -10f), 6.5f, new Color(0.68f, 0.88f, 0.96f));
+            ConfigureCameraFollow(
+                mainCamera.gameObject.AddComponent<CameraFollow2D>(),
+                mainCamera,
+                new Vector2(3.4f, 1.8f),
+                0.22f,
+                24f,
+                true,
+                new Vector2(-5.4f, 5.4f),
+                true,
+                new Vector2(-1.6f, 1.2f)
+            );
 
             var environmentRoot = new GameObject("BeachEnvironment").transform;
             CreateQuad("Sky", environmentRoot, new Vector3(0f, 1.3f, 8f), new Vector3(28f, 15f, 1f), materials.Sky, false);
             CreateQuad("Water", environmentRoot, new Vector3(0f, -0.1f, 7.5f), new Vector3(28f, 8f, 1f), materials.Water, false);
-            CreateQuad("Sand", environmentRoot, new Vector3(0f, -4f, 7f), new Vector3(28f, 8f, 1f), materials.Sand, false);
-            CreateSphere("Sun", environmentRoot, new Vector3(8.5f, 4.4f, 5f), new Vector3(1.6f, 1.6f, 1.6f), materials.ShellAccent, false);
+            var sand = CreateQuad("Sand", environmentRoot, new Vector3(0f, -4f, 7f), new Vector3(28f, 8f, 1f), materials.Sand, true);
+            sand.AddComponent<TapToMoveSurface>();
+            CreateQuad("Sun", environmentRoot, new Vector3(8.5f, 4.4f, 5f), new Vector3(1.6f, 1.6f, 1f), materials.ShellAccent, false);
 
-            var birdPortal = CreateCapsule("BirdFlightPortal", environmentRoot, new Vector3(-4.6f, -1.6f, 0f), new Vector3(2f, 3.1f, 1.2f), materials.BirdAccent, true);
-            var birdMarker = CreateSphere("BirdMarker", birdPortal.transform, new Vector3(0f, 2.1f, -0.1f), new Vector3(0.9f, 0.9f, 0.9f), materials.ShellAccent, false);
-            birdMarker.transform.localScale = new Vector3(0.9f, 0.55f, 0.9f);
+            var birdPortal = CreateCapsule("BirdFlightPortal", environmentRoot, new Vector3(-4.6f, -1.6f, 0f), new Vector3(2.4f, 3.2f, 1f), materials.BirdAccent, true);
+            var birdMarker = CreateQuad("BirdMarker", birdPortal.transform, new Vector3(0f, 1.15f, -0.1f), new Vector3(1.05f, 0.72f, 1f), materials.ShellAccent, false);
+            birdMarker.transform.localRotation = Quaternion.Euler(0f, 0f, -16f);
+            CreateQuad("BirdWing", birdPortal.transform, new Vector3(0.18f, 1.04f, -0.2f), new Vector3(0.64f, 0.4f, 1f), materials.BirdAccent, false);
             AddWorldLabel(birdPortal.transform, "BirdLabel", "Bird Flight", titleFont, new Vector3(0f, -2.2f, -0.2f), new Color(0.17f, 0.24f, 0.32f), 56, 0.11f);
             var birdPortalComponent = birdPortal.AddComponent<MiniGameScenePortal>();
             birdPortalComponent.Configure("bird_flight", "BirdFlight", "Beach", "beach_bird_portal");
 
-            var castlePortal = CreateCube("SandCastlePortal", environmentRoot, new Vector3(4.8f, -1.8f, 0f), new Vector3(2.6f, 2.6f, 1.2f), materials.CastleAccent, true);
-            var castleTower = CreateCylinder("CastleTower", castlePortal.transform, new Vector3(0f, 1.8f, -0.1f), new Vector3(0.85f, 0.9f, 0.85f), materials.ShellAccent, false);
-            castleTower.transform.localScale = new Vector3(0.85f, 0.7f, 0.85f);
+            var castlePortal = CreateCube("SandCastlePortal", environmentRoot, new Vector3(4.8f, -1.8f, 0f), new Vector3(2.8f, 2.7f, 1f), materials.CastleAccent, true);
+            CreateQuad("CastleTowerLeft", castlePortal.transform, new Vector3(-0.58f, 1.15f, -0.1f), new Vector3(0.5f, 0.95f, 1f), materials.ShellAccent, false);
+            CreateQuad("CastleTowerRight", castlePortal.transform, new Vector3(0.58f, 1.15f, -0.1f), new Vector3(0.5f, 0.95f, 1f), materials.ShellAccent, false);
+            CreateQuad("CastleGate", castlePortal.transform, new Vector3(0f, 0.25f, -0.1f), new Vector3(0.72f, 1.1f, 1f), materials.ShellAccent, false);
             AddWorldLabel(castlePortal.transform, "CastleLabel", "Sand Castle", titleFont, new Vector3(0f, -2f, -0.2f), new Color(0.17f, 0.24f, 0.32f), 56, 0.11f);
             var castlePortalComponent = castlePortal.AddComponent<MiniGameScenePortal>();
             castlePortalComponent.Configure("sand_castle_builder", "SandCastleBuilder", "Beach", "beach_castle_portal");
 
-            CreateSphere("ShellLeft", environmentRoot, new Vector3(-8.2f, -4f, 1f), new Vector3(0.55f, 0.35f, 0.55f), materials.ShellAccent, false);
-            CreateSphere("ShellRight", environmentRoot, new Vector3(8.2f, -3.9f, 1f), new Vector3(0.45f, 0.28f, 0.45f), materials.ShellAccent, false);
+            CreateQuad("ShellLeft", environmentRoot, new Vector3(-8.2f, -4f, 1f), new Vector3(0.7f, 0.36f, 1f), materials.ShellAccent, false);
+            CreateQuad("ShellRight", environmentRoot, new Vector3(8.2f, -3.9f, 1f), new Vector3(0.58f, 0.32f, 1f), materials.ShellAccent, false);
+
+            CreateCharacterSpawnPoint(
+                "CharacterSpawnPoint",
+                new Vector3(0f, -2.35f, 0f),
+                "beach",
+                "characterPosition",
+                new Vector2(-8.8f, 8.8f),
+                new Vector2(-3.9f, -0.8f)
+            );
 
             SaveScene(scene, BeachScenePath);
         }
@@ -109,7 +131,6 @@ namespace ConfusionLab.Grow.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             CreateOrthographicCamera("Main Camera", new Vector3(0f, 0f, -10f), 5.4f, new Color(0.68f, 0.88f, 0.96f));
-            CreateDirectionalLight();
 
             var environmentRoot = new GameObject("BirdFlightEnvironment").transform;
             CreateQuad("Sky", environmentRoot, new Vector3(0f, 0f, 8f), new Vector3(24f, 12f, 1f), materials.Sky, false);
@@ -121,13 +142,9 @@ namespace ConfusionLab.Grow.Editor
             stateStore.ConfigureMiniGameId("bird_flight");
             var controller = gameRoot.AddComponent<BirdFlightGameController>();
 
-            var player = CreateSphere("Bird", gameRoot.transform, new Vector3(-7.5f, 0.2f, 0f), new Vector3(0.8f, 0.58f, 0.8f), materials.BirdAccent, false);
-            var playerRenderer = player.GetComponent<Renderer>();
-            if (playerRenderer != null)
-            {
-                playerRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                playerRenderer.receiveShadows = false;
-            }
+            var player = CreateQuad("Bird", gameRoot.transform, new Vector3(-7.5f, 0.2f, 0f), new Vector3(0.92f, 0.62f, 1f), materials.BirdAccent, false);
+            CreateQuad("Wing", player.transform, new Vector3(-0.08f, 0f, -0.1f), new Vector3(0.54f, 0.34f, 1f), materials.ShellAccent, false).transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            CreateQuad("Beak", player.transform, new Vector3(0.44f, 0.04f, -0.1f), new Vector3(0.2f, 0.12f, 1f), materials.Goal, false);
 
             player.AddComponent<CircleCollider2D>().radius = 0.48f;
             var birdBody = player.AddComponent<Rigidbody2D>();
@@ -210,7 +227,6 @@ namespace ConfusionLab.Grow.Editor
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             CreateOrthographicCamera("Main Camera", new Vector3(0f, 0f, -10f), 6.5f, new Color(0.68f, 0.88f, 0.96f));
-            CreateDirectionalLight();
 
             var environmentRoot = new GameObject("SandCastleEnvironment").transform;
             CreateQuad("Sky", environmentRoot, new Vector3(0f, 0f, 8f), new Vector3(24f, 14f, 1f), materials.Sky, false);
@@ -243,7 +259,7 @@ namespace ConfusionLab.Grow.Editor
                         $"Cell_{column}_{row}",
                         gridRoot,
                         new Vector3(startX + column * cellSize, startY + row * cellSize, 0f),
-                        new Vector3(1.25f, 1.25f, 0.45f),
+                        new Vector3(1.25f, 1.25f, 1f),
                         tileMaterial,
                         true
                     );
@@ -251,7 +267,7 @@ namespace ConfusionLab.Grow.Editor
 
                     var anchor = new GameObject("PieceAnchor").transform;
                     anchor.SetParent(tile.transform, false);
-                    anchor.localPosition = new Vector3(0f, 0f, -0.4f);
+                    anchor.localPosition = new Vector3(0f, 0f, -0.1f);
 
                     var gridCell = tile.AddComponent<SandCastleGridCell>();
                     gridCell.Configure(column, row, anchor, tile.GetComponent<Renderer>());
@@ -359,7 +375,8 @@ namespace ConfusionLab.Grow.Editor
             }
 
             var goal = CreateSphere("Goal", levelRoot, goalPosition, new Vector3(0.82f, 0.82f, 0.82f), materials.Goal, false);
-            goal.transform.localScale = new Vector3(0.82f, 0.82f, 0.42f);
+            goal.transform.localScale = new Vector3(0.82f, 0.82f, 1f);
+            goal.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
             var goalCollider = goal.AddComponent<CircleCollider2D>();
             goalCollider.isTrigger = true;
             var goalComponent = goal.AddComponent<BirdFlightGoal>();
@@ -405,32 +422,45 @@ namespace ConfusionLab.Grow.Editor
             var prefabs = new Dictionary<string, GameObject>();
             prefabs["mound"] = CreateOrReplacePiecePrefab(
                 Path.Combine(SandCastlePrefabRoot, "SandMound.prefab"),
-                PrimitiveType.Sphere,
-                new Vector3(0.86f, 0.54f, 0.42f),
-                materials.Sand
+                "mound",
+                materials.Sand,
+                materials.ShellAccent
             );
             prefabs["tower"] = CreateOrReplacePiecePrefab(
                 Path.Combine(SandCastlePrefabRoot, "SandTower.prefab"),
-                PrimitiveType.Cylinder,
-                new Vector3(0.62f, 0.8f, 0.42f),
-                materials.CastleAccent
+                "tower",
+                materials.CastleAccent,
+                materials.ShellAccent
             );
             prefabs["wall"] = CreateOrReplacePiecePrefab(
                 Path.Combine(SandCastlePrefabRoot, "SandWall.prefab"),
-                PrimitiveType.Cube,
-                new Vector3(0.95f, 0.48f, 0.35f),
-                materials.BirdAccent
+                "wall",
+                materials.BirdAccent,
+                materials.ShellAccent
             );
             return prefabs;
         }
 
-        private static GameObject CreateOrReplacePiecePrefab(string prefabPath, PrimitiveType primitiveType, Vector3 scale, Material material)
+        private static GameObject CreateOrReplacePiecePrefab(string prefabPath, string pieceId, Material primaryMaterial, Material accentMaterial)
         {
-            var temporaryRoot = GameObject.CreatePrimitive(primitiveType);
-            temporaryRoot.name = Path.GetFileNameWithoutExtension(prefabPath);
-            temporaryRoot.transform.localScale = scale;
-            ApplyMaterial(temporaryRoot, material);
-            Remove3DCollider(temporaryRoot);
+            var temporaryRoot = new GameObject(Path.GetFileNameWithoutExtension(prefabPath));
+
+            switch (pieceId)
+            {
+                case "mound":
+                    CreateQuad("Body", temporaryRoot.transform, Vector3.zero, new Vector3(1f, 0.62f, 1f), primaryMaterial, false);
+                    CreateQuad("Crest", temporaryRoot.transform, new Vector3(0f, 0.2f, -0.05f), new Vector3(0.46f, 0.24f, 1f), accentMaterial, false);
+                    break;
+                case "tower":
+                    CreateQuad("Body", temporaryRoot.transform, new Vector3(0f, -0.02f, 0f), new Vector3(0.72f, 1.05f, 1f), primaryMaterial, false);
+                    CreateQuad("Cap", temporaryRoot.transform, new Vector3(0f, 0.46f, -0.05f), new Vector3(0.9f, 0.18f, 1f), accentMaterial, false);
+                    break;
+                case "wall":
+                    CreateQuad("Body", temporaryRoot.transform, Vector3.zero, new Vector3(1.12f, 0.42f, 1f), primaryMaterial, false);
+                    CreateQuad("Lip", temporaryRoot.transform, new Vector3(0f, 0.18f, -0.05f), new Vector3(0.88f, 0.12f, 1f), accentMaterial, false);
+                    break;
+            }
+
             PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath);
             Object.DestroyImmediate(temporaryRoot);
             return AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
@@ -553,13 +583,29 @@ namespace ConfusionLab.Grow.Editor
             return camera;
         }
 
-        private static void CreateDirectionalLight()
+        private static void ConfigureCameraFollow(
+            CameraFollow2D cameraFollow,
+            Camera worldCamera,
+            Vector2 deadZoneSize,
+            float smoothTime,
+            float maxSpeed,
+            bool clampX,
+            Vector2 xRange,
+            bool clampY,
+            Vector2 yRange)
         {
-            var lightObject = new GameObject("Directional Light", typeof(Light));
-            lightObject.transform.rotation = Quaternion.Euler(42f, 28f, 0f);
-            var light = lightObject.GetComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.2f;
+            var serializedObject = new SerializedObject(cameraFollow);
+            serializedObject.FindProperty("worldCamera").objectReferenceValue = worldCamera;
+            serializedObject.FindProperty("deadZoneSize").vector2Value = deadZoneSize;
+            serializedObject.FindProperty("smoothTime").floatValue = smoothTime;
+            serializedObject.FindProperty("maxSpeed").floatValue = maxSpeed;
+            serializedObject.FindProperty("clampX").boolValue = clampX;
+            serializedObject.FindProperty("xRange").vector2Value = xRange;
+            serializedObject.FindProperty("clampY").boolValue = clampY;
+            serializedObject.FindProperty("yRange").vector2Value = yRange;
+            serializedObject.FindProperty("snapOnAcquire").boolValue = true;
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(cameraFollow);
         }
 
         private static Canvas CreateCanvas(string name)
@@ -727,62 +773,22 @@ namespace ConfusionLab.Grow.Editor
 
         private static GameObject CreateSphere(string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material, bool keepCollider)
         {
-            var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            sphere.name = name;
-            sphere.transform.SetParent(parent, false);
-            sphere.transform.localPosition = localPosition;
-            sphere.transform.localScale = localScale;
-            ApplyMaterial(sphere, material);
-            if (!keepCollider)
-            {
-                Remove3DCollider(sphere);
-            }
-            return sphere;
+            return CreateQuad(name, parent, localPosition, new Vector3(localScale.x, localScale.y, 1f), material, keepCollider);
         }
 
         private static GameObject CreateCapsule(string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material, bool keepCollider)
         {
-            var capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            capsule.name = name;
-            capsule.transform.SetParent(parent, false);
-            capsule.transform.localPosition = localPosition;
-            capsule.transform.localScale = localScale;
-            ApplyMaterial(capsule, material);
-            if (!keepCollider)
-            {
-                Remove3DCollider(capsule);
-            }
-            return capsule;
+            return CreateQuad(name, parent, localPosition, new Vector3(localScale.x, localScale.y, 1f), material, keepCollider);
         }
 
         private static GameObject CreateCylinder(string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material, bool keepCollider)
         {
-            var cylinder = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            cylinder.name = name;
-            cylinder.transform.SetParent(parent, false);
-            cylinder.transform.localPosition = localPosition;
-            cylinder.transform.localScale = localScale;
-            ApplyMaterial(cylinder, material);
-            if (!keepCollider)
-            {
-                Remove3DCollider(cylinder);
-            }
-            return cylinder;
+            return CreateQuad(name, parent, localPosition, new Vector3(localScale.x, localScale.y, 1f), material, keepCollider);
         }
 
         private static GameObject CreateCube(string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material, bool keepCollider)
         {
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cube.name = name;
-            cube.transform.SetParent(parent, false);
-            cube.transform.localPosition = localPosition;
-            cube.transform.localScale = localScale;
-            ApplyMaterial(cube, material);
-            if (!keepCollider)
-            {
-                Remove3DCollider(cube);
-            }
-            return cube;
+            return CreateQuad(name, parent, localPosition, new Vector3(localScale.x, localScale.y, 1f), material, keepCollider);
         }
 
         private static void ApplyMaterial(GameObject gameObject, Material material)
@@ -810,20 +816,45 @@ namespace ConfusionLab.Grow.Editor
             var material = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
             if (material == null)
             {
-                material = new Material(ResolveLitShader());
+                material = new Material(ResolveFlatShader());
                 AssetDatabase.CreateAsset(material, assetPath);
             }
 
+            material.shader = ResolveFlatShader();
             material.color = color;
             EditorUtility.SetDirty(material);
             return material;
         }
 
-        private static Shader ResolveLitShader()
+        private static Shader ResolveFlatShader()
         {
-            return Shader.Find("Universal Render Pipeline/Lit") ??
-                Shader.Find("Standard") ??
+            return Shader.Find("Universal Render Pipeline/Unlit") ??
+                Shader.Find("Unlit/Color") ??
                 Shader.Find("Sprites/Default");
+        }
+
+        private static CharacterSpawnPoint CreateCharacterSpawnPoint(
+            string name,
+            Vector3 position,
+            string worldId,
+            string stateKey,
+            Vector2 xRange,
+            Vector2 yRange)
+        {
+            var spawnObject = new GameObject(name);
+            spawnObject.transform.position = position;
+
+            var spawnPoint = spawnObject.AddComponent<CharacterSpawnPoint>();
+            var serializedObject = new SerializedObject(spawnPoint);
+            serializedObject.FindProperty("worldId").stringValue = worldId;
+            serializedObject.FindProperty("stateKey").stringValue = stateKey;
+            serializedObject.FindProperty("clampX").boolValue = true;
+            serializedObject.FindProperty("xRange").vector2Value = xRange;
+            serializedObject.FindProperty("clampY").boolValue = true;
+            serializedObject.FindProperty("yRange").vector2Value = yRange;
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(spawnPoint);
+            return spawnPoint;
         }
 
         private static void EnsureFolder(string assetPath)

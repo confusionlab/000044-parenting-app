@@ -14,6 +14,7 @@ namespace ConfusionLab.Grow.Runtime
     public sealed class WorldHudController : MonoBehaviour
     {
         private const string TopButtonsPrefabResourcePath = "Grow/WorldHudTopButtons";
+        private const string WorldMapPrefabResourcePath = "Grow/WorldMapView";
         private const bool ShowDialogSpeakerName = false;
         private const int DialogWrapCharactersPerLine = 42;
         private const int HudButtonFontSize = 64;
@@ -54,8 +55,6 @@ namespace ConfusionLab.Grow.Runtime
         public static WorldHudController Instance { get; private set; }
 
         private readonly List<string> dialogLines = new List<string>();
-        private readonly List<string> availableSceneNames = new List<string>();
-        private readonly List<HudQuad> mapSceneButtons = new List<HudQuad>();
         private readonly List<DialogToken> dialogTokens = new List<DialogToken>();
 
         private BootstrapController bootstrapController;
@@ -65,9 +64,7 @@ namespace ConfusionLab.Grow.Runtime
         private Font hudFont;
         private HudQuad mapButton;
         private HudQuad menuButton;
-        private HudQuad mapBackdrop;
-        private HudQuad mapPanel;
-        private HudQuad mapTitle;
+        private WorldMapView worldMapView;
         private HudQuad dialogBackdrop;
         private HudQuad dialogPanel;
         private TextMesh dialogSpeakerText;
@@ -224,7 +221,6 @@ namespace ConfusionLab.Grow.Runtime
             SceneManager.sceneLoaded -= HandleSceneLoaded;
             SceneManager.sceneLoaded += HandleSceneLoaded;
             AttachDependencies();
-            RebuildAvailableScenes();
             EnsureVisuals();
             RefreshVisibility();
         }
@@ -267,7 +263,6 @@ namespace ConfusionLab.Grow.Runtime
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
             AttachDependencies();
-            RebuildAvailableScenes();
             SetMapVisible(false);
         }
 
@@ -302,10 +297,7 @@ namespace ConfusionLab.Grow.Runtime
             visualsRoot.SetParent(transform, false);
 
             EnsureTopButtons();
-
-            mapBackdrop = CreatePanel("MapBackdrop", new Color(0.11f, 0.18f, 0.27f, 0.26f), "close_map");
-            mapPanel = CreatePanel("MapPanel", new Color(0.99f, 0.95f, 0.88f, 0.98f));
-            mapTitle = CreateLabel("MapTitle", "Worlds", HudTitleFontSize, new Color(0.15f, 0.28f, 0.4f), visualsRoot);
+            EnsureWorldMap();
 
             dialogBackdrop = CreatePanel("DialogBackdrop", new Color(0.11f, 0.18f, 0.27f, 0f), "dialog_next");
             dialogPanel = CreatePanel("DialogAnchor", new Color(1f, 1f, 1f, 0f));
@@ -321,8 +313,6 @@ namespace ConfusionLab.Grow.Runtime
 
             dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.UpperLeft);
             dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.LowerCenter);
-
-            RebuildMapButtons();
             RefreshVisibility();
         }
 
@@ -357,21 +347,44 @@ namespace ConfusionLab.Grow.Runtime
             }
         }
 
+        private void EnsureWorldMap()
+        {
+            if (worldMapView != null)
+            {
+                worldMapView.Bind(this);
+                return;
+            }
+
+            if (topButtonsRoot == null)
+            {
+                return;
+            }
+
+            var prefab = Resources.Load<GameObject>(WorldMapPrefabResourcePath);
+            if (prefab == null)
+            {
+                Debug.LogError($"WorldHudController could not load map prefab at Resources/{WorldMapPrefabResourcePath}.prefab");
+                return;
+            }
+
+            var instance = Instantiate(prefab, topButtonsRoot.transform, false);
+            instance.name = prefab.name;
+            worldMapView = instance.GetComponent<WorldMapView>();
+            if (worldMapView == null)
+            {
+                Debug.LogError("World map prefab is missing WorldMapView.");
+                Destroy(instance);
+                return;
+            }
+
+            worldMapView.Bind(this);
+            worldMapView.SetVisible(false);
+        }
+
         private void LayoutVisuals(Camera worldCamera)
         {
             var viewportWidth = GetViewportWorldWidth(worldCamera, 1f);
             var viewportHeight = GetViewportWorldHeight(worldCamera, 1f);
-
-            LayoutQuad(mapBackdrop, worldCamera, new Vector2(0.5f, 0.5f), new Vector2(viewportWidth, viewportHeight), 1.05f);
-            LayoutQuad(mapPanel, worldCamera, new Vector2(0.5f, 0.56f), new Vector2(viewportWidth * 0.58f, viewportHeight * 0.55f), 1.04f);
-            LayoutText(
-                mapTitle.Label,
-                mapPanel.Transform.position + (mapPanel.Transform.up * (mapPanel.Transform.localScale.y * 0.34f)) - (mapPanel.Transform.forward * 0.08f),
-                mapPanel.Transform.rotation,
-                mapPanel.Transform.localScale.y * HudMapTitleCharacterSizeFactor
-            );
-            LayoutMapButtons();
-
             LayoutQuad(dialogBackdrop, worldCamera, new Vector2(0.5f, 0.5f), new Vector2(viewportWidth, viewportHeight), 0.99f);
             LayoutQuad(
                 dialogPanel,
@@ -380,36 +393,6 @@ namespace ConfusionLab.Grow.Runtime
                 new Vector2(viewportWidth * DialogPanelWidthFactor, viewportHeight * DialogPanelHeightFactor),
                 0.98f);
             LayoutDialogTexts(worldCamera);
-        }
-
-        private void LayoutMapButtons()
-        {
-            if (mapPanel == null)
-            {
-                return;
-            }
-
-            var panelScale = mapPanel.Transform.localScale;
-            var buttonWidth = panelScale.x * 0.72f;
-            var buttonHeight = panelScale.y * 0.19f;
-            var startY = panelScale.y * 0.1f;
-            var spacing = panelScale.y * 0.24f;
-
-            for (var index = 0; index < mapSceneButtons.Count; index += 1)
-            {
-                var button = mapSceneButtons[index];
-                if (button == null || button.Transform == null)
-                {
-                    continue;
-                }
-
-                button.Transform.position = mapPanel.Transform.position +
-                    (mapPanel.Transform.up * (startY - spacing * index)) -
-                    (mapPanel.Transform.forward * 0.08f);
-                button.Transform.rotation = mapPanel.Transform.rotation;
-                button.Transform.localScale = new Vector3(buttonWidth, buttonHeight, 0.06f);
-                LayoutTextQuad(button, Vector2.zero, HudButtonCharacterSizeFactor);
-            }
         }
 
         private void LayoutDialogTexts(Camera worldCamera)
@@ -446,59 +429,6 @@ namespace ConfusionLab.Grow.Runtime
                 DialogBodyViewportPaddingY);
         }
 
-        private void RebuildAvailableScenes()
-        {
-            availableSceneNames.Clear();
-            for (var buildIndex = 0; buildIndex < SceneManager.sceneCountInBuildSettings; buildIndex += 1)
-            {
-                var scenePath = SceneUtility.GetScenePathByBuildIndex(buildIndex);
-                if (string.IsNullOrWhiteSpace(scenePath))
-                {
-                    continue;
-                }
-
-                var sceneName = Path.GetFileNameWithoutExtension(scenePath);
-                if (string.IsNullOrWhiteSpace(sceneName) ||
-                    string.Equals(sceneName, "Bootstrap", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                availableSceneNames.Add(sceneName);
-            }
-
-            RebuildMapButtons();
-        }
-
-        private void RebuildMapButtons()
-        {
-            if (visualsRoot == null)
-            {
-                return;
-            }
-
-            for (var index = 0; index < mapSceneButtons.Count; index += 1)
-            {
-                if (mapSceneButtons[index]?.Root != null)
-                {
-                    Destroy(mapSceneButtons[index].Root);
-                }
-            }
-
-            mapSceneButtons.Clear();
-            for (var index = 0; index < availableSceneNames.Count; index += 1)
-            {
-                var sceneName = availableSceneNames[index];
-                var button = CreateButton(
-                    "SceneButton_" + sceneName,
-                    PrettySceneName(sceneName),
-                    new Color(0.59f, 0.82f, 0.63f),
-                    "scene:" + sceneName,
-                    visualsRoot);
-                mapSceneButtons.Add(button);
-            }
-        }
-
         private void SetMapVisible(bool isVisible)
         {
             isMapVisible = isVisible;
@@ -509,13 +439,9 @@ namespace ConfusionLab.Grow.Runtime
         {
             SetHudQuadActive(mapButton, !isDialogVisible);
             SetHudQuadActive(menuButton, !isDialogVisible);
-
-            SetHudQuadActive(mapBackdrop, isMapVisible);
-            SetHudQuadActive(mapPanel, isMapVisible);
-            SetHudQuadActive(mapTitle, isMapVisible);
-            for (var index = 0; index < mapSceneButtons.Count; index += 1)
+            if (worldMapView != null)
             {
-                SetHudQuadActive(mapSceneButtons[index], isMapVisible);
+                worldMapView.SetVisible(isMapVisible && !isDialogVisible);
             }
 
             SetHudQuadActive(dialogBackdrop, isDialogVisible);
@@ -588,14 +514,6 @@ namespace ConfusionLab.Grow.Runtime
             };
 
             dialogPanel.Renderer.sharedMaterial.color = color;
-        }
-
-        private HudQuad CreateButton(string name, string label, Color color, string actionId, Transform parent = null)
-        {
-            var button = CreatePanel(name, color, actionId, parent);
-            button.Label = CreateText(name + "_Label", button.Transform, HudButtonFontSize, Color.white, TextAnchor.MiddleCenter);
-            button.Label.text = label ?? string.Empty;
-            return button;
         }
 
         private HudQuad CreatePanel(string name, Color color, string actionId = null, Transform parent = null)
@@ -1033,11 +951,6 @@ namespace ConfusionLab.Grow.Runtime
             return material;
         }
 
-        private static string PrettySceneName(string sceneName)
-        {
-            return string.IsNullOrWhiteSpace(sceneName) ? "World" : sceneName.Replace('_', ' ').Trim();
-        }
-
         private static string WrapText(string text, int maxCharactersPerLine)
         {
             if (string.IsNullOrWhiteSpace(text) || maxCharactersPerLine <= 0)
@@ -1068,6 +981,34 @@ namespace ConfusionLab.Grow.Runtime
 
             lines.Add(currentLine);
             return string.Join("\n", lines);
+        }
+
+        public void HandleMapSceneSelection(string nextScenePath, string nextSceneName, bool closeMapAfterClick)
+        {
+            var targetScene = !string.IsNullOrWhiteSpace(nextScenePath)
+                ? nextScenePath.Trim()
+                : string.IsNullOrWhiteSpace(nextSceneName)
+                    ? string.Empty
+                    : nextSceneName.Trim();
+
+            if (string.IsNullOrWhiteSpace(targetScene))
+            {
+                return;
+            }
+
+            if (closeMapAfterClick)
+            {
+                SetMapVisible(false);
+            }
+
+            var activeScene = SceneManager.GetActiveScene();
+            if (string.Equals(activeScene.path, targetScene, StringComparison.Ordinal) ||
+                string.Equals(activeScene.name, nextSceneName, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            SceneManager.LoadScene(targetScene, LoadSceneMode.Single);
         }
     }
 }
