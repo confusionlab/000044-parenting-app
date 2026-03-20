@@ -18,6 +18,10 @@ namespace ConfusionLab.Grow.Editor
         private const string SandCastleScenePath = "Assets/MiniGames/SandCastleBuilder/Scenes/SandCastleBuilder.unity";
         private const string BeachMaterialRoot = "Assets/Worlds/Beach/Materials";
         private const string BirdFlightMaterialRoot = "Assets/MiniGames/BirdFlight/Materials";
+        private const string BirdFlightDataRoot = "Assets/MiniGames/BirdFlight/Data";
+        private const string BirdFlightPrefabRoot = "Assets/MiniGames/BirdFlight/Prefabs";
+        private const string BirdFlightLevelPrefabRoot = "Assets/MiniGames/BirdFlight/Prefabs/Levels";
+        private const string BirdFlightLevelCatalogPath = "Assets/MiniGames/BirdFlight/Data/BirdFlightLevelCatalog.asset";
         private const string SandCastleMaterialRoot = "Assets/MiniGames/SandCastleBuilder/Materials";
         private const string SandCastlePrefabRoot = "Assets/MiniGames/SandCastleBuilder/Prefabs";
         private const string RegularFontPath = "Assets/Shared/Fonts/Nunito-Regular.ttf";
@@ -51,7 +55,10 @@ namespace ConfusionLab.Grow.Editor
             EnsureFolder("Assets/Worlds/ToyBox/Scenes");
             EnsureFolder("Assets/MiniGames");
             EnsureFolder("Assets/MiniGames/BirdFlight");
+            EnsureFolder(BirdFlightDataRoot);
             EnsureFolder("Assets/MiniGames/BirdFlight/Materials");
+            EnsureFolder(BirdFlightPrefabRoot);
+            EnsureFolder(BirdFlightLevelPrefabRoot);
             EnsureFolder("Assets/MiniGames/BirdFlight/Scenes");
             EnsureFolder("Assets/MiniGames/SandCastleBuilder");
             EnsureFolder("Assets/MiniGames/SandCastleBuilder/Materials");
@@ -60,10 +67,11 @@ namespace ConfusionLab.Grow.Editor
 
             var fonts = LoadFonts();
             var materials = CreateMaterials();
+            var birdLevelCatalog = CreateBirdFlightLevelCatalog(materials);
             var prefabs = CreateSandCastlePiecePrefabs(materials);
 
             BuildBeachScene(fonts.boldFont, materials);
-            BuildBirdFlightScene(fonts.regularFont, fonts.boldFont, materials);
+            BuildBirdFlightScene(fonts.regularFont, fonts.boldFont, materials, birdLevelCatalog);
             BuildSandCastleScene(fonts.regularFont, fonts.boldFont, materials, prefabs);
             UpdateBootstrapScene();
             UpdateBuildSettings();
@@ -127,8 +135,17 @@ namespace ConfusionLab.Grow.Editor
             SaveScene(scene, BeachScenePath);
         }
 
-        private static void BuildBirdFlightScene(Font regularFont, Font titleFont, MaterialSet materials)
+        private static void BuildBirdFlightScene(
+            Font regularFont,
+            Font titleFont,
+            MaterialSet materials,
+            BirdFlightLevelCatalog levelCatalog)
         {
+            if (File.Exists(Path.Combine(Directory.GetCurrentDirectory(), BirdFlightScenePath)))
+            {
+                return;
+            }
+
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             CreateOrthographicCamera("Main Camera", new Vector3(0f, 0f, -10f), 5.4f, new Color(0.68f, 0.88f, 0.96f));
 
@@ -154,49 +171,8 @@ namespace ConfusionLab.Grow.Editor
             var playerComponent = player.AddComponent<BirdFlightPlayer>();
             playerComponent.Bind(controller);
 
-            var levelsRoot = new GameObject("Levels").transform;
-            levelsRoot.SetParent(gameRoot.transform, false);
-
-            var levelOne = CreateBirdLevel(
-                levelsRoot,
-                materials,
-                "LevelOne",
-                "level_01",
-                "Easy Breeze",
-                "Tap to flap through the shells.",
-                new Vector3(-7.5f, 0.2f, 0f),
-                new[]
-                {
-                    new Vector4(-1.2f, 2.5f, 1.6f, 4.4f),
-                    new Vector4(-1.2f, -3.35f, 1.6f, 2.6f),
-                    new Vector4(3.4f, 3.6f, 1.7f, 2.5f),
-                    new Vector4(3.4f, -2.7f, 1.7f, 4f),
-                    new Vector4(0f, 5.75f, 20f, 1f),
-                },
-                new Vector3(7.3f, 0.1f, -0.2f)
-            );
-
-            var levelTwo = CreateBirdLevel(
-                levelsRoot,
-                materials,
-                "LevelTwo",
-                "level_02",
-                "Windy Path",
-                "The gaps are tighter now.",
-                new Vector3(-7.5f, -0.1f, 0f),
-                new[]
-                {
-                    new Vector4(-2.1f, 3.65f, 1.5f, 2.7f),
-                    new Vector4(-2.1f, -2.55f, 1.5f, 3.9f),
-                    new Vector4(1.4f, 4.3f, 1.35f, 1.8f),
-                    new Vector4(1.4f, -2.9f, 1.35f, 3.3f),
-                    new Vector4(4.9f, 2.2f, 1.45f, 4.1f),
-                    new Vector4(4.9f, -4.1f, 1.45f, 1.4f),
-                    new Vector4(0f, 5.75f, 20f, 1f),
-                },
-                new Vector3(8.1f, 1.4f, -0.2f)
-            );
-            levelTwo.gameObject.SetActive(false);
+            var levelRoot = new GameObject("LevelRoot").transform;
+            levelRoot.SetParent(gameRoot.transform, false);
 
             var canvas = CreateCanvas("BirdFlightCanvas");
             CreatePanel(canvas.transform, "TopStripe", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -48f), new Vector2(0f, 100f), new Color(1f, 0.95f, 0.84f, 0.92f));
@@ -213,7 +189,8 @@ namespace ConfusionLab.Grow.Editor
                 controller,
                 stateStore,
                 playerComponent,
-                new[] { levelOne, levelTwo },
+                levelCatalog,
+                levelRoot,
                 levelLabel,
                 hintLabel,
                 statusLabel,
@@ -339,10 +316,78 @@ namespace ConfusionLab.Grow.Editor
             SaveScene(scene, SandCastleScenePath);
         }
 
-        private static BirdFlightLevelDefinition CreateBirdLevel(
-            Transform parent,
+        private static BirdFlightLevelCatalog CreateBirdFlightLevelCatalog(MaterialSet materials)
+        {
+            var existingCatalog = AssetDatabase.LoadAssetAtPath<BirdFlightLevelCatalog>(BirdFlightLevelCatalogPath);
+            if (existingCatalog != null)
+            {
+                return existingCatalog;
+            }
+
+            var levelPrefabs = new[]
+            {
+                EnsureBirdLevelPrefab(
+                    BirdFlightLevelPrefabRoot + "/Level_01_EasyBreeze.prefab",
+                    materials,
+                    "Level_01_EasyBreeze",
+                    "level_01",
+                    "Easy Breeze",
+                    "Tap to flap through the shells.",
+                    new Vector3(-7.5f, 0.2f, 0f),
+                    new[]
+                    {
+                        new Vector4(-1.2f, 2.5f, 1.6f, 4.4f),
+                        new Vector4(-1.2f, -3.35f, 1.6f, 2.6f),
+                        new Vector4(3.4f, 3.6f, 1.7f, 2.5f),
+                        new Vector4(3.4f, -2.7f, 1.7f, 4f),
+                        new Vector4(0f, 5.75f, 20f, 1f),
+                    },
+                    new Vector3(7.3f, 0.1f, -0.2f)
+                ),
+                EnsureBirdLevelPrefab(
+                    BirdFlightLevelPrefabRoot + "/Level_02_WindyPath.prefab",
+                    materials,
+                    "Level_02_WindyPath",
+                    "level_02",
+                    "Windy Path",
+                    "The gaps are tighter now.",
+                    new Vector3(-7.5f, -0.1f, 0f),
+                    new[]
+                    {
+                        new Vector4(-2.1f, 3.65f, 1.5f, 2.7f),
+                        new Vector4(-2.1f, -2.55f, 1.5f, 3.9f),
+                        new Vector4(1.4f, 4.3f, 1.35f, 1.8f),
+                        new Vector4(1.4f, -2.9f, 1.35f, 3.3f),
+                        new Vector4(4.9f, 2.2f, 1.45f, 4.1f),
+                        new Vector4(4.9f, -4.1f, 1.45f, 1.4f),
+                        new Vector4(0f, 5.75f, 20f, 1f),
+                    },
+                    new Vector3(8.1f, 1.4f, -0.2f)
+                ),
+            };
+
+            var catalog = ScriptableObject.CreateInstance<BirdFlightLevelCatalog>();
+            AssetDatabase.CreateAsset(catalog, BirdFlightLevelCatalogPath);
+
+            var serializedObject = new SerializedObject(catalog);
+            var levelPrefabsProperty = serializedObject.FindProperty("levelPrefabs");
+            levelPrefabsProperty.arraySize = levelPrefabs.Length;
+            for (var index = 0; index < levelPrefabs.Length; index += 1)
+            {
+                levelPrefabsProperty.GetArrayElementAtIndex(index).objectReferenceValue = levelPrefabs[index];
+            }
+
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(catalog);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.ImportAsset(BirdFlightLevelCatalogPath);
+            return AssetDatabase.LoadAssetAtPath<BirdFlightLevelCatalog>(BirdFlightLevelCatalogPath);
+        }
+
+        private static BirdFlightLevelDefinition EnsureBirdLevelPrefab(
+            string prefabPath,
             MaterialSet materials,
-            string name,
+            string rootName,
             string levelId,
             string displayName,
             string hintText,
@@ -350,14 +395,70 @@ namespace ConfusionLab.Grow.Editor
             IReadOnlyList<Vector4> obstacleRects,
             Vector3 goalPosition)
         {
-            var levelRoot = new GameObject(name).transform;
-            levelRoot.SetParent(parent, false);
+            var existingPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            if (existingPrefab != null)
+            {
+                return existingPrefab.GetComponent<BirdFlightLevelDefinition>();
+            }
 
+            return CreateOrReplaceBirdLevelPrefab(
+                prefabPath,
+                materials,
+                rootName,
+                levelId,
+                displayName,
+                hintText,
+                spawnPosition,
+                obstacleRects,
+                goalPosition
+            );
+        }
+
+        private static BirdFlightLevelDefinition CreateOrReplaceBirdLevelPrefab(
+            string prefabPath,
+            MaterialSet materials,
+            string rootName,
+            string levelId,
+            string displayName,
+            string hintText,
+            Vector3 spawnPosition,
+            IReadOnlyList<Vector4> obstacleRects,
+            Vector3 goalPosition)
+        {
+            var temporaryRoot = new GameObject(rootName);
+            PopulateBirdLevel(
+                temporaryRoot.transform,
+                materials,
+                levelId,
+                displayName,
+                hintText,
+                spawnPosition,
+                obstacleRects,
+                goalPosition
+            );
+
+            PrefabUtility.SaveAsPrefabAsset(temporaryRoot, prefabPath);
+            Object.DestroyImmediate(temporaryRoot);
+
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+            return prefab != null ? prefab.GetComponent<BirdFlightLevelDefinition>() : null;
+        }
+
+        private static void PopulateBirdLevel(
+            Transform levelRoot,
+            MaterialSet materials,
+            string levelId,
+            string displayName,
+            string hintText,
+            Vector3 spawnPosition,
+            IReadOnlyList<Vector4> obstacleRects,
+            Vector3 goalPosition)
+        {
             var levelComponent = levelRoot.gameObject.AddComponent<BirdFlightLevelDefinition>();
 
             var spawnPoint = new GameObject("SpawnPoint").transform;
             spawnPoint.SetParent(levelRoot, false);
-            spawnPoint.position = spawnPosition;
+            spawnPoint.localPosition = spawnPosition;
 
             for (var index = 0; index < obstacleRects.Count; index += 1)
             {
@@ -382,7 +483,6 @@ namespace ConfusionLab.Grow.Editor
             var goalComponent = goal.AddComponent<BirdFlightGoal>();
 
             levelComponent.Configure(levelId, displayName, hintText, spawnPoint, goalComponent);
-            return levelComponent;
         }
 
         private static void UpdateBootstrapScene()
@@ -495,28 +595,23 @@ namespace ConfusionLab.Grow.Editor
             BirdFlightGameController controller,
             MiniGameStateStore stateStore,
             BirdFlightPlayer player,
-            BirdFlightLevelDefinition[] levels,
+            BirdFlightLevelCatalog levelCatalog,
+            Transform levelRoot,
             Text levelLabel,
             Text hintLabel,
             Text statusLabel,
             Button resetButton)
         {
-            var serializedObject = new SerializedObject(controller);
-            serializedObject.FindProperty("stateStore").objectReferenceValue = stateStore;
-            serializedObject.FindProperty("player").objectReferenceValue = player;
-            serializedObject.FindProperty("levelLabel").objectReferenceValue = levelLabel;
-            serializedObject.FindProperty("hintLabel").objectReferenceValue = hintLabel;
-            serializedObject.FindProperty("statusLabel").objectReferenceValue = statusLabel;
-            serializedObject.FindProperty("resetButton").objectReferenceValue = resetButton;
-
-            var levelsProperty = serializedObject.FindProperty("levels");
-            levelsProperty.arraySize = levels.Length;
-            for (var index = 0; index < levels.Length; index += 1)
-            {
-                levelsProperty.GetArrayElementAtIndex(index).objectReferenceValue = levels[index];
-            }
-
-            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            controller.ConfigureAuthoringReferences(
+                stateStore,
+                player,
+                levelCatalog,
+                levelRoot,
+                levelLabel,
+                hintLabel,
+                statusLabel,
+                resetButton
+            );
             EditorUtility.SetDirty(controller);
         }
 

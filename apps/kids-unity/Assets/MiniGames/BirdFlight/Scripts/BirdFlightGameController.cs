@@ -10,7 +10,8 @@ namespace ConfusionLab.Grow.Runtime
     {
         [SerializeField] private MiniGameStateStore stateStore;
         [SerializeField] private BirdFlightPlayer player;
-        [SerializeField] private BirdFlightLevelDefinition[] levels = new BirdFlightLevelDefinition[0];
+        [SerializeField] private BirdFlightLevelCatalog levelCatalog;
+        [SerializeField] private Transform levelRoot;
         [SerializeField] private Text levelLabel;
         [SerializeField] private Text hintLabel;
         [SerializeField] private Text statusLabel;
@@ -24,14 +25,11 @@ namespace ConfusionLab.Grow.Runtime
         private int unlockedLevelCount;
         private bool isTransitioning;
         private Coroutine pendingTransition;
+        private BirdFlightLevelDefinition currentLevelInstance;
 
         private void Awake()
         {
-            if ((levels == null || levels.Length == 0) && transform.childCount > 0)
-            {
-                levels = GetComponentsInChildren<BirdFlightLevelDefinition>(true);
-            }
-
+            levelRoot ??= transform;
             player?.Bind(this);
         }
 
@@ -65,16 +63,38 @@ namespace ConfusionLab.Grow.Runtime
             {
                 resetButton.onClick.RemoveListener(ResetCurrentLevel);
             }
+
+            DestroyCurrentLevelInstance();
+        }
+
+        public void ConfigureAuthoringReferences(
+            MiniGameStateStore nextStateStore,
+            BirdFlightPlayer nextPlayer,
+            BirdFlightLevelCatalog nextLevelCatalog,
+            Transform nextLevelRoot,
+            Text nextLevelLabel,
+            Text nextHintLabel,
+            Text nextStatusLabel,
+            Button nextResetButton)
+        {
+            stateStore = nextStateStore;
+            player = nextPlayer;
+            levelCatalog = nextLevelCatalog;
+            levelRoot = nextLevelRoot;
+            levelLabel = nextLevelLabel;
+            hintLabel = nextHintLabel;
+            statusLabel = nextStatusLabel;
+            resetButton = nextResetButton;
         }
 
         public void HandleGoalReached(BirdFlightGoal goal)
         {
-            if (isTransitioning || levels == null || levels.Length == 0)
+            if (isTransitioning || LevelCount == 0)
             {
                 return;
             }
 
-            var activeGoal = levels[currentLevelIndex] != null ? levels[currentLevelIndex].Goal : null;
+            var activeGoal = currentLevelInstance != null ? currentLevelInstance.Goal : null;
             if (goal != null && activeGoal != null && goal != activeGoal)
             {
                 return;
@@ -83,7 +103,7 @@ namespace ConfusionLab.Grow.Runtime
             isTransitioning = true;
             player?.StopFlight();
 
-            var nextUnlockedCount = Mathf.Min(levels.Length, currentLevelIndex + 2);
+            var nextUnlockedCount = Mathf.Min(LevelCount, currentLevelIndex + 2);
             if (nextUnlockedCount > unlockedLevelCount)
             {
                 unlockedLevelCount = nextUnlockedCount;
@@ -91,7 +111,7 @@ namespace ConfusionLab.Grow.Runtime
 
             SaveProgress(currentLevelIndex);
 
-            var isFinalLevel = currentLevelIndex >= levels.Length - 1;
+            var isFinalLevel = currentLevelIndex >= LevelCount - 1;
             if (isFinalLevel)
             {
                 if (statusLabel != null)
@@ -103,7 +123,7 @@ namespace ConfusionLab.Grow.Runtime
                     new JObject
                     {
                         ["miniGameId"] = "bird_flight",
-                        ["levelsCleared"] = levels.Length,
+                        ["levelsCleared"] = LevelCount,
                     }
                 );
                 return;
@@ -164,7 +184,7 @@ namespace ConfusionLab.Grow.Runtime
 
         private void AdvanceToNextLevel()
         {
-            var nextLevelIndex = Mathf.Min(levels.Length - 1, currentLevelIndex + 1);
+            var nextLevelIndex = Mathf.Min(LevelCount - 1, currentLevelIndex + 1);
             ShowLevel(nextLevelIndex, true);
         }
 
@@ -175,21 +195,34 @@ namespace ConfusionLab.Grow.Runtime
 
         private void ShowLevel(int levelIndex, bool markAsCurrent)
         {
-            if (levels == null || levels.Length == 0 || player == null)
+            if (LevelCount == 0 || player == null)
             {
+                if (statusLabel != null)
+                {
+                    statusLabel.text = "No levels found.";
+                }
                 return;
             }
 
-            currentLevelIndex = Mathf.Clamp(levelIndex, 0, levels.Length - 1);
-            for (var index = 0; index < levels.Length; index += 1)
+            currentLevelIndex = Mathf.Clamp(levelIndex, 0, LevelCount - 1);
+            DestroyCurrentLevelInstance();
+
+            var levelPrefab = levelCatalog.GetLevelPrefab(currentLevelIndex);
+            if (levelPrefab == null)
             {
-                if (levels[index] != null)
+                if (statusLabel != null)
                 {
-                    levels[index].gameObject.SetActive(index == currentLevelIndex);
+                    statusLabel.text = "Level is missing.";
                 }
+                return;
             }
 
-            var level = levels[currentLevelIndex];
+            var level = Instantiate(levelPrefab, levelRoot != null ? levelRoot : transform);
+            level.transform.localPosition = Vector3.zero;
+            level.transform.localRotation = Quaternion.identity;
+            level.transform.localScale = Vector3.one;
+            level.name = levelPrefab.gameObject.name;
+            currentLevelInstance = level;
             if (level == null)
             {
                 return;
@@ -200,7 +233,7 @@ namespace ConfusionLab.Grow.Runtime
 
             if (levelLabel != null)
             {
-                levelLabel.text = $"Level {currentLevelIndex + 1}/{levels.Length}: {level.DisplayName}";
+                levelLabel.text = $"Level {currentLevelIndex + 1}/{LevelCount}: {level.DisplayName}";
             }
 
             if (hintLabel != null)
@@ -221,9 +254,16 @@ namespace ConfusionLab.Grow.Runtime
 
         private void LoadProgress()
         {
+            if (LevelCount == 0)
+            {
+                unlockedLevelCount = 0;
+                currentLevelIndex = 0;
+                return;
+            }
+
             if (stateStore == null)
             {
-                unlockedLevelCount = levels != null && levels.Length > 0 ? 1 : 0;
+                unlockedLevelCount = 1;
                 currentLevelIndex = 0;
                 return;
             }
@@ -231,7 +271,7 @@ namespace ConfusionLab.Grow.Runtime
             unlockedLevelCount = Mathf.Clamp(
                 stateStore.GetInt(unlockedLevelCountKey, 1),
                 1,
-                Mathf.Max(1, levels.Length)
+                Mathf.Max(1, LevelCount)
             );
 
             var storedIndex = Mathf.Clamp(
@@ -251,6 +291,20 @@ namespace ConfusionLab.Grow.Runtime
 
             stateStore.SetValue(unlockedLevelCountKey, unlockedLevelCount);
             stateStore.SetValue(lastPlayedLevelIndexKey, Mathf.Clamp(levelIndex, 0, Mathf.Max(0, unlockedLevelCount - 1)));
+        }
+
+        private int LevelCount => levelCatalog != null ? levelCatalog.Count : 0;
+
+        private void DestroyCurrentLevelInstance()
+        {
+            if (currentLevelInstance == null)
+            {
+                return;
+            }
+
+            currentLevelInstance.gameObject.SetActive(false);
+            Destroy(currentLevelInstance.gameObject);
+            currentLevelInstance = null;
         }
     }
 }

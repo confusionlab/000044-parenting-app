@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2052a9751c564fcfbd0389a50d7d69a, type: 3}
+  m_Name: BirdFlightLevelCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::ConfusionLab.Grow.Runtime.BirdFlightLevelCatalog
+  levelPrefabs:
+  - {fileID: 6220071126835178394, guid: e339671491f284a4dbaf49f5e3e58444, type: 3}
+  - {fileID: 2294603771159151798, guid: effa07e6e804a4baba880440b88e0988, type: 3}

@@ -38,7 +38,8 @@ Rule of thumb:
   - current mini-game hub world
   - contains two tappable portal objects
 - `Assets/MiniGames/BirdFlight/Scenes/BirdFlight.unity`
-  - flying mini game with hand-authored levels
+  - flying mini game scene shell
+  - loads prefab-authored levels from its level catalog
 - `Assets/MiniGames/SandCastleBuilder/Scenes/SandCastleBuilder.unity`
   - builder mini game with local save support
 - `Assets/Worlds/ToyBox/Scenes/ToyBoxDemo.unity`
@@ -90,6 +91,21 @@ Game-specific demo scripts now live with their mini games:
 
 - `Assets/MiniGames/BirdFlight/Scripts`
 - `Assets/MiniGames/SandCastleBuilder/Scripts`
+
+Level-based mini games should follow this pattern:
+
+- one Unity scene per mini game
+- one prefab per hand-authored level
+- one catalog asset that defines level order for that mini game
+
+The Bird Flight demo now uses:
+
+- `Assets/MiniGames/BirdFlight/Scenes/BirdFlight.unity`
+- `Assets/MiniGames/BirdFlight/Prefabs/Levels`
+- `Assets/MiniGames/BirdFlight/Data/BirdFlightLevelCatalog.asset`
+
+Those Bird Flight assets are now the authored source of truth.
+`Grow > Rebuild Mini Game Demo` only seeds the default Bird Flight content if it is missing.
 
 Recommended usage:
 
