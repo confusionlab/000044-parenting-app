@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -18,11 +20,17 @@ namespace ConfusionLab.Grow.Runtime
         private const int HudDialogSpeakerFontSize = 68;
         private const int HudDialogBodyFontSize = 40;
         private const int HudDialogHintFontSize = 28;
+        private const float DialogPanelViewportY = 0.2f;
+        private const float DialogPanelWidthFactor = 0.78f;
+        private const float DialogPanelHeightFactor = 0.24f;
+        private const float DialogWordRevealStaggerSeconds = 0.1f;
+        private const float DialogWordFadeDurationSeconds = 0.16f;
         private const float HudButtonCharacterSizeFactor = 0.16f;
         private const float HudMapTitleCharacterSizeFactor = 0.085f;
         private const float HudDialogSpeakerCharacterSizeFactor = 0.055f;
         private const float HudDialogBodyCharacterSizeFactor = 0.03f;
         private const float HudDialogHintCharacterSizeFactor = 0.02f;
+        private static readonly Regex DialogTokenRegex = new Regex(@"\S+|\s+", RegexOptions.Compiled);
 
         private sealed class HudQuad
         {
@@ -35,11 +43,18 @@ namespace ConfusionLab.Grow.Runtime
             public bool PreserveLabelLayout;
         }
 
+        private sealed class DialogToken
+        {
+            public string Value;
+            public bool IsWord;
+        }
+
         public static WorldHudController Instance { get; private set; }
 
         private readonly List<string> dialogLines = new List<string>();
         private readonly List<string> availableSceneNames = new List<string>();
         private readonly List<HudQuad> mapSceneButtons = new List<HudQuad>();
+        private readonly List<DialogToken> dialogTokens = new List<DialogToken>();
 
         private BootstrapController bootstrapController;
         private Camera activeCamera;
@@ -59,6 +74,10 @@ namespace ConfusionLab.Grow.Runtime
         private int currentDialogLineIndex;
         private bool isMapVisible;
         private bool isDialogVisible;
+        private bool isDialogLineAnimating;
+        private int dialogWordCount;
+        private float dialogAnimationStartedAt;
+        private string currentDialogWrappedLine = string.Empty;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureInstanceExists()
@@ -225,6 +244,7 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             LayoutVisuals(activeCamera);
+            UpdateDialogLineAnimation();
         }
 
         private void OnDisable()
@@ -286,9 +306,9 @@ namespace ConfusionLab.Grow.Runtime
 
             dialogBackdrop = CreatePanel("DialogBackdrop", new Color(0.11f, 0.18f, 0.27f, 0f), "dialog_next");
             dialogPanel = CreatePanel("DialogPanel", new Color(1f, 0.98f, 0.92f, 0.98f), "dialog_next");
-            dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.MiddleLeft);
-            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.MiddleLeft);
-            dialogHintText = CreateText("DialogHint", visualsRoot, HudDialogHintFontSize, new Color(0.42f, 0.48f, 0.56f), TextAnchor.MiddleCenter);
+            dialogSpeakerText = CreateText("DialogSpeaker", visualsRoot, HudDialogSpeakerFontSize, new Color(0.22f, 0.39f, 0.57f), TextAnchor.UpperLeft);
+            dialogBodyText = CreateText("DialogBody", visualsRoot, HudDialogBodyFontSize, new Color(0.17f, 0.2f, 0.24f), TextAnchor.LowerLeft);
+            dialogHintText = CreateText("DialogHint", visualsRoot, HudDialogHintFontSize, new Color(0.42f, 0.48f, 0.56f), TextAnchor.LowerCenter);
 
             RebuildMapButtons();
             RefreshVisibility();
@@ -341,7 +361,12 @@ namespace ConfusionLab.Grow.Runtime
             LayoutMapButtons();
 
             LayoutQuad(dialogBackdrop, worldCamera, new Vector2(0.5f, 0.5f), new Vector2(viewportWidth, viewportHeight), 0.99f);
-            LayoutQuad(dialogPanel, worldCamera, new Vector2(0.5f, 0.72f), new Vector2(viewportWidth * 0.72f, viewportHeight * 0.28f), 0.98f);
+            LayoutQuad(
+                dialogPanel,
+                worldCamera,
+                new Vector2(0.5f, DialogPanelViewportY),
+                new Vector2(viewportWidth * DialogPanelWidthFactor, viewportHeight * DialogPanelHeightFactor),
+                0.98f);
             LayoutDialogTexts();
         }
 
@@ -391,19 +416,19 @@ namespace ConfusionLab.Grow.Runtime
 
             LayoutText(
                 dialogSpeakerText,
-                panelPosition + (right * (-panelScale.x * 0.38f)) + (up * (panelScale.y * 0.24f)) - (forward * 0.08f),
+                panelPosition + (right * (-panelScale.x * 0.38f)) + (up * (panelScale.y * 0.28f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogSpeakerCharacterSizeFactor
             );
             LayoutText(
                 dialogBodyText,
-                panelPosition + (right * (-panelScale.x * 0.39f)) + (up * (ShowDialogSpeakerName ? 0f : panelScale.y * 0.08f)) - (forward * 0.08f),
+                panelPosition + (right * (-panelScale.x * 0.39f)) + (up * (-panelScale.y * 0.18f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogBodyCharacterSizeFactor
             );
             LayoutText(
                 dialogHintText,
-                panelPosition + (up * (-panelScale.y * 0.32f)) - (forward * 0.08f),
+                panelPosition + (up * (-panelScale.y * 0.38f)) - (forward * 0.08f),
                 rotation,
                 panelScale.y * HudDialogHintCharacterSizeFactor
             );
@@ -498,14 +523,20 @@ namespace ConfusionLab.Grow.Runtime
             var currentLine = currentDialogLineIndex >= 0 && currentDialogLineIndex < dialogLines.Count
                 ? dialogLines[currentDialogLineIndex]
                 : string.Empty;
-            dialogBodyText.text = WrapText(currentLine, DialogWrapCharactersPerLine);
-            dialogHintText.text = currentDialogLineIndex < dialogLines.Count - 1 ? "Tap to continue" : "Tap to close";
+            currentDialogWrappedLine = WrapText(currentLine, DialogWrapCharactersPerLine);
+            BeginDialogLineAnimation(currentDialogWrappedLine);
         }
 
         private void AdvanceDialog()
         {
             if (!isDialogVisible)
             {
+                return;
+            }
+
+            if (isDialogLineAnimating)
+            {
+                CompleteDialogLineAnimation();
                 return;
             }
 
@@ -518,6 +549,9 @@ namespace ConfusionLab.Grow.Runtime
 
             isDialogVisible = false;
             dialogLines.Clear();
+            dialogTokens.Clear();
+            currentDialogWrappedLine = string.Empty;
+            isDialogLineAnimating = false;
             RefreshVisibility();
             activeDialogCompletion?.TrySetResult(true);
             activeDialogCompletion = null;
@@ -604,8 +638,18 @@ namespace ConfusionLab.Grow.Runtime
             textMesh.fontSize = fontSize;
             textMesh.color = color;
             textMesh.anchor = anchor;
-            textMesh.alignment = anchor == TextAnchor.MiddleCenter ? TextAlignment.Center : TextAlignment.Left;
+            textMesh.alignment = anchor switch
+            {
+                TextAnchor.UpperCenter => TextAlignment.Center,
+                TextAnchor.MiddleCenter => TextAlignment.Center,
+                TextAnchor.LowerCenter => TextAlignment.Center,
+                TextAnchor.UpperRight => TextAlignment.Right,
+                TextAnchor.MiddleRight => TextAlignment.Right,
+                TextAnchor.LowerRight => TextAlignment.Right,
+                _ => TextAlignment.Left,
+            };
             textMesh.characterSize = 0.08f;
+            textMesh.richText = true;
 
             var renderer = textObject.GetComponent<Renderer>();
             if (renderer != null)
@@ -615,6 +659,159 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             return textMesh;
+        }
+
+        private void BeginDialogLineAnimation(string wrappedLine)
+        {
+            dialogTokens.Clear();
+            dialogWordCount = 0;
+            dialogAnimationStartedAt = Time.unscaledTime;
+            isDialogLineAnimating = !string.IsNullOrWhiteSpace(wrappedLine);
+
+            if (!isDialogLineAnimating)
+            {
+                dialogBodyText.text = string.Empty;
+                UpdateDialogHintText();
+                return;
+            }
+
+            var matches = DialogTokenRegex.Matches(wrappedLine);
+            for (var index = 0; index < matches.Count; index += 1)
+            {
+                var value = matches[index].Value;
+                var isWord = !string.IsNullOrWhiteSpace(value);
+                dialogTokens.Add(new DialogToken
+                {
+                    Value = value,
+                    IsWord = isWord,
+                });
+
+                if (isWord)
+                {
+                    dialogWordCount += 1;
+                }
+            }
+
+            if (dialogWordCount == 0)
+            {
+                dialogBodyText.text = wrappedLine;
+                isDialogLineAnimating = false;
+                UpdateDialogHintText();
+                return;
+            }
+
+            dialogBodyText.text = BuildAnimatedDialogLine(0, 0f);
+            UpdateDialogHintText();
+        }
+
+        private void UpdateDialogLineAnimation()
+        {
+            if (!isDialogVisible || !isDialogLineAnimating || dialogBodyText == null)
+            {
+                return;
+            }
+
+            var elapsed = Mathf.Max(0f, Time.unscaledTime - dialogAnimationStartedAt);
+            var fullyVisibleWordCount = Mathf.Clamp(
+                Mathf.FloorToInt(elapsed / DialogWordRevealStaggerSeconds),
+                0,
+                dialogWordCount);
+
+            var activeWordAlpha = 1f;
+            if (fullyVisibleWordCount < dialogWordCount)
+            {
+                var activeWordElapsed = elapsed - (fullyVisibleWordCount * DialogWordRevealStaggerSeconds);
+                activeWordAlpha = Mathf.Clamp01(activeWordElapsed / DialogWordFadeDurationSeconds);
+            }
+
+            dialogBodyText.text = BuildAnimatedDialogLine(fullyVisibleWordCount, activeWordAlpha);
+
+            if (fullyVisibleWordCount >= dialogWordCount && activeWordAlpha >= 1f)
+            {
+                CompleteDialogLineAnimation();
+            }
+        }
+
+        private void CompleteDialogLineAnimation()
+        {
+            if (dialogBodyText == null)
+            {
+                return;
+            }
+
+            isDialogLineAnimating = false;
+            dialogBodyText.text = currentDialogWrappedLine;
+            UpdateDialogHintText();
+        }
+
+        private void UpdateDialogHintText()
+        {
+            if (dialogHintText == null)
+            {
+                return;
+            }
+
+            if (isDialogLineAnimating)
+            {
+                dialogHintText.text = "Tap to reveal";
+                return;
+            }
+
+            dialogHintText.text = currentDialogLineIndex < dialogLines.Count - 1
+                ? "Tap to continue"
+                : "Tap to close";
+        }
+
+        private string BuildAnimatedDialogLine(int fullyVisibleWordCount, float activeWordAlpha)
+        {
+            if (dialogTokens.Count == 0)
+            {
+                return currentDialogWrappedLine;
+            }
+
+            var builder = new StringBuilder(currentDialogWrappedLine.Length + 64);
+            var seenWordCount = 0;
+            var baseColor = dialogBodyText != null ? (Color32)dialogBodyText.color : new Color32(43, 51, 61, 255);
+
+            for (var index = 0; index < dialogTokens.Count; index += 1)
+            {
+                var token = dialogTokens[index];
+                if (!token.IsWord)
+                {
+                    builder.Append(token.Value);
+                    continue;
+                }
+
+                if (seenWordCount < fullyVisibleWordCount)
+                {
+                    builder.Append(token.Value);
+                }
+                else if (seenWordCount == fullyVisibleWordCount)
+                {
+                    AppendColoredToken(builder, token.Value, baseColor, activeWordAlpha);
+                }
+                else
+                {
+                    AppendColoredToken(builder, token.Value, baseColor, 0f);
+                }
+
+                seenWordCount += 1;
+            }
+
+            return builder.ToString();
+        }
+
+        private static void AppendColoredToken(StringBuilder builder, string value, Color32 color, float opacity)
+        {
+            var alpha = (byte)Mathf.Clamp(Mathf.RoundToInt(color.a * Mathf.Clamp01(opacity)), 0, 255);
+            builder.Append("<color=#");
+            builder.Append(color.r.ToString("X2"));
+            builder.Append(color.g.ToString("X2"));
+            builder.Append(color.b.ToString("X2"));
+            builder.Append(alpha.ToString("X2"));
+            builder.Append('>');
+            builder.Append(value);
+            builder.Append("</color>");
         }
 
         private static void SetHudQuadActive(HudQuad quad, bool isActive)

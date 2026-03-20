@@ -21,12 +21,12 @@ const MAX_PUNCHES = 7;
 const textureSource = require("./assets/paper.png");
 
 const TICKET_COLORS = [
-  { background: "#F97316", text: "#FFF7ED", accent: "#7C2D12" },
-  { background: "#0EA5E9", text: "#F0F9FF", accent: "#0C4A6E" },
-  { background: "#EC4899", text: "#FDF2F8", accent: "#831843" },
-  { background: "#14B8A6", text: "#F0FDFA", accent: "#134E4A" },
-  { background: "#8B5CF6", text: "#F5F3FF", accent: "#4C1D95" },
-  { background: "#22C55E", text: "#F0FDF4", accent: "#14532D" },
+  { background: "#F7C9B6", text: "#6B3A2D", accent: "#7A4333" },
+  { background: "#BFE2F5", text: "#234E68", accent: "#2B607C" },
+  { background: "#F3C6DA", text: "#6E3652", accent: "#7C3F5D" },
+  { background: "#BFE8DE", text: "#24584B", accent: "#2D6A5B" },
+  { background: "#D8C9F3", text: "#4F3A78", accent: "#5D4590" },
+  { background: "#CAEAC8", text: "#2F5A35", accent: "#3C6D42" },
 ] as const;
 
 type KidTicketCardProps = {
