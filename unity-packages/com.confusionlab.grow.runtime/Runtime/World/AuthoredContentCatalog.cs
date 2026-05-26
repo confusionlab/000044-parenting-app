@@ -1,43 +1,16 @@
 using System.Collections.Generic;
-using System.IO;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace ConfusionLab.Grow.Runtime
 {
     internal static class AuthoredContentCatalog
     {
-        private const string ResourcePath = "Grow/game_world_content";
+        private const string ResourcePath = "Grow/AuthoredManifestCatalog";
 
         private static bool didAttemptLoad;
-        private static AuthoredGameWorldContent content;
-        private static readonly Dictionary<string, AuthoredMainCharacterScriptDefinition> mainScriptsByOccasion =
-            new Dictionary<string, AuthoredMainCharacterScriptDefinition>();
-        private static readonly Dictionary<string, AuthoredPrefabInteractionScriptDefinition> prefabScriptsById =
-            new Dictionary<string, AuthoredPrefabInteractionScriptDefinition>();
         private static readonly Dictionary<string, AuthoredCharacterDefinition> charactersById =
             new Dictionary<string, AuthoredCharacterDefinition>();
-
-        public static bool IsLoaded
-        {
-            get
-            {
-                EnsureLoaded();
-                return content != null;
-            }
-        }
-
-        public static bool TryGetMainCharacterScript(string occasion, out AuthoredMainCharacterScriptDefinition script)
-        {
-            EnsureLoaded();
-            return mainScriptsByOccasion.TryGetValue(occasion ?? string.Empty, out script);
-        }
-
-        public static bool TryGetPrefabInteractionScript(string prefabId, out AuthoredPrefabInteractionScriptDefinition script)
-        {
-            EnsureLoaded();
-            return prefabScriptsById.TryGetValue(prefabId ?? string.Empty, out script);
-        }
+        private static AuthoredCharacterDefinition firstCharacter;
 
         public static bool TryGetCharacter(string characterId, out AuthoredCharacterDefinition character)
         {
@@ -48,7 +21,7 @@ namespace ConfusionLab.Grow.Runtime
         public static AuthoredCharacterDefinition GetFirstCharacterOrNull()
         {
             EnsureLoaded();
-            return content != null && content.Characters.Count > 0 ? content.Characters[0] : null;
+            return firstCharacter;
         }
 
         private static void EnsureLoaded()
@@ -59,94 +32,75 @@ namespace ConfusionLab.Grow.Runtime
             }
 
             didAttemptLoad = true;
-            mainScriptsByOccasion.Clear();
-            prefabScriptsById.Clear();
             charactersById.Clear();
+            firstCharacter = null;
 
-            var json = LoadContentJson();
-            if (string.IsNullOrWhiteSpace(json))
+            var catalog = Resources.Load<AuthoredManifestCatalogAsset>(ResourcePath);
+            if (catalog == null)
             {
-                Debug.LogWarning("Grow authored content JSON was not found.");
+                Debug.LogWarning("Grow authored manifest catalog asset was not found.");
                 return;
             }
 
-            try
+            for (var index = 0; index < catalog.characters.Count; index += 1)
             {
-                content = JsonConvert.DeserializeObject<AuthoredGameWorldContent>(json);
-            }
-            catch (JsonException error)
-            {
-                Debug.LogError("Failed to parse Grow authored content JSON: " + error.Message);
-                return;
-            }
-
-            if (content == null)
-            {
-                Debug.LogWarning("Grow authored content JSON was empty.");
-                return;
-            }
-
-            for (var index = 0; index < content.Scripts.Count; index += 1)
-            {
-                var script = content.Scripts[index];
-                if (script == null || string.IsNullOrWhiteSpace(script.Occasion))
+                var character = catalog.characters[index];
+                if (character == null || string.IsNullOrWhiteSpace(character.id))
                 {
                     continue;
                 }
 
-                mainScriptsByOccasion[script.Occasion] = script;
-            }
-
-            for (var index = 0; index < content.Prefabs.Count; index += 1)
-            {
-                var prefab = content.Prefabs[index];
-                if (prefab == null || string.IsNullOrWhiteSpace(prefab.Id) || prefab.InteractionScript == null)
+                var normalizedId = character.id.Trim();
+                var authoredCharacter = new AuthoredCharacterDefinition
                 {
-                    continue;
+                    Id = normalizedId,
+                    Name = string.IsNullOrWhiteSpace(character.name) ? normalizedId : character.name.Trim(),
+                    Ui = new AuthoredCharacterUiDefinition
+                    {
+                        SpeechBubbleTone = string.IsNullOrWhiteSpace(character.speechBubbleTone)
+                            ? "sunny"
+                            : character.speechBubbleTone.Trim(),
+                    },
+                    ScriptVariables = BuildScriptVariables(character.scriptVariables),
+                };
+
+                if (firstCharacter == null || IsPrimaryCharacter(character))
+                {
+                    firstCharacter = authoredCharacter;
                 }
 
-                prefabScriptsById[prefab.Id] = prefab.InteractionScript;
-            }
-
-            for (var index = 0; index < content.Characters.Count; index += 1)
-            {
-                var character = content.Characters[index];
-                if (character == null || string.IsNullOrWhiteSpace(character.Id))
-                {
-                    continue;
-                }
-
-                charactersById[character.Id] = character;
+                charactersById[normalizedId] = authoredCharacter;
             }
         }
 
-        private static string LoadContentJson()
+        private static Dictionary<string, string> BuildScriptVariables(
+            List<AuthoredManifestStringRecord> records
+        )
         {
-            var asset = Resources.Load<TextAsset>(ResourcePath);
-            if (asset != null && !string.IsNullOrWhiteSpace(asset.text))
+            var result = new Dictionary<string, string>();
+            if (records == null)
             {
-                return asset.text;
+                return result;
             }
 
-#if UNITY_EDITOR
-            var packagesPath = Path.GetFullPath(
-                Path.Combine(
-                    Application.dataPath,
-                    "..",
-                    "..",
-                    "packages",
-                    "game-world-content",
-                    "compiled",
-                    "index.json"
-                )
-            );
-            if (File.Exists(packagesPath))
+            for (var index = 0; index < records.Count; index += 1)
             {
-                return File.ReadAllText(packagesPath);
-            }
-#endif
+                var record = records[index];
+                if (record == null || string.IsNullOrWhiteSpace(record.key))
+                {
+                    continue;
+                }
 
-            return null;
+                result[record.key.Trim()] = record.value ?? string.Empty;
+            }
+
+            return result;
+        }
+
+        private static bool IsPrimaryCharacter(AuthoredManifestCharacterRecord character)
+        {
+            return character != null
+                && string.Equals(character.kind?.Trim(), "primary", System.StringComparison.OrdinalIgnoreCase);
         }
     }
 }

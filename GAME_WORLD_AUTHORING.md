@@ -19,10 +19,8 @@ Authoring rule:
 
 Asset rule:
 
-- file-backed authored image assets live in `packages/game-world-content/assets-source`
-- the folder contents are the source of truth
-- validate and compile authored content with `pnpm game-world:compile`
-- keep `packages/game-world-content/manifests/assets.manifest.json` for non-image authored asset metadata such as shape colors
+- Unity-authored catalog assets and narrative resources are the source of truth
+- export the generated manifest with `Grow > Export Authored Manifest`
 
 ## Components
 

@@ -1,0 +1,44 @@
+{
+  "entryBeatId": "fountain_intro",
+  "beats": [
+    {
+      "id": "fountain_intro",
+      "type": "line",
+      "text": "{{characterName}} hears the fountain making a soft splashy song.",
+      "nextBeatId": "fountain_points_branch"
+    },
+    {
+      "id": "fountain_points_branch",
+      "type": "branch",
+      "mode": "condition",
+      "routes": [
+        {
+          "id": "fountain_points",
+          "condition": {
+            "type": "has_any_points_today"
+          },
+          "nextBeatId": "fountain_points_line"
+        },
+        {
+          "id": "fountain_default",
+          "condition": {
+            "type": "always"
+          },
+          "nextBeatId": "fountain_default_line"
+        }
+      ]
+    },
+    {
+      "id": "fountain_points_line",
+      "type": "line",
+      "text": "It sounds proud of today’s sparkle: {{pointsBreakdownToday}}.",
+      "nextBeatId": null
+    },
+    {
+      "id": "fountain_default_line",
+      "type": "line",
+      "text": "Maybe it is saving up one good wish for later.",
+      "nextBeatId": null
+    }
+  ]
+}

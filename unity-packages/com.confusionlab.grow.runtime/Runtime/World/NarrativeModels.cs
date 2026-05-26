@@ -70,27 +70,6 @@ namespace ConfusionLab.Grow.Runtime
         public string Error { get; set; }
     }
 
-    internal sealed class AuthoredGameWorldContent
-    {
-        [JsonProperty("prefabs")]
-        public List<AuthoredPrefabDefinition> Prefabs { get; set; } = new List<AuthoredPrefabDefinition>();
-
-        [JsonProperty("characters")]
-        public List<AuthoredCharacterDefinition> Characters { get; set; } = new List<AuthoredCharacterDefinition>();
-
-        [JsonProperty("scripts")]
-        public List<AuthoredMainCharacterScriptDefinition> Scripts { get; set; } = new List<AuthoredMainCharacterScriptDefinition>();
-    }
-
-    internal sealed class AuthoredPrefabDefinition
-    {
-        [JsonProperty("id")]
-        public string Id { get; set; } = string.Empty;
-
-        [JsonProperty("interactionScript")]
-        public AuthoredPrefabInteractionScriptDefinition InteractionScript { get; set; }
-    }
-
     internal sealed class AuthoredCharacterDefinition
     {
         [JsonProperty("id")]
@@ -110,16 +89,6 @@ namespace ConfusionLab.Grow.Runtime
     {
         [JsonProperty("speechBubbleTone")]
         public string SpeechBubbleTone { get; set; } = "sunny";
-    }
-
-    internal sealed class AuthoredMainCharacterScriptDefinition : AuthoredScriptDefinition
-    {
-        [JsonProperty("occasion")]
-        public string Occasion { get; set; } = string.Empty;
-    }
-
-    internal sealed class AuthoredPrefabInteractionScriptDefinition : AuthoredScriptDefinition
-    {
     }
 
     internal class AuthoredScriptDefinition

@@ -66,8 +66,8 @@ If Convex reports `No auth provider found matching the given token`, the backend
 - The repo root is the canonical Convex CLI entrypoint via [convex.json](/Users/kihaahn/code/0044-parenting-app/convex.json).
 - Convex functions live in `packages/convex/convex`.
 - The backend will fail fast if `CLERK_JWT_ISSUER_DOMAIN` is missing instead of using a fake auth domain.
-- Authored narrative/world metadata compiles from `packages/game-world-content` with `pnpm game-world:compile`.
-- Local authored image files live in [packages/game-world-content/assets-source](/Users/kihaahn/code/0044-parenting-app/packages/game-world-content/assets-source) and are validated during compile instead of syncing to a CDN.
+- Unity-authored characters, rewards, and parent-configurable parameters export a generated manifest into [generated.ts](/Users/kihaahn/code/0044-parenting-app/packages/game-world-content/src/generated.ts).
+- Main-character and prefab narrative scripts now live in [Grow](/Users/kihaahn/code/0044-parenting-app/apps/kids-unity/Assets/Worlds/Shared/Resources/Grow).
 - The old standalone `world-editor` app is retired. Any remaining non-Unity content, export, or release tooling should live in `packages/tooling`, `packages/game-world-content`, or the Unity project/package workflow instead.
 - The child app architecture is `native iOS shell + Unity runtime + Convex backend`.
 - Generate and build the child shell with `pnpm kids:shell:generate`, `pnpm kids:shell:resolve`, and `pnpm kids:shell:build`.

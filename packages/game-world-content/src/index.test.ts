@@ -1,30 +1,37 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getMainCharacterScriptForOccasion,
-  getPrefabInteractionScriptForWorld,
+  getCharacterDefinition,
+  getCharacterDefinitions,
+  getExposedWorldParameters,
+  getUnlockDefinitions,
 } from "./index";
 
-describe("game-world content lookups", () => {
-  it("returns the main character script for the requested occasion", () => {
-    expect(getMainCharacterScriptForOccasion("app_open")?.occasion).toBe(
-      "app_open",
-    );
-    expect(getMainCharacterScriptForOccasion("character_tap")?.occasion).toBe(
-      "character_tap",
+describe("@repo/game-world-content", () => {
+  it("exposes available authored characters", () => {
+    expect(getCharacterDefinitions().map((character) => character.id)).toEqual([
+      "moss",
+      "spark",
+    ]);
+    expect(getCharacterDefinition("spark")?.scriptVariables.characterName).toBe(
+      "Spark",
     );
   });
 
-  it("only returns prefab interaction scripts for prefabs present in the requested world", () => {
+  it("exposes unlock rewards for quest assignment", () => {
+    expect(getUnlockDefinitions().map((unlock) => unlock.id)).toContain(
+      "unlock_demo_statue",
+    );
+  });
+
+  it("exposes parent-configurable world parameters", () => {
     expect(
-      getPrefabInteractionScriptForWorld("feature_playground", "welcome_sign")
-        ?.entryBeatId,
-    ).toBe("sign_intro");
-    expect(
-      getPrefabInteractionScriptForWorld("home_base", "welcome_sign"),
-    ).toBeNull();
-    expect(
-      getPrefabInteractionScriptForWorld("missing_world", "welcome_sign"),
-    ).toBeNull();
+      getExposedWorldParameters().find(
+        (parameter) => parameter.key === "fountain_color",
+      ),
+    ).toMatchObject({
+      ownerScopeType: "family_shared",
+      valueType: "enum",
+    });
   });
 });

@@ -307,12 +307,12 @@ namespace ConfusionLab.Grow.Runtime
 
             if (string.Equals(invocation.Occasion, "prefab_interaction", StringComparison.Ordinal))
             {
-                return AuthoredContentCatalog.TryGetPrefabInteractionScript(invocation.PrefabId, out var prefabScript)
+                return AuthoredNarrativeScriptCatalog.TryGetPrefabInteractionScript(invocation.PrefabId, out var prefabScript)
                     ? prefabScript
                     : null;
             }
 
-            return AuthoredContentCatalog.TryGetMainCharacterScript(invocation.Occasion, out var mainScript)
+            return AuthoredNarrativeScriptCatalog.TryGetMainCharacterScript(invocation.Occasion, out var mainScript)
                 ? mainScript
                 : null;
         }

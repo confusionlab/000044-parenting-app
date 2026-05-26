@@ -1,0 +1,201 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac703c6b015497e01d0e1491a8904a96, type: 3}
+  m_Name: AuthoredManifestCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::ConfusionLab.Grow.Runtime.AuthoredManifestCatalogAsset
+  characters:
+  - id: moss
+    name: Moss
+    description: A calm helper with soft colors and slower energy.
+    kind: primary
+    speechBubbleTone: calm
+    scriptVariables:
+    - key: characterName
+      value: Moss
+    - key: selfNoun
+      value: garden buddy
+    - key: energyStyle
+      value: gentle
+  - id: spark
+    name: Spark
+    description: Bright, cozy, and ready to lead the adventure.
+    kind: primary
+    speechBubbleTone: sunny
+    scriptVariables:
+    - key: characterName
+      value: Spark
+    - key: selfNoun
+      value: star friend
+    - key: energyStyle
+      value: bright
+  unlocks:
+  - id: unlock_garden_lantern
+    name: Garden lantern
+    theme: home
+    ownerScopeType: child
+    status: active
+    sortOrder: 10
+    requiresUnlockIds: []
+    worldId: home_base
+    objectIds:
+    - lantern_unlock
+    narrativeCopy: A lantern now twinkles beside the house.
+  - id: unlock_garden_banner
+    name: Garden banner
+    theme: garden
+    ownerScopeType: family_shared
+    status: active
+    sortOrder: 20
+    requiresUnlockIds: []
+    worldId: shared_garden
+    objectIds:
+    - garden_banner
+    narrativeCopy: The family garden gets a brave little banner.
+  - id: unlock_cloud_boat
+    name: Cloud boat
+    theme: garden
+    ownerScopeType: family_shared
+    status: active
+    sortOrder: 10
+    requiresUnlockIds: []
+    worldId: shared_garden
+    objectIds:
+    - cloud_boat
+    narrativeCopy: A fluffy cloud boat appears above the garden.
+  - id: unlock_garden_music_box
+    name: Garden music box
+    theme: garden
+    ownerScopeType: family_shared
+    status: active
+    sortOrder: 10
+    requiresUnlockIds: []
+    worldId: shared_garden
+    objectIds:
+    - garden_music_box
+    narrativeCopy: A music box arrives to fill the garden with tiny bells.
+  - id: unlock_demo_statue
+    name: Demo statue
+    theme: lab
+    ownerScopeType: child
+    status: active
+    sortOrder: 30
+    requiresUnlockIds: []
+    worldId: feature_playground
+    objectIds:
+    - unlock_statue
+    narrativeCopy: The feature lab statue appears so you can test unlock-bound objects.
+  exposedWorldParameters:
+  - key: banner_text
+    label: Banner text
+    valueType: text
+    defaultTextValue: Feature flags up
+    defaultNumberValue: 0
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - secret_banner
+  - key: board_title
+    label: Board title
+    valueType: text
+    defaultTextValue: Today's Stars
+    defaultNumberValue: 0
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - quest_board
+  - key: sticker_display_name
+    label: Display name
+    valueType: text
+    defaultTextValue: Moon sticker
+    defaultNumberValue: 0
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - parameter_sticker
+  - key: fountain_color
+    label: Fountain color
+    valueType: enum
+    defaultTextValue: '#9EE3D5'
+    defaultNumberValue: 0
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: family_shared
+    options:
+    - value: '#9EE3D5'
+      label: Mint
+    - value: '#A8D8FF'
+      label: Sky
+    - value: '#FFD6A5'
+      label: Peach
+    prefabIds:
+    - fountain
+  - key: sticker_path_target_x
+    label: Glow path X
+    valueType: number
+    defaultTextValue: ''
+    defaultNumberValue: 1900
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - parameter_sticker
+  - key: lantern_label
+    label: Lantern label
+    valueType: text
+    defaultTextValue: Starlight
+    defaultNumberValue: 0
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - lantern
+  - key: sign_text
+    label: Sign text
+    valueType: text
+    defaultTextValue: Try every object
+    defaultNumberValue: 0
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - welcome_sign
+  - key: sticker_snap_to_path
+    label: Snap to path
+    valueType: toggle
+    defaultTextValue: ''
+    defaultNumberValue: 0
+    defaultToggleValue: 1
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - parameter_sticker
+  - key: sticker_art
+    label: Sticker art
+    valueType: image
+    defaultTextValue: stickers/moon/base
+    defaultNumberValue: 0
+    defaultToggleValue: 0
+    exposeToParents: 1
+    ownerScopeType: child
+    options: []
+    prefabIds:
+    - parameter_sticker

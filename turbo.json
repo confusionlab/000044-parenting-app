@@ -23,10 +23,6 @@
       "dependsOn": ["^lint"],
       "outputs": []
     },
-    "compile-content": {
-      "dependsOn": ["^build"],
-      "outputs": ["compiled/**"]
-    },
     "project:generate": {
       "cache": false,
       "outputs": ["*.xcodeproj/**"]

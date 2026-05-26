@@ -1,166 +1,72 @@
-import type {
-  CharacterDefinition,
-  CompiledWorldManifest,
-  MainCharacterScriptDefinition,
-  MainCharacterScriptOccasion,
-  MapDefinition,
-  ParameterDefinition,
-  PrefabDefinition,
-  PrefabInteractionScriptDefinition,
-} from "@repo/game-world-schema";
 import type { UnlockDefinition } from "@repo/domain";
 
-import { compiledContent } from "./generated";
+import { authoredManifest } from "./generated";
 
-export function getCompiledMaps(): readonly MapDefinition[] {
-  return compiledContent.maps as unknown as readonly MapDefinition[];
-}
-
-export function getPrimaryWorldMap(): MapDefinition | null {
-  return getCompiledMaps()[0] ?? null;
-}
-
-export function getCompiledPrefabs(): readonly PrefabDefinition[] {
-  return compiledContent.prefabs as unknown as readonly PrefabDefinition[];
-}
-
-export type ExposedWorldParameter = ParameterDefinition & {
-  prefabIds: string[];
+export type AuthoredCharacterDefinition = {
+  id: string;
+  name: string;
+  description: string;
+  kind: string;
+  ui: {
+    speechBubbleTone: string;
+  };
+  scriptVariables: Record<string, string>;
 };
 
-export function getExposedWorldParameters(): readonly ExposedWorldParameter[] {
-  const catalog = new Map<string, ExposedWorldParameter>();
+export type WorldParameterValueType =
+  | "text"
+  | "number"
+  | "image"
+  | "enum"
+  | "toggle";
 
-  for (const prefab of getCompiledPrefabs()) {
-    for (const parameter of prefab.parameters) {
-      if (!parameter.exposeToParents) {
-        continue;
-      }
+export type WorldParameterValue = string | number | boolean;
 
-      const existing = catalog.get(parameter.key);
-      if (existing) {
-        if (!existing.prefabIds.includes(prefab.id)) {
-          existing.prefabIds.push(prefab.id);
-        }
-        continue;
-      }
+export type WorldParameterOption = {
+  value: string;
+  label: string;
+};
 
-      catalog.set(parameter.key, {
-        ...parameter,
-        prefabIds: [prefab.id],
-      });
-    }
-  }
+export type ExposedWorldParameter = {
+  key: string;
+  label: string;
+  valueType: WorldParameterValueType;
+  defaultValue: WorldParameterValue;
+  options: readonly WorldParameterOption[];
+  exposeToParents: boolean;
+  ownerScopeType: "child" | "family_shared";
+  prefabIds: readonly string[];
+};
 
-  return [...catalog.values()].sort((left, right) =>
-    left.label.localeCompare(right.label),
-  );
-}
-
-export function getCompiledWorlds(): readonly CompiledWorldManifest[] {
-  return compiledContent.worlds as unknown as readonly CompiledWorldManifest[];
-}
-
-export function getCharacterDefinitions(): readonly CharacterDefinition[] {
-  return ((
-    compiledContent as unknown as {
-      characters?: readonly CharacterDefinition[];
-    }
-  ).characters ?? []) as readonly CharacterDefinition[];
+export function getCharacterDefinitions(): readonly AuthoredCharacterDefinition[] {
+  return authoredManifest.characters as readonly AuthoredCharacterDefinition[];
 }
 
 export function getCharacterDefinition(
   characterId: string,
-): CharacterDefinition | null {
-  return (getCharacterDefinitions().find(
-    (character) => character.id === characterId,
-  ) ?? null) as CharacterDefinition | null;
-}
-
-export function getPrimaryCharacterDefinition(): CharacterDefinition | null {
-  return getCharacterDefinitions()[0] ?? null;
-}
-
-export function getCompiledWorld(
-  worldId: string,
-): CompiledWorldManifest | null {
-  return (compiledContent.worlds.find((world) => world.id === worldId) ??
-    null) as CompiledWorldManifest | null;
-}
-
-export function getPrimaryMapWorlds(): readonly CompiledWorldManifest[] {
-  const worldMap = getPrimaryWorldMap();
-  if (!worldMap) {
-    return [];
-  }
-
-  const compiledWorldById = new Map(
-    getCompiledWorlds().map((world) => [world.id, world]),
+): AuthoredCharacterDefinition | null {
+  return (
+    getCharacterDefinitions().find((character) => character.id === characterId) ??
+    null
   );
-
-  return worldMap.nodes
-    .map((node) => compiledWorldById.get(node.worldId) ?? null)
-    .filter((world): world is CompiledWorldManifest => world !== null);
 }
 
-export function getInitialWorldForScope(
-  scopeType: "child" | "family_shared",
-): CompiledWorldManifest | null {
-  const worldMap = getPrimaryWorldMap();
-  const defaultWorldId =
-    worldMap?.initialWorldByScope[scopeType] ??
-    (scopeType === "child" ? "home_base" : "shared_garden");
-
-  return getCompiledWorld(defaultWorldId);
-}
-
-export function getScripts(): readonly MainCharacterScriptDefinition[] {
-  return ((
-    compiledContent as unknown as {
-      scripts?: readonly MainCharacterScriptDefinition[];
-    }
-  ).scripts ?? []) as readonly MainCharacterScriptDefinition[];
+export function getPrimaryCharacterDefinition(): AuthoredCharacterDefinition | null {
+  return (
+    getCharacterDefinitions().find((character) => character.kind === "primary") ??
+    getCharacterDefinitions()[0] ??
+    null
+  );
 }
 
 export function getUnlockDefinitions(): readonly UnlockDefinition[] {
-  return ((
-    compiledContent as unknown as {
-      unlocks?: readonly UnlockDefinition[];
-    }
-  ).unlocks ?? []) as readonly UnlockDefinition[];
+  return authoredManifest.unlocks as unknown as readonly UnlockDefinition[];
 }
 
-export function getMainCharacterScriptForOccasion(
-  occasion: MainCharacterScriptOccasion,
-): MainCharacterScriptDefinition | null {
-  return (getScripts().find((script) => script.occasion === occasion) ??
-    null) as MainCharacterScriptDefinition | null;
-}
-
-export function getPrefabInteractionScriptForWorld(
-  worldId: string,
-  prefabId: string,
-): PrefabInteractionScriptDefinition | null {
-  const world = getCompiledWorld(worldId);
-  if (!world) {
-    return null;
-  }
-  if (!world.objects.some((object) => object.prefabId === prefabId)) {
-    return null;
-  }
-
-  const prefab = getCompiledPrefabs().find(
-    (candidate) => candidate.id === prefabId,
-  );
-  return (prefab?.interactionScript ??
-    null) as PrefabInteractionScriptDefinition | null;
+export function getExposedWorldParameters(): readonly ExposedWorldParameter[] {
+  return authoredManifest.exposedWorldParameters as readonly ExposedWorldParameter[];
 }
 
 export const unlockDefinitions = getUnlockDefinitions();
 
-export { compiledContent };
-export {
-  unlockCatalogSchema,
-  type UnlockCatalog,
-  type UnlockDefinition,
-} from "@repo/domain";
+export { authoredManifest };

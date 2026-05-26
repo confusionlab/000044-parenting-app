@@ -910,20 +910,20 @@ Recommended content layout inside the monorepo:
 - `packages/game-world-schema`
 - `packages/tooling`
 
-Unity scenes, prefabs, and ScriptableObjects should be the source of truth for child-world layout and interaction wiring.
+Unity scenes, prefabs, ScriptableObjects, and Unity-managed narrative assets should be the source of truth for child-world layout, interaction wiring, character metadata, rewards, and authored scripts.
 
-Repo-managed JSON and manifest files should be limited to shared configuration, generated exports, script catalogs, and backend-facing metadata that still need to exist outside Unity.
+Convex should be the source of truth for user-generated and configured data.
 
-Recommended authored filesystem shape for the remaining repo-managed content:
+Repo-managed exports should be limited to generated manifests that non-Unity consumers still need to read.
 
-- `packages/game-world-content/maps/<map_key>.map.jsonc`
-- `packages/game-world-content/game-worlds/<game_world_key>.world.jsonc`
-- `packages/game-world-content/prefabs/<prefab_key>.prefab.jsonc`
-- `packages/game-world-content/character/<script_pack_key>.script.jsonc`
-- `packages/game-world-content/assets/<asset_group>/...`
-- `packages/game-world-content/manifests/assets.manifest.json`
+Recommended authored filesystem shape:
 
-JSONC is preferred over raw TypeScript for authored content so the editor can save deterministic files while still allowing comments and clean diffs.
+- `apps/kids-unity/Assets/Worlds/**/Scenes/...`
+- `apps/kids-unity/Assets/Worlds/**/Prefabs/...`
+- `apps/kids-unity/Assets/Worlds/Shared/Resources/Grow/AuthoredManifestCatalog.asset`
+- `apps/kids-unity/Assets/Worlds/Shared/Resources/Grow/narrative_main_*.json`
+- `apps/kids-unity/Assets/Worlds/Shared/Resources/Grow/narrative_prefab_*.json`
+- `packages/game-world-content/src/generated.ts`
 
 ### 16.3 Game-world / prefab model
 

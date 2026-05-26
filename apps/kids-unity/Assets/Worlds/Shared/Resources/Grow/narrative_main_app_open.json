@@ -1,0 +1,105 @@
+{
+  "entryBeatId": "open_intro",
+  "beats": [
+    {
+      "id": "open_intro",
+      "type": "line",
+      "text": "Hi {{childName}}. {{characterName}} is ready to wander with you.",
+      "nextBeatId": "open_action_branch"
+    },
+    {
+      "id": "open_action_branch",
+      "type": "branch",
+      "mode": "condition",
+      "routes": [
+        {
+          "id": "action_today",
+          "condition": {
+            "type": "has_done_action_today"
+          },
+          "nextBeatId": "open_action_ai"
+        },
+        {
+          "id": "recent_unlock",
+          "condition": {
+            "type": "has_recent_unlock"
+          },
+          "nextBeatId": "open_unlock_line"
+        },
+        {
+          "id": "default_open",
+          "condition": {
+            "type": "always"
+          },
+          "nextBeatId": "open_default_line"
+        }
+      ]
+    },
+    {
+      "id": "open_action_ai",
+      "type": "ai_line",
+      "prompt": "Write one short playful line from {{characterName}} about {{childName}} doing {{latestActionName}} today.",
+      "fallbackText": "I heard you already did {{latestActionName}} today. That is a bright start.",
+      "skipOnFailure": false,
+      "nextBeatId": "open_status_branch"
+    },
+    {
+      "id": "open_unlock_line",
+      "type": "line",
+      "text": "A new wonder popped in: {{recentUnlockName}}.",
+      "nextBeatId": "open_status_branch"
+    },
+    {
+      "id": "open_default_line",
+      "type": "line",
+      "text": "Everything is calm and ready whenever you want to play.",
+      "nextBeatId": "open_status_branch"
+    },
+    {
+      "id": "open_status_branch",
+      "type": "branch",
+      "mode": "condition",
+      "routes": [
+        {
+          "id": "has_quests",
+          "condition": {
+            "type": "has_active_quests"
+          },
+          "nextBeatId": "open_quest_line"
+        },
+        {
+          "id": "has_points",
+          "condition": {
+            "type": "has_any_points_today"
+          },
+          "nextBeatId": "open_points_line"
+        },
+        {
+          "id": "wrap_now",
+          "condition": {
+            "type": "always"
+          },
+          "nextBeatId": "open_wrap"
+        }
+      ]
+    },
+    {
+      "id": "open_quest_line",
+      "type": "line",
+      "text": "You have {{activeQuestCount}} quests glowing right now.",
+      "nextBeatId": "open_wrap"
+    },
+    {
+      "id": "open_points_line",
+      "type": "line",
+      "text": "Today already sparkled with {{pointsBreakdownToday}}.",
+      "nextBeatId": "open_wrap"
+    },
+    {
+      "id": "open_wrap",
+      "type": "line",
+      "text": "Let’s explore.",
+      "nextBeatId": null
+    }
+  ]
+}

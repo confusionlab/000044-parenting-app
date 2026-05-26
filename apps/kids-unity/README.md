@@ -130,17 +130,21 @@ Helpful editor utilities:
 - `Grow > Clear Demo Bootstrap`
 - `Grow > Clear Local World State`
 - `Grow > Open Persistent Data Folder`
-- `Grow > Sync Authored Narrative Content`
+- `Grow > Export Authored Manifest`
 - `Grow > Rebuild Mini Game Demo`
 
 `Clear Demo Bootstrap` removes the seeded child snapshot used to simulate Clerk and Convex data in the editor.
 `Clear Local World State` removes device-local persistence.
 
-## Authored content sync
+## Authored content
 
-Authored narrative content still flows from `packages/game-world-content/compiled/index.json` into the Unity resource file at `Assets/Worlds/Shared/Resources/Grow/game_world_content.json`.
+Authored content now lives in Unity:
 
-Run `Grow > Sync Authored Narrative Content` after updating the authored content package.
+- `Assets/Worlds/Shared/Resources/Grow/AuthoredManifestCatalog.asset`
+- `Assets/Worlds/Shared/Resources/Grow/narrative_main_*.json`
+- `Assets/Worlds/Shared/Resources/Grow/narrative_prefab_*.json`
+
+Run `Grow > Export Authored Manifest` after updating the authored catalog so the backend and parent apps can read the generated manifest in `packages/game-world-content/src/generated.ts`.
 
 ## Characters
 

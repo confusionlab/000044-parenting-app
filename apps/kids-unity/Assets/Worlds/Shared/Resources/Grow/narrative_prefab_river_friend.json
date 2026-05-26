@@ -1,0 +1,34 @@
+{
+  "entryBeatId": "river_intro",
+  "beats": [
+    {
+      "id": "river_intro",
+      "type": "branch",
+      "mode": "random",
+      "routes": [
+        {
+          "id": "river_route_wave",
+          "weight": 1,
+          "nextBeatId": "river_wave_line"
+        },
+        {
+          "id": "river_route_giggle",
+          "weight": 1,
+          "nextBeatId": "river_giggle_line"
+        }
+      ]
+    },
+    {
+      "id": "river_wave_line",
+      "type": "line",
+      "text": "{{characterName}} thinks that wave looked extra wiggly today.",
+      "nextBeatId": null
+    },
+    {
+      "id": "river_giggle_line",
+      "type": "line",
+      "text": "That little wiggle almost feels like a hello just for us.",
+      "nextBeatId": null
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "entryBeatId": "music_intro",
+  "beats": [
+    {
+      "id": "music_intro",
+      "type": "line",
+      "text": "{{characterName}} loves how the {{prefabId}} starts with a tiny chime.",
+      "nextBeatId": "music_random_branch"
+    },
+    {
+      "id": "music_random_branch",
+      "type": "branch",
+      "mode": "random",
+      "routes": [
+        {
+          "id": "music_route_ai",
+          "weight": 1,
+          "nextBeatId": "music_ai"
+        },
+        {
+          "id": "music_route_line",
+          "weight": 2,
+          "nextBeatId": "music_line"
+        }
+      ]
+    },
+    {
+      "id": "music_ai",
+      "type": "ai_line",
+      "prompt": "Write one short child-safe line from {{characterName}} about a magical music box opening a tiny star game.",
+      "fallbackText": "It sounds like a tiny treasure chest full of twinkly notes.",
+      "skipOnFailure": false,
+      "nextBeatId": "music_wrap"
+    },
+    {
+      "id": "music_line",
+      "type": "line",
+      "text": "That tune feels like it is sprinkling stars right into the air.",
+      "nextBeatId": "music_wrap"
+    },
+    {
+      "id": "music_wrap",
+      "type": "line",
+      "text": "If we listen closely, we might catch the next sparkle too.",
+      "nextBeatId": null
+    }
+  ]
+}

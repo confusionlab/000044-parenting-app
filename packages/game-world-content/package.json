@@ -8,23 +8,17 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    },
-    "./compile-content": {
-      "types": "./src/compile-content.ts",
-      "default": "./src/compile-content.ts"
     }
   },
   "scripts": {
-    "build": "pnpm run compile-content && tsup src/index.ts --format esm,cjs --dts",
-    "compile-content": "tsx src/compile-content.ts",
+    "build": "tsup src/index.ts --format esm,cjs --dts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts",
     "test": "vitest run",
-    "clean": "rm -rf dist compiled"
+    "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@repo/domain": "workspace:*",
-    "@repo/game-world-schema": "workspace:*"
+    "@repo/domain": "workspace:*"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*"

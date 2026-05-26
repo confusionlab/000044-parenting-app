@@ -1,0 +1,44 @@
+{
+  "entryBeatId": "lantern_intro",
+  "beats": [
+    {
+      "id": "lantern_intro",
+      "type": "line",
+      "text": "{{characterName}} sees the lantern blink between cozy and brave.",
+      "nextBeatId": "lantern_unlock_branch"
+    },
+    {
+      "id": "lantern_unlock_branch",
+      "type": "branch",
+      "mode": "condition",
+      "routes": [
+        {
+          "id": "lantern_unlock",
+          "condition": {
+            "type": "has_recent_unlock"
+          },
+          "nextBeatId": "lantern_unlock_line"
+        },
+        {
+          "id": "lantern_default",
+          "condition": {
+            "type": "always"
+          },
+          "nextBeatId": "lantern_default_line"
+        }
+      ]
+    },
+    {
+      "id": "lantern_unlock_line",
+      "type": "line",
+      "text": "It is glowing like it heard about {{recentUnlockName}} already.",
+      "nextBeatId": null
+    },
+    {
+      "id": "lantern_default_line",
+      "type": "line",
+      "text": "A little light can make the whole path feel friendlier.",
+      "nextBeatId": null
+    }
+  ]
+}
